@@ -1,7 +1,7 @@
 {
-    "name": "Template by UwU Apps",
-    "short_name": "UwU Template",
-    "description": "A simple template app; view live template at a glance!",
+    "name": "Dancing Line by UwU Apps",
+    "short_name": "Dancing Line",
+    "description": "A simple dancingline app; view live dancingline at a glance!",
     "icons": [{
             "src": "templateicon1-192.png",
             "type": "image/png",
@@ -32,7 +32,7 @@
     "display": "standalone",
     "display_override": ["fullscreen", "minimal-ui", "window-controls-overlay"],
     "orientation": "any",
-    "id": "template",
+    "id": "dancingline",
     "dir": "ltr",
     "scope": "/",
     "lang": "en",
