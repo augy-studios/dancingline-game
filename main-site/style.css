@@ -206,6 +206,9 @@ body.playing { overflow: hidden; overscroll-behavior: none; }
   left: 50%;
   top: max(70px, calc(env(safe-area-inset-top) + 62px));
   padding: 8px 18px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  text-align: center;
   border-radius: 999px;
   background: color-mix(in srgb, var(--brand) 70%, var(--bg));
   color: var(--on-brand);
@@ -215,6 +218,97 @@ body.playing { overflow: hidden; overscroll-behavior: none; }
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* Race friends */
+.gone { display: none !important; }
+.race-open { width: 100%; margin-bottom: 22px; }
+.race-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.race-part > p { line-height: 1.45; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.code-field { text-transform: uppercase; letter-spacing: 0.14em; }
+.code-field::placeholder { text-transform: none; letter-spacing: 0; }
+.race-error { color: var(--error); }
+.race-error:empty { position: absolute; }
+.race-code { text-align: center; font-size: 2.4rem; letter-spacing: 0.14em; margin-right: -0.14em; user-select: all; }
+.race-qr { width: min(150px, 26vh); margin: 0 auto; }
+.race-qr svg { display: block; width: 100%; border-radius: 12px; }
+.qr-bg { fill: #fff; }
+.qr-fg { fill: #111; }
+.actions.two { grid-template-columns: 1fr 1fr; margin-top: 0; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.race-players { display: grid; gap: 6px; list-style: none; padding: 0; }
+.race-players li { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 12px; border-radius: 12px; background: var(--surface-strong); }
+.race-players span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.race-players small { flex: none; max-width: 50%; font-size: 0.85rem; text-align: right; color: var(--muted-strong); }
+.race-players i, .race-order i { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+#raceLevels .mode-btn[aria-pressed="true"] { background: var(--brand-fill); color: var(--on-brand); }
+
+.race-actions { grid-template-columns: 1fr 1fr; }
+.race-actions .btn { padding-inline: 10px; }
+.race-actions #raceGo, .race-actions #raceBack, body:not(.has-chat) .race-actions #raceLeave { grid-column: 1 / -1; }
+.race-bots { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.race-bots select { width: auto; min-width: 84px; }
+
+/* Chat */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.chat-open { display: none; }
+.has-chat .chat-open { display: inline-flex; }
+.has-chat.racing-now #chatBtn { display: none; }
+.chat-open { position: relative; }
+.chat-new .chat-open::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--error);
+}
+.has-chat:not(.racing-now) .hud .chat-open + .icon-btn { margin-left: 0; }
+.chat-log { flex: 1 1 auto; min-height: 150px; max-height: 42vh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; }
+.chat-line { line-height: 1.4; overflow-wrap: anywhere; user-select: text; }
+.chat-line small { padding: 1px 7px; border: 1px solid var(--muted-strong); border-radius: 999px; font-size: 0.72rem; color: var(--muted-strong); }
+.chat-line[data-channel="party"] small { color: var(--brand-ink); border-color: currentColor; }
+.chat-name { padding: 0; border: 0; background: none; font: inherit; color: var(--brand-ink); }
+button.chat-name { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.chat-note { font-size: 0.88rem; line-height: 1.4; color: var(--muted-strong); }
+.chat-note.error { color: var(--error); }
+.chat-form { flex-wrap: nowrap; }
+.field-row.chat-form select { flex: none; width: auto; }
+.field-row.chat-form input { flex: 1 1 60px; }
+.chat-form .icon-btn { flex: none; }
+.chat-news {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 10px);
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  max-width: min(320px, 70vw);
+  pointer-events: none;
+}
+.chat-news p { max-width: 100%; padding: 5px 11px; border-radius: 12px; background: var(--panel); color: var(--ink); font-size: 0.82rem; line-height: 1.35; overflow-wrap: anywhere; }
+
+.race-order {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 50px);
+  left: max(12px, env(safe-area-inset-left));
+  display: grid;
+  gap: 3px;
+  max-width: 44vw;
+  padding: 7px 11px;
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.82rem;
+  list-style: none;
+  pointer-events: none;
+}
+.race-order li { display: flex; align-items: center; gap: 7px; }
+.race-order span { flex: 1; min-width: 0; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race-order b { font-weight: 400; }
+.race-order .out span { text-decoration: line-through; color: var(--muted-strong); }
 
 /* Update bar */
 .update-notice { background: var(--brand-fill); color: var(--on-brand); font-size: 0.9rem; }
@@ -236,9 +330,63 @@ body.playing .update-notice { display: none; }
   .line-list { grid-template-columns: repeat(2, 1fr); }
   .level-card { grid-template-columns: 36% 1fr; }
 }
+/* Leaderboard */
+.modal [hidden] { display: none !important; }
+.field {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--muted-strong);
+  background: var(--surface-strong);
+  color: var(--ink);
+  font-size: 1rem;
+}
+.field::placeholder { color: var(--muted-strong); opacity: 1; }
+.field-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.field-row .field { flex: 1 1 130px; }
+.field-row .btn { flex: 1 0 auto; min-height: 44px; }
+.saved-name { overflow-wrap: anywhere; }
+#nameMsg { margin: 0; }
+#nameMsg:empty, #pendingMsg:empty, .run-status:empty { position: absolute; }
+#clearNameBtn { align-self: flex-start; }
+.switch input:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.run-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; text-align: center; }
+.run-points { font-size: 1.3rem; }
+.run-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.run-status { font-size: 0.92rem; line-height: 1.45; overflow-wrap: anywhere; }
+.run-status.ok { color: var(--ok); }
+.run-status.error { color: var(--error); }
+
+#boardModal .icon-btn.small { width: 40px; height: 40px; }
+#boardTabs { flex: none; }
+#boardTabs .mode-btn { min-height: 40px; }
+.board-body { flex: 1 0 auto; min-height: 120px; max-height: 42vh; overflow-y: auto; }
+.board-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.board-table th, .board-table td { padding: 7px 6px; text-align: left; vertical-align: top; }
+.board-table th { font-weight: 400; font-size: 0.8rem; color: var(--muted-strong); }
+.board-table td { border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.board-table th:first-child, .board-table td:first-child { width: 2.4em; color: var(--muted-strong); }
+.board-table th:nth-child(2) { width: 100%; }
+.board-table td:nth-child(2) { overflow-wrap: anywhere; }
+.board-table td small { display: block; font-size: 0.78rem; color: var(--muted-strong); }
+.board-empty { display: grid; justify-items: center; gap: 10px; padding: 28px 8px; text-align: center; color: var(--muted-strong); }
+.pending { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+@media (max-width: 400px) {
+  .topbar { gap: 5px; }
+  .topbar h1 { font-size: 1.3rem; }
+  .topbar .icon-btn { width: 40px; height: 40px; }
+}
+
 /* Short landscape phones */
 @media (max-height: 480px) {
   .modal { max-height: 94vh; max-height: 94dvh; padding: 12px 18px; gap: 6px; }
   .big { font-size: 2rem; }
   #pauseModal .actions, #completeModal .actions, #deathModal .actions, #reviveModal .actions { grid-template-columns: 1fr 1fr; }
+  /* The way back into the game stays in view; the form follows it. */
+  .modal .run-panel { order: 1; }
+  .modal > * { flex-shrink: 0; }
+  .board-body { min-height: 100px; max-height: none; overflow: visible; }
 }

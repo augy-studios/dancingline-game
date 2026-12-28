@@ -15,8 +15,14 @@ The Dancing Line PWA.
 | `js/game/world.js` | 3D scene and camera |
 | `js/game/looks.js`, `js/game/lines.js` | Scene palettes and line styles |
 | `js/game/song.js`, `song-worker.js`, `audio.js` | Music and sound |
+| `js/game/points.js` | Points for a run |
 | `js/levels/` | One file per level, see "Level files" below |
-| `api/` | Vercel functions. Not used yet. |
+| `js/leaderboard.js`, `js/api.js` | Leaderboard window, names and sending runs |
+| `js/race/` | Races with friends: pairing, lobby, rules and bots |
+| `js/live/` | Other people on the same level right now |
+| `js/chat-box.js`, `js/chat.js`, `js/word-filter.js` | Chat and its rules |
+| `api/leaderboard/` | Reads the boards, checks names and takes runs |
+| `api/turn.js` | Short-lived relay details for races |
 
 ## Before each deploy
 
@@ -36,7 +42,35 @@ Each game session (one go at a level, revives included) logs its taps. `checkRun
 - were played faster or slower than real time
 - used scripted input, or hit 16 corners in a row with robotic precision
 
-Only checked runs become records. A leaderboard should take `report()` from the client, never a score, and run `checkRun()` on the server.
+Only checked runs become records. The leaderboard gets the taps, never a score, and runs `checkRun()` again on the server.
+
+## Leaderboard
+
+| Board | Counts |
+|---|---|
+| Best | Each player's single best run |
+| Total | Each player's best run on every level, added up |
+
+Points: 10 for each percent, 50 for a gem, 100 for a lantern kept and 500 for finishing, times the level's difficulty. Runs made offline are kept on the device and sent later. There are no accounts, so anyone who picks the same name shares its entry.
+
+## Races with friends
+
+Up to 8 players, paired by code, link or QR code. The host picks the level and up to 7 bots, and people take seats before bots. Everyone starts together with one life each, and the highest score wins. Someone who joins halfway watches until the next race.
+
+- Pairing follows `docs/STUN-p2p-spec.md`: PeerJS introduces the devices and the race runs directly between them.
+- If a guest can't connect directly, it tries once more through Cloudflare, following `docs/CFTURN-p2p-spec.md`.
+- The host replays every run to score it. If the host leaves, the race ends.
+- Bots play by the same rules. Their runs never reach the leaderboard.
+
+## Other people on the level
+
+On your own, you see up to 7 others playing the same level right now as see-through lines. It uses Supabase Realtime broadcasts, so nothing is stored, and nothing is sent while you're alone. A level fills up in groups of 8. Players can turn it off in Settings.
+
+Each message uses the monthly quota shared by every app in the Supabase project. The dials are in `js/live/limits.js`.
+
+## Chat
+
+"Party" reaches the race lobby and "Level" reaches the people you see on the level. Messages are cleaned, cut to 160 characters and censored on the device that shows them, and kept nowhere. Tapping a name mutes it.
 
 ## Level files
 

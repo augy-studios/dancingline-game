@@ -14,6 +14,9 @@ const FLOOR = -4.5;
 const TRAIL_MAX = 320;
 const STAMP_MAX = 520;
 const BIT_MAX = 90;
+const GHOST_TRAIL = 36;
+// Racers share one path, so the others run beside your line.
+const LANES = [0.85, -0.85, 1.2, -1.2, 1.55, -1.55, 1.9];
 const AHEAD = 7;
 const UP = new Vector3(0, 1, 0);
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
@@ -59,6 +62,7 @@ const SHAPES = {
 
 export class World {
   constructor(canvas) {
+    this.ghosts = new Map();
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.shadowMap.type = PCFShadowMap;
     this.scene = new Scene();
@@ -349,6 +353,73 @@ export class World {
     this.trail.instanceMatrix.needsUpdate = true;
   }
 
+  /* Other racers */
+
+  addGhost(p) {
+    const lanes = [...this.ghosts.values()].map((g) => g.lane);
+    const mat = new MeshLambertMaterial({ color: p.colour, transparent: true, opacity: 0.72 });
+    const head = new Mesh(new BoxGeometry(0.5, 0.5, 0.5), mat);
+    const trail = this.instanced(new BoxGeometry(1, 1, 1), mat, GHOST_TRAIL);
+    head.visible = false;
+    this.scene.add(head, trail);
+    const g = {
+      head, trail, mat, colour: p.colour, run: p.run, lane: LANES.find((l) => !lanes.includes(l)) ?? LANES[0],
+      pieces: 0, live: null, last: null, on: false,
+    };
+    this.ghosts.set(p.id, g);
+    return g;
+  }
+
+  dropGhost(id) {
+    const g = this.ghosts.get(id);
+    this.ghosts.delete(id);
+    this.scene.remove(g.head, g.trail);
+    g.head.geometry.dispose();
+    g.trail.geometry.dispose();
+    g.trail.dispose();
+    g.mat.dispose();
+  }
+
+  // Lines come and go with the list; a new run starts with a fresh trail.
+  moveGhosts(list) {
+    for (const id of [...this.ghosts.keys()]) if (!list.some((p) => p.id === id)) this.dropGhost(id);
+    for (const p of list) {
+      let g = this.ghosts.get(p.id);
+      if (g && g.run !== p.run) {
+        this.dropGhost(p.id);
+        g = null;
+      }
+      g ??= this.addGhost(p);
+      const x = p.x + g.lane, z = p.z - g.lane, y = p.y;
+      if (!p.on) {
+        // Waiting, paused, fallen or finished. A finished line stays in view.
+        if (g.on && p.over && p.time < this.level.duration - 0.1) this.burst(x, y, z, g.colour, 10, 5);
+        g.head.visible = g.on && p.over && p.time >= this.level.duration - 0.1 || (g.head.visible && !g.on && p.over);
+        g.on = false;
+        g.live = null;
+        continue;
+      }
+      g.on = g.head.visible = true;
+      g.head.position.set(x, y + 0.25, z);
+      if (!p.air) {
+        const draw = (s, ex, ez) => place(
+          g.trail, s.i, (s.x + ex) / 2, s.y + 0.13, (s.z + ez) / 2,
+          Math.abs(ex - s.x) + 0.34, 0.26, Math.abs(ez - s.z) + 0.34
+        );
+        const start = (sx, sz) => { g.live = { i: g.pieces++ % GHOST_TRAIL, x: sx, y, z: sz }; };
+        if (g.live && g.last.dir !== p.dir) {
+          // Both ends of the turn are known, so the corner is where they cross.
+          const cx = p.dir === 1 ? x : g.last.x, cz = p.dir === 1 ? g.last.z : z;
+          draw(g.live, cx, cz);
+          start(cx, cz);
+        } else if (!g.live || Math.abs(g.live.y - y) > 0.05) start(x, z);
+        draw(g.live, x, z);
+        g.trail.instanceMatrix.needsUpdate = true;
+      } else g.live = null;
+      g.last = { x, z, dir: p.dir };
+    }
+  }
+
   /* Small flying cubes */
 
   burst(x, y, z, colour, count, force) {
@@ -434,7 +505,9 @@ export class World {
   }
 
   update(dt, view) {
-    const { player, beat, state, gemsTaken, showGuides } = view;
+    const { player, beat, gemsTaken, showGuides, follow } = view;
+    const state = follow ? "playing" : view.state;
+    const eye = follow || player;
     this.paint(beat);
 
     // Line head
@@ -468,7 +541,7 @@ export class World {
     this.gems.instanceMatrix.needsUpdate = true;
 
     this.level.turns.forEach((t, i) => {
-      if (!showGuides || i < player.turn || t.beat > beat + 8) this.guides.setMatrixAt(i, HIDDEN);
+      if (!showGuides || (follow ? t.beat < beat : i < player.turn) || t.beat > beat + 8) this.guides.setMatrixAt(i, HIDDEN);
       else {
         const s = 1 + 0.7 * clamp01((t.beat - beat) / 2);
         place(this.guides, i, t.x, t.y + 0.05, t.z, s, 1, s);
@@ -486,6 +559,7 @@ export class World {
     });
 
     this.growStamps(dt);
+    this.moveGhosts(view.ghosts);
     this.moveBits(dt);
 
     // Camera: slow sideways, quick forwards
@@ -494,7 +568,7 @@ export class World {
     const pitch = (r.pitch * Math.PI) / 180;
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
     if (state !== "dead" && state !== "done") {
-      const dx = player.x - this.focus.x, dy = player.y - this.focus.y, dz = player.z - this.focus.z;
+      const dx = eye.x - this.focus.x, dy = eye.y - this.focus.y, dz = eye.z - this.focus.z;
       const ahead = (dx * fx + dz * fz) * (1 - Math.exp(-6 * dt));
       const side = (dz * fx - dx * fz) * (1 - Math.exp(-1.6 * dt));
       this.focus.x += fx * ahead - fz * side;

@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v3";
+const VERSION = "dancingline-v4";
 const FONTS = "dancingline-fonts";
 
 const ASSETS = [
@@ -12,16 +12,35 @@ const ASSETS = [
   "/js/ui.js",
   "/js/store.js",
   "/js/update-bar.js",
+  "/js/api.js",
+  "/js/leaderboard.js",
+  "/js/chat.js",
+  "/js/chat-box.js",
+  "/js/display-names.js",
+  "/js/word-filter.js",
   "/js/game/audio.js",
   "/js/game/check-run.js",
   "/js/game/game.js",
   "/js/game/level.js",
   "/js/game/lines.js",
   "/js/game/looks.js",
+  "/js/game/points.js",
   "/js/game/run.js",
   "/js/game/song.js",
   "/js/game/song-worker.js",
   "/js/game/world.js",
+  "/js/live/follow.js",
+  "/js/live/limits.js",
+  "/js/live/live-key.js",
+  "/js/live/live-level.js",
+  "/js/live/realtime.js",
+  "/js/live/steady-timer.js",
+  "/js/live/wire.js",
+  "/js/race/bot.js",
+  "/js/race/lobby.js",
+  "/js/race/p2p.js",
+  "/js/race/qr.js",
+  "/js/race/race.js",
   "/js/levels/index.js",
   "/js/levels/first-steps.js",
   "/js/levels/lantern-garden.js",
@@ -78,7 +97,9 @@ self.addEventListener("fetch", (event) => {
   // Ads, analytics and the API always go to the network.
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
-  event.respondWith(cacheFirst(request, VERSION));
+  // A race link opens the same page as the home screen.
+  const page = request.mode === "navigate" && url.pathname === "/join" ? new Request("/") : request;
+  event.respondWith(cacheFirst(page, VERSION));
 });
 
 async function cacheFirst(request, name) {

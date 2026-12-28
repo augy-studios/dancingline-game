@@ -13,6 +13,9 @@ export class Game extends Run {
     this.options = { guides: true, offset: 0 };
     this.running = false;
     this.carry = 0;
+    this.race = null;
+    this.tries = 0;
+    this.company = null; // whoever else is on the level: a race, or people playing now
     this.frame = this.frame.bind(this);
   }
 
@@ -47,6 +50,8 @@ export class Game extends Run {
       case "place":
         audio.stop(0.1);
         this.carry = 0;
+        this.tries += 1;
+        this.out = this.watching = false;
         world.clearTrail();
         world.trailTo(p.x, p.y, p.z, 0);
         world.snapCamera(p);
@@ -132,6 +137,20 @@ export class Game extends Run {
     this.audio.play(this.song, this.time);
   }
 
+  // Leaves the line to run on with no more taps, so the log still replays.
+  abandon() {
+    while (this.state === "playing") {
+      this.step();
+      this.leg.ms += TICK * 1000;
+    }
+  }
+
+  // What other players need to draw this line.
+  position() {
+    const { x, y, z, dir, grounded } = this.player;
+    return { run: this.tries, t: this.time, x, y, z, d: dir, s: this.state, air: !grounded, best: this.score.best };
+  }
+
   /* Time */
 
   advance(now) {
@@ -185,11 +204,20 @@ export class Game extends Run {
   draw(wall) {
     // Show the part-tick since the last step, so motion stays even.
     const extra = this.state === "playing" ? this.carry : 0;
+    this.company?.move?.(this.position());
+    const ghosts = this.company?.ghosts(this.level.def.speed) ?? [];
+    // Once out of a race, watch whoever is furthest ahead.
+    const lead = this.race && this.out ? ghosts.filter((g) => g.on).sort((a, b) => b.time - a.time)[0] : null;
+    if (lead && !this.watching) this.audio.play(this.song, lead.time);
+    if (!lead && this.watching) this.audio.stop(0.8);
+    this.watching = Boolean(lead);
     const p = this.player;
     const ahead = this.level.def.speed * extra;
     this.world.update(wall, {
       player: { ...p, x: p.x + (p.dir === 0 ? ahead : 0), z: p.z + (p.dir === 1 ? ahead : 0) },
-      beat: (this.time + extra) / this.level.spb,
+      beat: (lead ? lead.time : this.time + extra) / this.level.spb,
+      ghosts,
+      follow: lead,
       state: this.state,
       gemsTaken: this.gemsTaken,
       lit: this.lit,

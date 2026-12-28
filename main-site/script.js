@@ -11,9 +11,16 @@ import { compileLevel } from "./js/game/level.js";
 import { AudioEngine } from "./js/game/audio.js";
 import { checkRun } from "./js/game/check-run.js";
 import { Game } from "./js/game/game.js";
+import { COLOURS, Race } from "./js/race/race.js";
+import { forgetChat, hearChat, initChat, openChat, setChannels } from "./js/chat-box.js";
+import { createLiveLevel } from "./js/live/live-level.js";
+import { drawOrder, initLobby, openRace } from "./js/race/lobby.js";
+import { pointsFor } from "./js/game/points.js";
+import { clearRun, initLeaderboard, resetNameForm, runFinished } from "./js/leaderboard.js";
 
 const $ = (id) => document.getElementById(id);
 const audio = new AudioEngine();
+const race = new Race(LEVELS);
 let game = null;
 let current = null;
 let timers = [];
@@ -132,7 +139,7 @@ function clearTimers() {
   $("count").classList.add("hidden");
 }
 function closeGameModals() {
-  ["pauseModal", "reviveModal", "deathModal", "completeModal"].forEach(closeModal);
+  ["pauseModal", "reviveModal", "deathModal", "completeModal", "raceQuitModal"].forEach(closeModal);
 }
 
 let hintText = "";
@@ -164,18 +171,23 @@ function onFrame(g) {
 
 // Only a run that replays to the same result is kept.
 function keepRun(g) {
-  const check = checkRun(g.level, g.report());
+  const report = g.report();
+  const check = checkRun(g.level, report);
   const beaten = check.ok && saveRun(g.level.def.id, check.score);
   const note = check.ok ? "" : check.reason === "autoplay"
     ? "Autoplay was used in this run, so it doesn't count."
     : "This run couldn't be verified, so it doesn't count.";
-  return { ...g.score, beaten, note };
+  const points = check.ok ? pointsFor(g.level.def, check.score) : 0;
+  if (check.ok) runFinished(g.level.def, report, points);
+  else clearRun();
+  return { ...g.score, beaten, note, points };
 }
 
 const events = {
   ready(g) {
     drawCounts(g);
-    if (g.song !== undefined) hint(g.time > 0 ? "Tap to carry on" : "Tap to start");
+    if (g.race) hint("Get ready");
+    else if (g.song !== undefined) hint(g.time > 0 ? "Tap to carry on" : "Tap to start");
   },
   start: () => hint(),
   gem: drawCounts,
@@ -185,6 +197,7 @@ const events = {
   dead(g) {
     hint();
     const run = keepRun(g);
+    if (g.race) return finishRace(g, "You're out");
     const best = recordFor(g.level.def.id).best;
     $("deathTitle").textContent = g.cause === "crash" ? "Crashed" : "Off the path";
     $("deathPercent").textContent = $("revivePercent").textContent = `${run.best}%`;
@@ -201,6 +214,7 @@ const events = {
   complete(g) {
     hint();
     const run = keepRun(g);
+    if (g.race) return finishRace(g, "Finished");
     const l = g.level;
     $("doneGems").textContent = `${run.gems}/${l.gems.length}`;
     $("doneLanterns").textContent = `${run.lanterns}/${l.lanterns.length}`;
@@ -215,7 +229,7 @@ function fit() {
   if (game?.running) game.world.resize(window.innerWidth, window.innerHeight);
 }
 
-async function openLevel(index) {
+async function openLevel(index, inRace = false, watch = false) {
   clearTimers();
   closeGameModals();
   current = index;
@@ -239,21 +253,30 @@ async function openLevel(index) {
   }
   applySettings();
   game.setAutoplay(autoplay);
+  game.race = inRace ? race : null;
+  game.company = inRace ? race : company;
   game.song = undefined;
   const loading = game.load(LEVELS[index], settings.line);
   game.show();
+  meetOthers();
   fit();
   $("stage").focus({ preventScroll: true });
   await loading;
   if (current !== index || !game.running) return;
-  if (game.state === "ready") hint("Tap to start");
+  if (watch) {
+    game.out = true;
+    hint("Watching. You're in the next race.");
+  } else if (inRace) race.loaded();
+  else if (game.state === "ready") hint("Tap to start");
 }
 
 function goHome() {
   clearTimers();
   closeGameModals();
   hint();
+  if (game) game.race = game.company = null;
   game?.hide();
+  meetOthers();
   document.body.classList.remove("playing");
   $("game").classList.add("hidden");
   $("home").inert = false;
@@ -273,6 +296,7 @@ function resumeWithCount() {
 
 function pause() {
   if (!game?.running) return;
+  if (game.race) return openModal("raceQuitModal");
   if (game.state === "playing") game.pause();
   if (game.state !== "paused") return;
   clearTimers();
@@ -282,7 +306,7 @@ function pause() {
 
 const actions = {
   resume: resumeWithCount,
-  settings: () => { drawSettings(); openModal("settingsModal"); },
+  settings: () => { drawSettings(); resetNameForm(); openModal("settingsModal"); },
   home: goHome,
   next: () => openLevel(current + 1),
   restart() {
@@ -297,11 +321,137 @@ const actions = {
     game.toLantern();
     $("stage").focus({ preventScroll: true });
   },
+  chat() {
+    if (game?.running && !topModal() && !game.race) pause();
+    openChat();
+  },
+  raceStay: () => closeModal("raceQuitModal"),
+  raceQuit() {
+    closeModal("raceQuitModal");
+    race.end();
+    goHome();
+  },
   giveup() {
     closeModal("reviveModal");
     openModal("deathModal");
   },
 };
+
+/* Racing friends */
+
+function finishRace(g, text) {
+  closeModal("raceQuitModal");
+  race.finished(g.report());
+  later(() => {
+    if (!race.racing) return;
+    g.out = true;
+    hint(`${text}. Waiting for the others.`);
+  }, 1200);
+}
+
+let counted = 0;
+function drawRaceCount() {
+  const left = race.racing && !race.gone ? Math.ceil((race.startAt - performance.now()) / 1000) : 0;
+  const n = left > 0 && left <= 3 ? left : 0;
+  if (n === counted) return;
+  counted = n;
+  $("count").classList.toggle("hidden", !n);
+  if (n) { $("count").textContent = n; audio.tick(); }
+}
+
+function wireRace() {
+  race.addEventListener("load", ({ detail }) => {
+    ["chatModal", "raceModal", "settingsModal", "boardModal", "themeModal"].forEach(closeModal);
+    autoplay = false;
+    race.run = () => game.position();
+    openLevel(LEVELS.findIndex((l) => l.id === detail.level), true, detail.watch);
+  });
+  race.addEventListener("go", () => { if (game?.race) game.start(); });
+  race.addEventListener("state", () => {
+    drawRaceCount();
+    drawOrder();
+    // Nobody can type while their line is moving.
+    document.body.classList.toggle("racing-now", race.racing && !race.watching && !race.me?.result);
+  });
+  race.addEventListener("chat", ({ detail }) => hearChat("party", `party:${detail.seat}:${detail.name}`, detail.name, detail.text));
+  race.addEventListener("change", drawChannels);
+  race.addEventListener("results", () => {
+    drawOrder();
+    hint();
+    closeModal("raceQuitModal");
+    openRace();
+  });
+  race.addEventListener("lobby", () => { goHome(); openRace(); });
+  race.addEventListener("ended", () => {
+    document.body.classList.remove("racing-now");
+    drawRaceCount();
+    drawOrder();
+    if (game?.race && game.running) goHome();
+    openRace();
+  });
+  initLobby(race, LEVELS, { unlock: () => audio.unlock(), home: () => { if (game?.running) goHome(); } });
+}
+
+/* Whoever else is playing the same level */
+
+const IDLE_MS = 10 * 60000;
+const HIDDEN_MS = 5 * 60000;
+let lastTap = 0;
+let hiddenTimer = null;
+
+const live = createLiveLevel({
+  getMe: () => ({ name: settings.name }),
+  onPeople: drawLive,
+  onSay: (id, name, text) => hearChat("local", id, name, text),
+  onState: drawLive,
+});
+
+const company = {
+  move: (position) => live.move(position),
+  ghosts: () => live.ghosts().map((g) => ({ ...g, colour: COLOURS[g.seat] })),
+};
+
+// Joins or leaves to match what is on screen and in Settings.
+function meetOthers() {
+  const here = settings.live && game?.running && !game.race && !document.hidden;
+  if (here) {
+    lastTap = performance.now();
+    live.join(LEVELS[current].id);
+  } else {
+    live.leave();
+    forgetChat("local");
+  }
+  drawLive();
+}
+
+function drawLive() {
+  drawChannels();
+  if (race.racing) return;
+  const people = live.people();
+  drawOrder(people.length ? people.map((p) => ({ ...p, alive: p.s !== "dead" })) : []);
+}
+
+function drawChannels() {
+  if (!race.active) forgetChat("party");
+  setChannels([...(race.active && race.state ? ["party"] : []), ...(live.people().length ? ["local"] : [])]);
+}
+
+function wireLive() {
+  initChat((channel, text) => {
+    if (channel === "party") return race.say(text);
+    const n = live.say(text);
+    return n === null ? "offline" : n ? "sent" : "alone";
+  });
+  // Someone who walked away frees their place.
+  setInterval(() => {
+    if (game?.running && !game.race && performance.now() - lastTap > IDLE_MS) live.leave();
+  }, 30000);
+  document.addEventListener("visibilitychange", () => {
+    clearTimeout(hiddenTimer);
+    if (document.hidden) hiddenTimer = setTimeout(() => live.leave(), HIDDEN_MS);
+    else if (game?.running && !game.race && settings.live) { meetOthers(); live.wake(); }
+  });
+}
 
 /* Autoplay */
 
@@ -316,6 +466,7 @@ function toast(text) {
 }
 
 function toggleAutoplay() {
+  if (race.racing) return;
   autoplay = !autoplay;
   game?.setAutoplay(autoplay);
   toast(autoplay ? "Autoplay on" : "Autoplay off");
@@ -337,6 +488,10 @@ function wireTitle() {
 
 function tap(e) {
   if (!game?.running || topModal() || game.song === undefined) return;
+  if (game.race && game.state === "ready") return audio.unlock();
+  // Back after a long rest
+  if (!game.race && performance.now() - lastTap > IDLE_MS) meetOthers();
+  lastTap = performance.now();
   game.tap(e.timeStamp, e.isTrusted);
 }
 
@@ -358,6 +513,7 @@ function wire() {
       const top = topModal();
       if (top && !$(top).hasAttribute("data-locked")) closeModal(top);
       else if (top === "pauseModal") resumeWithCount();
+      else if (top === "raceQuitModal" || (top === "raceModal" && !race.active)) closeModal(top);
       else if (!top) pause();
       return;
     }
@@ -400,6 +556,7 @@ function wire() {
     saveSettings();
     drawSettings();
     applySettings();
+    if (key === "live") meetOthers();
   });
   let sure = false;
   $("clearBtn").addEventListener("click", (e) => {
@@ -415,8 +572,12 @@ function wire() {
   });
 
   window.addEventListener("resize", fit);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
-  window.addEventListener("blur", pause);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) return;
+    if (game?.race) game.abandon();
+    else pause();
+  });
+  window.addEventListener("blur", () => { if (!game?.race) pause(); });
 }
 
 initTheme();
@@ -427,6 +588,9 @@ drawLines();
 drawSettings();
 wire();
 wireTitle();
+initLeaderboard();
+wireRace();
+wireLive();
 
 // Local testing only; the live site keeps the running game private.
-if (location.hostname === "localhost") window.dancingLine = { get game() { return game; } };
+if (location.hostname === "localhost") window.dancingLine = { race, get game() { return game; } };
