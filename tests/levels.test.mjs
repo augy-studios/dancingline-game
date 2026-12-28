@@ -5,21 +5,22 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { LEVELS } from "../main-site/js/levels/index.js";
 import { compileLevel, mulberry32 } from "../main-site/js/game/level.js";
-import { Game } from "../main-site/js/game/game.js";
+import { Run, TICK } from "../main-site/js/game/run.js";
+import { checkRun } from "../main-site/js/game/check-run.js";
 import { LOOKS } from "../main-site/js/game/looks.js";
 import { renderSong } from "../main-site/js/game/song.js";
 
 const site = new URL("../main-site", import.meta.url).pathname;
-const quiet = () => new Proxy({}, { get: () => () => null });
 
 function newGame(def) {
-  const game = Object.create(Game.prototype);
-  Object.assign(game, {
-    audio: quiet(), world: quiet(), options: { autoplay: false, offset: 0 }, emit() {}, level: compileLevel(def),
-  });
-  game.toStart();
-  game.tap();
+  const game = new Run(compileLevel(def));
+  game.state = "playing";
   return game;
+}
+
+function step(game) {
+  game.step();
+  game.leg.ms += TICK * 1000;
 }
 
 // Runs the rules with a tap at each time in `taps` (seconds).
@@ -27,30 +28,28 @@ function play(game, taps) {
   let next = 0;
   while (game.state === "playing") {
     if (next < taps.length && game.time >= taps[next]) {
-      if (game.player.grounded) game.turn();
+      game.turn();
       next += 1;
     }
-    game.step(1 / 240);
+    step(game);
   }
   return game;
 }
 
 // A player who watches the path: each tap misses its corner by up to `slack` seconds.
-function playByEye(game, slack, rand) {
+function playByEye(game, slack, rand, until = () => false) {
   const { segments, def } = game.level;
   let miss = null;
-  while (game.state === "playing") {
+  while (game.state === "playing" && !until()) {
     const p = game.player;
-    const seg = segments[p.turn];
     if (segments[p.turn + 1]) {
       miss ??= (rand() * 2 - 1) * slack * def.speed;
-      const past = p.dir === 0 ? p.x - seg.end.x : p.z - seg.end.z;
-      if (past >= miss && p.grounded) {
+      if (-game.toCorner() >= miss && p.grounded) {
         game.turn();
         miss = null;
       }
     }
-    game.step(1 / 240);
+    step(game);
   }
   return game;
 }
@@ -60,7 +59,7 @@ const perfect = (level, from = -1) => level.turns.filter((t) => t.beat > from).m
 for (const def of LEVELS) {
   test(`${def.id}: autoplay finishes with everything`, () => {
     const game = newGame(def);
-    game.options.autoplay = true;
+    game.setAutoplay(true);
     play(game, []);
     assert.equal(game.state, "done");
     assert.equal(game.gemsTaken.size, game.level.gems.length);
@@ -88,7 +87,7 @@ for (const def of LEVELS) {
       game.lit = new Set([index]);
       game.checkpoint = { index, gems: new Set() };
       game.toLantern();
-      game.tap();
+      game.state = "playing";
       play(game, perfect(level, l.beat));
       assert.equal(game.state, "done", `lantern ${index}`);
       assert.equal(game.used.size, 1);
@@ -107,6 +106,75 @@ for (const def of LEVELS) {
     assert.ok(peak > 0.2 && peak <= 1, `peak ${peak}`);
   });
 }
+
+const def = LEVELS[1];
+const level = compileLevel(def);
+const human = (seed = 1) => playByEye(newGame(def), 0.05, mulberry32(seed));
+
+test("anti-cheat: honest runs pass with the same score", () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const game = human(seed);
+    const check = checkRun(level, JSON.parse(JSON.stringify(game.report())));
+    assert.deepEqual(check, { ok: true, reason: null, score: game.score }, `seed ${seed}`);
+  }
+  const short = play(newGame(def), [2.02, 2.97]);
+  assert.deepEqual(checkRun(level, short.report()).score, short.score);
+});
+
+test("anti-cheat: an honest revive passes, a made-up one doesn't", () => {
+  const game = newGame(def);
+  playByEye(game, 0.05, mulberry32(4), () => game.checkpoint);
+  play(game, []);
+  assert.equal(game.state, "dead");
+  assert.equal(game.checkpoint.index, 0);
+  game.toLantern();
+  game.state = "playing";
+  playByEye(game, 0.05, mulberry32(5));
+  const check = checkRun(level, game.report());
+  assert.deepEqual(check.score, game.score);
+  assert.equal(check.score.lanterns, 2);
+
+  const forged = game.report();
+  forged.legs[1].from = 2;
+  assert.equal(checkRun(level, forged).reason, "revive");
+  assert.equal(checkRun(level, { ...forged, legs: [forged.legs[1]] }).reason, "start");
+});
+
+test("anti-cheat: autoplay for any part of a session blocks that session only", () => {
+  const game = newGame(def);
+  for (let i = 0; i < 900; i++) step(game);
+  game.setAutoplay(true);
+  for (let i = 0; i < 60; i++) step(game);
+  game.setAutoplay(false);
+  play(game, []);
+  assert.equal(checkRun(level, game.report()).reason, "autoplay");
+  if (game.checkpoint) game.toLantern();
+  assert.ok(game.flags.has("autoplay"));
+
+  game.toStart();
+  game.state = "playing";
+  playByEye(game, 0.05, mulberry32(3));
+  assert.equal(checkRun(level, game.report()).ok, true);
+});
+
+test("anti-cheat: hiding the autoplay flag is still caught", () => {
+  const game = newGame(def);
+  game.setAutoplay(true);
+  play(game, []);
+  assert.equal(checkRun(level, { ...game.report(), flags: [] }).reason, "robot");
+});
+
+test("anti-cheat: edited, sped-up and broken reports are refused", () => {
+  const good = human().report();
+  const edit = (fn) => { const r = structuredClone(good); fn(r); return checkRun(level, r).reason; };
+  assert.equal(edit((r) => { r.legs[0].ms /= 2; }), "speed");
+  assert.equal(edit((r) => { r.legs[0].ms *= 2; }), "speed");
+  assert.equal(edit((r) => { r.legs[0].taps.push(1); }), "taps");
+  assert.equal(edit((r) => { r.legs[0].taps[3] = -5; }), "taps");
+  assert.equal(edit((r) => { r.flags = ["input"]; }), "input");
+  assert.equal(edit((r) => { r.level = "other"; }), "malformed");
+  assert.equal(checkRun(level, null).reason, "malformed");
+});
 
 test("service worker caches every file it needs, and only takes over when asked", () => {
   const sw = readFileSync(`${site}/sw.js`, "utf8");

@@ -24,7 +24,7 @@ button, input { touch-action: manipulation; }
   padding-bottom: max(24px, env(safe-area-inset-bottom));
 }
 .topbar { display: flex; align-items: center; gap: 8px; }
-.topbar h1 { flex: 1; font-size: 1.7rem; font-weight: 400; color: var(--brand-ink); }
+.topbar h1 { flex: 1; font-size: 1.7rem; font-weight: 400; color: var(--brand-ink); touch-action: manipulation; }
 .intro { margin: 4px 0 20px; color: var(--muted); }
 section { margin-bottom: 26px; }
 section h2 { margin-bottom: 10px; font-size: 1.15rem; font-weight: 400; }
@@ -199,6 +199,22 @@ body.playing { overflow: hidden; overscroll-behavior: none; }
 }
 .switch input:checked { background: var(--brand-ink); border-color: var(--brand-ink); }
 .switch input:checked::after { transform: translateX(22px); background: var(--bg); }
+
+.toast {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  top: max(70px, calc(env(safe-area-inset-top) + 62px));
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand) 70%, var(--bg));
+  color: var(--on-brand);
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 /* Update bar */
 .update-notice { background: var(--brand-fill); color: var(--on-brand); font-size: 0.9rem; }

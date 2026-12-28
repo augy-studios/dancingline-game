@@ -1,20 +1,18 @@
-// Rules and timing. Knows nothing about menus; reports through `emit`.
+// Runs a session on screen: song clock, input, sound and drawing.
 
-import { compileLevel, DIRS, GRAVITY } from "./level.js";
+import { compileLevel, GRAVITY } from "./level.js";
+import { Run, TICK } from "./run.js";
 import { World } from "./world.js";
 
-const STEP = 1 / 120;
-const EDGE = 0.15;
-const HEAD = 0.3;
-
-export class Game {
+export class Game extends Run {
   constructor(canvas, audio, emit) {
+    super();
     this.audio = audio;
     this.emit = emit;
     this.world = new World(canvas);
-    this.options = { guides: true, autoplay: false, offset: 0 };
-    this.state = "idle";
+    this.options = { guides: true, offset: 0 };
     this.running = false;
+    this.carry = 0;
     this.frame = this.frame.bind(this);
   }
 
@@ -40,60 +38,83 @@ export class Game {
     this.state = "idle";
   }
 
-  /* Runs */
+  /* Sound and visuals for what the rules report */
 
-  toStart() {
-    this.gemsTaken = new Set();
-    this.lit = new Set();
-    this.used = new Set();
-    this.checkpoint = null;
-    this.assisted = this.options.autoplay;
-    this.place({ x: 0, y: 0, z: 0, dir: 0, turn: 0, time: 0 });
+  fx(name, p, dist) {
+    const { world, audio } = this;
+    const colour = (k) => world.colours?.[k] || "#ffffff";
+    switch (name) {
+      case "place":
+        audio.stop(0.1);
+        this.carry = 0;
+        world.clearTrail();
+        world.trailTo(p.x, p.y, p.z, 0);
+        world.snapCamera(p);
+        this.emit("ready", this);
+        break;
+      case "move":
+        world.trailTo(p.x, p.y, p.z, dist);
+        break;
+      case "turn":
+        world.trailBreak();
+        world.trailTo(p.x, p.y, p.z, 0);
+        break;
+      case "air":
+        world.trailBreak();
+        break;
+      case "land":
+        world.burst(p.x, p.y, p.z, colour("path"), 5, 2.4);
+        world.trailTo(p.x, p.y, p.z, 0);
+        break;
+      case "jump":
+        world.trailBreak();
+        world.burst(p.x, p.y, p.z, colour("b"), 6, 3);
+        break;
+      case "gem":
+        audio.gem();
+        world.burst(p.x, p.y + 0.6, p.z, colour("gem"), 8, 4);
+        this.emit("gem", this);
+        break;
+      case "lantern":
+        audio.lantern();
+        world.burst(p.x, p.y + 1.4, p.z, colour("b"), 14, 5);
+        this.emit("lantern", this);
+        break;
+      case "dead":
+        audio.stop(0.5);
+        if (p.crashed) {
+          audio.crash();
+          world.shake = 1.1;
+          world.burst(p.x, p.y, p.z, colour("line"), 26, 7);
+        } else {
+          audio.fall();
+        }
+        this.emit("dead", this);
+        break;
+      case "complete":
+        this.emit("complete", this);
+        break;
+    }
   }
 
-  toLantern() {
-    const c = this.checkpoint;
-    if (!c) return this.toStart();
-    this.used.add(c.index);
-    this.gemsTaken = new Set(c.gems);
-    const l = this.level.lanterns[c.index];
-    this.assisted = this.assisted || this.options.autoplay;
-    this.place({ x: l.x, y: l.y, z: l.z, dir: l.dir, turn: l.segment, time: l.beat * this.level.spb });
-  }
+  /* Input */
 
-  place(p) {
-    this.audio.stop(0.1);
-    this.player = { ...p, vy: 0, grounded: true, crashed: false };
-    this.time = p.time;
-    this.tail = 0;
-    this.state = "ready";
-    this.world.clearTrail();
-    this.world.trailTo(p.x, p.y, p.z, 0);
-    this.world.snapCamera(p);
-    this.emit("ready", this);
+  start() {
+    if (this.state !== "ready") return;
+    this.state = "playing";
+    this.last = performance.now();
+    this.audio.unlock();
+    this.audio.play(this.song, this.time);
+    this.emit("start", this);
   }
 
   // `when` is the event's own timestamp, so taps land between frames.
-  tap(when = performance.now()) {
-    if (this.state === "ready") {
-      this.state = "playing";
-      this.last = performance.now();
-      this.audio.unlock();
-      this.audio.play(this.song, this.time);
-      this.emit("start", this);
-      return;
-    }
-    if (this.state !== "playing" || this.options.autoplay) return;
+  tap(when = performance.now(), trusted = true) {
+    if (!trusted) this.flags.add("input");
+    if (this.state === "ready") return this.start();
+    if (this.state !== "playing" || this.autoplay) return;
     this.advance(Math.max(this.last, Math.min(when, performance.now())));
-    if (this.state === "playing" && this.player.grounded) this.turn();
-  }
-
-  turn() {
-    const p = this.player;
-    p.dir = 1 - p.dir;
-    p.turn += 1;
-    this.world.trailBreak();
-    this.world.trailTo(p.x, p.y, p.z, 0);
+    if (this.state === "playing") this.turn();
   }
 
   pause() {
@@ -116,173 +137,29 @@ export class Game {
   advance(now) {
     let dt = (now - this.last) / 1000;
     this.last = now;
-    if (dt <= 0) return 0;
+    if (dt <= 0 || this.state !== "playing") return;
     if (dt > 0.25) dt = 0.05;
-    if (this.state !== "playing") return dt;
+    this.leg.ms += dt * 1000;
 
     // Follow the song clock gently; jump the song if a stall broke the link.
     const heard = this.audio.time();
     if (heard !== null && heard > 0.05) {
-      const drift = heard + this.options.offset - (this.time + dt);
-      if (Math.abs(drift) > 0.2) this.audio.play(this.song, this.time + dt);
+      const shown = this.time + this.carry + dt;
+      const drift = heard + this.options.offset - shown;
+      if (Math.abs(drift) > 0.2) this.audio.play(this.song, shown);
       else dt = Math.max(dt * 0.5, dt + Math.max(-0.004, Math.min(0.004, drift * 0.1)));
     }
 
-    let left = dt;
-    while (left > 1e-6 && this.state === "playing") {
-      const h = Math.min(left, STEP);
-      this.step(h);
-      left -= h;
+    this.carry += dt;
+    while (this.carry >= TICK && this.state === "playing") {
+      this.carry -= TICK;
+      this.step();
     }
-    return dt;
-  }
-
-  step(dt) {
-    const p = this.player;
-    const { level } = this;
-    this.time += dt;
-    let dist = level.def.speed * dt;
-
-    if (this.options.autoplay && p.grounded) {
-      const seg = level.segments[p.turn];
-      const next = level.segments[p.turn + 1];
-      if (next) {
-        const left = p.dir === 0 ? seg.end.x - p.x : seg.end.z - p.z;
-        if (left <= dist) {
-          this.move(left);
-          dist -= left;
-          this.turn();
-        }
-      }
-    }
-    this.move(dist);
-    this.vertical(dt);
-    if (this.state !== "playing") return;
-    this.touch();
-    if (this.state === "playing" && this.time >= level.duration) this.complete();
-  }
-
-  move(dist) {
-    const p = this.player;
-    p.x += DIRS[p.dir][0] * dist;
-    p.z += DIRS[p.dir][1] * dist;
-    this.tail += dist;
-    if (p.grounded) this.world.trailTo(p.x, p.y, p.z, dist);
-  }
-
-  floorAt(p) {
-    let top = -Infinity;
-    for (const t of this.level.tiles) {
-      if (p.x < t.x0 - EDGE || p.x > t.x1 + EDGE || p.z < t.z0 - EDGE || p.z > t.z1 + EDGE) continue;
-      if (t.top <= p.y + 0.02 && t.top > top) top = t.top;
-    }
-    return top;
-  }
-
-  vertical(dt) {
-    const p = this.player;
-    if (p.grounded) {
-      if (this.floorAt(p) >= p.y - 0.02) return;
-      p.grounded = false;
-      p.vy = 0;
-      p.from = p.y;
-      this.world.trailBreak();
-    }
-    const before = { x: p.x, z: p.z, y: p.y };
-    p.vy -= GRAVITY * dt;
-    p.y += p.vy * dt;
-    if (p.vy <= 0) {
-      const top = this.floorAt(before);
-      if (p.y <= top) {
-        p.y = top;
-        p.vy = 0;
-        p.grounded = true;
-        this.world.burst(p.x, p.y, p.z, this.world.colours?.path || "#ffffff", 5, 2.4);
-        this.world.trailTo(p.x, p.y, p.z, 0);
-        return;
-      }
-    }
-    if (p.y < p.from - 3.4) this.die("fall");
-  }
-
-  touch() {
-    const p = this.player;
-    const { level } = this;
-
-    // The front or side of a tile that is higher than the line
-    for (const t of level.tiles) {
-      if (p.x > t.x0 && p.x < t.x1 && p.z > t.z0 && p.z < t.z1 && p.y < t.top - 0.25) return this.die("crash");
-    }
-    for (const w of level.walls) {
-      if (p.y < w.top && p.y > w.bottom - 1 &&
-          p.x > w.x0 - HEAD && p.x < w.x1 + HEAD && p.z > w.z0 - HEAD && p.z < w.z1 + HEAD) return this.die("crash");
-    }
-
-    if (p.grounded) {
-      for (const pad of level.pads) {
-        const along = pad.dir === 0 ? p.x - pad.x : p.z - pad.z;
-        const across = pad.dir === 0 ? p.z - pad.z : p.x - pad.x;
-        if (pad.dir === p.dir && along >= 0 && along < 0.6 && Math.abs(across) < pad.h + EDGE && Math.abs(p.y - pad.y) < 0.1) {
-          p.grounded = false;
-          p.vy = pad.vy;
-          p.from = p.y;
-          this.world.trailBreak();
-          this.world.burst(p.x, p.y, p.z, this.world.colours?.b || "#ffffff", 6, 3);
-        }
-      }
-    }
-
-    level.gems.forEach((g, i) => {
-      if (this.gemsTaken.has(i) || Math.abs(g.y - p.y) > 1.6) return;
-      if (Math.hypot(g.x - p.x, g.z - p.z) > 1.25) return;
-      this.gemsTaken.add(i);
-      this.audio.gem();
-      this.world.burst(g.x, g.y + 0.6, g.z, this.world.colours?.gem || "#ffffff", 8, 4);
-      this.emit("gem", this);
-    });
-
-    level.lanterns.forEach((l, i) => {
-      if (this.lit.has(i) || !p.grounded) return;
-      const along = l.dir === 0 ? p.x - l.x : p.z - l.z;
-      const across = l.dir === 0 ? p.z - l.z : p.x - l.x;
-      if (Math.abs(along) > 0.6 || Math.abs(across) > l.h + EDGE) return;
-      this.lit.add(i);
-      this.checkpoint = { index: i, gems: new Set(this.gemsTaken) };
-      this.audio.lantern();
-      this.world.burst(l.x, l.y + 1.4, l.z, this.world.colours?.b || "#ffffff", 14, 5);
-      this.emit("lantern", this);
-    });
-  }
-
-  die(cause) {
-    if (this.state !== "playing") return;
-    this.state = "dead";
-    this.cause = cause;
-    this.audio.stop(0.5);
-    const p = this.player;
-    if (cause === "crash") {
-      p.crashed = true;
-      this.audio.crash();
-      this.world.shake = 1.1;
-      this.world.burst(p.x, p.y, p.z, this.world.colours?.line || "#ffffff", 26, 7);
-    } else {
-      this.audio.fall();
-    }
-    this.emit("dead", this);
-  }
-
-  complete() {
-    this.state = "done";
-    this.emit("complete", this);
   }
 
   get progress() {
     if (this.state === "done") return 1;
     return Math.max(0, Math.min(0.99, this.time / this.level.duration));
-  }
-
-  get lanternsKept() {
-    return [...this.lit].filter((i) => !this.used.has(i)).length;
   }
 
   frame(now) {
@@ -301,15 +178,22 @@ export class Game {
       p.vy -= GRAVITY * wall;
       p.y += p.vy * wall;
     }
+    this.draw(wall);
+    this.emit("frame", this);
+  }
 
+  draw(wall) {
+    // Show the part-tick since the last step, so motion stays even.
+    const extra = this.state === "playing" ? this.carry : 0;
+    const p = this.player;
+    const ahead = this.level.def.speed * extra;
     this.world.update(wall, {
-      player: this.player,
-      beat: this.time / this.level.spb,
+      player: { ...p, x: p.x + (p.dir === 0 ? ahead : 0), z: p.z + (p.dir === 1 ? ahead : 0) },
+      beat: (this.time + extra) / this.level.spb,
       state: this.state,
       gemsTaken: this.gemsTaken,
       lit: this.lit,
       showGuides: this.options.guides,
     });
-    this.emit("frame", this);
   }
 }

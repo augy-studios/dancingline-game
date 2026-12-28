@@ -22,12 +22,14 @@
     <meta charset="utf-8">
     <title>Dancing Line | UwU Apps</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="description" content="A fan-made rhythm game: tap to turn the line and stay on the path. Plays offline.">
+    <meta name="description" content="Tap to the beat to turn the line and keep it on the path.">
 
+    <link rel="canonical" href="https://dancingline.uwuapps.org/" />
     <meta property="og:type" content="website">
+    <meta property="og:url" content="https://dancingline.uwuapps.org/" />
     <meta property="og:title" content="Dancing Line | UwU Apps" />
     <meta property="og:site_name" content="UwU Apps" />
-    <meta property="og:description" content="A fan-made rhythm game: tap to turn the line and stay on the path. Plays offline." />
+    <meta property="og:description" content="Tap to the beat to turn the line and keep it on the path." />
 
     <!-- Saved theme before first paint. Hours match LIGHT_FROM_HOUR and LIGHT_UNTIL_HOUR in js/theme.js -->
     <script>
@@ -54,12 +56,12 @@
     <meta name="theme-color" content="#ccffcc" />
 
     <!-- Embed Image -->
-    <link rel="apple-touch-icon" href="/templateicon1-192.png">
+    <link rel="apple-touch-icon" href="/DLF-192.png">
     <link rel="icon" href="/favicon.ico">
     <link rel="shortcut icon" href="/favicon.ico">
     <meta name="twitter:card" content="summary">
-    <meta name="twitter:image:src" content="/templateicon1-512.png">
-    <meta property="og:image" content="/templateicon1-512.png" />
+    <meta name="twitter:image:src" content="https://dancingline.uwuapps.org/DLF-512.png">
+    <meta property="og:image" content="https://dancingline.uwuapps.org/DLF-512.png" />
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <script defer="" src="https://use.fontawesome.com/releases/v6.5.2/js/all.js"></script>
@@ -68,9 +70,10 @@
 <body>
     <div id="home">
         <header class="topbar">
-            <h1>Dancing Line</h1>
+            <h1 id="gameTitle">Dancing Line</h1>
             <button class="icon-btn" id="settingsBtn" type="button" aria-label="Settings"><span data-icon="settings"></span></button>
             <button class="icon-btn" id="themeBtn" type="button" aria-label="Theme"><span data-icon="sun"></span></button>
+            <a class="icon-btn" href="https://donate.stripe.com/28o2akeAr3hv0DK6oo" target="_blank" rel="noopener noreferrer" aria-label="Buy Augy a Coffee"><span data-icon="coffee"></span></a>
         </header>
 
         <main>
@@ -179,7 +182,6 @@
             <p class="note left">Raise it if you hear the music late, for example over Bluetooth.</p>
             <label class="switch"><span>Corner markers</span><input type="checkbox" data-setting="guides"></label>
             <label class="switch"><span>Shadows</span><input type="checkbox" data-setting="shadows"></label>
-            <label class="switch"><span>Autoplay<small>Watch a perfect run. Records aren't saved.</small></span><input type="checkbox" data-setting="autoplay"></label>
             <button class="btn btn-small" id="clearBtn" type="button">Clear records</button>
         </div>
     </div>
@@ -202,6 +204,8 @@
             <div class="swatch-grid" id="swatchGrid"></div>
         </div>
     </div>
+
+    <p class="toast" id="toast" role="status"></p>
 
     <noscript>Dancing Line needs JavaScript to run.</noscript>
     <script type="module" src="/js/update-bar.js"></script>

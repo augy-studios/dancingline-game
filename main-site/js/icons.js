@@ -9,6 +9,7 @@ export const icons = {
   close: svg('<path d="M18 6 6 18M6 6l12 12"/>'),
   clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>'),
   settings: svg('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+  coffee: svg('<path d="M4 9h13v5.5a4.5 4.5 0 0 1-4.5 4.5h-4A4.5 4.5 0 0 1 4 14.5z"/><path d="M17 10.5h1.5a2.5 2.5 0 0 1 0 5H17M8 3.5v2.5M13 3.5v2.5"/>'),
   play: svg('<path d="M7 4.5v15l12-7.5z"/>'),
   pause: svg('<path d="M8 5v14M16 5v14"/>'),
   restart: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),

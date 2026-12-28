@@ -8,7 +8,9 @@ The Dancing Line PWA.
 | `css/theme.css`, `js/theme.js` | Theme system from `docs/uwuapps-theme.md` |
 | `js/update-bar.js`, `sw.js` | Offline support and the "new version" bar |
 | `js/store.js` | Settings and records, saved on the device |
-| `js/game/game.js` | Rules: turning, falling, crashing, lanterns, finishing |
+| `js/game/run.js` | Rules of one game session, on a fixed tick |
+| `js/game/check-run.js` | Anti-cheat: replays a session and scores it |
+| `js/game/game.js` | Song clock, input, sound and drawing |
 | `js/game/level.js` | Turns level data into a path |
 | `js/game/world.js` | 3D scene and camera |
 | `js/game/looks.js`, `js/game/lines.js` | Scene palettes and line styles |
@@ -23,6 +25,18 @@ Bump `VERSION` in `sw.js`. Without that, returning players keep the old version.
 ## Controls
 
 Tap, click, Space, Enter or an arrow key turns the line. Escape or P pauses.
+
+## Anti-cheat
+
+Each game session (one go at a level, revives included) logs its taps. `checkRun()` replays them through the same rules and works out the score itself. It rejects sessions that:
+
+- were not played by hand from start to end
+- don't replay to a valid finish or death
+- continue from a lantern that wasn't lit
+- were played faster or slower than real time
+- used scripted input, or hit 16 corners in a row with robotic precision
+
+Only checked runs become records. A leaderboard should take `report()` from the client, never a score, and run `checkRun()` on the server.
 
 ## Level files
 

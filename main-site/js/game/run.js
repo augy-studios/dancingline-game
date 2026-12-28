@@ -1,0 +1,213 @@
+// The rules of one game session, with no drawing or sound.
+// Runs on a fixed tick, so the same taps always give the same result.
+
+import { DIRS, GRAVITY } from "./level.js";
+
+export const TICK = 1 / 240;
+const EDGE = 0.15;
+const HEAD = 0.3;
+
+const within = (dx, dz, r) => dx * dx + dz * dz <= r * r;
+
+export class Run {
+  constructor(level) {
+    this.autoplay = false;
+    this.state = "idle";
+    if (level) {
+      this.level = level;
+      this.toStart();
+    }
+  }
+
+  // Overridden by Game for sound and visuals.
+  fx() {}
+
+  /* Session: one go at a level, including any revives */
+
+  toStart() {
+    this.gemsTaken = new Set();
+    this.lit = new Set();
+    this.used = new Set();
+    this.checkpoint = null;
+    this.flags = new Set(this.autoplay ? ["autoplay"] : []);
+    this.legs = [];
+    this.place(-1);
+  }
+
+  toLantern() {
+    const c = this.checkpoint;
+    if (!c) return this.toStart();
+    this.used.add(c.index);
+    this.gemsTaken = new Set(c.gems);
+    this.place(c.index);
+  }
+
+  place(from) {
+    const l = this.level.lanterns[from];
+    const at = l
+      ? { x: l.x, y: l.y, z: l.z, dir: l.dir, turn: l.segment }
+      : { x: 0, y: 0, z: 0, dir: 0, turn: 0 };
+    this.player = { ...at, vy: 0, grounded: true, crashed: false };
+    this.startTime = l ? l.beat * this.level.spb : 0;
+    this.time = this.startTime;
+    this.tick = 0;
+    this.leg = { from, taps: [], ms: 0 };
+    this.legs.push(this.leg);
+    this.state = "ready";
+    this.fx("place", this.player);
+  }
+
+  setAutoplay(on) {
+    this.autoplay = on;
+    if (on) this.flags?.add("autoplay");
+  }
+
+  // Everything needed to replay and check this session.
+  report() {
+    return {
+      level: this.level.def.id,
+      flags: [...this.flags],
+      legs: this.legs.map((l) => ({ from: l.from, taps: [...l.taps], ms: Math.round(l.ms) })),
+    };
+  }
+
+  get score() {
+    const done = this.state === "done";
+    return {
+      best: done ? 100 : Math.floor(Math.min(0.99, this.time / this.level.duration) * 100),
+      gems: this.gemsTaken.size,
+      lanterns: [...this.lit].filter((i) => !this.used.has(i)).length,
+    };
+  }
+
+  /* Movement */
+
+  // Signed distance left to the next corner, or null on the last straight.
+  toCorner() {
+    const p = this.player;
+    const { segments } = this.level;
+    if (!segments[p.turn + 1]) return null;
+    const { end } = segments[p.turn];
+    return p.dir === 0 ? end.x - p.x : end.z - p.z;
+  }
+
+  turn() {
+    const p = this.player;
+    if (!p.grounded) return;
+    this.leg.taps.push(this.tick);
+    p.dir = 1 - p.dir;
+    p.turn += 1;
+    this.fx("turn", p);
+  }
+
+  step() {
+    const p = this.player;
+    const dist = this.level.def.speed * TICK;
+    if (this.autoplay && p.grounded) {
+      const left = this.toCorner();
+      if (left !== null && left <= dist / 2) this.turn();
+    }
+    this.tick += 1;
+    this.time = this.startTime + this.tick * TICK;
+    this.move(dist);
+    this.vertical();
+    if (this.state !== "playing") return;
+    this.touch();
+    if (this.state === "playing" && this.time >= this.level.duration) {
+      this.state = "done";
+      this.fx("complete");
+    }
+  }
+
+  move(dist) {
+    const p = this.player;
+    p.x += DIRS[p.dir][0] * dist;
+    p.z += DIRS[p.dir][1] * dist;
+    if (p.grounded) this.fx("move", p, dist);
+  }
+
+  floorAt(p) {
+    let top = -Infinity;
+    for (const t of this.level.tiles) {
+      if (p.x < t.x0 - EDGE || p.x > t.x1 + EDGE || p.z < t.z0 - EDGE || p.z > t.z1 + EDGE) continue;
+      if (t.top <= p.y + 0.02 && t.top > top) top = t.top;
+    }
+    return top;
+  }
+
+  vertical() {
+    const p = this.player;
+    if (p.grounded) {
+      if (this.floorAt(p) >= p.y - 0.02) return;
+      p.grounded = false;
+      p.vy = 0;
+      p.from = p.y;
+      this.fx("air", p);
+    }
+    const before = { x: p.x, z: p.z, y: p.y };
+    p.vy -= GRAVITY * TICK;
+    p.y += p.vy * TICK;
+    if (p.vy <= 0) {
+      const top = this.floorAt(before);
+      if (p.y <= top) {
+        p.y = top;
+        p.vy = 0;
+        p.grounded = true;
+        this.fx("land", p);
+        return;
+      }
+    }
+    if (p.y < p.from - 3.4) this.die("fall");
+  }
+
+  touch() {
+    const p = this.player;
+    const { level } = this;
+
+    // The front or side of a tile that is higher than the line
+    for (const t of level.tiles) {
+      if (p.x > t.x0 && p.x < t.x1 && p.z > t.z0 && p.z < t.z1 && p.y < t.top - 0.25) return this.die("crash");
+    }
+    for (const w of level.walls) {
+      if (p.y < w.top && p.y > w.bottom - 1 &&
+          p.x > w.x0 - HEAD && p.x < w.x1 + HEAD && p.z > w.z0 - HEAD && p.z < w.z1 + HEAD) return this.die("crash");
+    }
+
+    if (p.grounded) {
+      for (const pad of level.pads) {
+        const along = pad.dir === 0 ? p.x - pad.x : p.z - pad.z;
+        const across = pad.dir === 0 ? p.z - pad.z : p.x - pad.x;
+        if (pad.dir === p.dir && along >= 0 && along < 0.6 && Math.abs(across) < pad.h + EDGE && Math.abs(p.y - pad.y) < 0.1) {
+          p.grounded = false;
+          p.vy = pad.vy;
+          p.from = p.y;
+          this.fx("jump", p);
+        }
+      }
+    }
+
+    level.gems.forEach((g, i) => {
+      if (this.gemsTaken.has(i) || Math.abs(g.y - p.y) > 1.6 || !within(g.x - p.x, g.z - p.z, 1.25)) return;
+      this.gemsTaken.add(i);
+      this.fx("gem", g);
+    });
+
+    level.lanterns.forEach((l, i) => {
+      if (this.lit.has(i) || !p.grounded) return;
+      const along = l.dir === 0 ? p.x - l.x : p.z - l.z;
+      const across = l.dir === 0 ? p.z - l.z : p.x - l.x;
+      if (Math.abs(along) > 0.6 || Math.abs(across) > l.h + EDGE) return;
+      this.lit.add(i);
+      this.checkpoint = { index: i, gems: new Set(this.gemsTaken) };
+      this.fx("lantern", l);
+    });
+  }
+
+  die(cause) {
+    if (this.state !== "playing") return;
+    this.state = "dead";
+    this.cause = cause;
+    this.player.crashed = cause === "crash";
+    this.fx("dead", this.player);
+  }
+}

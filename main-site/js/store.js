@@ -8,7 +8,6 @@ export const DEFAULTS = {
   sfx: 70,
   offset: 0,
   guides: true,
-  autoplay: false,
   shadows: true,
 };
 
@@ -29,6 +28,7 @@ function write(name, value) {
 }
 
 export const settings = read("settings", DEFAULTS);
+delete settings.autoplay;
 let records = read("records", {});
 
 export function saveSettings() {

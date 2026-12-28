@@ -1,14 +1,14 @@
 {
     "name": "Dancing Line by UwU Apps",
     "short_name": "Dancing Line",
-    "description": "A fan-made rhythm game: tap to turn the line and stay on the path.",
+    "description": "Tap to the beat to turn the line and keep it on the path.",
     "icons": [{
-            "src": "/templateicon1-192.png",
+            "src": "/DLF-192.png",
             "type": "image/png",
             "sizes": "192x192"
         },
         {
-            "src": "/templateicon1-512.png",
+            "src": "/DLF-512.png",
             "type": "image/png",
             "sizes": "512x512"
         }

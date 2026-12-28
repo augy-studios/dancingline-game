@@ -9,6 +9,7 @@ import { LEVELS } from "./js/levels/index.js";
 import { LINES } from "./js/game/lines.js";
 import { compileLevel } from "./js/game/level.js";
 import { AudioEngine } from "./js/game/audio.js";
+import { checkRun } from "./js/game/check-run.js";
 import { Game } from "./js/game/game.js";
 
 const $ = (id) => document.getElementById(id);
@@ -102,10 +103,8 @@ function applySettings() {
   if (!game) return;
   Object.assign(game.options, {
     guides: settings.guides,
-    autoplay: settings.autoplay,
     offset: settings.offset / 1000,
   });
-  if (settings.autoplay) game.assisted = true;
   if (game.shadows !== settings.shadows) {
     game.shadows = settings.shadows;
     game.world.setShadows(settings.shadows);
@@ -163,10 +162,14 @@ function onFrame(g) {
   }
 }
 
+// Only a run that replays to the same result is kept.
 function keepRun(g) {
-  const run = { best: Math.floor(g.progress * 100), gems: g.gemsTaken.size, lanterns: g.lanternsKept };
-  const beaten = g.assisted ? false : saveRun(g.level.def.id, run);
-  return { ...run, beaten };
+  const check = checkRun(g.level, g.report());
+  const beaten = check.ok && saveRun(g.level.def.id, check.score);
+  const note = check.ok ? "" : check.reason === "autoplay"
+    ? "Autoplay was used in this run, so it doesn't count."
+    : "This run couldn't be verified, so it doesn't count.";
+  return { ...g.score, beaten, note };
 }
 
 const events = {
@@ -186,7 +189,7 @@ const events = {
     $("deathTitle").textContent = g.cause === "crash" ? "Crashed" : "Off the path";
     $("deathPercent").textContent = $("revivePercent").textContent = `${run.best}%`;
     $("deathFill").style.width = `${run.best}%`;
-    $("deathNote").textContent = g.assisted ? "Autoplay was on, so this run wasn't saved."
+    $("deathNote").textContent = run.note ? run.note
       : run.beaten ? "That's your best run yet." : `Your best is ${best}%.`;
     if (g.checkpoint) {
       const beat = g.level.lanterns[g.checkpoint.index].beat;
@@ -201,7 +204,7 @@ const events = {
     const l = g.level;
     $("doneGems").textContent = `${run.gems}/${l.gems.length}`;
     $("doneLanterns").textContent = `${run.lanterns}/${l.lanterns.length}`;
-    $("completeNote").textContent = g.assisted ? "Autoplay was on, so this run wasn't saved."
+    $("completeNote").textContent = run.note ? run.note
       : run.gems === l.gems.length && run.lanterns === l.lanterns.length ? "A perfect run. Every gem, every lantern." : "";
     $("nextBtn").hidden = current + 1 >= LEVELS.length;
     later(() => openModal("completeModal"), 1900);
@@ -235,6 +238,7 @@ async function openLevel(index) {
     calm.addEventListener("change", () => { game.world.calm = calm.matches; });
   }
   applySettings();
+  game.setAutoplay(autoplay);
   game.song = undefined;
   const loading = game.load(LEVELS[index], settings.line);
   game.show();
@@ -299,11 +303,41 @@ const actions = {
   },
 };
 
+/* Autoplay */
+
+let autoplay = false;
+let toastTimer = null;
+
+function toast(text) {
+  $("toast").textContent = text;
+  $("toast").classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.remove("on"), 1600);
+}
+
+function toggleAutoplay() {
+  autoplay = !autoplay;
+  game?.setAutoplay(autoplay);
+  toast(autoplay ? "Autoplay on" : "Autoplay off");
+  if (autoplay && game?.running && game.state === "ready" && game.song !== undefined && !topModal()) game.start();
+}
+
+function wireTitle() {
+  let taps = [];
+  $("gameTitle").addEventListener("pointerup", (e) => {
+    if (e.pointerType === "mouse") return;
+    taps = [...taps.filter((t) => e.timeStamp - t < 700), e.timeStamp];
+    if (taps.length < 3) return;
+    taps = [];
+    toggleAutoplay();
+  });
+}
+
 /* Input */
 
 function tap(e) {
   if (!game?.running || topModal() || game.song === undefined) return;
-  game.tap(e.timeStamp);
+  game.tap(e.timeStamp, e.isTrusted);
 }
 
 function wire() {
@@ -315,6 +349,11 @@ function wire() {
   $("stage").addEventListener("contextmenu", (e) => e.preventDefault());
 
   window.addEventListener("keydown", (e) => {
+    if (e.key === "F2") {
+      e.preventDefault();
+      if (!e.repeat) toggleAutoplay();
+      return;
+    }
     if (e.key === "Escape") {
       const top = topModal();
       if (top && !$(top).hasAttribute("data-locked")) closeModal(top);
@@ -387,6 +426,7 @@ drawLevels();
 drawLines();
 drawSettings();
 wire();
+wireTitle();
 
-// Lets the test script reach the running game.
-window.dancingLine = { get game() { return game; } };
+// Local testing only; the live site keeps the running game private.
+if (location.hostname === "localhost") window.dancingLine = { get game() { return game; } };

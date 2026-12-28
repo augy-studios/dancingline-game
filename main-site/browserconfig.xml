@@ -3,10 +3,10 @@
 <browserconfig>
     <msapplication>
         <tile>
-            <square70x70logo src="/templateicon1-512.png"/>
-            <square150x150logo src="/templateicon1-512.png"/>
-            <wide310x150logo src="/templateicon1-512.png"/>
-            <square310x310logo src="/templateicon1-512.png"/>
+            <square70x70logo src="/DLF-512.png"/>
+            <square150x150logo src="/DLF-512.png"/>
+            <wide310x150logo src="/DLF-512.png"/>
+            <square310x310logo src="/DLF-512.png"/>
         </tile>
     </msapplication>
 </browserconfig>
