@@ -146,7 +146,7 @@ export function initLobby(session, list, given) {
   $("raceModal").addEventListener("pointerdown", () => hooks.unlock());
   $("raceCopy").addEventListener("click", async () => {
     try {
-      if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: "Dancing Line race", url: link() });
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: "Dancing Line Fan-made race", url: link() });
       else {
         await navigator.clipboard.writeText(link());
         text("raceCopyText", "Link copied");

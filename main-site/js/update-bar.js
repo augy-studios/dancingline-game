@@ -21,7 +21,7 @@ function render() {
   bar.setAttribute("aria-label", "Update");
   bar.innerHTML = `
     <div class="update-notice-inner">
-      <p>A new version of Dancing Line is ready.</p>
+      <p>A new version of Dancing Line Fan-made is ready.</p>
       <button type="button" class="btn btn-primary btn-small" data-sw-update>Reload</button>
       <button type="button" class="btn btn-small" data-sw-later>Not now</button>
     </div>`;

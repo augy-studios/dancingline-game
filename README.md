@@ -1,4 +1,4 @@
-# Dancing Line (fan-made)
+# Dancing Line Fan-made
 
 A web version of the tap-to-turn rhythm game, built as a UwU Apps PWA. Plain HTML, CSS and JavaScript, no build step.
 

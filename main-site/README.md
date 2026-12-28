@@ -1,6 +1,6 @@
 # main-site
 
-The Dancing Line PWA.
+The Dancing Line Fan-made PWA.
 
 | Path | Purpose |
 |---|---|
