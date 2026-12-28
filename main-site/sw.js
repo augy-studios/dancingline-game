@@ -1,105 +1,98 @@
-const CACHE = "dancingline-v1";
+// Bump VERSION on every deploy that changes a file below.
+const VERSION = "dancingline-v2";
+const FONTS = "dancingline-fonts";
 
 const ASSETS = [
   "/",
-  "/index.html",
   "/style.css",
   "/script.js",
+  "/css/theme.css",
+  "/js/theme.js",
+  "/js/icons.js",
+  "/js/ui.js",
+  "/js/store.js",
+  "/js/update-bar.js",
+  "/js/game/audio.js",
+  "/js/game/game.js",
+  "/js/game/level.js",
+  "/js/game/lines.js",
+  "/js/game/looks.js",
+  "/js/game/song.js",
+  "/js/game/song-worker.js",
+  "/js/game/world.js",
+  "/js/levels/index.js",
+  "/js/levels/first-steps.js",
+  "/js/levels/lantern-garden.js",
+  "/images/levels/first-steps.webp",
+  "/images/levels/lantern-garden.webp",
+  "/vendor/three.min.js",
   "/templateicon1-192.png",
   "/templateicon1-512.png",
   "/favicon.ico",
   "/manifest.json"
 ];
 
-/* -- Install: cache shell -- */
+const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 
-self.addEventListener('install', event => {
+/* Install: cache the whole game, then wait for the update bar */
+self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE)
-    .then(cache => cache.addAll(ASSETS))
-    .then(() => self.skipWaiting())
+    caches.open(VERSION).then((cache) =>
+      cache.addAll(ASSETS.map((url) => new Request(url, { cache: "reload" })))
+    )
   );
 });
 
-/* -- Activate: clean old caches -- */
-
-self.addEventListener('activate', event => {
+/* Activate: drop older versions of this app's cache */
+self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys()
-    .then(keys =>
+    caches.keys().then((keys) =>
       Promise.all(
         keys
-        .filter(k => k !== CACHE)
-        .map(k => caches.delete(k))
+          .filter((k) => k.startsWith("dancingline-") && k !== VERSION && k !== FONTS)
+          .map((k) => caches.delete(k))
       )
     )
-    .then(() => self.clients.claim())
   );
 });
 
-/* -- Fetch: strategy per route -- */
-
-self.addEventListener('fetch', event => {
-  const {
-    request
-  } = event;
-  const url = new URL(request.url);
-
-  // API - network-first
-  if (url.pathname.startsWith('/api/')) {
-    event.respondWith(networkFirst(request));
-    return;
+/* The only place a new version takes over */
+self.addEventListener("message", (event) => {
+  if (event.data === "skip-waiting") {
+    event.waitUntil(self.skipWaiting().then(() => self.clients.claim()));
   }
-
-  // Google Fonts - cache-first (immutable)
-  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
-    event.respondWith(cacheFirst(request));
-    return;
-  }
-
-  // static assets - cache-first
-  event.respondWith(cacheFirst(request));
 });
 
-/* -- Strategies -- */
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
 
-async function networkFirst(request) {
-  try {
-    const response = await fetch(request);
-    return response;
-  } catch {
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: 'You appear to be offline.'
-      }), {
-        status: 503,
-        headers: {
-          'Content-Type': 'application/json'
-        },
-      }
-    );
+  if (FONT_HOSTS.includes(url.hostname)) {
+    event.respondWith(cacheFirst(request, FONTS));
+    return;
   }
-}
 
-async function cacheFirst(request) {
-  const cached = await caches.match(request);
+  // Ads, analytics and the API always go to the network.
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+
+  event.respondWith(cacheFirst(request, VERSION));
+});
+
+async function cacheFirst(request, name) {
+  const cache = await caches.open(name);
+  const cached = await cache.match(request, { ignoreSearch: request.mode === "navigate" });
   if (cached) return cached;
 
   try {
     const response = await fetch(request);
-    if (response.ok) {
-      const cache = await caches.open(CACHE);
-      cache.put(request, response.clone());
-    }
+    if (response.ok && !response.redirected) cache.put(request, response.clone());
     return response;
   } catch {
-    // offline - fallback for navigation
-    if (request.mode === 'navigate') {
-      return caches.match('/index.html');
+    if (request.mode === "navigate") {
+      const home = await cache.match("/");
+      if (home) return home;
     }
-    return new Response('Offline', {
-      status: 503
-    });
+    return new Response("Offline", { status: 503 });
   }
 }

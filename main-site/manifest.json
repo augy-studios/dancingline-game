@@ -1,14 +1,14 @@
 {
     "name": "Dancing Line by UwU Apps",
     "short_name": "Dancing Line",
-    "description": "A simple dancingline app; view live dancingline at a glance!",
+    "description": "A fan-made rhythm game: tap to turn the line and stay on the path.",
     "icons": [{
-            "src": "templateicon1-192.png",
+            "src": "/templateicon1-192.png",
             "type": "image/png",
             "sizes": "192x192"
         },
         {
-            "src": "templateicon1-512.png",
+            "src": "/templateicon1-512.png",
             "type": "image/png",
             "sizes": "512x512"
         }
@@ -39,6 +39,6 @@
     "categories": [
         "entertainment",
         "lifestyle",
-        "utilities"
+        "games"
     ]
 }

@@ -1,1 +1,392 @@
-// Dancing Line
+// Home screen, menus and wiring.
+
+import {
+  COLOR_THEMES, applyColorTheme, applyMode, getModePreference, getStoredColorTheme, getStoredMode, initTheme,
+} from "./js/theme.js";
+import { closeModal, hydrateIcons, openModal, topModal } from "./js/ui.js";
+import { clearRecords, recordFor, saveRun, saveSettings, settings } from "./js/store.js";
+import { LEVELS } from "./js/levels/index.js";
+import { LINES } from "./js/game/lines.js";
+import { compileLevel } from "./js/game/level.js";
+import { AudioEngine } from "./js/game/audio.js";
+import { Game } from "./js/game/game.js";
+
+const $ = (id) => document.getElementById(id);
+const audio = new AudioEngine();
+let game = null;
+let current = null;
+let timers = [];
+
+/* Theme */
+
+function syncThemeModalState() {
+  const activeTheme = getStoredColorTheme();
+  const activePreference = getModePreference();
+  document.querySelectorAll("#swatchGrid .swatch").forEach((el) => {
+    const on = el.dataset.themeId === activeTheme;
+    el.classList.toggle("active", on);
+    el.setAttribute("aria-pressed", String(on));
+  });
+  document.querySelectorAll("#modeToggle .mode-btn").forEach((el) => {
+    const on = el.dataset.mode === activePreference;
+    el.classList.toggle("active", on);
+    el.setAttribute("aria-pressed", String(on));
+  });
+  const note = $("modeNote");
+  note.hidden = activePreference !== "time";
+  note.textContent = `Following the clock. Currently ${getStoredMode()}.`;
+  document.querySelector("#themeBtn [data-icon]").dataset.icon = getStoredMode() === "dark" ? "moon" : "sun";
+  hydrateIcons($("themeBtn"));
+}
+
+function buildThemeModal() {
+  $("swatchGrid").innerHTML = COLOR_THEMES.map(
+    (t) => `<button class="swatch" data-theme-id="${t.id}" style="--swatch-color:${t.hex}" type="button">
+      <span class="swatch-dot"></span><span class="swatch-label">${t.label}</span></button>`
+  ).join("");
+  $("swatchGrid").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-theme-id]");
+    if (!btn) return;
+    applyColorTheme(btn.dataset.themeId);
+    syncThemeModalState();
+  });
+  $("modeToggle").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-mode]");
+    if (!btn) return;
+    applyMode(btn.dataset.mode);
+    syncThemeModalState();
+  });
+  document.addEventListener("uwu:modechange", syncThemeModalState);
+  syncThemeModalState();
+}
+
+/* Home */
+
+const compiled = LEVELS.map((def) => compileLevel(def));
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
+function drawLevels() {
+  $("levelList").innerHTML = LEVELS.map((def, i) => {
+    const r = recordFor(def.id);
+    const l = compiled[i];
+    return `<button class="level-card glass" type="button" data-level="${i}">
+      <img src="/images/levels/${def.id}.webp" alt="" width="640" height="480">
+      <span class="level-body">
+        <strong>${def.name}</strong>
+        <small>${def.blurb}</small>
+        <small>Difficulty ${def.difficulty} of 5, ${def.bpm} BPM, ${clock(l.duration)}</small>
+        <span class="level-stats">
+          <span>Best ${r.best}%</span>
+          <span><i data-icon="gem"></i>${r.gems}/${l.gems.length}</span>
+          <span><i data-icon="lantern"></i>${r.lanterns}/${l.lanterns.length}</span>
+        </span>
+        <span class="meter"><i style="width:${r.best}%"></i></span>
+      </span>
+    </button>`;
+  }).join("");
+  hydrateIcons($("levelList"));
+}
+
+function drawLines() {
+  $("lineList").innerHTML = LINES.map(
+    (l) => `<button class="line-option glass" type="button" data-line="${l.id}" aria-pressed="${l.id === settings.line}">
+      <span data-icon="${l.id}"></span>${l.name}<small>${l.note}</small></button>`
+  ).join("");
+  hydrateIcons($("lineList"));
+}
+
+/* Settings */
+
+function applySettings() {
+  audio.setVolumes(settings.music / 100, settings.sfx / 100);
+  if (!game) return;
+  Object.assign(game.options, {
+    guides: settings.guides,
+    autoplay: settings.autoplay,
+    offset: settings.offset / 1000,
+  });
+  if (settings.autoplay) game.assisted = true;
+  if (game.shadows !== settings.shadows) {
+    game.shadows = settings.shadows;
+    game.world.setShadows(settings.shadows);
+  }
+}
+
+function drawSettings() {
+  document.querySelectorAll("[data-setting]").forEach((el) => {
+    const v = settings[el.dataset.setting];
+    if (el.type === "checkbox") el.checked = v;
+    else {
+      el.value = v;
+      const text = el.dataset.setting === "offset" ? `${v > 0 ? "+" : ""}${v} ms` : `${v}%`;
+      el.closest("label").querySelector("output").textContent = text;
+    }
+  });
+}
+
+/* Game screens */
+
+const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+function clearTimers() {
+  timers.forEach(clearTimeout);
+  timers = [];
+  $("count").classList.add("hidden");
+}
+function closeGameModals() {
+  ["pauseModal", "reviveModal", "deathModal", "completeModal"].forEach(closeModal);
+}
+
+let hintText = "";
+function hint(text = "") {
+  if (text === hintText) return;
+  hintText = text;
+  if (text) $("hint").textContent = text;
+  $("hint").classList.toggle("on", Boolean(text));
+}
+
+function drawCounts(g) {
+  $("hudGems").textContent = `${g.gemsTaken.size}/${g.level.gems.length}`;
+  $("hudLanterns").textContent = `${g.lit.size}/${g.level.lanterns.length}`;
+}
+
+let shownPercent = -1;
+function onFrame(g) {
+  const percent = Math.floor(g.progress * 100);
+  $("hudFill").style.transform = `scaleX(${g.progress})`;
+  if (percent !== shownPercent) {
+    shownPercent = percent;
+    $("hudPercent").textContent = `${percent}%`;
+  }
+  if (g.state === "playing") {
+    const beat = g.time / g.level.spb;
+    hint((g.level.def.hints || []).find((h) => beat >= h.beat && beat < h.until)?.text);
+  }
+}
+
+function keepRun(g) {
+  const run = { best: Math.floor(g.progress * 100), gems: g.gemsTaken.size, lanterns: g.lanternsKept };
+  const beaten = g.assisted ? false : saveRun(g.level.def.id, run);
+  return { ...run, beaten };
+}
+
+const events = {
+  ready(g) {
+    drawCounts(g);
+    if (g.song !== undefined) hint(g.time > 0 ? "Tap to carry on" : "Tap to start");
+  },
+  start: () => hint(),
+  gem: drawCounts,
+  lantern: drawCounts,
+  frame: onFrame,
+
+  dead(g) {
+    hint();
+    const run = keepRun(g);
+    const best = recordFor(g.level.def.id).best;
+    $("deathTitle").textContent = g.cause === "crash" ? "Crashed" : "Off the path";
+    $("deathPercent").textContent = $("revivePercent").textContent = `${run.best}%`;
+    $("deathFill").style.width = `${run.best}%`;
+    $("deathNote").textContent = g.assisted ? "Autoplay was on, so this run wasn't saved."
+      : run.beaten ? "That's your best run yet." : `Your best is ${best}%.`;
+    if (g.checkpoint) {
+      const beat = g.level.lanterns[g.checkpoint.index].beat;
+      $("reviveNote").textContent = `Your last lantern is at ${Math.floor((beat / g.level.beats) * 100)}%. Using it means it no longer counts as kept.`;
+    }
+    later(() => openModal(g.checkpoint ? "reviveModal" : "deathModal"), 750);
+  },
+
+  complete(g) {
+    hint();
+    const run = keepRun(g);
+    const l = g.level;
+    $("doneGems").textContent = `${run.gems}/${l.gems.length}`;
+    $("doneLanterns").textContent = `${run.lanterns}/${l.lanterns.length}`;
+    $("completeNote").textContent = g.assisted ? "Autoplay was on, so this run wasn't saved."
+      : run.gems === l.gems.length && run.lanterns === l.lanterns.length ? "A perfect run. Every gem, every lantern." : "";
+    $("nextBtn").hidden = current + 1 >= LEVELS.length;
+    later(() => openModal("completeModal"), 1900);
+  },
+};
+
+function fit() {
+  if (game?.running) game.world.resize(window.innerWidth, window.innerHeight);
+}
+
+async function openLevel(index) {
+  clearTimers();
+  closeGameModals();
+  current = index;
+  document.body.classList.add("playing");
+  $("home").inert = true;
+  $("game").classList.remove("hidden");
+  hint("Loading");
+
+  if (!game) {
+    try {
+      game = new Game($("stage"), audio, (name, g) => events[name]?.(g));
+    } catch (err) {
+      console.error(err);
+      goHome();
+      window.alert("This game needs WebGL, which this browser has turned off or doesn't support.");
+      return;
+    }
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+    game.world.calm = calm.matches;
+    calm.addEventListener("change", () => { game.world.calm = calm.matches; });
+  }
+  applySettings();
+  game.song = undefined;
+  const loading = game.load(LEVELS[index], settings.line);
+  game.show();
+  fit();
+  $("stage").focus({ preventScroll: true });
+  await loading;
+  if (current !== index || !game.running) return;
+  if (game.state === "ready") hint("Tap to start");
+}
+
+function goHome() {
+  clearTimers();
+  closeGameModals();
+  hint();
+  game?.hide();
+  document.body.classList.remove("playing");
+  $("game").classList.add("hidden");
+  $("home").inert = false;
+  drawLevels();
+  document.querySelector(`[data-level="${current}"]`)?.focus({ preventScroll: true });
+}
+
+function resumeWithCount() {
+  clearTimers();
+  closeModal("pauseModal");
+  audio.unlock();
+  const el = $("count");
+  el.classList.remove("hidden");
+  [3, 2, 1].forEach((n, i) => later(() => { el.textContent = n; audio.tick(); }, i * 500));
+  later(() => { el.classList.add("hidden"); game.resume(); }, 1500);
+}
+
+function pause() {
+  if (!game?.running) return;
+  if (game.state === "playing") game.pause();
+  if (game.state !== "paused") return;
+  clearTimers();
+  hint();
+  openModal("pauseModal");
+}
+
+const actions = {
+  resume: resumeWithCount,
+  settings: () => { drawSettings(); openModal("settingsModal"); },
+  home: goHome,
+  next: () => openLevel(current + 1),
+  restart() {
+    clearTimers();
+    closeGameModals();
+    game.toStart();
+    $("stage").focus({ preventScroll: true });
+  },
+  revive() {
+    clearTimers();
+    closeGameModals();
+    game.toLantern();
+    $("stage").focus({ preventScroll: true });
+  },
+  giveup() {
+    closeModal("reviveModal");
+    openModal("deathModal");
+  },
+};
+
+/* Input */
+
+function tap(e) {
+  if (!game?.running || topModal() || game.song === undefined) return;
+  game.tap(e.timeStamp);
+}
+
+function wire() {
+  $("stage").addEventListener("pointerdown", (e) => {
+    if (e.button > 0) return;
+    e.preventDefault();
+    tap(e);
+  });
+  $("stage").addEventListener("contextmenu", (e) => e.preventDefault());
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const top = topModal();
+      if (top && !$(top).hasAttribute("data-locked")) closeModal(top);
+      else if (top === "pauseModal") resumeWithCount();
+      else if (!top) pause();
+      return;
+    }
+    if (!game?.running || topModal() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "p" || e.key === "P") return pause();
+    if ([" ", "Enter", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key) && document.activeElement !== $("pauseBtn")) {
+      e.preventDefault();
+      tap(e);
+    }
+  });
+
+  $("levelList").addEventListener("click", (e) => {
+    const card = e.target.closest("[data-level]");
+    if (!card) return;
+    audio.unlock();
+    openLevel(Number(card.dataset.level));
+  });
+  $("lineList").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-line]");
+    if (!btn) return;
+    settings.line = btn.dataset.line;
+    saveSettings();
+    $("lineList").querySelectorAll("[data-line]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+  });
+
+  document.querySelectorAll("[data-act]").forEach((btn) => btn.addEventListener("click", () => actions[btn.dataset.act]()));
+  document.querySelectorAll("[data-close-modal]").forEach((btn) => btn.addEventListener("click", () => closeModal(btn.dataset.closeModal)));
+  document.querySelectorAll(".modal-backdrop:not([data-locked])").forEach((el) => {
+    el.addEventListener("click", (e) => { if (e.target === el) closeModal(el.id); });
+  });
+
+  $("pauseBtn").addEventListener("click", pause);
+  $("themeBtn").addEventListener("click", () => openModal("themeModal"));
+  $("settingsBtn").addEventListener("click", actions.settings);
+
+  $("settingsModal").addEventListener("input", (e) => {
+    const key = e.target.dataset.setting;
+    if (!key) return;
+    settings[key] = e.target.type === "checkbox" ? e.target.checked : Number(e.target.value);
+    saveSettings();
+    drawSettings();
+    applySettings();
+  });
+  let sure = false;
+  $("clearBtn").addEventListener("click", (e) => {
+    if (!sure) {
+      sure = true;
+      e.target.textContent = "Press again to clear every record";
+      setTimeout(() => { sure = false; e.target.textContent = "Clear records"; }, 3000);
+      return;
+    }
+    clearRecords();
+    drawLevels();
+    e.target.textContent = "Records cleared";
+  });
+
+  window.addEventListener("resize", fit);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+  window.addEventListener("blur", pause);
+}
+
+initTheme();
+hydrateIcons();
+buildThemeModal();
+drawLevels();
+drawLines();
+drawSettings();
+wire();
+
+// Lets the test script reach the running game.
+window.dancingLine = { get game() { return game; } };

@@ -21,41 +21,191 @@
 
     <meta charset="utf-8">
     <title>Dancing Line | UwU Apps</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="A simple dancingline app; view live dancingline at a glance!">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="A fan-made rhythm game: tap to turn the line and stay on the path. Plays offline.">
 
     <meta property="og:type" content="website">
     <meta property="og:title" content="Dancing Line | UwU Apps" />
     <meta property="og:site_name" content="UwU Apps" />
-    <meta property="og:description" content="A simple dancingline app; view live dancingline at a glance!" />
+    <meta property="og:description" content="A fan-made rhythm game: tap to turn the line and stay on the path. Plays offline." />
 
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Jua">
+    <!-- Saved theme before first paint. Hours match LIGHT_FROM_HOUR and LIGHT_UNTIL_HOUR in js/theme.js -->
+    <script>
+        (function () {
+            var k = "dancingline", m = "light", c = "classic";
+            try {
+                m = localStorage.getItem(k + ".mode") || m;
+                c = localStorage.getItem(k + ".colorTheme") || c;
+            } catch (e) {}
+            var d = document.documentElement;
+            d.setAttribute("data-mode-preference", m);
+            if (m === "time") {
+                var h = new Date().getHours();
+                m = h >= 9 && h < 18 ? "light" : "dark";
+            }
+            d.setAttribute("data-mode", m);
+            d.setAttribute("data-color-theme", c);
+        })();
+    </script>
+
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/theme.css">
     <link rel="stylesheet" href="/style.css">
     <meta name="theme-color" content="#ccffcc" />
 
     <!-- Embed Image -->
-    <link rel="apple-touch-icon" href="/templateicon1.png">
+    <link rel="apple-touch-icon" href="/templateicon1-192.png">
     <link rel="icon" href="/favicon.ico">
     <link rel="shortcut icon" href="/favicon.ico">
     <meta name="twitter:card" content="summary">
-    <meta name="twitter:image:src" content="/templateicon1.png">
-    <meta property="og:image" content="/templateicon1.png" />
+    <meta name="twitter:image:src" content="/templateicon1-512.png">
+    <meta property="og:image" content="/templateicon1-512.png" />
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <script defer="" src="https://use.fontawesome.com/releases/v6.5.2/js/all.js"></script>
 </head>
 
 <body>
-    Dancing Line
+    <div id="home">
+        <header class="topbar">
+            <h1>Dancing Line</h1>
+            <button class="icon-btn" id="settingsBtn" type="button" aria-label="Settings"><span data-icon="settings"></span></button>
+            <button class="icon-btn" id="themeBtn" type="button" aria-label="Theme"><span data-icon="sun"></span></button>
+        </header>
 
-    <script src="/script.js"></script>
+        <main>
+            <p class="intro">Tap to turn. Stay on the path. Every note is a corner.</p>
 
-    <script>
-        if ('serviceWorker' in navigator) {
-          navigator.serviceWorker.register('/sw.js');
-        }
-    </script>
-    
+            <section aria-labelledby="levelsTitle">
+                <h2 id="levelsTitle">Levels</h2>
+                <div class="level-list" id="levelList"></div>
+            </section>
+
+            <section aria-labelledby="linesTitle">
+                <h2 id="linesTitle">Your line</h2>
+                <div class="line-list" id="lineList" role="group" aria-labelledby="linesTitle"></div>
+            </section>
+        </main>
+
+        <footer>
+            <p>A fan-made game by UwU Apps. Not affiliated with or endorsed by the makers of the official Dancing Line.</p>
+        </footer>
+    </div>
+
+    <div id="game" class="hidden">
+        <canvas id="stage" tabindex="0" aria-label="Game. Tap, or press Space, to turn."></canvas>
+        <div class="hud">
+            <div class="hud-chip" id="hudPercent">0%</div>
+            <div class="hud-chip"><span data-icon="gem"></span><span id="hudGems">0/0</span></div>
+            <div class="hud-chip"><span data-icon="lantern"></span><span id="hudLanterns">0/0</span></div>
+            <button class="icon-btn" id="pauseBtn" type="button" aria-label="Pause"><span data-icon="pause"></span></button>
+        </div>
+        <div class="hud-bar" aria-hidden="true"><div id="hudFill"></div></div>
+        <p class="hint" id="hint" role="status"></p>
+        <div class="count hidden" id="count" aria-hidden="true"></div>
+    </div>
+
+    <!-- Pause -->
+    <div class="modal-backdrop hidden" id="pauseModal" data-locked>
+        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+            <h2 id="pauseTitle">Paused</h2>
+            <div class="actions">
+                <button class="btn btn-primary" type="button" data-act="resume" data-autofocus><span data-icon="play"></span>Resume</button>
+                <button class="btn" type="button" data-act="restart"><span data-icon="restart"></span>Restart level</button>
+                <button class="btn" type="button" data-act="settings"><span data-icon="settings"></span>Settings</button>
+                <button class="btn" type="button" data-act="home"><span data-icon="home"></span>All levels</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Revive -->
+    <div class="modal-backdrop hidden" id="reviveModal" data-locked>
+        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="reviveTitle">
+            <h2 id="reviveTitle">Carry on?</h2>
+            <p class="big" id="revivePercent"></p>
+            <p class="note" id="reviveNote"></p>
+            <div class="actions">
+                <button class="btn btn-primary" type="button" data-act="revive" data-autofocus><span data-icon="lantern"></span>Continue from lantern</button>
+                <button class="btn" type="button" data-act="giveup">End run</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Death -->
+    <div class="modal-backdrop hidden" id="deathModal" data-locked>
+        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="deathTitle">
+            <h2 id="deathTitle">Off the path</h2>
+            <p class="big" id="deathPercent"></p>
+            <div class="meter"><div id="deathFill"></div></div>
+            <p class="note" id="deathNote"></p>
+            <div class="actions">
+                <button class="btn btn-primary" type="button" data-act="restart" data-autofocus><span data-icon="restart"></span>Try again</button>
+                <button class="btn" type="button" data-act="home"><span data-icon="home"></span>All levels</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Complete -->
+    <div class="modal-backdrop hidden" id="completeModal" data-locked>
+        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
+            <h2 id="completeTitle">Level complete</h2>
+            <p class="big">100%</p>
+            <div class="tally">
+                <div><span data-icon="gem"></span><span id="doneGems"></span><small>Gems</small></div>
+                <div><span data-icon="lantern"></span><span id="doneLanterns"></span><small>Lanterns kept</small></div>
+            </div>
+            <p class="note" id="completeNote"></p>
+            <div class="actions">
+                <button class="btn btn-primary" type="button" data-act="next" id="nextBtn"><span data-icon="next"></span>Next level</button>
+                <button class="btn" type="button" data-act="restart" data-autofocus><span data-icon="restart"></span>Play again</button>
+                <button class="btn" type="button" data-act="home"><span data-icon="home"></span>All levels</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="modal-backdrop hidden" id="settingsModal">
+        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+            <div class="modal-head">
+                <h2 id="settingsTitle">Settings</h2>
+                <button class="icon-btn small" type="button" data-close-modal="settingsModal" aria-label="Close"><span data-icon="close"></span></button>
+            </div>
+            <label class="slider"><span>Music</span><output for="setMusic"></output>
+                <input type="range" id="setMusic" data-setting="music" min="0" max="100" step="5"></label>
+            <label class="slider"><span>Sound effects</span><output for="setSfx"></output>
+                <input type="range" id="setSfx" data-setting="sfx" min="0" max="100" step="5"></label>
+            <label class="slider"><span>Music timing</span><output for="setOffset"></output>
+                <input type="range" id="setOffset" data-setting="offset" min="-200" max="200" step="10"></label>
+            <p class="note left">Raise it if you hear the music late, for example over Bluetooth.</p>
+            <label class="switch"><span>Corner markers</span><input type="checkbox" data-setting="guides"></label>
+            <label class="switch"><span>Shadows</span><input type="checkbox" data-setting="shadows"></label>
+            <label class="switch"><span>Autoplay<small>Watch a perfect run. Records aren't saved.</small></span><input type="checkbox" data-setting="autoplay"></label>
+            <button class="btn btn-small" id="clearBtn" type="button">Clear records</button>
+        </div>
+    </div>
+
+    <!-- Theme -->
+    <div class="modal-backdrop hidden" id="themeModal">
+        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="themeModalTitle">
+            <div class="modal-head">
+                <h2 id="themeModalTitle">Theme</h2>
+                <button class="icon-btn small" type="button" data-close-modal="themeModal" aria-label="Close"><span data-icon="close"></span></button>
+            </div>
+            <p class="modal-section-label">Mode</p>
+            <div class="mode-toggle" id="modeToggle">
+                <button class="mode-btn" type="button" data-mode="light" aria-pressed="false"><span data-icon="sun"></span>Light</button>
+                <button class="mode-btn" type="button" data-mode="dark" aria-pressed="false"><span data-icon="moon"></span>Dark</button>
+                <button class="mode-btn mode-btn-wide" type="button" data-mode="time" aria-pressed="false"><span data-icon="clock"></span>Time-based</button>
+            </div>
+            <p class="mode-note" id="modeNote" hidden></p>
+            <p class="modal-section-label">Brand colour</p>
+            <div class="swatch-grid" id="swatchGrid"></div>
+        </div>
+    </div>
+
+    <noscript>Dancing Line needs JavaScript to run.</noscript>
+    <script type="module" src="/js/update-bar.js"></script>
+    <script type="module" src="/script.js"></script>
 </body>
 
 </html>
