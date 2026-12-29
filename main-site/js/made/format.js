@@ -1,0 +1,171 @@
+// The saved form of a player-made level: checks it, and turns it into a level file the game can play.
+// Has no browser code, so the server runs exactly the same check.
+//
+// {
+//   v: 1, name, maker, difficulty: 1-5, seed,
+//   song: { id, bpm, from, length },     id of the shared song, or null while it is only on the device
+//   speed, width, dir, thick,            thick: how deep the path is, or null for down to the floor
+//   track: [...],                        straights, as in a level file
+//   rise: [{ from, to, way }],           parts of the path that come in ahead of the line, "up" or "down"
+//   ground: y or null, water: y or null,
+//   looks: [{ beat, over, sky, ground, path, line, pads, sun, gem }],
+//   cameras: [{ beat, over, kind, yaw, pitch, dist, lead }],
+//   things: [{ id, kind, at: [x, y, z], turn: [x, y, z], size: [x, y, z], colour }],  turn in degrees
+//   moves: [{ who: [thing ids], beat, over, at: [x, y, z], turn: [x, y, z], size, ease, every, back }],
+// }
+
+import { compileLevel } from "../game/level.js";
+import { Run } from "../game/run.js";
+
+export const MOST = { bytes: 200_000, track: 900, things: 500, moves: 400, looks: 40, cameras: 80, rise: 40, seconds: 600 };
+export const VIEWS = ["3d", "2d", "iso"];
+export const EASES = ["smooth", "straight", "bounce", "spring"];
+
+export class LevelError extends Error {
+  constructor(message, beat = null) {
+    super(message);
+    this.code = "bad_level";
+    this.beat = beat;
+  }
+}
+
+const bad = (message, beat) => { throw new LevelError(message, beat); };
+const tidy = (n) => Math.round(n * 1000) / 1000;
+
+function number(v, low, high, fallback) {
+  if (v == null && fallback !== undefined) return fallback;
+  if (typeof v !== "number" || !Number.isFinite(v)) bad("A number in this level is broken.");
+  return tidy(Math.max(low, Math.min(high, v)));
+}
+const maybe = (v, low, high) => (v == null ? null : number(v, low, high));
+const text = (v, most) => String(v ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069]/g, "").trim().slice(0, most);
+const colour = (v, fallback) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : fallback);
+const oneOf = (v, all) => (all.includes(v) ? v : all[0]);
+const point = (v, low, high, fallback) => [0, 1, 2].map((i) => number(v?.[i], low, high, fallback));
+function list(v, most, what) {
+  if (v == null) return [];
+  if (!Array.isArray(v)) bad("A part of this level is broken.");
+  if (v.length > most) bad(`A level can have up to ${most} ${what}.`);
+  return v;
+}
+const inOrder = (rows) => rows.sort((a, b) => a.beat - b.beat);
+
+function straight(s) {
+  if (typeof s === "number") return number(s, 0.1, 64);
+  const b = number(s?.b, 0.1, 64);
+  const at = (v) => number(v, 0, b);
+  const out = { b };
+  if (s.w != null) out.w = number(s.w, 1.2, 9);
+  if (s.gem != null) out.gem = Array.isArray(s.gem) ? s.gem.slice(0, 20).map(at) : at(s.gem);
+  if (s.lantern != null) out.lantern = at(s.lantern);
+  if (s.jump) {
+    out.jump = [at(s.jump[0]), number(s.jump[1], 0.2, 8), number(s.jump[2], -12, 12, 0)];
+    if (s.jump[3]) out.jump.push(number(s.jump[3], 0.3, 14));
+  }
+  if (s.drop) out.drop = [at(s.drop[0]), number(s.drop[1], 0.1, 3)];
+  if (s.flip) out.flip = (Array.isArray(s.flip[0]) ? s.flip : [s.flip]).slice(0, 8).map((f) => [at(f[0]), number(f[1], 0.2, 8)]);
+  if (s.wall) out.wall = true;
+  return Object.keys(out).length > 1 ? out : b;
+}
+
+export const PLAIN_LOOK = {
+  sky: "#c4e8f4", ground: "#86cdb4", path: "#fffdf2", line: "#d8503f", pads: "#ffd166", sun: "#fff4d8", gem: "#f7f02a",
+};
+
+// Keeps only what a level may hold, with every number in range. Throws a LevelError.
+export function clean(data) {
+  if (!data || typeof data !== "object" || data.v !== 1) bad("This isn't a level this version can read.");
+  const track = list(data.track, MOST.track, "straights").map(straight);
+  if (track.length < 2) bad("The path needs at least one turn.");
+  const ids = new Set();
+  const things = list(data.things, MOST.things, "things").map((t) => {
+    const id = number(t?.id, 1, 1e9);
+    if (!Number.isInteger(id) || ids.has(id)) bad("Two things in this level share a number.");
+    ids.add(id);
+    if (typeof t.kind !== "string" || !/^[a-z][a-z0-9-]{0,29}$/.test(t.kind)) bad("This level has a thing the game doesn't know.");
+    return {
+      id, kind: t.kind, at: point(t.at, -5000, 5000, 0), turn: point(t.turn, -3600, 3600, 0), size: point(t.size, 0.05, 40, 1), colour: colour(t.colour, null),
+    };
+  });
+  const looks = inOrder(list(data.looks, MOST.looks, "looks").map((l) => ({
+    beat: number(l?.beat, 0, 5000, 0), over: number(l?.over, 0, 64, 0),
+    ...Object.fromEntries(Object.entries(PLAIN_LOOK).map(([k, plain]) => [k, colour(l?.[k], plain)])),
+  })));
+  if (!looks.length) looks.push({ beat: 0, over: 0, ...PLAIN_LOOK });
+  const cameras = inOrder(list(data.cameras, MOST.cameras, "camera points").map((c) => ({
+    beat: number(c?.beat, 0, 5000, 0), over: number(c?.over, 0, 64, 0), kind: oneOf(c?.kind, VIEWS),
+    yaw: number(c?.yaw, -720, 720, 45), pitch: number(c?.pitch, 5, 90, 48), dist: number(c?.dist, 8, 90, 34), lead: number(c?.lead, -10, 30, 5.5),
+  })));
+  if (!cameras.length) cameras.push({ beat: 0, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 34, lead: 5.5 });
+  looks[0].beat = cameras[0].beat = 0;
+  const out = {
+    v: 1,
+    name: text(data.name, 40) || "My level",
+    maker: text(data.maker, 20),
+    difficulty: Math.round(number(data.difficulty, 1, 5, 3)),
+    seed: Math.round(number(data.seed, 0, 2 ** 31, 1)),
+    song: {
+      id: typeof data.song?.id === "string" && /^[a-z0-9]{6,20}$/.test(data.song.id) ? data.song.id : null,
+      bpm: number(data.song?.bpm, 30, 320), from: number(data.song?.from, 0, 600, 0), length: number(data.song?.length, 0, 3600, 0),
+    },
+    speed: number(data.speed, 5, 22, 12), width: number(data.width, 1.2, 9, 2.7), dir: data.dir ? 1 : 0, thick: maybe(data.thick, 0.3, 30),
+    track,
+    rise: list(data.rise, MOST.rise, "parts that come in").map((r) => ({ from: number(r?.from, 0, 5000), to: number(r?.to, 0, 5000), way: oneOf(r?.way, ["up", "down"]) })).filter((r) => r.to > r.from),
+    ground: maybe(data.ground, -60, -0.6), water: maybe(data.water, -60, -0.6),
+    looks, cameras, things,
+    moves: inOrder(list(data.moves, MOST.moves, "moves").map((m) => ({
+      who: [...new Set(list(m?.who, MOST.things, "things in a move"))].filter((id) => ids.has(id)),
+      beat: number(m?.beat, -16, 5000, 0), over: number(m?.over, 0, 256, 1),
+      at: point(m?.at, -500, 500, 0), turn: point(m?.turn, -7200, 7200, 0), size: number(m?.size, 0.01, 20, 1),
+      ease: oneOf(m?.ease, EASES), every: number(m?.every, 0, 256, 0), back: Boolean(m?.back),
+    }))).filter((m) => m.who.length),
+  };
+  const beats = track.reduce((sum, s) => sum + (s.b ?? s), 0);
+  if ((beats * 60) / out.song.bpm > MOST.seconds) bad("A level can last up to 10 minutes.");
+  if (JSON.stringify(out).length > MOST.bytes) bad("This level is too big to save. Take some things out.");
+  return out;
+}
+
+const LOW = -4.5;
+
+// A level file, from a cleaned level. `src` is the address of its song.
+export function toDef(data, { id = "made", src = null } = {}) {
+  const { song, looks, ground, water, thick } = data;
+  return {
+    id, name: data.name, maker: data.maker, difficulty: data.difficulty,
+    blurb: data.maker ? `by ${data.maker}` : "A level made by a player.",
+    bpm: song.bpm, speed: data.speed, width: data.width, seed: data.seed, dir: data.dir,
+    stage: "made", made: data, hints: [],
+    song: { src, from: song.from, fade: 3 },
+    track: data.track,
+    ...(thick !== null && { slabs: [[0, thick]] }),
+    ...(ground !== null && { ground }),
+    ...(water !== null && { water: { y: water, from: -99, to: 99999 } }),
+    floor: ground ?? water ?? LOW * 4,
+    rise: data.rise.map((r) => ({ from: r.from, to: r.to, ahead: 6, over: 1.5, depth: r.way === "down" ? -24 : 24 })),
+    gem: looks[0].gem,
+    scenes: looks.map(({ beat, over, ...l }) => ({
+      beat, over,
+      look: { sky: l.sky, ground: l.ground, path: l.path, line: l.line, a: l.ground, b: l.pads, c: l.path, sun: l.sun, light: 2.4, sky2: 1.6 },
+    })),
+    camera: data.cameras.map(({ kind, ...c }) => (kind === "2d" ? { ...c, kind, pitch: 90 } : kind === "iso" ? { ...c, kind } : c)),
+  };
+}
+
+// Plays the level by itself. Returns { ok, level } or throws a LevelError that names the beat it fails at.
+export function tryOut(data) {
+  let level;
+  try {
+    level = compileLevel(toDef(data));
+  } catch {
+    bad("The path has a part the game can't build.");
+  }
+  if (level.duration < 5) bad("Make the path at least 5 seconds long.");
+  const run = new Run(level);
+  run.setAutoplay(true);
+  run.state = "playing";
+  const most = (level.duration + 5) * 240;
+  while (run.state === "playing" && run.tick < most) run.step();
+  if (run.state !== "done") bad("The line can't get past this part of the path.", tidy(run.beat));
+  return { ok: true, level };
+}

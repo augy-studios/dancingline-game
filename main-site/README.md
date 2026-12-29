@@ -29,6 +29,7 @@ The Dancing Line Fan-made PWA.
 | `js/game/dazzling/sky.js` | Sunset, horizon glow, moon and stars |
 | `js/game/dazzling/kit.js`, `gear.js` | Lamps, glows, reflections, tents, decks and boats they all build with |
 | `js/game/dazzling/models.js`, `models/dazzling/funfair.json` | Borrowed models, see "Models" below |
+| `js/made/format.js` | The saved form of a player-made level: checks it, tries it out and turns it into a level file. The server uses it too. |
 | `js/game/sculpt.js` | Low-poly modelling: blocks, rocks and crystals |
 | `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |
 | `js/game/props.js` | Ready-made things to put in a scene: ship, bear, cactus, balloon, islands and more |
@@ -40,6 +41,10 @@ The Dancing Line Fan-made PWA.
 | `js/sound-files.js`, `api/audio.js` | Recorded songs and effects from the private bucket |
 | `js/game/points.js` | Points for a run |
 | `js/levels/` | One file per level, see "Level files" below |
+| `js/editor/music.js`, `mp3-worker.js` | A player's own song: checks it, makes it an MP3 and gets it ready |
+| `js/editor/beats.js`, `beat-worker.js` | Finds the tempo, beats and notes of a song |
+| `js/editor/suggest.js` | Suggests a path that turns on the song's strong notes |
+| `vendor/mp3-encoder/` | The LAME MP3 encoder and its licences, loaded only to convert a song |
 | `js/leaderboard.js`, `js/api.js` | Leaderboard window, names and sending runs |
 | `js/race/` | Races with friends: pairing, lobby, rules and bots |
 | `js/live/` | Other people on the same level right now |

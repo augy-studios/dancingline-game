@@ -276,7 +276,7 @@ export class World {
     this.level = level;
     this.root = new Group();
     this.scene.add(this.root);
-    this.floor = level.def.stage ? DEEP_FLOOR : FLOOR;
+    this.floor = level.def.floor ?? (level.def.stage ? DEEP_FLOOR : FLOOR);
     this.ground.visible = !level.def.stage || level.def.ground !== undefined;
     this.haze.set(null);
     this.effects.clear();
@@ -1050,8 +1050,10 @@ export class World {
     let i = 0;
     while (i + 1 < scenes.length && scenes[i + 1].beat <= beat) i++;
     const cur = scenes[i];
-    const to = LOOKS[cur.look];
-    const from = LOOKS[scenes[Math.max(0, i - 1)].look];
+    // By name, or written out in a level a player made
+    const named = (look) => LOOKS[look] ?? look;
+    const to = named(cur.look);
+    const from = named(scenes[Math.max(0, i - 1)].look);
     const k = cur.over ? smooth(clamp01((beat - cur.beat) / cur.over)) : 1;
     const mix = {};
     for (const key of ["glow", "air", "ink"]) if (to[key]) mix[key] = new Color(from[key] ?? to[key]).lerp(new Color(to[key]), k);
