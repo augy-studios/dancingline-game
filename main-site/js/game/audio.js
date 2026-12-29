@@ -233,6 +233,12 @@ export class AudioEngine {
     if (tier === 2) this.noise(0.9, 0.018, "highpass", 6500, { delay: 0.35, attack: 0.15 });
   }
 
+  // A springy lift off a jump pad
+  jump() {
+    this.tone(300, 0.2, 0.17, { slide: 2.1, attack: 0.006 });
+    this.noise(0.16, 0.08, "bandpass", 700, { slide: 3, attack: 0.01 });
+  }
+
   // Soft airy thump
   land() {
     this.noise(0.22, 0.22, "lowpass", 1400, { slide: 0.18, attack: 0.008 });

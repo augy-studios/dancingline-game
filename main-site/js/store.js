@@ -6,6 +6,7 @@ export const DEFAULTS = {
   line: "cube",
   music: 80,
   sfx: 70,
+  effects: true,
   offset: 0,
   guides: true,
   shadows: true,
@@ -36,24 +37,33 @@ if (settings.line === "icicle") settings.line = "stalagmite"; // renamed line
 settings.name = typeof settings.name === "string" ? settings.name.trim().slice(0, 20) || null : null;
 // Adding runs automatically needs a name to add them under.
 settings.autoSubmit = Boolean(settings.name) && settings.autoSubmit === true;
-let records = read("records", {});
+let records = provenRecords();
 let board = readBoard();
 
 export function saveSettings() {
   write("settings", settings);
 }
 
+// A record only counts with the finished run behind it. Older ones had none.
+function provenRecords() {
+  return Object.fromEntries(Object.entries(read("records", {})).filter(([id, r]) => r?.run?.level === id));
+}
+
 export function recordFor(id) {
   return { best: 0, gems: 0, lanterns: 0, ...records[id] };
 }
 
-// Returns true when the run beat the saved percentage.
-export function saveRun(id, run) {
+// Returns true when the run beat the saved percentage. `report` is the checked run.
+export function saveRun(id, run, report) {
   const old = recordFor(id);
+  const better = run.best > old.best || run.gems > old.gems || run.lanterns > old.lanterns;
+  if (!better && old.run) return false;
   records[id] = {
     best: Math.max(old.best, run.best),
     gems: Math.max(old.gems, run.gems),
     lanterns: Math.max(old.lanterns, run.lanterns),
+    run: report,
+    at: Date.now(),
   };
   write("records", records);
   return run.best > old.best;

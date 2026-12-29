@@ -77,6 +77,7 @@ export class Game extends Run {
         world.trailTo(p.x, p.y, p.z, 0);
         break;
       case "jump":
+        audio.jump();
         world.trailBreak();
         world.burst(p.x, p.y, p.z, colour("b"), 6, 3);
         break;

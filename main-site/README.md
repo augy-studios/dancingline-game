@@ -46,7 +46,7 @@ Each game session (one go at a level, revives included) logs its taps. `checkRun
 - were played faster or slower than real time
 - used scripted input, or hit 16 corners in a row with robotic precision
 
-Only checked runs become records. The leaderboard gets the taps, never a score, and runs `checkRun()` again on the server.
+Only checked runs become records, and each record keeps the run that earned it. A record without one is ignored. The leaderboard gets the taps, never a score, and runs `checkRun()` again on the server.
 
 ## Leaderboard
 

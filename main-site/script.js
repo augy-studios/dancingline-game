@@ -106,7 +106,7 @@ function drawLines() {
 /* Settings */
 
 function applySettings() {
-  audio.setVolumes(settings.music / 100, settings.sfx / 100);
+  audio.setVolumes(settings.music / 100, settings.effects ? settings.sfx / 100 : 0);
   if (!game) return;
   Object.assign(game.options, {
     guides: settings.guides,
@@ -119,6 +119,7 @@ function applySettings() {
 }
 
 function drawSettings() {
+  $("setSfx").disabled = !settings.effects;
   $("guideBtn").setAttribute("aria-pressed", String(settings.guides));
   $("guideState").textContent = settings.guides ? "ON" : "OFF";
   document.querySelectorAll("[data-setting]").forEach((el) => {
@@ -244,7 +245,7 @@ function setShare(g, percent) {
 function keepRun(g) {
   const report = g.report();
   const check = checkRun(g.level, report);
-  const beaten = check.ok && saveRun(g.level.def.id, check.score);
+  const beaten = check.ok && saveRun(g.level.def.id, check.score, report);
   const note = check.ok ? "" : check.reason === "autoplay"
     ? "Autoplay was used in this run, so it doesn't count."
     : "This run couldn't be verified, so it doesn't count.";
@@ -612,7 +613,7 @@ function wire() {
     if (!game?.running || topModal() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "p" || e.key === "P") return pause();
     if ([" ", "Enter", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key) &&
-        !document.activeElement?.closest("#pauseBtn, #gearBtn, #start button")) {
+        !document.activeElement?.closest("#pauseBtn, #gearBtn, #backBtn, #start button")) {
       e.preventDefault();
       tap(e);
     }
@@ -639,7 +640,7 @@ function wire() {
   });
 
   $("pauseBtn").addEventListener("click", pause);
-  $("backBtn").addEventListener("click", goHome);
+  $("backBtn").addEventListener("click", () => (game?.race ? pause() : goHome()));
   $("guideBtn").addEventListener("click", () => {
     settings.guides = !settings.guides;
     saveSettings();

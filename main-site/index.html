@@ -114,8 +114,8 @@
                 </div>
                 <p class="start-tap">tap to play</p>
             </div>
-            <button class="start-back" id="backBtn" type="button" aria-label="Back to all levels"><span data-icon="back"></span></button>
         </div>
+        <button class="back" id="backBtn" type="button" aria-label="Back to all levels"><span data-icon="back"></span></button>
         <div class="hud">
             <button class="icon-btn chat-open" id="chatBtn" type="button" data-act="chat" aria-label="Chat"><span data-icon="chat"></span></button>
             <button class="icon-btn" id="gearBtn" type="button" data-act="settings" aria-label="Settings"><span data-icon="gear"></span></button>
@@ -248,7 +248,8 @@
             <p class="modal-section-label">Game</p>
             <label class="slider"><span>Music</span><output for="setMusic"></output>
                 <input type="range" id="setMusic" data-setting="music" min="0" max="100" step="5"></label>
-            <label class="slider"><span>Sound effects</span><output for="setSfx"></output>
+            <label class="switch"><span>Sound effects<small>Gems, crowns, jump pads, crashes and splashes</small></span><input type="checkbox" data-setting="effects"></label>
+            <label class="slider"><span>Effects volume</span><output for="setSfx"></output>
                 <input type="range" id="setSfx" data-setting="sfx" min="0" max="100" step="5"></label>
             <label class="slider"><span>Music timing</span><output for="setOffset"></output>
                 <input type="range" id="setOffset" data-setting="offset" min="-200" max="200" step="10"></label>

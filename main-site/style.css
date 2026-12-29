@@ -417,23 +417,26 @@ body.playing .update-notice { display: none; }
 #guideBtn[aria-pressed="false"] svg path + path { stroke: #4d473e; }
 .start-tap { font-size: 1.35rem; letter-spacing: 0.06em; animation: breathe 2.4s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: 0.55; } }
-.start-back {
+/* In the corner of the start screen, then out of the thumbs' way at the top */
+.back {
   position: absolute;
+  z-index: 1;
   left: max(12px, env(safe-area-inset-left));
-  bottom: max(12px, env(safe-area-inset-bottom));
+  top: max(12px, env(safe-area-inset-top));
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border: 1.5px solid #fff;
   border-radius: 14px;
   background: rgba(38, 34, 28, 0.35);
-  pointer-events: auto;
+  color: #fff;
 }
-.start-back svg { width: 26px; height: 26px; }
+.back svg { width: 24px; height: 24px; }
+#game.starting .back { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); }
 #game.starting .chat-news { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 170px); }
-#start :focus-visible, .hud :focus-visible, .result-screen :focus-visible { outline-color: #fff; }
-#start :focus-visible, .hud :focus-visible { box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.6); }
+#start :focus-visible, .back:focus-visible, .hud :focus-visible, .result-screen :focus-visible { outline-color: #fff; }
+#start :focus-visible, .back:focus-visible, .hud :focus-visible { box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.6); }
 @media (prefers-reduced-motion: reduce) { .start-tap { animation: none; } }
 
 /* Death, finish and revive: a grey cover with no panel */
@@ -528,7 +531,7 @@ body.playing .update-notice { display: none; }
 }
 
 /* No HUD behind a window or cover */
-body.modal-open .hud { visibility: hidden; }
+body.modal-open .hud, body.modal-open .back { visibility: hidden; }
 
 /* Finish screen extras */
 @keyframes crown-in {
