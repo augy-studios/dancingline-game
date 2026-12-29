@@ -44,6 +44,8 @@ const GRAPHICS = {
   high: { shadows: false, water: true, sharp: 2 },
   low: { shadows: false, water: false, sharp: 1 },
 };
+// How fast the camera follows the line, per second
+const ALONG = 7.5, ACROSS = 1.05;
 const UP = new Vector3(0, 1, 0);
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 
@@ -91,6 +93,30 @@ const SHAPES = {
 function bar(mesh, i, x0, z0, x1, z1, y, size, height) {
   const dx = x1 - x0, dz = z1 - z0;
   place(mesh, i, (x0 + x1) / 2, y, (z0 + z1) / 2, Math.hypot(dx, dz) + size, height, size, -Math.atan2(dz, dx));
+}
+
+// A camera that follows a flight: [beat, yaw, pitch, dist, lead], a smooth curve through every point.
+// Two points on the same beat are a cut.
+const FLOWN = ["yaw", "pitch", "dist", "lead"];
+function fly(points, beat) {
+  let i = points.findLastIndex((p) => p[0] <= beat);
+  if (i < 0) i = 0;
+  const a = points[i], b = points[i + 1] ?? a;
+  const step = b[0] - a[0];
+  const t = step > 0 ? clamp01((beat - a[0]) / step) : 0;
+  const rig = { fov: 80 };
+  FLOWN.forEach((key, n) => {
+    const at = (p) => p[n + 1] ?? 0;
+    const slope = (p, q) => (p && q && q[0] > p[0] ? (at(q) - at(p)) / (q[0] - p[0]) : 0);
+    const here = slope(a, b);
+    // Never past a point it is heading for.
+    const lean = (u, v) => (u * v > 0 ? (2 * u * v) / (u + v) : 0);
+    const m0 = lean(slope(points[i - 1], a), here) * step, m1 = lean(here, slope(b, points[i + 2])) * step;
+    const t2 = t * t, t3 = t2 * t;
+    rig[key] = (2 * t3 - 3 * t2 + 1) * at(a) + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * at(b) + (t3 - t2) * m1;
+  });
+  rig.tilt = rig.pitch;
+  return rig;
 }
 
 export class World {
@@ -207,6 +233,9 @@ export class World {
     this.effects.clear();
     this.water.clear();
     this.water.show(false);
+    this.tinted?.mat.dispose();
+    const [from, color] = level.def.tint ?? [];
+    this.tinted = color ? { from, mat: this.haze.add(new MeshLambertMaterial({ color })) } : null;
     this.planSigns();
     this.buildPath();
     this.buildScenery();
@@ -215,6 +244,7 @@ export class World {
     this.buildMarks();
     this.buildPyramid();
     this.setLine(lineId);
+    this.sun.shadow.intensity = level.def.shade ?? 1;
   }
 
   disposeRoot() {
@@ -243,13 +273,30 @@ export class World {
     const walls = this.level.walls.filter((w) => !w.unseen);
     const box = new BoxGeometry(1, 1, 1);
 
-    const path = this.instanced(box, this.mat.path, tiles.length);
-    tiles.forEach((t, i) => {
-      if (this.level.def.bare?.some(([a, b]) => t.beat >= a && t.beat < b)) return;
-      const h = this.depthOf(t);
-      place(path, i, (t.x0 + t.x1) / 2, t.top - h / 2, (t.z0 + t.z1) / 2, t.x1 - t.x0, h, t.z1 - t.z0);
-    });
+    // What the path is drawn from: whole tiles, or single squares where it falls into place.
+    this.laid = [];
+    for (const t of tiles) {
+      if (this.level.def.bare?.some(([a, b]) => t.beat >= a && t.beat < b)) continue;
+      const h = this.depthOf(t), x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2, y = t.top - h / 2;
+      const w = t.x1 - t.x0, d = t.z1 - t.z0, wide = Math.min(w, d), long = Math.max(w, d);
+      const n = this.riseAt(t.beat)?.squares ? Math.max(1, Math.ceil(long / wide - 0.3)) : 1;
+      for (let i = 0; i < n; i++) {
+        const o = n > 1 ? ((i / (n - 1)) - 0.5) * (long - wide) : 0;
+        this.laid.push({
+          x: x + (w > d ? o : 0), y, z: z + (w > d ? 0 : o), w: n > 1 ? wide : w, h, d: n > 1 ? wide : d,
+          beat: t.beat + (n > 1 ? (i * (long - wide)) / (n - 1) / this.level.upb : 0),
+        });
+      }
+    }
+    const path = this.instanced(box, this.mat.path, this.laid.length);
+    this.laid.forEach((p, i) => place(path, i, p.x, p.y, p.z, p.w, p.h, p.d));
     path.castShadow = path.receiveShadow = true;
+    // Another colour from a beat on
+    if (this.tinted) {
+      const base = new Color(LOOKS[this.level.def.scenes[0].look].path), to = this.tinted.mat.color;
+      const mix = new Color(to.r / base.r, to.g / base.g, to.b / base.b), plain = new Color(1, 1, 1);
+      this.laid.forEach((p, i) => path.setColorAt(i, p.beat >= this.tinted.from - 0.01 ? mix : plain));
+    }
 
     const wall = this.instanced(box.clone(), this.mat.c, Math.max(1, walls.length));
     walls.forEach((w, i) => {
@@ -475,7 +522,7 @@ export class World {
     g.position.set(spot.x, spot.y, spot.z);
     if (!spot.bare) {
       const deep = this.level.def.stage ? 0.5 : spot.y - this.floor;
-      const plate = new Mesh(new BoxGeometry(spot.x1 - spot.x0, deep, spot.z1 - spot.z0), this.mat.path);
+      const plate = new Mesh(new BoxGeometry(spot.x1 - spot.x0, deep, spot.z1 - spot.z0), this.tinted?.from <= spot.beat ? this.tinted.mat : this.mat.path);
       plate.position.y = -deep / 2;
       plate.receiveShadow = plate.castShadow = true;
       g.add(plate);
@@ -619,24 +666,44 @@ export class World {
 
   /* Path that rises into place just ahead of the line */
 
-  // How far below its place a piece of path still is.
+  riseAt(at) {
+    return this.level.def.rise?.find((q) => at >= q.from && at < q.to);
+  }
+
+  // How far below its place a piece of path still is, or above it when it falls.
   sunk(at, beat) {
-    const r = this.level.def.rise?.find((q) => at >= q.from && at < q.to);
+    const r = this.riseAt(at);
     if (!r || this.calm) return 0;
     const k = clamp01((beat + r.ahead - at) / (r.over ?? 1));
     return (r.depth ?? 30) * (1 - k) ** 3;
   }
 
+  // Beats since a piece behind the line broke off
+  broken(at, beat) {
+    const c = this.level.def.crumble?.find((q) => at >= q.from && at < q.to);
+    return c && !this.calm ? Math.max(0, beat - c.when - (at - c.from) * 0.1) : 0;
+  }
+
   raise(beat) {
-    if (!this.level.def.rise) return;
-    this.level.tiles.forEach((t, i) => {
-      const down = this.sunk(t.beat, beat);
-      if (down === t.down) return;
-      t.down = down;
-      const h = this.depthOf(t);
-      place(this.path, i, (t.x0 + t.x1) / 2, t.top - h / 2 - down, (t.z0 + t.z1) / 2, t.x1 - t.x0, h, t.z1 - t.z0);
-      this.path.instanceMatrix.needsUpdate = true;
+    if (!this.level.def.rise && !this.level.def.crumble) return;
+    let moved = false;
+    this.laid.forEach((p, i) => {
+      const down = this.sunk(p.beat, beat), fell = Math.min(3, this.broken(p.beat, beat));
+      if (down === (p.down ?? 0) && fell === (p.fell ?? 0)) return;
+      p.down = down;
+      p.fell = fell;
+      moved = true;
+      // Squares come from high up ahead, pieces that break off tip over backwards.
+      const on = down < 0 ? -down * 0.5 : -fell * 2.4;
+      const tip = down < 0 ? down * 0.02 * (i % 2 ? 1 : -1) : fell * (i % 2 ? 0.5 : -0.4);
+      m4.compose(
+        pos.set(p.x + on, p.y - down - 7 * fell * fell, p.z + on),
+        quat.setFromEuler(euler.set(tip, 0, tip * 0.6)),
+        scl.set(p.w, p.h, p.d).multiplyScalar(fell < 3 ? 1 : 0),
+      );
+      this.path.setMatrixAt(i, m4);
     });
+    if (moved) this.path.instanceMatrix.needsUpdate = true;
   }
 
   setLine(id) {
@@ -893,6 +960,7 @@ export class World {
   }
 
   rig(beat) {
+    if (this.level.def.flight) return fly(this.level.def.flight, beat);
     const cams = this.level.def.camera;
     let i = 0;
     while (i + 1 < cams.length && cams[i + 1].beat <= beat) i++;
@@ -960,19 +1028,19 @@ export class World {
     this.moveGhosts(view.ghosts);
     this.moveBits(dt);
 
-    // Camera: slow sideways, quick forwards
+    // Camera: slow across the road, quick along it
     const r = this.rig(beat);
     const yaw = (r.yaw * Math.PI) / 180;
     const pitch = (r.pitch * Math.PI) / 180;
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
     if (state !== "dead" && state !== "done") {
       const dx = eye.x - this.focus.x, dy = eye.y - this.focus.y, dz = eye.z - this.focus.z;
-      const ahead = (dx * fx + dz * fz) * (1 - Math.exp(-6 * dt));
-      const side = (dz * fx - dx * fz) * (1 - Math.exp(-1.6 * dt));
-      // The camera hangs back once the line goes into the pyramid.
+      // The road always runs along x + z, whichever way the camera looks.
       const keep = eye.dir === EXIT ? 0.12 : 1;
-      this.focus.x += (fx * ahead - fz * side) * keep;
-      this.focus.z += (fz * ahead + fx * side) * keep;
+      const along = ((dx + dz) / 2) * (1 - Math.exp(-ALONG * dt)) * keep;
+      const across = ((dz - dx) / 2) * (1 - Math.exp(-ACROSS * dt)) * keep;
+      this.focus.x += along - across;
+      this.focus.z += along + across;
       this.focus.y += dy * (1 - Math.exp(-3 * dt));
     }
     this.zoom = (this.zoom ?? 1) + ((state === "done" ? 1.35 : 1) - (this.zoom ?? 1)) * (1 - Math.exp(-1.2 * dt));
@@ -989,6 +1057,8 @@ export class World {
       tz - fz * Math.cos(pitch) * dist
     );
     const tilt = (r.tilt * Math.PI) / 180;
+    // Its own up, so it can go over the top and look back.
+    this.camera.up.set(fx * Math.sin(tilt), Math.cos(tilt), fz * Math.sin(tilt));
     if (tilt === pitch) this.camera.lookAt(tx, this.focus.y, tz);
     else {
       const { x, y, z } = this.camera.position;

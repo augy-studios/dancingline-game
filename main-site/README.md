@@ -110,6 +110,10 @@ The rest of the file:
 - `keys`: `[from beat, to beat]` pairs where piano keys fence the path in
 - `rails`: `[from beat, to beat]` pairs with low walls along both sides
 - `rise`: parts of the path that move in just ahead of the line, from below, or from above if `depth` is negative
+- `rise` entries with `squares: true` bring the path in one square at a time.
+- `crumble`: parts of the path that break away once the line has passed, as `{ from, to, when }`
+- `tint`: `[from beat, colour]`, another path colour from that beat on
+- `shade`: how dark the shadows are, from 0 to 1
 - `slabs`: `[from beat, thickness]` pairs. `null` runs the path down to the floor.
 - `haze`: a glow over low things, by beat: the height where it covers all (`low`), where it starts (`high`), and how far out it fades (`near`, `far`)
 - `ground`: height of a flat floor below everything
@@ -130,6 +134,7 @@ The rest of the file:
 - `scenes`: palette changes, by name from `js/game/looks.js`
 - `scenery`: `garden`, `lanterns` or `crystals`
 - `camera`: angle, tilt, distance and optional `fov` and `lead`, eased over `over` beats. `tilt` is how far down it looks, if it isn't aimed at the line.
+- `flight`: the camera as a smooth curve, used instead of `camera`. Rows of `[beat, yaw, pitch, distance, lead]`. Two rows on the same beat make a cut.
 - `song`: key, chords and which instruments play from which beat. The lead plays a note on every turn.
 - `hints`: optional on-screen text
 

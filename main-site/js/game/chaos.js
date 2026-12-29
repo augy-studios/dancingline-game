@@ -29,7 +29,6 @@ export function buildChaos(world) {
   const rand = mulberry32(level.def.seed);
   const pick = (a, b) => a + rand() * (b - a);
   const group = new Group();
-  world.path.castShadow = false;
   const mats = [ORANGE, RUST, BROWN, WINE, BOARD].map((color) => world.haze.add(new MeshLambertMaterial({ color })));
   const [orange, rust, brown, wine, board] = mats;
   const tan = world.mat.path;
@@ -48,8 +47,9 @@ export function buildChaos(world) {
     mesh.instanceMatrix.needsUpdate = true;
   };
   // Many boxes of one colour. `list` items are { x, y, z, w, h, d, ... } with optional motion.
-  const boxes = (list, mat) => {
+  const boxes = (list, mat, shadows = false) => {
     const mesh = world.instanced(new BoxGeometry(1, 1, 1), mat, Math.max(1, list.length));
+    mesh.castShadow = mesh.receiveShadow = shadows;
     group.add(mesh);
     list.forEach((b, i) => {
       const { x, y, z, w, h, d, rx = 0, ry = 0, rz = 0 } = b;
@@ -59,7 +59,10 @@ export function buildChaos(world) {
         const { far = 0, dx = 0, dy = 0, dz = 0, spin = [0, 0, 0], sway = 0 } = b;
         const k = far ? (1 - ease(beat, b.beat - b.early - b.over, b.beat - b.early)) * far : 0;
         const t = beat - b.beat, s = sway * Math.sin(t * 0.35 + i);
-        pose(mesh, i, x + dx * (k + s), y + dy * (k + s), z + dz * (k + s), w, h, d, rx + spin[0] * t, ry + spin[1] * t, rz + spin[2] * t);
+        // Some sink again, leaning away as they go.
+        const out = b.leave ? ease(beat, b.leave, b.leave + 4.5) : 0;
+        pose(mesh, i, x + dx * (k + s), y + dy * (k + s) - out * 44, z + dz * (k + s), w, h, d,
+          rx + spin[0] * t + out * (b.lean ?? 0), ry + spin[1] * t, rz + spin[2] * t + out * (b.lean ?? 0));
       } });
     });
     return mesh;
@@ -67,18 +70,21 @@ export function buildChaos(world) {
 
   /* The field of blocks, lined up with the screen */
 
-  const start = spot(-FIRST), end = spot(66);
+  const start = spot(-FIRST), end = spot(61.5);
+  const LATE = 50; // from here on the rows rise only as the line gets near
   const along = (p) => (p.x + p.z) * R, across = (p) => (p.x - p.z) * R;
   const field = [[], []];
   for (let u = along(start) - 30; u < along(end) + 5; u += CUBE) {
-    const near = spot(Math.max(-FIRST, Math.min(66, 66 * (u - along(start)) / (along(end) - along(start)))));
+    const beat = Math.max(-FIRST, -FIRST + ((61.5 + FIRST) * (u - along(start))) / (along(end) - along(start)));
+    const near = spot(Math.min(61.5, beat));
     const mid = Math.round(across(near) / CUBE) * CUBE;
     for (let v = mid - 66; v <= mid + 66; v += CUBE) {
       const off = Math.abs(v - across(near));
       const x = (u + v) * R, z = (u - v) * R;
       const free = level.tiles.every((t) => x < t.x0 - 4.6 || x > t.x1 + 4.6 || z < t.z0 - 4.6 || z > t.z1 + 4.6);
       const top = free && off < 40 && rand() < 0.05 ? pick(-2.5, 0) : -pick(3.4, 9.5) + Math.min(2.5, off * 0.04);
-      field[rand() < 0.5 ? 0 : 1].push({ x, y: (top + DEEP) / 2, z, w: CUBE - 0.25, h: top - DEEP, d: CUBE - 0.25, ry: Math.PI / 4 });
+      field[rand() < 0.5 ? 0 : 1].push({ x, y: (top + DEEP) / 2, z, w: CUBE - 0.25, h: top - DEEP, d: CUBE - 0.25, ry: Math.PI / 4,
+        ...(beat > LATE && { from: beat - 14, to: beat + 2, beat, early: 5 + rand(), over: 1.4, far: 40, dy: -1 }) });
     }
   }
   const blocks = [boxes(field[0], orange), boxes(field[1], rust)];
@@ -91,8 +97,8 @@ export function buildChaos(world) {
       from: beat - 26, to: beat + 9, beat, spin: [pick(-0.02, 0.02), pick(-0.03, 0.03), pick(-0.045, 0.045)], dy: 1, sway: 0.5,
     });
   }
-  boxes(drift[0], orange);
-  boxes(drift[2], brown);
+  boxes(drift[0], orange, true);
+  boxes(drift[2], brown, true);
 
   /* The tunnel: a floor with low walls, between two high ones. It tips level as the line lands. */
 
@@ -107,28 +113,51 @@ export function buildChaos(world) {
   };
   const WIDE = 25, TALL = 19;
   part(WIDE, 1, long, middle, -0.72, long / 2, board);
+  tunnel.children[0].receiveShadow = true;
   part(8, TALL, long, middle + WIDE / 2 + 4, TALL / 2 - 1.2, long / 2, rust);
   part(8, TALL, long, middle - WIDE / 2 - 4, TALL / 2 - 1.2, long / 2, rust);
-  tunnel.position.set(mouth.x - 1.6 * R, 0, mouth.z - 1.6 * R);
+  const [, , leftWall] = tunnel.children;
+  // Loose bars on the floor while it still hangs far off
+  const marks = new Group();
+  for (const [x, z, long] of [[-6, 6, 6], [4, 9, 6], [-7, 17, 5], [6, 20, 5], [-1, 27, 6], [6, 33, 6], [-6, 37, 5]]) {
+    const mark = new Mesh(new BoxGeometry(long, 2, 1.8), wine);
+    mark.position.set(middle + x, 0.6, z);
+    mark.rotation.y = x < 0 ? 0.6 : -0.75;
+    marks.add(mark);
+  }
+  tunnel.add(marks);
+  // Some stay where they are, out of the way.
+  for (const [x, z, long, turned] of [[-10, 8, 3, 0.4], [10, 14, 5, 0.7], [-10, 21, 6, -0.75], [10.5, 28, 3.5, 0.6], [-10.5, 35, 3, 1.4], [-9.5, 41, 5, -0.6], [10, 40, 4, 0.8]]) {
+    const stray = new Mesh(new BoxGeometry(long, 1.8, 1.8), wine);
+    stray.position.set(middle + x, 0.6, z);
+    stray.rotation.y = turned;
+    tunnel.add(stray);
+  }
+  const home = { x: mouth.x - 1.6 * R, z: mouth.z - 1.6 * R };
+  // Before that it hangs beyond the field, on a ledge of its own.
+  const ledge = new Mesh(new BoxGeometry(3.2, 3, 8), tan);
+  group.add(ledge);
   tunnel.rotation.order = "YXZ";
   tunnel.rotation.y = Math.PI / 4;
   group.add(tunnel);
 
-  // The low walls slide in from around the floor, turned aside until their beat.
+  // The low walls slide in over the floor one after another, as loose bars at first.
   const rails = level.walls.filter((w) => w.rail).map((w) => {
     const beat = w.beat - FIRST, wide = w.x1 - w.x0, deep = w.z1 - w.z0;
-    const a = rand() * 6.28, r = pick(3, 6);
+    const a = rand() * 6.28, r = pick(4, 9);
     return { beat, x: (w.x0 + w.x1) / 2, y: (w.top + w.bottom) / 2, z: (w.z0 + w.z1) / 2, w: wide, h: w.top - w.bottom, d: deep, a, r };
   });
   const rail = boxes(rails.map((r) => ({ ...r, w: 0, h: 0, d: 0 })), wine);
+  rail.castShadow = true;
   movers.push({ from: 60, to: 84, move(beat) {
     rails.forEach((r, i) => {
-      const k = 1 - ease(beat, Math.max(66.4, r.beat - 3.2), Math.max(67.2, r.beat - 1.4));
-      const grow = ease(beat, 66.2, 67);
-      const away = 1 - 0.45 * k;
-      const wide = r.w > r.d;
+      const k = 1 - ease(beat, Math.max(66.4, r.beat - 3.4), Math.max(67.2, r.beat - 1.3));
+      const wide = r.w > r.d, late = Math.max(r.w, r.d) < 2.5 ? 3.6 : 0;
+      const grow = ease(beat, Math.max(65.6, r.beat - 6.5 + late), Math.max(66.6, r.beat - 5.5 + late));
+      // Short ones start out as long as the rest.
+      const long = Math.max(r.w, r.d), stretch = 1 + (Math.max(1, 4.6 / long) - 1) * k;
       pose(rail, i, r.x + Math.cos(r.a) * r.r * k, r.y, r.z + Math.sin(r.a) * r.r * k,
-        r.w * grow * (wide ? away : 1), r.h * grow, r.d * grow * (wide ? 1 : away), 0, k > 0.5 && i % 3 === 0 ? Math.PI / 2 : 0, 0);
+        r.w * grow * (wide ? stretch : 1), r.h * grow, r.d * grow * (wide ? 1 : stretch), 0, 0, 0);
     });
   } });
 
@@ -147,8 +176,8 @@ export function buildChaos(world) {
       dx: x ? 1 : 0, dz: x ? 0 : 1, sway: 0.7,
     });
   }
-  // A few large ones cross close to the camera.
-  for (const [beat, side, y, length, x, far] of [[80, 11, 3, 24, 1, 16], [88, -1, 13, 34, 0, -46], [92, 15, 5, 20, 1, 20], [97, -8, 3, 24, 1, -26], [95, -15, 3, 20, 0, 30], [103, 17, 9, 34, 1, -24]]) {
+  // A few large ones cross right under the path.
+  for (const [beat, side, y, length, x, far] of [[80, 11, -5, 24, 1, 16], [88, -1, -7, 34, 0, -46], [92, 15, -5, 20, 1, 20], [97, -8, -5.5, 24, 1, -26], [95, -15, -6, 20, 0, 30], [103, 17, -5, 34, 1, -24]]) {
     beams.push({
       ...beside(beat, side), y, w: x ? length : 2.8, h: 2.8, d: x ? 2.8 : length,
       from: beat - 22, to: beat + 9, beat, early: -2, over: 12, far, dx: x ? 1 : 0, dz: x ? 0 : 1, sway: 0.8,
@@ -163,16 +192,16 @@ export function buildChaos(world) {
   /* Cliffs that run beside the path and mirror it */
 
   const cliffs = [[], [], []];
-  const cliff = (list, x0, z0, x1, z1, wide, top, beat, up) => list.push({
+  const cliff = (list, x0, z0, x1, z1, wide, top, beat, up, leave, lean) => list.push({
     x: (x0 + x1) / 2, y: (top + DEEP) / 2, z: (z0 + z1) / 2, w: Math.abs(x1 - x0) + wide, h: top - DEEP, d: Math.abs(z1 - z0) + wide,
-    from: beat - 46, to: beat + 14, beat, early: 16, over: 14, far: up, dy: -1,
+    from: beat - 46, to: beat + 22, beat, early: 16, over: 14, far: up, dy: -1, leave, lean,
   });
   for (const [side, top] of [[6.5, -4], [-6.5, -5], [12, -10]]) {
     for (const s of level.segments) {
       const beat = s.beat - FIRST;
       if (beat < 114.5 || beat > 133.5) continue;
       const o = side * R;
-      cliff(cliffs[side > 0 ? 1 : 2], s.x + o, s.z - o, s.end.x + o, s.end.z - o, 1.7, top, beat, 16);
+      cliff(cliffs[side > 0 ? 1 : 2], s.x + o, s.z - o, s.end.x + o, s.end.z - o, 1.7, top, beat, 16, Math.abs(side) > 10 ? 130 : 0, 0.3);
     }
   }
   for (const [side, top, wide, list, step] of [[20, -1.5, 3.4, 1, 1.9], [-17, -0.5, 2.4, 0, 1.5], [-34, -4, 4, 1, 2.6], [38, -5, 5, 0, 2.4]]) {
@@ -180,7 +209,7 @@ export function buildChaos(world) {
     for (let beat = 113; beat < 132; beat += step) {
       const len = pick(0.75, 1.25) * step * level.upb;
       const q = { x: p.x + (left ? len : 0), z: p.z + (left ? 0 : len) };
-      cliff(cliffs[list], p.x, p.z, q.x, q.z, wide, top, beat, 24);
+      cliff(cliffs[list], p.x, p.z, q.x, q.z, wide, top, beat, 24, 129.5 + rand(), left ? -0.35 : 0.35);
       p = q;
       left = !left;
     }
@@ -201,32 +230,77 @@ export function buildChaos(world) {
   /* Long blocks that float past the last cliffs */
 
   const floats = [[], []];
-  for (let i = 0; i < 44; i++) {
-    const beat = 134 + i * 1.15;
-    const side = (i % 2 ? 1 : -1) * pick(17, 38);
-    const length = pick(28, 46), size = pick(4.4, 7);
-    const y = Math.abs(side) < 25 ? -pick(8, 18) : pick(-14, 3);
+  for (let i = 0; i < 20; i++) {
+    const beat = 135 + i * 2.3;
+    const side = (i % 2 ? 1 : -1) * pick(20, 40);
+    const length = pick(30, 46), size = pick(4.4, 7);
     // Most point in at the path.
-    const yaw = Math.PI / 4 + pick(-0.6, 0.6);
+    const yaw = -Math.PI / 4 + pick(-0.5, 0.5);
     floats[rand() < 0.7 ? 0 : 1].push({
-      ...beside(beat, side), y, w: length, h: size, d: size, rx: pick(-0.4, 0.4), ry: yaw, rz: pick(-0.3, 0.3),
+      ...beside(beat, side), y: Math.abs(side) < 27 ? -pick(11, 20) : -pick(4, 14), w: length, h: size, d: size, rx: pick(-0.4, 0.4), ry: yaw, rz: pick(-0.25, 0.25),
       from: beat - 24, to: beat + 12, beat, early: 3, over: 9, far: pick(8, 26), dx: Math.sign(side) * R, dz: -Math.sign(side) * R,
       spin: [0, pick(-0.012, 0.012), 0], sway: 1,
     });
   }
-  boxes(floats[0], orange);
-  boxes(floats[1], brown);
+  // Beams that shoot in from the edge of the picture:
+  // [beat, across, ahead, height, length, thick, turned, from across, over]
+  for (const [beat, side, on, y, length, size, turned, far, over] of [
+    [134.5, -16, 6, -6, 26, 5, 0.9, -30, 2.5], [145.6, 12, -9, -7, 34, 4, 0.3, 40, 0.8], [146.8, -9, 14, -8, 30, 4, 1.4, -44, 0.8],
+    [149, -17, 2, -6, 32, 6, 0.2, -50, 1], [154, -13, 3, -5, 30, 3.6, 0.1, -40, 0.8], [155, 14, -2, -5, 28, 3.6, -0.2, 40, 0.8],
+    [157.1, -15, 8, -6, 30, 4, 0.35, -40, 0.8], [160.5, 15, 4, -5, 26, 4.4, -0.1, 44, 0.5], [167.5, 13, -10, -7, 24, 4, 0.5, 34, 0.5],
+    [173.3, -16, 2, -5, 30, 4, 0.1, -44, 0.9], [176.8, -17, -6, -6, 32, 5, -0.15, -44, 0.8], [177.8, -14, 13, -5, 30, 4, 0.3, -44, 0.5],
+    [179.2, 16, 9, -5, 32, 4.4, -0.25, 44, 0.6],
+  ]) {
+    floats[size > 4.8 ? 1 : 0].push({
+      ...beside(beat, side, on), y, w: length, h: size * 0.8, d: size, ry: -Math.PI / 4 + turned,
+      from: beat - 3, to: beat + 12, beat, early: 0, over, far, dx: R, dz: -R,
+    });
+  }
+  // A fan of beams around the last pyramid, turning and closing
+  const heart = level.pyramid, middleX = heart.x + heart.size / 2, middleZ = heart.z + heart.size / 2;
+  for (let i = 0; i < 9; i++) {
+    const a = Math.PI / 4 - 2.1 + (i / 8) * 4.2; // none on the side the line comes from
+    floats[i % 3 === 1 ? 1 : 0].push({ x: 0, y: -200, z: 0, w: 34, h: 3.6, d: 4.6, from: 172, to: 230, beat: 180, fan: a, low: -pick(3, 9) });
+  }
+  const fan = [boxes(floats[0], orange), boxes(floats[1], brown)];
+  movers.push({ from: 172, to: 230, move(beat) {
+    floats.forEach((list, k) => list.forEach((b, i) => {
+      if (b.fan === undefined) return;
+      const a = b.fan + (beat - 180) * 0.035, away = 52 - 13 * ease(beat, 174, 181) - 9 * ease(beat, 181, 193);
+      pose(fan[k], i, middleX + Math.sin(a) * away, b.low, middleZ + Math.cos(a) * away, b.w, b.h, b.d, 0, a - Math.PI / 2, 0.08);
+    }));
+  } });
+
+  /* A comb of bars that swings upright, then drops */
+
+  const comb = Array.from({ length: 7 }, (_, i) => i - 3);
+  const teeth = boxes(comb.map(() => ({ x: 0, y: -90, z: 0, w: 1, h: 1, d: 1 })), orange);
+  const combAt = beside(139, 19, 5);
+  movers.push({ from: 134, to: 148, move(beat) {
+    const swing = ease(beat, 137, 141.2), up = ease(beat, 134.5, 138), drop = ease(beat, 142, 145.5);
+    const a = -0.5 + swing * 1.3;
+    comb.forEach((o, i) => pose(teeth, i, combAt.x + Math.cos(a) * o * 2.9, -30 + up * 26 - drop * 40, combAt.z - Math.sin(a) * o * 2.9, 1.9, 1.9, 34, 0, a, 0));
+  } });
 
   return {
     group,
     update(beat) {
       const b = beat - FIRST;
       for (const it of movers) if (b > it.from && b < it.to) it.move(b);
-      tunnel.visible = b > 30 && b < 86;
-      // Until then it is a small box in the distance.
-      const open = ease(b, 64.6, 67.4);
-      tunnel.rotation.x = -0.7 * (1 - open);
-      tunnel.scale.setScalar(0.3 + 0.7 * open);
+      tunnel.visible = b > 42 && b < 86;
+      // Until then it is a small box that keeps its distance, then comes up and tips level.
+      const open = ease(b, 64.8, 67.8), come = ease(b, 60.5, 66.4), near = ease(b, 43, 55);
+      const f = world.focus;
+      const mix = (far, close, there) => (far + (close - far) * near) * (1 - come) + there * come;
+      tunnel.position.set(mix(f.x + 27, f.x + 1, home.x), mix(-6, -0.6, 0), mix(f.z + 26, f.z + 19, home.z));
+      tunnel.rotation.x = -1.1 * (1 - open);
+      const size = 0.2 + 0.03 * near + 0.1 * come + 0.67 * open;
+      tunnel.scale.set(size, size, size * (0.5 + 0.5 * open));
+      marks.visible = b < 66.7;
+      leftWall.position.y = TALL / 2 - 1.2 - 30 * (1 - ease(b, 66.8, 68.4));
+      world.ground.visible = b < 44 || b > 74;
+      ledge.visible = tunnel.visible && b < 66.2;
+      ledge.position.set(tunnel.position.x, tunnel.position.y - 1.6, tunnel.position.z - 4.5);
       for (const mesh of blocks) mesh.visible = b < 79;
     },
     dispose() {
