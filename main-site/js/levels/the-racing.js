@@ -89,19 +89,19 @@ export default {
     { beat: at(223.5), look: "racenight", over: 1 }, { beat: at(231.5), look: "raceday", over: 1 },
     { beat: at(243.5), look: "racenight", over: 1 }, { beat: at(251.5), look: "raceday", over: 1 },
   ],
-  // A low, wide view from behind, then from the side, from the front and back again
-  camera: [
-    { beat: 0, yaw: 48, pitch: 22, dist: 12.4, tilt: 4.5, fov: 88, lead: 0 },
-    { beat: at(32), yaw: 45, pitch: 24, dist: 11, tilt: 5, fov: 88, lead: 0 },
-    { beat: at(34.5), yaw: 135, pitch: 48, dist: 14.5, tilt: 23, fov: 88, lead: 0, over: 3 },
-    { beat: at(62), yaw: 233, pitch: 27, dist: 19, tilt: -1, fov: 88, lead: 0, over: 2 },
-    { beat: at(94.5), yaw: 405, pitch: 25, dist: 9.4, tilt: 1, fov: 88, lead: 0, over: 2.6 },
-    { beat: at(128), yaw: 377, pitch: 24, dist: 8.6, tilt: 2, fov: 88, lead: 0 },
-    { beat: at(144), yaw: 377, pitch: 23, dist: 10, tilt: 2, fov: 88, lead: 0 },
-    { beat: at(160), yaw: 375, pitch: 24, dist: 8.6, tilt: 3, fov: 88, lead: 0 },
-    { beat: at(176), yaw: 398, pitch: 30, dist: 9.5, tilt: 7, fov: 88, lead: 0 },
-    { beat: at(192), yaw: 405, pitch: 27, dist: 12, tilt: 5.5, fov: 88, lead: 0 },
-  ],
+  // The camera glides along the middle of the road. It starts over at each of these beats.
+  road: [32, 64, 96, 128, 144, 160, 176, 192].map(at),
+  // How it looks: beat, yaw, height angle, distance, lead and tilt. Two rows on one beat are a cut.
+  flight: [
+    [0, 45, 25, 18.8, 0, 5], [32, 45, 25, 18.8, 0, 5],
+    [32, 45, 25, 18.8, 0, 5], [34, 45, 25, 18.8, 0, 5.4], [35, 57, 28, 18.4, 0, 8], [36, 82, 34, 17.6, 0, 13], [37, 115, 42, 16.8, 0, 20],
+    [38, 135, 47, 16.4, 0, 25], [62, 135, 47, 16.4, 0, 25], [62.5, 148, 45, 16.6, 0, 23], [63, 176, 38, 17.4, 0, 18.5], [63.6, 212, 28, 18.4, 0, 11],
+    [64, 221, 25, 18.8, 0, 7],
+    [64, 225, 25, 18.8, 0, 5], [94.3, 225, 25, 18.8, 0, 5], [95.2, 262, 25, 18.8, 0, 5], [96, 340, 25, 18.8, 0, 5], [96.6, 390, 25, 18.8, 0, 5],
+    [97.1, 405, 25, 18.8, 0, 5], [128, 405, 25, 18.8, 0, 5],
+    [128, 375, 25, 18.8, 0, 5], [176, 375, 25, 18.8, 0, 5],
+    [176, 405, 25, 18.8, 0, 5], [260, 405, 25, 18.8, 0, 5],
+  ].map(([beat, ...view]) => [at(beat), ...view]),
 
   song: { src: soundUrl("the-racing") },
 };

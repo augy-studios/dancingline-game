@@ -24,8 +24,8 @@ const BENDS = [
 ];
 // Sun by beat: [from, to, right, up, core colour, size]
 const SUNS = [
-  [-9, 34.5, 20, 27, "#8ffaff", 170], [63, 95, -20, 25, "#8ffaff", 170], [144, 160, 8, 24, "#8ffaff", 170],
-  [176, 192, 14, 33, "#c9ffff", 200], [192, 400, -3, 23, "#8ffaff", 170],
+  [-9, 34.5, 19, 21, "#8ffaff", 170], [63, 95, -12, 15.5, "#8ffaff", 170], [144, 160, 25, 14.5, "#8ffaff", 170],
+  [176, 192, 6, 24, "#c9ffff", 200], [192, 400, -4, 16, "#8ffaff", 170],
 ];
 const DUSK = [[196, 204], [208, 216], [224, 232], [244, 252]];
 
@@ -634,7 +634,7 @@ export function buildRacing(world) {
 
   const flare = keep(new MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, map: picture(256, 256, (g) => {
     const fill = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    [[0, "#ffffff"], [0.27, "#ffffff"], [0.34, "#ffffffcc"], [0.44, "#e8ffff80"], [0.72, "#d8ffff30"], [1, "#d8ffff00"]].forEach(([k, v]) => fill.addColorStop(k, v));
+    [[0, "#ffffff"], [0.17, "#ffffff"], [0.23, "#ffffffcc"], [0.34, "#e8ffff80"], [0.66, "#d8ffff30"], [1, "#d8ffff00"]].forEach(([k, v]) => fill.addColorStop(k, v));
     g.fillStyle = fill;
     g.fillRect(0, 0, 256, 256);
   }) }));

@@ -95,9 +95,10 @@ function bar(mesh, i, x0, z0, x1, z1, y, size, height) {
   place(mesh, i, (x0 + x1) / 2, y, (z0 + z1) / 2, Math.hypot(dx, dz) + size, height, size, -Math.atan2(dz, dx));
 }
 
-// A camera that follows a flight: [beat, yaw, pitch, dist, lead], a smooth curve through every point.
+// A camera that follows a flight: [beat, yaw, pitch, dist, lead, tilt], a smooth curve through every point.
+// `tilt` is how far down it looks, for a view that isn't aimed at the line.
 // Two points on the same beat are a cut.
-const FLOWN = ["yaw", "pitch", "dist", "lead"];
+const FLOWN = ["yaw", "pitch", "dist", "lead", "tilt"];
 function fly(points, beat) {
   let i = points.findLastIndex((p) => p[0] <= beat);
   if (i < 0) i = 0;
@@ -106,7 +107,7 @@ function fly(points, beat) {
   const t = step > 0 ? clamp01((beat - a[0]) / step) : 0;
   const rig = { fov: 80 };
   FLOWN.forEach((key, n) => {
-    const at = (p) => p[n + 1] ?? 0;
+    const at = (p) => p[n + 1] ?? (key === "tilt" ? p[2] : 0);
     const slope = (p, q) => (p && q && q[0] > p[0] ? (at(q) - at(p)) / (q[0] - p[0]) : 0);
     const here = slope(a, b);
     // Never past a point it is heading for.
@@ -115,8 +116,31 @@ function fly(points, beat) {
     const t2 = t * t, t3 = t2 * t;
     rig[key] = (2 * t3 - 3 * t2 + 1) * at(a) + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * at(b) + (t3 - t2) * m1;
   });
-  rig.tilt = rig.pitch;
   return rig;
+}
+
+// The middle of the road by beat, for a camera that glides along it and leaves the zigzag to the line.
+// Each stretch in `cuts` stands on its own, so it can jump from one to the next.
+const EACH = 0.25, WIDTH = 5;
+function middle(level, cuts) {
+  const out = [];
+  for (let b = 0; b <= level.beats; b += EACH) {
+    const from = cuts.findLast((c) => c <= b) ?? 0, to = cuts.find((c) => c > b) ?? level.beats;
+    // A straight line through the beats around it, the nearest counting most
+    let n = 0, t = 0, tt = 0, x = 0, z = 0, tx = 0, tz = 0;
+    for (let q = Math.max(from, b - 12); q <= Math.min(to, b + 12); q += EACH) {
+      const p = pointAt(level, q), d = q - b, w = Math.exp(-((d / WIDTH) ** 2) / 2);
+      n += w; t += w * d; tt += w * d * d; x += w * p.x; z += w * p.z; tx += w * d * p.x; tz += w * d * p.z;
+    }
+    const k = n * tt - t * t;
+    out.push({ x: (x * tt - tx * t) / k, z: (z * tt - tz * t) / k });
+  }
+  return (beat) => {
+    const i = Math.max(0, Math.min(out.length - 1.001, beat / EACH)), a = Math.floor(i);
+    const cut = cuts.some((c) => c > a * EACH && c <= (a + 1) * EACH);
+    const p = out[a], q = cut ? p : out[a + 1], f = i - a;
+    return { x: p.x + (q.x - p.x) * f, z: p.z + (q.z - p.z) * f };
+  };
 }
 
 export class World {
@@ -242,6 +266,7 @@ export class World {
     this.tinted?.mat.dispose();
     const [from, color] = level.def.tint ?? [];
     this.tinted = color ? { from, mat: this.haze.add(new MeshLambertMaterial({ color })) } : null;
+    this.road = level.def.road && middle(level, level.def.road);
     this.planSigns();
     this.buildPath();
     this.buildScenery();
@@ -994,6 +1019,7 @@ export class World {
 
   snapCamera(p) {
     this.focus.set(p.x, p.y, p.z);
+    this.astray = null;
   }
 
   update(dt, view) {
@@ -1051,7 +1077,15 @@ export class World {
     const yaw = (r.yaw * Math.PI) / 180;
     const pitch = (r.pitch * Math.PI) / 180;
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
-    if (state !== "dead" && state !== "done") {
+    if (this.road && state !== "dead" && state !== "done") {
+      // Along the road, plus however far the line has strayed from its usual way
+      const at = this.road(beat), way = pointAt(this.level, Math.min(beat, this.level.beats));
+      const dx = eye.x - way.x, dz = eye.z - way.z;
+      const s = (this.astray ??= { x: dx, z: dz }), k = 1 - Math.exp(-1.2 * dt);
+      s.x += (dx - s.x) * k;
+      s.z += (dz - s.z) * k;
+      this.focus.set(at.x + s.x, this.focus.y + (eye.y - this.focus.y) * (1 - Math.exp(-3 * dt)), at.z + s.z);
+    } else if (state !== "dead" && state !== "done") {
       const dx = eye.x - this.focus.x, dy = eye.y - this.focus.y, dz = eye.z - this.focus.z;
       // The road always runs along x + z, whichever way the camera looks.
       const keep = eye.dir === EXIT ? 0.12 : 1;
