@@ -1097,7 +1097,7 @@ export class World {
     this.water.show(Boolean(sea));
     if (sea) {
       this.water.update(dt, {
-        y: sea.y, focus: this.focus, colours: this.colours, fog: this.scene.fog, calm: this.calm, swell: sea.swell,
+        y: sea.y, focus: this.focus, colours: this.colours, fog: this.scene.fog, calm: this.calm, swell: sea.swell, glint: sea.glint,
         sun: this.sun.position.clone().sub(this.sun.target.position),
       });
     }

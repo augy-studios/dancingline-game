@@ -160,7 +160,7 @@ export class Water {
     this.uniforms.uRings.value[this.next++ % RINGS].set(x / k, z / k, 0, force);
   }
 
-  update(dt, { y, focus, colours, sun, fog, calm, swell = 1.6 }) {
+  update(dt, { y, focus, colours, sun, fog, calm, swell = 1.6, glint = 1 }) {
     if (this.simple) {
       this.plain.position.set(focus.x, y, focus.z);
       this.bed.position.set(focus.x, y - 2.6, focus.z);
@@ -170,6 +170,7 @@ export class Water {
     }
     const u = this.uniforms;
     u.uSwell.value = swell;
+    u.uGlint.value = glint;
     u.uTime.value += calm ? dt * 0.3 : dt;
     for (const r of u.uRings.value) if (r.z >= 0) r.z = r.z > 6 ? -1 : r.z + dt;
     // Whole steps, so the mesh never slides under the waves.

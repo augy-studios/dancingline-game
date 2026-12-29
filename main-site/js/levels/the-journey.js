@@ -49,8 +49,8 @@ export default {
   open: [[0, at(126)]],
   slabs: [[0, 0.5], [at(126), 1.2], [at(163), 1.6], [at(217), 1]],
   water: [
-    { y: -0.35, from: -99, to: at(110), swell: 0.7 },
-    { y: -0.35, from: at(110), to: at(124), swell: 1.7 },
+    { y: -0.35, from: -99, to: at(110), swell: 0.7, glint: 0.15 },
+    { y: -0.35, from: at(110), to: at(124), swell: 1.7, glint: 0.15 },
   ],
   bed: [{ y: -1, from: at(124), to: at(163) }],
   haze: [
@@ -58,7 +58,7 @@ export default {
     { beat: at(163), low: -34, high: -7, near: 40, far: 120 },
     { beat: at(200), low: -30, high: -10, near: 60, far: 170 },
   ],
-  sun: [-10, 26, -6],
+  sun: [27, 26, -9],
 
   scenes: [
     { beat: 0, look: "arctic" },
@@ -73,8 +73,9 @@ export default {
   // [beat, colour, how much]: lightning, the dark between sea and desert, then dust
   veil: [
     [0, "#ffffff", 0], [at(114.9), "#ffffff", 0], [at(115), "#ffffff", 0.75], [at(115.8), "#ffffff", 0],
+    [at(114), "#e9f4fa", 0], [at(114.2), "#e9f4fa", 0.86], [at(114.45), "#e9f4fa", 0.7], [at(114.8), "#e9f4fa", 0],
     [at(117.9), "#ffffff", 0], [at(118), "#ffffff", 0.6], [at(118.5), "#202428", 0.2], [at(121.8), "#050506", 1],
-    [at(124.6), "#050506", 1], [at(126.6), "#f4a83e", 0.9], [at(129), "#fdb94c", 0.42], [at(131.4), "#fdb94c", 0.06],
+    [at(124.6), "#050506", 1], [at(126), "#8e672e", 0.94], [at(127.6), "#d99a42", 0.8], [at(129.2), "#fdb94c", 0.45], [at(131.4), "#fdb94c", 0.06],
     [at(133.4), "#fdb94c", 0.2], [at(134.7), "#fbc268", 0.6], [at(136.6), "#fdb94c", 0],
   ],
   // How the camera moves: beat, yaw, pitch and distance. Two rows on one beat are a cut.
