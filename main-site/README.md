@@ -20,6 +20,8 @@ The Dancing Line Fan-made PWA.
 | `js/game/decals.js`, `effects.js` | Percentages and crowns on the path, glows, puffs and splashes |
 | `js/game/piano.js`, `chaos.js`, `journey.js`, `racing.js` | Scenery for The Piano, The Chaos, The Journey and The Racing |
 | `js/game/journey/` | The Journey's sections, one file each, and `kit.js`, which they all build with |
+| `js/game/skyline.js`, `js/game/skyline/` | Scenery for Skyline: its sections, `kit.js`, which they build with, and `models.js`, which loads its models |
+| `models/skyline/kit.bin` | Boats, trains and a plane for Skyline, see "Models" below |
 | `js/game/sculpt.js` | Low-poly modelling: blocks, rocks and crystals |
 | `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |
 | `js/game/props.js` | Ready-made things to put in a scene: ship, bear, cactus, balloon, islands and more |
@@ -131,7 +133,7 @@ The rest of the file:
 - `veil`: `[beat, colour, 0 to 1]` over the whole screen, for lightning or a fade
 - `water`: `{ y, from, to }`, the height of the water. Falling in ends the run with a splash.
 - `fog`: where the haze starts and ends, counted from the camera's distance
-- `stage`: scenery with its own file, `piano`, `chaos`, `journey` or `racing`. Leave out `scenery` then.
+- `stage`: scenery with its own file, `piano`, `chaos`, `journey`, `racing` or `skyline`. Leave out `scenery` then.
 - `teaches`: `true` turns Guidance on until the player chooses otherwise
 - `pyramid`: palette colour of the pyramid, `path` if left out
 - `scenes`: palette changes, by name from `js/game/looks.js`
@@ -148,6 +150,8 @@ The rest of the file:
 
 The last straight always slants into the pyramid, which opens as the line gets near. No taps count after the last corner.
 
+`cut` on a level starts its recording that many seconds in, and fades it out after the last beat.
+
 To use a recorded track, add its name to `SOUND_FILES` in `js/sound-files.js`, set `src: soundUrl("name")` in `song`, and upload `name.mp3` to the `dancingline-audio` bucket. Keep it under 4 MB. The level starts at 0 seconds in the file. The file is the only music the level has. If it can't load, the level is silent and says so.
 
 ### Adding a level
@@ -157,6 +161,16 @@ To use a recorded track, add its name to `SOUND_FILES` in `js/sound-files.js`, s
 3. Save a 640x480 preview as `images/levels/<id>.webp`.
 4. Add both files to `ASSETS` in `sw.js`, then bump `VERSION`.
 5. Run `node --test tests/*.test.mjs`. It fails if the level can't be finished.
+
+## Models
+
+`models/skyline/kit.bin` holds flat-coloured triangles taken from free models, all released as [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Skyline still plays if it can't load.
+
+| Models | Maker | Source |
+|---|---|---|
+| Fishing boat, tug, sail boat, rowing boat, buoy, freighter, cargo | Kenney, Watercraft Kit | https://opengameart.org/content/watercraft-kit |
+| Trains | Kenney, Train Kit | https://opengameart.org/content/train-kit |
+| Plane | drummyfish, 32 Low Poly Models | https://opengameart.org/content/32-low-poly-models |
 
 ## three.js
 

@@ -15,12 +15,13 @@ import { buildChaos } from "./chaos.js";
 import { Haze } from "./haze.js";
 import { buildJourney } from "./journey.js";
 import { buildRacing } from "./racing.js";
+import { buildSkyline } from "./skyline.js";
 import { buildPiano } from "./piano.js";
 import { Water } from "./water.js";
 
 const FLOOR = -4.5;
 const DEEP_FLOOR = -46;
-const STAGES = { piano: buildPiano, chaos: buildChaos, journey: buildJourney, racing: buildRacing };
+const STAGES = { piano: buildPiano, chaos: buildChaos, journey: buildJourney, racing: buildRacing, skyline: buildSkyline };
 const TRAIL_MAX = 320;
 const STAMP_MAX = 520;
 const BIT_MAX = 90;

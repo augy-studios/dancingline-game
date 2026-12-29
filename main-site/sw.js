@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v28";
+const VERSION = "dancingline-v29";
 const FONTS = "dancingline-fonts";
 const SOUNDS = "dancingline-sounds";
 
@@ -73,7 +73,19 @@ const ASSETS = [
   "/js/levels/the-piano.js",
   "/js/levels/the-racing.js",
   "/js/levels/the-chaos.js",
+  "/js/game/skyline.js",
+  "/js/game/skyline/above.js",
+  "/js/game/skyline/blocks.js",
+  "/js/game/skyline/harbour.js",
+  "/js/game/skyline/high.js",
+  "/js/game/skyline/kit.js",
+  "/js/game/skyline/models.js",
+  "/js/game/skyline/roofs.js",
+  "/js/game/skyline/street.js",
   "/js/levels/the-journey.js",
+  "/js/levels/skyline.js",
+  "/models/skyline/kit.bin",
+  "/images/levels/skyline.webp",
   "/images/levels/first-steps.webp",
   "/images/levels/lantern-garden.webp",
   "/images/levels/the-piano.webp",

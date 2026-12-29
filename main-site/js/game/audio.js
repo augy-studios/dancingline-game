@@ -4,6 +4,7 @@ import { EFFECT_FILES, soundUrl } from "../sound-files.js";
 import { RATE } from "./song.js";
 
 const LOAD_MS = 20000;
+const CUT_TAIL = 4, CUT_FADE = 5;
 
 export class AudioEngine {
   constructor() {
@@ -46,7 +47,8 @@ export class AudioEngine {
     const id = level.def.id;
     if (!this.songs.has(id)) {
       const { src } = level.def.song;
-      const job = src ? this.decode(src) : this.synth(level.def);
+      let job = src ? this.decode(src) : this.synth(level.def);
+      if (level.def.cut) job = job.then((buffer) => this.clip(buffer, level.def.cut, level.duration));
       this.songs.set(id, job.catch((err) => {
         this.songs.delete(id);
         console.warn("song failed to load:", err);
@@ -72,6 +74,22 @@ export class AudioEngine {
       };
       worker.postMessage(def);
     });
+  }
+
+  // The part of a recording a level plays, fading out after its last beat.
+  clip(buffer, from, length) {
+    const rate = buffer.sampleRate;
+    const start = Math.floor(from * rate);
+    const n = Math.min(buffer.length - start, Math.ceil((length + CUT_TAIL) * rate));
+    const out = this.ctx.createBuffer(buffer.numberOfChannels, n, rate);
+    const fade = Math.min(n, Math.floor(CUT_FADE * rate)), rise = Math.floor(0.01 * rate);
+    for (let c = 0; c < buffer.numberOfChannels; c++) {
+      const data = out.getChannelData(c);
+      data.set(buffer.getChannelData(c).subarray(start, start + n));
+      for (let i = 0; i < rise; i++) data[i] *= i / rise;
+      for (let i = 0; i < fade; i++) data[n - 1 - i] *= i / fade;
+    }
+    return out;
   }
 
   async decode(src) {
