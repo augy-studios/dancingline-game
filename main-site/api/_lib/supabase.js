@@ -9,7 +9,7 @@ export function configured() {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_KEY);
 }
 
-export async function rest(path, { method = "GET", body } = {}) {
+export async function rest(path, { method = "GET", body, prefer } = {}) {
   const key = process.env.SUPABASE_SERVICE_KEY;
   try {
     const res = await fetch(`${process.env.SUPABASE_URL}/rest/v1/${path}`, {
@@ -19,6 +19,7 @@ export async function rest(path, { method = "GET", body } = {}) {
         apikey: key,
         Authorization: `Bearer ${key}`,
         "Content-Type": "application/json",
+        ...(prefer && { Prefer: prefer }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -35,6 +36,33 @@ export function rpc(name, args) {
   return rest(`rpc/${name}`, { method: "POST", body: args });
 }
 
+async function storage(path, body, headers) {
+  const key = process.env.SUPABASE_SERVICE_KEY;
+  try {
+    const res = await fetch(`${process.env.SUPABASE_URL}/storage/v1/object/${path}`, {
+      method: "POST",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...headers },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new UpstreamError(`storage ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    throw err instanceof UpstreamError ? err : new UpstreamError(`storage: ${err.message}`);
+  }
+}
+
+export function listFiles(bucket) {
+  return storage(`list/${bucket}`, { prefix: "", limit: 200 });
+}
+
+// An address that takes one upload of this file for two hours, over the old one if there is one.
+export async function uploadAddress(bucket, name) {
+  const { url } = await storage(`upload/sign/${bucket}/${encodeURIComponent(name)}`, {}, { "x-upsert": "true" });
+  if (typeof url !== "string" || !url.startsWith("/object/upload/sign/")) throw new UpstreamError("storage gave no address");
+  return `${process.env.SUPABASE_URL}/storage/v1${url}`;
+}
+
 // One file from a private bucket, or null when it isn't there.
 export async function readFile(bucket, name) {
   const key = process.env.SUPABASE_SERVICE_KEY;
@@ -46,7 +74,7 @@ export async function readFile(bucket, name) {
     // Storage answers 400 for a missing file.
     if (res.status === 400 || res.status === 404) return null;
     if (!res.ok) throw new UpstreamError(`storage ${res.status}`);
-    return Buffer.from(await res.arrayBuffer());
+    return { data: Buffer.from(await res.arrayBuffer()), etag: res.headers.get("etag") };
   } catch (err) {
     throw err instanceof UpstreamError ? err : new UpstreamError(`storage: ${err.message}`);
   }

@@ -522,7 +522,7 @@ export class World {
     if (!t || Math.max(Math.abs(p.x - t.x), Math.abs(p.z - t.z)) > TOUCH) return;
     this.boxes.setMatrixAt(i, HIDDEN);
     this.boxes.instanceMatrix.needsUpdate = true;
-    if (this.boxes.visible) this.effects.box(t.x, t.y, t.z, this.mat.guide.color, BOX);
+    if (this.boxes.visible) this.effects.box(t.x, t.y, t.z, BOX);
   }
 
   drawGuide(b, i) {

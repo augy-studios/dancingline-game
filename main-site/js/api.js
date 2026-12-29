@@ -1,4 +1,4 @@
-// Leaderboard requests. The server does the checking; this only carries them.
+// Requests to this site's API. The server does the checking; this only carries them.
 
 const TIMEOUT_MS = 10000;
 
@@ -10,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-async function call(method, path, body) {
+export async function call(method, path, body, token) {
   if (navigator.onLine === false) throw new ApiError(0, "offline");
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
@@ -19,7 +19,7 @@ async function call(method, path, body) {
   try {
     response = await fetch(path, {
       method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
+      headers: { ...(body && { "Content-Type": "application/json" }), ...(token && { Authorization: `Bearer ${token}` }) },
       body: body ? JSON.stringify(body) : undefined,
       signal: abort.signal,
     });

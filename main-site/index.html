@@ -80,6 +80,7 @@
                 <button class="glass-btn" id="boardBtn" type="button" aria-haspopup="dialog" aria-label="Leaderboard" title="Leaderboard"><span data-icon="trophy"></span></button>
                 <button class="glass-btn" id="settingsBtn" type="button" aria-haspopup="dialog" aria-label="Settings" title="Settings"><span data-icon="settings"></span></button>
                 <button class="glass-btn" id="themeBtn" type="button" aria-haspopup="dialog" aria-label="Theme" title="Theme"><span data-icon="sun"></span></button>
+                <button class="glass-btn" id="accountBtn" type="button" aria-haspopup="dialog" aria-label="Account" title="Account"><span data-icon="user"></span></button>
                 <a class="glass-btn" href="https://donate.stripe.com/28o2akeAr3hv0DK6oo" target="_blank" rel="noopener noreferrer" aria-label="Buy Augy a Coffee" title="Buy Augy a Coffee"><span data-icon="coffee"></span></a>
             </div>
         </div>
@@ -279,6 +280,19 @@
             </div>
             <p class="note left" id="graphicsNote"></p>
             <button class="btn btn-small" id="clearBtn" type="button">Clear records</button>
+        </div>
+    </div>
+
+    <!-- Account -->
+    <div class="modal-backdrop hidden" id="accountModal">
+        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+            <div class="modal-head">
+                <h2 id="accountTitle">Account</h2>
+                <button class="icon-btn small" type="button" data-close-modal="accountModal" aria-label="Close"><span data-icon="close"></span></button>
+            </div>
+            <p class="note left">For people who help run this site. You don't need one to play.</p>
+            <div id="accountBody" class="account"></div>
+            <p id="accountMsg" class="note left" role="status"></p>
         </div>
     </div>
 

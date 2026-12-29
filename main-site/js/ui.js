@@ -16,7 +16,7 @@ const returnTo = new Map();
 function syncInert() {
   const open = [...document.querySelectorAll(".modal-backdrop:not(.hidden)")];
   const top = open[open.length - 1];
-  document.querySelectorAll("#home, #game, .modal-backdrop").forEach((el) => {
+  document.querySelectorAll("#home, #game, .hud-right, .modal-backdrop").forEach((el) => {
     el.inert = Boolean(top) && el !== top;
   });
   document.body.classList.toggle("modal-open", open.length > 0);

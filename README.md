@@ -24,9 +24,10 @@ node --test tests/*.test.mjs
 2. In Vercel, set `main-site` as the root directory and add the variables listed in `main-site/.env.example`.
 3. In Vercel, open Firewall and add a rule: requests to `/api/turn`, rate limit by IP, 30 per 60 seconds.
 
-4. In Supabase, open Storage, then `dancingline-audio`, and upload the MP3s. `main-site/js/sound-files.js` lists the names, so `the-piano` is `the-piano.mp3`. Leave the bucket private.
+4. On the site, open Account and create an account. Then in Supabase, open the Table Editor, find your row in `dancingline_users`, and set `is_approved` and `is_admin` to true. Later accounts can be approved on the site.
+5. Sign in, and upload the MP3s under Account. The list shows the file name each one needs, so `the-piano` is `the-piano.mp3`. Leave the `dancingline-audio` bucket private.
 
-The game works without any of this. The leaderboard needs steps 1 and 2, the relay for races needs 2 and 3, and the recorded songs need 1, 2 and 4. Until a song is uploaded, its level is silent. Until an effect is uploaded, the game uses its own.
+The game works without any of this. The leaderboard needs steps 1 and 2, the relay for races needs 2 and 3, and accounts and the recorded songs need 1, 2, 4 and 5. Until a song is uploaded, its level is silent. Until an effect is uploaded, the game uses its own.
 
 ## Credits
 

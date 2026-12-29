@@ -410,6 +410,17 @@ body.playing .update-notice { display: none; }
   .line-list { grid-template-columns: repeat(2, 1fr); }
   .level-card { grid-template-columns: 36% 1fr; }
 }
+/* Account */
+.account { display: grid; gap: 10px; }
+.account-who { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.account-who p { min-width: 0; overflow-wrap: anywhere; }
+.account-list { display: grid; list-style: none; }
+.account-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; }
+.account-list li + li { border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.account-list li > span { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }
+.account-list small { display: block; font-size: 0.8rem; color: var(--muted-strong); }
+#accountMsg:empty { position: absolute; }
+
 /* Leaderboard */
 .modal [hidden] { display: none !important; }
 .field {

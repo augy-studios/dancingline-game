@@ -1,6 +1,7 @@
 // Request plumbing shared by every endpoint: input, errors, replies.
 
-import { configured, UpstreamError } from "./supabase.js";
+import { createHash } from "node:crypto";
+import { configured, rpc, UpstreamError } from "./supabase.js";
 
 export class HttpError extends Error {
   constructor(status, code, message) {
@@ -22,12 +23,23 @@ function body(req) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 
-// Wraps a handler: method check, no caching of anything personal, and one
+const short = (text) => createHash("sha256").update(text).digest("hex").slice(0, 20);
+
+// At most `max` tries per window, by address or by `who`. Only a hash is kept.
+export async function limit(req, name, seconds, max, who) {
+  const from = who ?? String(req.headers?.["x-forwarded-for"] ?? "").split(",")[0].trim();
+  const allowed = await rpc("dancingline_hit", { p_bucket: `${name}:${short(from)}`, p_window_seconds: seconds, p_max: max });
+  if (allowed === false) throw new HttpError(429, "slow_down", "Too many tries. Wait a few minutes, then try again.");
+}
+
+// Wraps a handler, or one for each method: method check, no caching of anything personal, and one
 // shape for every error.
 export function endpoint(method, handler) {
+  const handlers = typeof method === "string" ? { [method]: handler } : method;
   return async (req, res) => {
-    if (req.method !== method) {
-      res.setHeader("Allow", method);
+    const run = Object.hasOwn(handlers, req.method) ? handlers[req.method] : null;
+    if (!run) {
+      res.setHeader("Allow", Object.keys(handlers).join(", "));
       res.status(405).json({ error: "method_not_allowed" });
       return;
     }
@@ -35,10 +47,10 @@ export function endpoint(method, handler) {
       res.status(503).json({ error: "not_configured" });
       return;
     }
-    if (method !== "GET") res.setHeader("Cache-Control", "no-store");
+    if (req.method !== "GET") res.setHeader("Cache-Control", "no-store");
 
     try {
-      const result = await handler({ req, res, body: body(req) });
+      const result = await run({ req, res, body: body(req) });
       if (!res.headersSent) res.status(200).json(result);
     } catch (err) {
       if (err instanceof HttpError) {

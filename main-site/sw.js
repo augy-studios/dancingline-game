@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v11";
+const VERSION = "dancingline-v12";
 const FONTS = "dancingline-fonts";
 const SOUNDS = "dancingline-sounds";
 
@@ -12,6 +12,7 @@ const ASSETS = [
   "/js/icons.js",
   "/js/ui.js",
   "/js/store.js",
+  "/js/account.js",
   "/js/tray.js",
   "/js/update-bar.js",
   "/js/api.js",
@@ -103,9 +104,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Recorded songs are kept once played, so those levels work offline too.
+  // Recorded songs are kept once played, so those levels work offline too. Playing one checks for a newer file.
   if (url.origin === self.location.origin && url.pathname === "/api/audio") {
-    event.respondWith(cacheFirst(request, SOUNDS));
+    event.respondWith(keptSound(event));
     return;
   }
 
@@ -116,6 +117,16 @@ self.addEventListener("fetch", (event) => {
   const page = request.mode === "navigate" && url.pathname === "/join" ? new Request("/") : request;
   event.respondWith(cacheFirst(page, VERSION));
 });
+
+async function keptSound(event) {
+  const cache = await caches.open(SOUNDS);
+  const cached = await cache.match(event.request);
+  if (!cached) return cacheFirst(event.request, SOUNDS);
+  event.waitUntil(
+    fetch(event.request, { cache: "no-cache" }).then((res) => res.ok && cache.put(event.request, res), () => {})
+  );
+  return cached;
+}
 
 async function cacheFirst(request, name) {
   const cache = await caches.open(name);

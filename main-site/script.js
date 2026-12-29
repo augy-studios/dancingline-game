@@ -673,6 +673,9 @@ function wire() {
     $("setOffset").scrollIntoView({ block: "center" });
   });
   $("themeBtn").addEventListener("click", () => openModal("themeModal"));
+  $("accountBtn").addEventListener("click", () => {
+    import("./js/account.js").then((m) => m.openAccount(), () => toast("Couldn't load that. Check your connection."));
+  });
   $("settingsBtn").addEventListener("click", actions.settings);
 
   $("settingsModal").addEventListener("input", (e) => {
