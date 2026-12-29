@@ -165,7 +165,7 @@ export class Run {
       if (this.floorAt(p) >= p.y - 0.02) return;
       p.grounded = false;
       p.vy = 0;
-      p.g = this.level.pads.find((pad) => pad.g && pad.dir === p.dir && Math.hypot(pad.x - p.x, pad.z - p.z) < pad.h + 0.6)?.g;
+      p.g = this.level.pads.find((pad) => pad.edge && pad.dir === p.dir && Math.hypot(pad.x - p.x, pad.z - p.z) < pad.h + 0.6)?.g;
       p.from = p.y;
       this.fx("air", p);
     }
@@ -205,9 +205,10 @@ export class Run {
       for (const pad of level.pads) {
         const along = pad.dir === 0 ? p.x - pad.x : p.z - pad.z;
         const across = pad.dir === 0 ? p.z - pad.z : p.x - pad.x;
-        if (!pad.g && pad.dir === p.dir && along >= 0 && along < 0.6 && Math.abs(across) < pad.h + EDGE && Math.abs(p.y - pad.y) < 0.1) {
+        if (!pad.edge && pad.dir === p.dir && along >= 0 && along < 0.6 && Math.abs(across) < pad.h + EDGE && Math.abs(p.y - pad.y) < 0.1) {
           p.grounded = false;
           p.vy = pad.vy;
+          p.g = pad.g;
           p.from = p.y;
           this.fx("jump", p);
         }

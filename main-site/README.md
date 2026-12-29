@@ -17,7 +17,8 @@ The Dancing Line Fan-made PWA.
 | `js/game/world.js` | 3D scene and camera |
 | `js/game/looks.js`, `js/game/lines.js` | Scene palettes and line styles |
 | `js/game/decals.js`, `effects.js` | Percentages and crowns on the path, glows, puffs and splashes |
-| `js/game/piano.js` | Scenery for The Piano |
+| `js/game/piano.js`, `chaos.js` | Scenery for The Piano and The Chaos |
+| `js/game/haze.js` | A glow that low things sink into |
 | `js/game/water.js` | The sea |
 | `js/game/song.js`, `song-worker.js`, `audio.js` | Music and sound |
 | `js/sound-files.js`, `api/audio.js` | Recorded songs and effects from the private bucket |
@@ -92,7 +93,7 @@ track: [4, 2, { b: 2, gem: 1 }, { b: 3, jump: [1, 1] }]
 | `w` | Path width for this straight |
 | `gem` | Beat within the straight where a gem sits, or a list of beats |
 | `lantern` | Beat within the straight for a crown, the checkpoint |
-| `jump` | `[start beat, beats in the air, height change]` |
+| `jump` | `[start beat, beats in the air, height change, how high]`, the last one optional |
 | `drop` | `[beat, how far down]` |
 | `glide` | `[beat, beats in the air, how far down]`, a gentle flight off an edge |
 | `wall` | `true` puts a block after the corner, so a late turn crashes |
@@ -102,10 +103,15 @@ The rest of the file:
 - `bpm`, `speed`, `width`, `seed`: tempo, units per second, default path width, and the number that fixes scenery and melody
 - `dir`: `1` to start towards the right
 - `keys`: `[from beat, to beat]` pairs where piano keys fence the path in
-- `rise`: parts of the path that come up just ahead of the line
+- `rails`: `[from beat, to beat]` pairs with low walls along both sides
+- `rise`: parts of the path that move in just ahead of the line, from below, or from above if `depth` is negative
+- `slabs`: `[from beat, thickness]` pairs. `null` runs the path down to the floor.
+- `haze`: a glow over low things, by beat: the height where it covers all (`low`), where it starts (`high`), and how far out it fades (`near`, `far`)
+- `ground`: height of a flat floor below everything
+- `pads`: `false` hides the jump pads
 - `water`: `{ y, from, to }`, the height of the water. Falling in ends the run with a splash.
 - `fog`: where the haze starts and ends, counted from the camera's distance
-- `stage`: scenery with its own file, `piano` for now. Leave out `scenery` then.
+- `stage`: scenery with its own file, `piano` or `chaos`. Leave out `scenery` then.
 - `teaches`: `true` turns Guidance on until the player chooses otherwise
 - `pyramid`: palette colour of the pyramid, `path` if left out
 - `scenes`: palette changes, by name from `js/game/looks.js`

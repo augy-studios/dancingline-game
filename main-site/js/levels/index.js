@@ -2,6 +2,7 @@
 
 import firstSteps from "./first-steps.js";
 import lanternGarden from "./lantern-garden.js";
+import theChaos from "./the-chaos.js";
 import thePiano from "./the-piano.js";
 
-export const LEVELS = [firstSteps, lanternGarden, thePiano];
+export const LEVELS = [firstSteps, lanternGarden, thePiano, theChaos];

@@ -40,4 +40,20 @@ export const LOOKS = {
   },
 };
 
+Object.assign(LOOKS, {
+  // The Chaos: everything sinks into a yellow glow. `glow` is its colour near the line.
+  golden: {
+    sky: "#6c4600", ground: "#dcc02a", path: "#e2b24a", line: "#4c0606", glow: "#e4ca28", air: "#ffffff",
+    a: "#d8752c", b: "#e2b24a", c: "#8a4a1e", sun: "#ffffff", light: 2.55, sky2: 0.72,
+  },
+  walled: {
+    sky: "#6b3a16", ground: "#dcc02a", path: "#e2b24a", line: "#4c0606", glow: "#e4ca28", air: "#ffffff",
+    a: "#d8752c", b: "#e2b24a", c: "#8a4a1e", sun: "#ffffff", light: 2.55, sky2: 0.72,
+  },
+  cliffs: {
+    sky: "#6c4600", ground: "#dcb02a", path: "#cc6c28", line: "#4c0606", glow: "#deae2a", air: "#ffffff",
+    a: "#d8752c", b: "#e2b24a", c: "#8a4a1e", sun: "#ffffff", light: 2.55, sky2: 0.72,
+  },
+});
+
 export const LOOK_COLOURS = ["sky", "ground", "path", "line", "a", "b", "c", "sun"];

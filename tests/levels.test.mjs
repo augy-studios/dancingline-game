@@ -209,7 +209,7 @@ test("the last corner leads into the pyramid, and missing the one before it ends
     const level = compileLevel(def);
     const last = level.segments.at(-1);
     assert.deepEqual(DIRS[last.dir].map((v) => +v.toFixed(3)), [0.707, 0.707]);
-    assert.ok(level.pyramid.slit * 2 > def.width, "the gap is wider than the path");
+    assert.ok(level.pyramid.slit * 2 > (def.track.at(-1).w ?? def.width), "the gap is wider than the path");
 
     const taps = perfect(level);
     assert.equal(play(newGame(def), taps.slice(0, -2)).state, "dead", def.id);

@@ -11,12 +11,14 @@ import { CROWN_COLOUR, GEM_COLOUR, LOOKS, LOOK_COLOURS } from "./looks.js";
 import { lineById } from "./lines.js";
 import { BOX_FILL, boxTexture, crownTexture, textTexture } from "./decals.js";
 import { Effects, crownFill } from "./effects.js";
+import { buildChaos } from "./chaos.js";
+import { Haze } from "./haze.js";
 import { buildPiano } from "./piano.js";
 import { Water } from "./water.js";
 
 const FLOOR = -4.5;
 const DEEP_FLOOR = -46;
-const STAGES = { piano: buildPiano };
+const STAGES = { piano: buildPiano, chaos: buildChaos };
 const TRAIL_MAX = 320;
 const STAMP_MAX = 520;
 const BIT_MAX = 90;
@@ -124,6 +126,9 @@ export class World {
     this.mat.crown = new MeshLambertMaterial({ color: CROWN_COLOUR, emissive: new Color(CROWN_COLOUR).multiplyScalar(0.35) });
     this.mat.bits = new MeshLambertMaterial();
 
+    this.haze = new Haze();
+    for (const k of ["path", "pyramid", "ground"]) this.haze.add(this.mat[k]);
+
     this.ground = new Mesh(new PlaneGeometry(400, 400).rotateX(-Math.PI / 2), this.mat.ground);
     this.ground.receiveShadow = true;
     this.scene.add(this.ground);
@@ -175,7 +180,8 @@ export class World {
     this.root = new Group();
     this.scene.add(this.root);
     this.floor = level.def.stage ? DEEP_FLOOR : FLOOR;
-    this.ground.visible = !level.def.stage;
+    this.ground.visible = !level.def.stage || level.def.ground !== undefined;
+    this.haze.set(null);
     this.effects.clear();
     this.water.clear();
     this.water.show(false);
@@ -204,6 +210,12 @@ export class World {
     this.root = null;
   }
 
+  // How deep a piece of path is: down to the floor, or a slab.
+  depthOf(tile) {
+    const slab = this.level.def.slabs?.findLast(([from]) => tile.beat >= from)?.[1];
+    return slab ?? tile.top - this.floor;
+  }
+
   buildPath() {
     const { tiles, pads, finish } = this.level;
     const walls = this.level.walls.filter((w) => !w.unseen);
@@ -211,7 +223,7 @@ export class World {
 
     const path = this.instanced(box, this.mat.path, tiles.length);
     tiles.forEach((t, i) => {
-      const h = t.top - this.floor;
+      const h = this.depthOf(t);
       place(path, i, (t.x0 + t.x1) / 2, t.top - h / 2, (t.z0 + t.z1) / 2, t.x1 - t.x0, h, t.z1 - t.z0);
     });
     path.castShadow = path.receiveShadow = true;
@@ -225,7 +237,7 @@ export class World {
 
     const pad = this.instanced(box.clone(), this.mat.pad, Math.max(1, pads.length));
     pads.forEach((p, i) => {
-      if (p.g) return;
+      if (p.edge || this.level.def.pads === false) return;
       const [dx, dz] = DIRS[p.dir];
       place(pad, i, p.x + dx * 0.3, p.y + 0.04, p.z + dz * 0.3, dx ? 0.7 : p.h * 2 - 0.3, 0.1, dz ? 0.7 : p.h * 2 - 0.3);
     });
@@ -549,9 +561,9 @@ export class World {
     if (old !== this.guidesFrom) this.guides.instanceMatrix.needsUpdate = true;
     if (this.level.def.rise) {
       let n = this.guidesFrom;
-      while (n < bits.length && this.sunk(bits[n].beat, beat) < 0.05) n++;
+      while (n < bits.length && Math.abs(this.sunk(bits[n].beat, beat)) < 0.05) n++;
       this.guides.count = Math.max(1, n);
-      const hidden = this.level.turns.findIndex((t) => t.beat > beat && this.sunk(t.beat, beat) >= 0.05);
+      const hidden = this.level.turns.findIndex((t) => t.beat > beat && Math.abs(this.sunk(t.beat, beat)) >= 0.05);
       this.boxes.count = Math.max(1, hidden < 0 ? this.level.turns.length : hidden);
     }
   }
@@ -572,7 +584,7 @@ export class World {
       const down = this.sunk(t.beat, beat);
       if (down === t.down) return;
       t.down = down;
-      const h = t.top - this.floor;
+      const h = this.depthOf(t);
       place(this.path, i, (t.x0 + t.x1) / 2, t.top - h / 2 - down, (t.z0 + t.z1) / 2, t.x1 - t.x0, h, t.z1 - t.z0);
       this.path.instanceMatrix.needsUpdate = true;
     });
@@ -789,7 +801,8 @@ export class World {
     const from = LOOKS[scenes[Math.max(0, i - 1)].look];
     const k = cur.over ? smooth(clamp01((beat - cur.beat) / cur.over)) : 1;
     const mix = {};
-    for (const key of LOOK_COLOURS) mix[key] = new Color(from[key]).lerp(new Color(to[key]), k);
+    for (const key of ["glow", "air"]) if (to[key]) mix[key] = new Color(from[key] ?? to[key]).lerp(new Color(to[key]), k);
+    for (const key of LOOK_COLOURS) if (to[key]) mix[key] = new Color(from[key]).lerp(new Color(to[key]), k);
     for (const key of ["deep", "shallow"]) {
       const a = from[key] ?? to[key] ?? WATER[key], b = to[key] ?? a;
       mix[key] = new Color(a).lerp(new Color(b), k);
@@ -807,12 +820,17 @@ export class World {
     for (const k of ["ground", "path", "line", "a", "b", "c"]) this.mat[k].color.copy(c[k]);
     this.mat.pad.color.copy(c.b).multiplyScalar(0.95);
     this.mat.pyramid.color.copy(c[this.level.def.pyramid || "path"]);
-    this.mat.guide.color.set(c.path.getHSL({}).l > 0.62 ? "#4a4034" : "#ffffff");
+    this.mat.guide.color.set(this.level.def.ink ?? (c.path.getHSL({}).l > 0.62 ? "#4a4034" : "#ffffff"));
     this.mat.b.emissive.copy(c.b).multiplyScalar(0.25);
     this.sun.color.copy(c.sun);
     this.sun.intensity = c.light;
     this.hemi.color.copy(c.sky).lerp(new Color("#ffffff"), 0.6);
     this.hemi.groundColor.copy(c.ground);
+    // A look with its own `air` is lit the same from everywhere but the sun.
+    if (c.air) {
+      this.hemi.color.copy(c.air);
+      this.hemi.groundColor.copy(c.air);
+    }
     this.hemi.intensity = c.sky2;
   }
 
@@ -875,7 +893,7 @@ export class World {
       mesh.material.opacity = 0.75;
       sign.position.y = this.signHeight(spot, beat);
     }
-    this.stage?.update(beat, this.colours);
+    this.stage?.update(beat, this.colours, dt);
     this.movePyramid(beat);
     this.raise(beat);
     this.growStamps(dt);
@@ -915,7 +933,9 @@ export class World {
     this.scene.fog.near = dist + near;
     this.scene.fog.far = dist + far;
 
-    this.ground.position.set(this.focus.x, FLOOR, this.focus.z);
+    this.ground.position.set(this.focus.x, this.level.def.ground ?? FLOOR, this.focus.z);
+    const haze = this.level.def.haze?.findLast((q) => q.beat <= beat) ?? null;
+    this.haze.set(haze, this.focus, this.colours);
     const [sx, sy, sz] = this.level.def.sun || SUN;
     this.sun.position.set(this.focus.x + sx, this.focus.y + sy, this.focus.z + sz);
     this.sun.target.position.set(this.focus.x + 4, this.focus.y, this.focus.z + 4);

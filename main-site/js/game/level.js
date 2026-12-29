@@ -13,6 +13,8 @@ const LANDING_LIP = 1;
 const KEY_TOP = 1.8;
 const KEY_LENGTH = 60;
 const KEY_WIDTH = 4.5;
+const RAIL = 1;
+const RAIL_TOP = 1.2;
 
 const asSegment = (s) => (typeof s === "number" ? { b: s } : s);
 
@@ -52,8 +54,10 @@ export function compileLevel(def) {
     if (i > 0) out.turns.push({ beat, x, y, z });
 
     // Every segment owns its starting corner, so tiles never overlap.
-    let from = i === 0 ? -LEAD_IN : -half(i - 1);
-    const to = last ? len : len - half(i + 1);
+    // `over` lengthens a straight past its corners, for bars the line only uses part of.
+    const over = s.over ?? [0, 0];
+    let from = i === 0 ? -LEAD_IN : -half(i - 1) - over[0] * upb;
+    const to = last ? len : len - half(i + 1) + over[1] * upb;
     const startY = y;
     let topY = y;
     const heights = [];
@@ -68,7 +72,7 @@ export function compileLevel(def) {
     };
 
     const features = [];
-    if (s.jump) features.push({ kind: "jump", at: s.jump[0], air: s.jump[1], dy: s.jump[2] || 0 });
+    if (s.jump) features.push({ kind: "jump", at: s.jump[0], air: s.jump[1], dy: s.jump[2] || 0, high: s.jump[3] });
     if (s.drop) features.push({ kind: "drop", at: s.drop[0], dy: -s.drop[1] });
     if (s.glide) features.push({ kind: "glide", at: s.glide[0], air: s.glide[1], dy: -s.glide[2] });
     features.sort((a, b) => a.at - b.at);
@@ -78,10 +82,12 @@ export function compileLevel(def) {
       if (f.kind === "jump") {
         const land = (f.at + f.air) * upb;
         const T = f.air * spb;
-        const vy = f.dy / T + (GRAVITY * T) / 2;
+        // A set height gives the jump its own gravity.
+        const g = f.high ? (8 * f.high) / (T * T) : GRAVITY;
+        const vy = f.dy / T + (g * T) / 2;
         addTile(from, a + PAD_LIP);
-        out.pads.push({ ...at(a), y: topY, dir, h, vy, beat: beat + f.at });
-        heights.push({ a, land, y: topY, vy, dy: f.dy });
+        out.pads.push({ ...at(a), y: topY, dir, h, vy, g, beat: beat + f.at });
+        heights.push({ a, land, y: topY, vy, dy: f.dy, g });
         from = land - LANDING_LIP;
         seg.gaps.push([a, land]);
       } else if (f.kind === "glide") {
@@ -90,7 +96,7 @@ export function compileLevel(def) {
         const T = f.air * spb;
         const g = (-2 * f.dy) / (T * T);
         addTile(from, a);
-        out.pads.push({ ...at(a), y: topY, dir, h, vy: 0, g, beat: beat + f.at });
+        out.pads.push({ ...at(a), y: topY, dir, h, vy: 0, g, edge: true, beat: beat + f.at });
         heights.push({ a, land, y: topY, vy: 0, dy: f.dy, g });
         seg.gaps.push([a, land]);
         from = land - LANDING_LIP;
@@ -139,6 +145,20 @@ export function compileLevel(def) {
         z0: Math.min(p.z, q.z) - dx * h, z1: Math.max(p.z, q.z) + dx * h,
         bottom: topY, top: topY + 1.3, beat: beat + s.b,
       });
+    }
+
+    // Low walls along both sides, meeting at the corners.
+    if (!last && (def.rails || []).some(([a, b]) => beat >= a && beat < b)) {
+      const early = [h, len + h + RAIL], late = [-h - RAIL, len - h];
+      for (const [side, [a, b]] of [[-1, early], [1, late]]) {
+        const p = at(a), q = at(b);
+        const near = side * h, far = side * (h + RAIL);
+        out.walls.push({
+          x0: dx ? p.x : x + Math.min(near, far), x1: dx ? q.x : x + Math.max(near, far),
+          z0: dz ? p.z : z + Math.min(near, far), z1: dz ? q.z : z + Math.max(near, far),
+          bottom: topY - 0.5, top: topY + RAIL_TOP, beat, rail: true, unseen: true,
+        });
+      }
     }
 
     // Piano keys fill the outer side of each straight, so they fence the path in.
