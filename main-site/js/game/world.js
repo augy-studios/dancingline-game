@@ -484,7 +484,7 @@ export class World {
       const [dx, dz] = DIRS[s.dir];
       const last = s.index === level.segments.length - 1;
       const inGap = (a) => s.gaps.some(([from, to]) => a > from && a < to);
-      for (let a = s.index ? BOX + 0.25 : 0.9, dash = true; a < s.len - (last ? 0 : BOX + 0.2); dash = !dash) {
+      for (let a = last ? 0.25 : s.index ? BOX + 0.25 : 0.9, dash = true; a < s.len - (s.index >= level.segments.length - 2 ? 0 : BOX + 0.2); dash = !dash) {
         const size = dash ? 0.62 : 0.14;
         const mid = a + size / 2;
         if (!inGap(mid)) {
@@ -510,7 +510,8 @@ export class World {
     this.boxesFrom = 0;
     const size = (BOX * 2) / BOX_FILL;
     this.level.turns.forEach((t, i) => {
-      if (t.beat <= beat) this.boxes.setMatrixAt(i, HIDDEN);
+      // The final corner turns by itself, so it has no box.
+      if (t.beat <= beat || i === this.level.turns.length - 1) this.boxes.setMatrixAt(i, HIDDEN);
       else place(this.boxes, i, t.x, t.y + 0.05, t.z, size, 1, size);
     });
     this.boxes.instanceMatrix.needsUpdate = true;
@@ -519,7 +520,7 @@ export class World {
   // A box lights up and goes when the line turns while touching it.
   useBox(i, p) {
     const t = this.level.turns[i];
-    if (!t || Math.max(Math.abs(p.x - t.x), Math.abs(p.z - t.z)) > TOUCH) return;
+    if (!t || i === this.level.turns.length - 1 || Math.max(Math.abs(p.x - t.x), Math.abs(p.z - t.z)) > TOUCH) return;
     this.boxes.setMatrixAt(i, HIDDEN);
     this.boxes.instanceMatrix.needsUpdate = true;
     if (this.boxes.visible) this.effects.box(t.x, t.y, t.z, BOX);
@@ -654,7 +655,7 @@ export class World {
   // Taller rocks burst up where the line turns.
   corner(x, y, z) {
     if (!this.spikes) return;
-    for (let i = 0; i < CORNER_SPIKES; i++) this.spike(x, y, z, 1.75 + ((i * 7) % 5) * 0.16, 0.42);
+    for (let i = 0; i < CORNER_SPIKES; i++) this.spike(x, y, z, 1.75 + ((i * 7) % 5) * 0.16, 0.3);
   }
 
   growStamps(dt) {
@@ -841,8 +842,7 @@ export class World {
     const lift = this.skin.headLift ?? this.skin.lift;
     this.head.visible = !player.crashed;
     this.head.position.set(player.x, player.y + lift, player.z);
-    if (this.skin.trail === "stamps") this.head.rotation.y += dt * 3;
-    else this.head.rotation.y = player.dir === EXIT ? Math.PI / 4 : 0;
+    this.head.rotation.y = player.dir === EXIT ? Math.PI / 4 : 0;
 
     const pulse = this.calm ? 0 : Math.pow(1 - (((beat % 1) + 1) % 1), 3);
 

@@ -116,7 +116,7 @@ The rest of the file:
 
 The last straight always slants into the pyramid, which opens as the line gets near. No taps count after the last corner.
 
-To use a recorded track, add its name to `SOUND_FILES` in `js/sound-files.js`, set `src: soundUrl("name")` in `song`, and upload `name.mp3` to the `dancingline-audio` bucket. Keep it under 4 MB. The level starts at 0 seconds in the file. The file is the only music the level has. If it can't load, the level is silent and says so. After replacing a file, redeploy so the old one leaves the cache.
+To use a recorded track, add its name to `SOUND_FILES` in `js/sound-files.js`, set `src: soundUrl("name")` in `song`, and upload `name.mp3` to the `dancingline-audio` bucket. Keep it under 4 MB. The level starts at 0 seconds in the file. The file is the only music the level has. If it can't load, the level is silent and says so.
 
 ### Adding a level
 

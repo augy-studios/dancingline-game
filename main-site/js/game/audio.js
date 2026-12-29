@@ -5,17 +5,11 @@ import { RATE } from "./song.js";
 
 const LOAD_MS = 20000;
 
-// Crown flourishes in D major: more crowns start higher and climb further.
-const CROWNS = [
-  [293.7, 370, 440, 587.3],
-  [370, 440, 587.3, 740, 880],
-  [440, 587.3, 740, 880, 1174.7, 1480],
-];
-
 export class AudioEngine {
   constructor() {
     this.ctx = null;
     this.songs = new Map();
+    this.effects = new Map();
     this.source = null;
     this.startedAt = 0;
     this.musicVolume = 0.8;
@@ -33,7 +27,6 @@ export class AudioEngine {
       this.music.connect(this.ctx.destination);
       this.sfx.connect(this.ctx.destination);
       this.setVolumes(this.musicVolume, this.sfxVolume);
-      this.loadEffects();
     }
     if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
   }
@@ -49,6 +42,7 @@ export class AudioEngine {
   // The level's own recording, or for our own levels a synthesised song.
   // A recording is never replaced: if it can't load, the level is silent and says so.
   prepare(level) {
+    this.loadEffects();
     const id = level.def.id;
     if (!this.songs.has(id)) {
       const { src } = level.def.song;
@@ -87,24 +81,26 @@ export class AudioEngine {
     return this.ctx.decodeAudioData(await res.arrayBuffer());
   }
 
-  // Recorded effects, for whichever files the site has. The rest stay synthesised.
+  // Recorded effects. Any the site doesn't have yet are asked for again when a level opens.
   loadEffects() {
-    this.effects ??= new Map();
-    if (this.asked || !this.ctx) return;
-    this.asked = true;
     for (const name of EFFECT_FILES) {
-      this.decode(soundUrl(name)).then((buffer) => this.effects.set(name, buffer), () => {});
+      if (this.effects.has(name)) continue;
+      this.effects.set(name, null);
+      this.decode(soundUrl(name)).then(
+        (buffer) => this.effects.set(name, buffer),
+        () => this.effects.delete(name)
+      );
     }
   }
 
+  // Like the songs, these are never replaced by a made-up sound.
   recorded(name) {
-    const buffer = this.effects?.get(name);
-    if (!buffer || !this.live) return false;
+    const buffer = this.effects.get(name);
+    if (!buffer || !this.live) return;
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(this.sfx);
     source.start();
-    return true;
   }
 
   play(buffer, offset) {
@@ -198,25 +194,9 @@ export class AudioEngine {
     source.stop(t + dur + 0.02);
   }
 
-  // The finish screen opening with 1, 2 or 3 crowns kept: a warm rising flourish
+  // The finish screen opening with 1, 2 or 3 crowns kept
   crowns(n) {
-    if (!n) return;
-    const tier = Math.min(3, n) - 1;
-    if (this.recorded(`crown-${tier + 1}`)) return;
-    const notes = CROWNS[tier];
-    notes.forEach((f, i) => {
-      const delay = i * 0.075;
-      const dur = i === notes.length - 1 ? 0.8 + tier * 0.25 : 0.45;
-      this.tone(f, dur, 0.11, { type: "triangle", delay, attack: 0.012 });
-      this.tone(f * 1.004, dur, 0.05, { delay, attack: 0.02 });
-      if (tier > 0) this.tone(f * 2, dur * 0.6, 0.025 * tier, { delay });
-    });
-    // A held chord under the later ones
-    if (tier > 0) {
-      const delay = notes.length * 0.075 - 0.05;
-      for (const f of notes.slice(0, tier + 1)) this.tone(f / 2, 0.9 + tier * 0.3, 0.045, { delay, attack: 0.08 });
-    }
-    if (tier === 2) this.noise(0.9, 0.018, "highpass", 6500, { delay: 0.35, attack: 0.15 });
+    if (n) this.recorded(`crown-${Math.min(3, n)}`);
   }
 
   // A springy lift off a jump pad
@@ -231,29 +211,9 @@ export class AudioEngine {
     this.tone(125, 0.16, 0.2, { slide: 0.5 });
   }
 
-  // A woody knock, then bits falling
-  crash() {
-    if (this.recorded("crash")) return;
-    this.tone(210, 0.14, 0.34, { slide: 0.6, attack: 0.002 });
-    this.tone(437, 0.07, 0.14, { type: "triangle", slide: 0.85, attack: 0.001 });
-    this.tone(85, 0.36, 0.26, { slide: 0.55 });
-    this.noise(0.06, 0.5, "bandpass", 900, { q: 2.5, attack: 0.001 });
-    for (let i = 0; i < 10; i++) {
-      const delay = 0.08 + i * 0.05 + Math.random() * 0.04;
-      this.noise(0.035 + Math.random() * 0.04, 0.3 * (1 - i / 12), "bandpass", 500 + Math.random() * 2400, { q: 5, delay });
-    }
-  }
+  crash() { this.recorded("crash"); }
 
-  // Into the water: a slap, a deep gulp, then drops
-  splash() {
-    if (this.recorded("splash")) return;
-    this.noise(0.5, 0.42, "lowpass", 3200, { slide: 0.16, attack: 0.006 });
-    this.noise(0.9, 0.12, "bandpass", 1500, { q: 0.6, slide: 0.5, delay: 0.08, attack: 0.08 });
-    this.tone(190, 0.34, 0.26, { slide: 0.35, delay: 0.03, attack: 0.012 });
-    for (let i = 0; i < 7; i++) {
-      this.tone(420 + Math.random() * 700, 0.07, 0.05 * (1 - i / 9), { slide: 1.7, delay: 0.24 + i * 0.075 + Math.random() * 0.04 });
-    }
-  }
+  splash() { this.recorded("splash"); }
 
   tick() { this.blip(880, 0.08, "sine", 0.2); }
 }

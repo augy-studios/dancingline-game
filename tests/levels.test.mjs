@@ -75,6 +75,17 @@ for (const def of LEVELS) {
     }
   });
 
+  test(`${def.id}: the final turn into the pyramid needs no tap`, () => {
+    const game = newGame(def);
+    const taps = perfect(game.level).slice(0, -1);
+    assert.equal(play(game, taps).state, "done");
+    assert.equal(game.leg.taps.length, taps.length);
+    // A tap out of habit at that corner changes nothing.
+    const extra = newGame(def);
+    assert.equal(play(extra, [...taps, perfect(extra.level).at(-1) - 0.1]).state, "done");
+    assert.deepEqual(extra.report(), game.report());
+  });
+
   test(`${def.id}: not tapping, or tapping at the wrong time, ends the run`, () => {
     assert.equal(play(newGame(def), []).state, "dead");
     const early = newGame(def);
@@ -193,7 +204,7 @@ test("service worker caches every file it needs, and only takes over when asked"
   assert.equal(sw.match(/skipWaiting\(\)/g).length, 1);
 });
 
-test("the last corner leads into the pyramid, and missing it ends the run", () => {
+test("the last corner leads into the pyramid, and missing the one before it ends the run", () => {
   for (const def of LEVELS) {
     const level = compileLevel(def);
     const last = level.segments.at(-1);
@@ -201,13 +212,12 @@ test("the last corner leads into the pyramid, and missing it ends the run", () =
     assert.ok(level.pyramid.slit * 2 > def.width, "the gap is wider than the path");
 
     const taps = perfect(level);
-    const late = play(newGame(def), taps.slice(0, -1));
-    assert.equal(late.state, "dead", `${def.id}: no last tap`);
+    assert.equal(play(newGame(def), taps.slice(0, -2)).state, "dead", def.id);
 
     // Taps inside the pyramid change nothing and aren't logged.
     const done = play(newGame(def), [...taps, level.duration - 0.2]);
     assert.equal(done.state, "done");
-    assert.equal(done.report().legs[0].taps.length, taps.length);
+    assert.equal(done.report().legs[0].taps.length, taps.length - 1);
   }
 });
 

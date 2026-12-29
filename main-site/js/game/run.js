@@ -94,22 +94,42 @@ export class Run {
     return p.dir === 0 ? end.x - p.x : end.z - p.z;
   }
 
+  // Distance left to the final corner while on the straight that leads to it, or null.
+  toExit() {
+    const p = this.player;
+    const last = this.level.segments.at(-2);
+    if (p.dir !== last.dir) return null;
+    const { end, len, h } = last;
+    const [left, off] = p.dir === 0 ? [end.x - p.x, end.z - p.z] : [end.z - p.z, end.x - p.x];
+    return left < len - h && Math.abs(off) <= h + EDGE ? left : null;
+  }
+
+  // Taps do nothing once the last tapped turn is made.
   turn() {
     const p = this.player;
-    // The slant into the pyramid needs no more taps.
-    if (!p.grounded || p.dir === EXIT) return;
+    if (!p.grounded || p.dir === EXIT || this.toExit() !== null) return;
     this.leg.taps.push(this.tick);
     p.turn += 1;
-    p.dir = p.turn >= this.level.segments.length - 1 ? EXIT : 1 - p.dir;
+    p.dir = 1 - p.dir;
+    this.fx("turn", p);
+  }
+
+  // At the final corner the line turns into the pyramid by itself.
+  slant() {
+    const p = this.player;
+    p.turn = this.level.segments.length - 1;
+    p.dir = EXIT;
     this.fx("turn", p);
   }
 
   step() {
     const p = this.player;
     const dist = this.level.def.speed * TICK;
-    if (this.autoplay && p.grounded) {
+    if (p.grounded) {
+      const exit = this.toExit();
       const left = this.toCorner();
-      if (left !== null && left <= dist / 2) this.turn();
+      if (exit !== null && exit <= dist / 2) this.slant();
+      else if (this.autoplay && left !== null && left <= dist / 2) this.turn();
     }
     this.tick += 1;
     this.time = this.startTime + this.tick * TICK;

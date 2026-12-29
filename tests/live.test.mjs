@@ -352,11 +352,12 @@ test("forged, malformed and flooding messages do nothing", async () => {
   const good = { v: 1, t: "go", id, q: 900, r: 1, m: "playing", b: 5, w: [[1, 0, 0, 0, 0, 0]] };
   const bad = [
     { w: [] }, { w: [[1, 0, 0, 0, 0]] }, { w: [[2, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0]] }, { w: [[1, 1e9, 0, 0, 0, 0]] },
-    { w: [[1, "1", 0, 0, 0, 0]] }, { w: [[-1, 0, 0, 0, 0, 0]] }, { w: [[1, 0, 0, 0, 2, 0]] }, { w: Array.from({ length: 25 }, (_, i) => [i, 0, 0, 0, 0, 0]) },
+    { w: [[1, "1", 0, 0, 0, 0]] }, { w: [[-1, 0, 0, 0, 0, 0]] }, { w: [[1, 0, 0, 0, 3, 0]] }, { w: Array.from({ length: 25 }, (_, i) => [i, 0, 0, 0, 0, 0]) },
     { m: "flying" }, { r: -1 }, { r: 1.5 }, { b: 101 }, { q: -1 }, { v: 2 },
   ];
   for (const part of bad) assert.equal(readLineMessage({ ...good, ...part }), null, JSON.stringify(part));
   assert.notEqual(readLineMessage(good), null);
+  assert.notEqual(readLineMessage({ ...good, w: [[1, 0, 0, 0, 2, 0]] }), null, "on the way into the pyramid");
   villain.pass({ ...good, m: "flying" });
   assert.equal(before(), kept);
 

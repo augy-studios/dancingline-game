@@ -1,7 +1,7 @@
 // Sends one song or sound effect from the private Supabase bucket.
 // GET /api/audio?file=<name>, where <name> is listed in js/sound-files.js.
 //
-// 404 while a file hasn't been uploaded. Songs are then silent, effects fall back to built-in ones.
+// 404 while a file hasn't been uploaded. The game is then silent for it.
 // Browsers and the CDN check back every hour, so a replaced file reaches everyone.
 
 import { SOUND_FILES } from "../js/sound-files.js";

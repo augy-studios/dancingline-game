@@ -23,6 +23,7 @@ import {
   MESSAGE_WINDOW_MILLISECONDS, PLACE_MOST, POINTS_MOST, RUN_MOST, SEATS, SONG_SECONDS_MOST, STATES,
 } from "./limits.js";
 import { KEY_LENGTH } from "./live-key.js";
+import { EXIT } from "../game/level.js";
 
 const VERSION = 1;
 const LARGEST_NUMBER = 1000000000;
@@ -79,7 +80,7 @@ function readPoint(row) {
   const [t, x, y, z, d, air] = row;
   const isTimeFine = Number.isFinite(t) && t >= 0 && t <= SONG_SECONDS_MOST;
   const isPlaceFine = [x, y, z].every((value) => Number.isFinite(value) && Math.abs(value) <= PLACE_MOST);
-  if (!isTimeFine || !isPlaceFine || !isWhole(d, 0, 1) || !isWhole(air, 0, 1)) {
+  if (!isTimeFine || !isPlaceFine || !isWhole(d, 0, EXIT) || !isWhole(air, 0, 1)) {
     return null;
   }
   return { t, x, y, z, d, air: air === 1 };
