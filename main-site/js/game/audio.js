@@ -258,11 +258,6 @@ export class AudioEngine {
     }
   }
 
-  fall() {
-    this.tone(520, 0.7, 0.2, { slide: 0.2, attack: 0.02 });
-    this.tone(262, 0.7, 0.07, { type: "triangle", slide: 0.2, attack: 0.04 });
-  }
-
   // Into the water: a slap, a deep gulp, then drops
   splash() {
     if (this.recorded("splash")) return;

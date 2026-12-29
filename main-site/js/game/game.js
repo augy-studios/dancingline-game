@@ -94,15 +94,13 @@ export class Game extends Run {
         break;
       case "dead":
         audio.stop(0.5);
+        if (this.cause === "water") audio.splash();
+        else audio.crash();
         if (p.crashed) {
-          audio.crash();
           world.shake = 1.1;
           world.burst(p.x, p.y, p.z, colour("line"), 26, 7);
         } else if (this.cause === "water") {
-          audio.splash();
           world.splash(p.x, p.y, p.z);
-        } else {
-          audio.fall();
         }
         this.emit("dead", this);
         break;
