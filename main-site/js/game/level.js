@@ -69,7 +69,7 @@ export function compileLevel(def) {
       out.tiles.push({
         x0: Math.min(p.x, q.x) - dz * h, x1: Math.max(p.x, q.x) + dz * h,
         z0: Math.min(p.z, q.z) - dx * h, z1: Math.max(p.z, q.z) + dx * h,
-        top: topY, beat: beat + Math.max(0, a) / upb,
+        top: topY, beat: beat + Math.max(0, a) / upb, dir,
       });
     };
 

@@ -155,6 +155,12 @@ export class World {
 
     this.haze = new Haze();
     for (const k of ["path", "pyramid", "ground"]) this.haze.add(this.mat[k]);
+    // Sides sit a hair further back, so they never show through where two tops meet.
+    const compile = this.mat.path.onBeforeCompile;
+    this.mat.path.onBeforeCompile = (shader) => {
+      compile(shader);
+      shader.vertexShader = shader.vertexShader.replace("#include <fog_vertex>", "#include <fog_vertex>\ngl_Position.z += 0.0025 * gl_Position.w * step(abs(normal.y), 0.5);");
+    };
 
     this.ground = new Mesh(new PlaneGeometry(400, 400).rotateX(-Math.PI / 2), this.mat.ground);
     this.ground.receiveShadow = true;
@@ -273,19 +279,21 @@ export class World {
     const walls = this.level.walls.filter((w) => !w.unseen);
     const box = new BoxGeometry(1, 1, 1);
 
-    // What the path is drawn from: whole tiles, or single squares where it falls into place.
+    // What the path is drawn from: whole tiles, or squares as wide as the path where it falls into place.
     this.laid = [];
     for (const t of tiles) {
       if (this.level.def.bare?.some(([a, b]) => t.beat >= a && t.beat < b)) continue;
-      const h = this.depthOf(t), x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2, y = t.top - h / 2;
-      const w = t.x1 - t.x0, d = t.z1 - t.z0, wide = Math.min(w, d), long = Math.max(w, d);
-      const n = this.riseAt(t.beat)?.squares ? Math.max(1, Math.ceil(long / wide - 0.3)) : 1;
+      const h = this.depthOf(t), y = t.top - h / 2, w = t.x1 - t.x0, d = t.z1 - t.z0;
+      if (!this.riseAt(t.beat)?.squares) {
+        this.laid.push({ x: t.x0 + w / 2, y, z: t.z0 + d / 2, w, h, d, beat: t.beat });
+        continue;
+      }
+      // Short stretches still get a whole square, which reaches over the next one.
+      const [dx, dz] = DIRS[t.dir], wide = dx ? d : w, long = dx ? w : d;
+      const n = Math.max(1, Math.ceil(long / wide - 0.01));
       for (let i = 0; i < n; i++) {
-        const o = n > 1 ? ((i / (n - 1)) - 0.5) * (long - wide) : 0;
-        this.laid.push({
-          x: x + (w > d ? o : 0), y, z: z + (w > d ? 0 : o), w: n > 1 ? wide : w, h, d: n > 1 ? wide : d,
-          beat: t.beat + (n > 1 ? (i * (long - wide)) / (n - 1) / this.level.upb : 0),
-        });
+        const o = n > 1 ? (i / (n - 1)) * (long - wide) : 0;
+        this.laid.push({ x: t.x0 + wide / 2 + dx * o, y, z: t.z0 + wide / 2 + dz * o, w: wide, h, d: wide, beat: t.beat + o / this.level.upb });
       }
     }
     const path = this.instanced(box, this.mat.path, this.laid.length);
