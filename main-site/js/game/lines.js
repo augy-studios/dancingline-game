@@ -1,7 +1,8 @@
 // The playable lines. `trail` is "box" for one solid tail,
-// or "stamps" for a row of repeated shapes.
+// or "stamps" for a row of repeated shapes. `life` is how many seconds a shape lasts,
+// and `floats` keeps the trail going through the air.
 
-import { BoxGeometry, ConeGeometry, OctahedronGeometry, SphereGeometry } from "../../vendor/three.min.js";
+import { BoxGeometry, ConeGeometry, DodecahedronGeometry, SphereGeometry } from "../../vendor/three.min.js";
 
 export const LINES = [
   {
@@ -10,10 +11,11 @@ export const LINES = [
     head: () => new BoxGeometry(0.9, 0.9, 0.9), lift: 0.45,
   },
   {
-    id: "icicle", name: "Icicle", note: "Leaves a row of spikes",
-    trail: "stamps", every: 0.72, lift: 0.75, spin: 0.7, wobble: 0.4,
-    head: () => new OctahedronGeometry(0.62), headLift: 0.62,
-    stamp: () => new ConeGeometry(0.42, 1.5, 5),
+    id: "stalagmite", name: "Stalagmite", note: "Rock spikes that sink away",
+    trail: "stamps", every: 0.42, lift: 0.2, spin: 1.3, wobble: 0.5, life: 0.95, floats: true,
+    head: () => new DodecahedronGeometry(0.36), headLift: 0.3,
+    stamp: () => new DodecahedronGeometry(0.33).scale(1, 0.85, 1),
+    spike: () => new ConeGeometry(0.21, 1, 5).translate(0, 0.5, 0),
   },
   {
     id: "beads", name: "Beads", note: "A string of round beads",

@@ -1,7 +1,7 @@
 // The rules of one game session, with no drawing or sound.
 // Runs on a fixed tick, so the same taps always give the same result.
 
-import { DIRS, GRAVITY } from "./level.js";
+import { DIRS, EXIT, GRAVITY } from "./level.js";
 
 export const TICK = 1 / 240;
 const EDGE = 0.15;
@@ -46,7 +46,7 @@ export class Run {
     const l = this.level.lanterns[from];
     const at = l
       ? { x: l.x, y: l.y, z: l.z, dir: l.dir, turn: l.segment }
-      : { x: 0, y: 0, z: 0, dir: 0, turn: 0 };
+      : { x: 0, y: 0, z: 0, dir: this.level.segments[0].dir, turn: 0 };
     this.player = { ...at, vy: 0, grounded: true, crashed: false };
     this.startTime = l ? l.beat * this.level.spb : 0;
     this.time = this.startTime;
@@ -93,10 +93,11 @@ export class Run {
 
   turn() {
     const p = this.player;
-    if (!p.grounded) return;
+    // The slant into the pyramid needs no more taps.
+    if (!p.grounded || p.dir === EXIT) return;
     this.leg.taps.push(this.tick);
-    p.dir = 1 - p.dir;
     p.turn += 1;
+    p.dir = p.turn >= this.level.segments.length - 1 ? EXIT : 1 - p.dir;
     this.fx("turn", p);
   }
 
@@ -123,7 +124,7 @@ export class Run {
     const p = this.player;
     p.x += DIRS[p.dir][0] * dist;
     p.z += DIRS[p.dir][1] * dist;
-    if (p.grounded) this.fx("move", p, dist);
+    this.fx("move", p, dist);
   }
 
   floorAt(p) {
@@ -141,23 +142,27 @@ export class Run {
       if (this.floorAt(p) >= p.y - 0.02) return;
       p.grounded = false;
       p.vy = 0;
+      p.g = this.level.pads.find((pad) => pad.g && pad.dir === p.dir && Math.hypot(pad.x - p.x, pad.z - p.z) < pad.h + 0.6)?.g;
       p.from = p.y;
       this.fx("air", p);
     }
     const before = { x: p.x, z: p.z, y: p.y };
-    p.vy -= GRAVITY * TICK;
+    p.vy -= (p.g ?? GRAVITY) * TICK;
     p.y += p.vy * TICK;
     if (p.vy <= 0) {
       const top = this.floorAt(before);
       if (p.y <= top) {
         p.y = top;
         p.vy = 0;
+        p.g = undefined;
         p.grounded = true;
         this.fx("land", p);
         return;
       }
     }
-    if (p.y < p.from - 3.4) this.die("fall");
+    const sea = this.level.waterAt(this.time / this.level.spb);
+    if (sea && p.y < sea.y) this.die("water");
+    else if (p.y < p.from - 3.4) this.die("fall");
   }
 
   touch() {
@@ -177,7 +182,7 @@ export class Run {
       for (const pad of level.pads) {
         const along = pad.dir === 0 ? p.x - pad.x : p.z - pad.z;
         const across = pad.dir === 0 ? p.z - pad.z : p.x - pad.x;
-        if (pad.dir === p.dir && along >= 0 && along < 0.6 && Math.abs(across) < pad.h + EDGE && Math.abs(p.y - pad.y) < 0.1) {
+        if (!pad.g && pad.dir === p.dir && along >= 0 && along < 0.6 && Math.abs(across) < pad.h + EDGE && Math.abs(p.y - pad.y) < 0.1) {
           p.grounded = false;
           p.vy = pad.vy;
           p.from = p.y;
@@ -194,12 +199,13 @@ export class Run {
 
     level.lanterns.forEach((l, i) => {
       if (this.lit.has(i) || !p.grounded) return;
-      const along = l.dir === 0 ? p.x - l.x : p.z - l.z;
-      const across = l.dir === 0 ? p.z - l.z : p.x - l.x;
+      const [dx, dz] = DIRS[l.dir];
+      const along = (p.x - l.x) * dx + (p.z - l.z) * dz;
+      const across = (p.x - l.x) * dz - (p.z - l.z) * dx;
       if (Math.abs(along) > 0.6 || Math.abs(across) > l.h + EDGE) return;
       this.lit.add(i);
       this.checkpoint = { index: i, gems: new Set(this.gemsTaken) };
-      this.fx("lantern", l);
+      this.fx("lantern", l, i);
     });
   }
 

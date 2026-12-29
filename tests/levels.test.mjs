@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { LEVELS } from "../main-site/js/levels/index.js";
-import { compileLevel, mulberry32 } from "../main-site/js/game/level.js";
+import { compileLevel, DIRS, mulberry32 } from "../main-site/js/game/level.js";
 import { Run, TICK } from "../main-site/js/game/run.js";
 import { checkRun } from "../main-site/js/game/check-run.js";
 import { LOOKS } from "../main-site/js/game/looks.js";
@@ -182,4 +182,43 @@ test("service worker caches every file it needs, and only takes over when asked"
   for (const url of list) assert.ok(existsSync(site + (url === "/" ? "/index.html" : url)), url);
   for (const def of LEVELS) assert.ok(list.includes(`/js/levels/${def.id}.js`), def.id);
   assert.equal(sw.match(/skipWaiting\(\)/g).length, 1);
+});
+
+test("the last corner leads into the pyramid, and missing it ends the run", () => {
+  for (const def of LEVELS) {
+    const level = compileLevel(def);
+    const last = level.segments.at(-1);
+    assert.deepEqual(DIRS[last.dir].map((v) => +v.toFixed(3)), [0.707, 0.707]);
+    assert.ok(level.pyramid.slit * 2 > def.width, "the gap is wider than the path");
+
+    const taps = perfect(level);
+    const late = play(newGame(def), taps.slice(0, -1));
+    assert.equal(late.state, "dead", `${def.id}: no last tap`);
+
+    // Taps inside the pyramid change nothing and aren't logged.
+    const done = play(newGame(def), [...taps, level.duration - 0.2]);
+    assert.equal(done.state, "done");
+    assert.equal(done.report().legs[0].taps.length, taps.length);
+  }
+});
+
+test("a glide leaves the edge gently and lands on time", () => {
+  const def = { ...LEVELS[0], track: [2, { b: 6, glide: [1, 3, 3] }, 2, 4] };
+  const level = compileLevel(def);
+  const events = [];
+  const game = newGame(def);
+  game.fx = (name) => { if (name === "air" || name === "land") events.push([name, game.time / level.spb]); };
+  play(game, perfect(level));
+  assert.equal(game.state, "done");
+  assert.deepEqual(events.map(([name]) => name), ["air", "land"]);
+  assert.ok(Math.abs(events[0][1] - 3) < 0.15 && Math.abs(events[1][1] - 6) < 0.15, String(events));
+  assert.ok(Math.abs(game.player.y + 3) < 0.01);
+});
+
+test("falling into water is its own ending", () => {
+  const water = { y: -1, from: 0, to: 6 };
+  const wet = play(newGame({ ...LEVELS[0], water }), []);
+  const dry = play(newGame({ ...LEVELS[0], water: { ...water, to: 1 } }), []);
+  assert.deepEqual([wet.cause, dry.cause], ["water", "fall"]);
+  assert.ok(wet.time < dry.time);
 });

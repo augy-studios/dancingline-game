@@ -34,3 +34,20 @@ export async function rest(path, { method = "GET", body } = {}) {
 export function rpc(name, args) {
   return rest(`rpc/${name}`, { method: "POST", body: args });
 }
+
+// One file from a private bucket, or null when it isn't there.
+export async function readFile(bucket, name) {
+  const key = process.env.SUPABASE_SERVICE_KEY;
+  try {
+    const res = await fetch(`${process.env.SUPABASE_URL}/storage/v1/object/${bucket}/${encodeURIComponent(name)}`, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    });
+    // Storage answers 400 for a missing file.
+    if (res.status === 400 || res.status === 404) return null;
+    if (!res.ok) throw new UpstreamError(`storage ${res.status}`);
+    return Buffer.from(await res.arrayBuffer());
+  } catch (err) {
+    throw err instanceof UpstreamError ? err : new UpstreamError(`storage: ${err.message}`);
+  }
+}

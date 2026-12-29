@@ -1,16 +1,22 @@
 // Everything drawn in 3D: path, scenery, items, the line and the camera.
 
 import {
-  BoxGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DodecahedronGeometry,
-  DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh,
+  BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DodecahedronGeometry,
+  DynamicDrawUsage, Euler, Float32BufferAttribute, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera,
-  PlaneGeometry, Quaternion, RingGeometry, Scene, TorusGeometry, Vector3, WebGLRenderer,
+  PlaneGeometry, Quaternion, Scene, SphereGeometry, Vector3, WebGLRenderer,
 } from "../../vendor/three.min.js";
-import { DIRS, mulberry32, pointAt } from "./level.js";
-import { LOOKS, LOOK_COLOURS } from "./looks.js";
+import { crossing, DIRS, EXIT, mulberry32, pointAt } from "./level.js";
+import { CROWN_COLOUR, GEM_COLOUR, LOOKS, LOOK_COLOURS } from "./looks.js";
 import { lineById } from "./lines.js";
+import { crownTexture, textTexture } from "./decals.js";
+import { Effects, crownFill } from "./effects.js";
+import { buildPiano } from "./piano.js";
+import { Water } from "./water.js";
 
 const FLOOR = -4.5;
+const DEEP_FLOOR = -46;
+const STAGES = { piano: buildPiano };
 const TRAIL_MAX = 320;
 const STAMP_MAX = 520;
 const BIT_MAX = 90;
@@ -18,11 +24,19 @@ const GHOST_TRAIL = 36;
 // Racers share one path, so the others run beside your line.
 const LANES = [0.85, -0.85, 1.2, -1.2, 1.55, -1.55, 1.9];
 const AHEAD = 7;
+const VIEW = { fov: 36, lead: 5.5 };
+const SUN = [-8, 34, 16];
+const FOG = [14, 62];
+const WATER = { deep: "#0b4460", shallow: "#4fc3cf" };
+const CORNER_SPIKES = 5;
+const OPENS = 4; // seconds before the last corner when the pyramid starts to open
+const OPENING = 1.6;
 const UP = new Vector3(0, 1, 0);
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 
 const m4 = new Matrix4();
 const quat = new Quaternion();
+const euler = new Euler();
 const pos = new Vector3();
 const scl = new Vector3();
 
@@ -60,9 +74,16 @@ const SHAPES = {
   gem: () => new OctahedronGeometry(1),
 };
 
+// One straight piece of trail, whatever way it runs.
+function bar(mesh, i, x0, z0, x1, z1, y, size, height) {
+  const dx = x1 - x0, dz = z1 - z0;
+  place(mesh, i, (x0 + x1) / 2, y, (z0 + z1) / 2, Math.hypot(dx, dz) + size, height, size, -Math.atan2(dz, dx));
+}
+
 export class World {
   constructor(canvas) {
     this.ghosts = new Map();
+    this.place = place;
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.shadowMap.type = PCFShadowMap;
     this.scene = new Scene();
@@ -87,8 +108,11 @@ export class World {
       this.mat[k] = new MeshLambertMaterial({ flatShading: ["a", "b", "c", "gem"].includes(k) });
     }
     this.mat.pad = new MeshBasicMaterial();
-    this.mat.guide = new MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false });
-    this.mat.flame = new MeshBasicMaterial();
+    this.mat.guide = new MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false });
+    this.mat.gem.color.set(GEM_COLOUR);
+    this.mat.gem.emissive.set(GEM_COLOUR).multiplyScalar(0.35);
+    this.mat.pyramid = new MeshLambertMaterial({ flatShading: true });
+    this.mat.crown = new MeshLambertMaterial({ color: CROWN_COLOUR, emissive: new Color(CROWN_COLOUR).multiplyScalar(0.35) });
     this.mat.bits = new MeshLambertMaterial();
 
     this.ground = new Mesh(new PlaneGeometry(400, 400).rotateX(-Math.PI / 2), this.mat.ground);
@@ -100,6 +124,8 @@ export class World {
     this.bitNext = 0;
     this.scene.add(this.bits);
 
+    this.effects = new Effects(this.scene);
+    this.water = new Water(this.scene);
     this.focus = new Vector3();
     this.shake = 0;
     this.calm = false;
@@ -135,9 +161,17 @@ export class World {
     this.level = level;
     this.root = new Group();
     this.scene.add(this.root);
+    this.floor = level.def.stage ? DEEP_FLOOR : FLOOR;
+    this.ground.visible = !level.def.stage;
+    this.effects.clear();
+    this.water.clear();
+    this.water.mesh.visible = false;
     this.buildPath();
     this.buildScenery();
     this.buildItems();
+    this.buildGuides();
+    this.buildMarks();
+    this.buildPyramid();
     this.setLine(lineId);
   }
 
@@ -146,54 +180,77 @@ export class World {
     this.root.traverse((o) => {
       o.geometry?.dispose();
       if (o.isInstancedMesh) o.dispose();
+      if (o.material?.map) {
+        o.material.map.dispose();
+        o.material.dispose();
+      }
     });
+    this.stage?.dispose();
+    this.stage = null;
     this.root = null;
   }
 
   buildPath() {
-    const { tiles, walls, pads, turns, finish } = this.level;
+    const { tiles, pads, finish } = this.level;
+    const walls = this.level.walls.filter((w) => !w.unseen);
     const box = new BoxGeometry(1, 1, 1);
 
     const path = this.instanced(box, this.mat.path, tiles.length);
     tiles.forEach((t, i) => {
-      const h = t.top - FLOOR;
+      const h = t.top - this.floor;
       place(path, i, (t.x0 + t.x1) / 2, t.top - h / 2, (t.z0 + t.z1) / 2, t.x1 - t.x0, h, t.z1 - t.z0);
     });
     path.castShadow = path.receiveShadow = true;
 
     const wall = this.instanced(box.clone(), this.mat.c, Math.max(1, walls.length));
     walls.forEach((w, i) => {
-      const h = w.top - FLOOR;
+      const h = w.top - this.floor;
       place(wall, i, (w.x0 + w.x1) / 2, w.top - h / 2, (w.z0 + w.z1) / 2, w.x1 - w.x0, h, w.z1 - w.z0);
     });
     wall.castShadow = wall.receiveShadow = true;
 
     const pad = this.instanced(box.clone(), this.mat.pad, Math.max(1, pads.length));
     pads.forEach((p, i) => {
+      if (p.g) return;
       const [dx, dz] = DIRS[p.dir];
       place(pad, i, p.x + dx * 0.3, p.y + 0.04, p.z + dz * 0.3, dx ? 0.7 : p.h * 2 - 0.3, 0.1, dz ? 0.7 : p.h * 2 - 0.3);
     });
 
-    this.guides = this.instanced(new RingGeometry(0.5, 0.72, 24).rotateX(-Math.PI / 2), this.mat.guide, Math.max(1, turns.length));
+    this.root.add(path, wall, pad);
+    this.path = path;
+  }
 
-    // Finish arch
-    const [dx, dz] = DIRS[finish.dir];
-    const arch = new Group();
-    const post = new BoxGeometry(0.5, 4.2, 0.5);
-    for (const side of [-1, 1]) {
-      const p = new Mesh(post, this.mat.c);
-      p.position.set(dz * side * (finish.h + 0.4), 2.1 + finish.y, dx * side * (finish.h + 0.4));
-      p.castShadow = true;
-      arch.add(p);
+  /* The pyramid every level ends in */
+
+  buildPyramid() {
+    const { x, y, z, size: b } = this.level.pyramid;
+    const top = b * 1.15;
+    // Cut in two along the line's way in, from its near corner to its far one.
+    const near = [0, 0, 0], far = [b, 0, b], tip = [b / 2, top, b / 2];
+    this.halves = [-1, 1].map((side) => {
+      const out = side < 0 ? [b, 0, 0] : [0, 0, b];
+      const faces = [near, out, tip, out, far, tip, far, near, tip];
+      if (side < 0) for (let i = 0; i < 9; i += 3) [faces[i], faces[i + 1]] = [faces[i + 1], faces[i]];
+      const geo = new BufferGeometry();
+      geo.setAttribute("position", new Float32BufferAttribute(faces.flat(), 3));
+      geo.computeVertexNormals();
+      const mesh = new Mesh(geo, this.mat.pyramid);
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.position.set(x, y, z);
+      this.root.add(mesh);
+      return { mesh, side };
+    });
+  }
+
+  // The halves slide apart when the line comes near.
+  movePyramid(beat) {
+    const { x, z, slit, beat: corner } = this.level.pyramid;
+    const left = (corner - beat) * this.level.spb;
+    const open = smooth(clamp01((OPENS - left) / OPENING)) * slit * Math.SQRT1_2;
+    for (const { mesh, side } of this.halves) {
+      mesh.position.x = x - side * open;
+      mesh.position.z = z + side * open;
     }
-    const w = finish.h * 2 + 1.6;
-    const beam = new Mesh(new BoxGeometry(dz ? w : 0.6, 0.5, dx ? w : 0.6), this.mat.b);
-    beam.position.y = 4.3 + finish.y;
-    beam.castShadow = true;
-    arch.add(beam);
-    arch.position.set(finish.x, 0, finish.z);
-
-    this.root.add(path, wall, pad, this.guides, arch);
   }
 
   buildScenery() {
@@ -201,8 +258,16 @@ export class World {
     const { def, tiles } = level;
     const rand = mulberry32(def.seed * 7 + 1);
     this.props = [];
+    this.propMesh = {};
+    if (def.stage) {
+      this.stage = STAGES[def.stage](this);
+      this.root.add(this.stage.group);
+      return;
+    }
 
+    const peak = level.pyramid;
     const clear = (x, z, r) =>
+      !(x > peak.x - 6 && z > peak.z - 6) &&
       tiles.every((t) => x < t.x0 - r || x > t.x1 + r || z < t.z0 - r || z > t.z1 + r) &&
       level.walls.every((t) => x < t.x0 - r || x > t.x1 + r || z < t.z0 - r || z > t.z1 + r) &&
       this.props.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + r - 0.4);
@@ -234,7 +299,6 @@ export class World {
         return { key, index };
       });
     }
-    this.propMesh = {};
     for (const [key, n] of Object.entries(counts)) {
       const [shape, slot] = key.split("|");
       const mesh = this.instanced(SHAPES[shape](), this.mat[slot], n);
@@ -255,30 +319,178 @@ export class World {
 
   buildItems() {
     const { gems, lanterns } = this.level;
-    this.gems = this.instanced(new OctahedronGeometry(0.5), this.mat.gem, Math.max(1, gems.length));
+    this.gems = this.instanced(new IcosahedronGeometry(0.62, 0), this.mat.gem, Math.max(1, gems.length));
     this.gems.castShadow = true;
     this.root.add(this.gems);
 
-    this.lanterns = lanterns.map((l) => {
+    const ball = new SphereGeometry(0.13, 10, 8);
+    const spike = new ConeGeometry(0.2, 0.62, 4);
+    const band = new CylinderGeometry(0.62, 0.52, 0.3, 15, 1);
+    this.crowns = lanterns.map((l) => {
       const g = new Group();
-      const [dx, dz] = DIRS[l.dir];
-      const post = new CylinderGeometry(0.12, 0.16, 2.6, 6);
-      const flames = [];
-      for (const side of [-1, 1]) {
-        const p = new Mesh(post, this.mat.c);
-        p.position.set(dz * side * (l.h + 0.1), 1.3, dx * side * (l.h + 0.1));
-        p.castShadow = true;
-        const f = new Mesh(new OctahedronGeometry(0.42), this.mat.b);
-        f.position.set(p.position.x, 2.9, p.position.z);
-        g.add(p, f);
-        flames.push(f);
-      }
-      const ring = new Mesh(new TorusGeometry(0.75, 0.09, 6, 28).rotateX(-Math.PI / 2), this.mat.b);
-      ring.position.y = 0.08;
+      const ring = new Mesh(band, this.mat.crown);
+      ring.castShadow = true;
       g.add(ring);
-      g.position.set(l.x, l.y, l.z);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const tip = new Mesh(spike, this.mat.crown);
+        tip.position.set(Math.cos(a) * 0.58, 0.38, Math.sin(a) * 0.58);
+        tip.rotation.set(Math.sin(a) * 0.25, -a, -Math.cos(a) * 0.25);
+        const knob = new Mesh(ball, this.mat.crown);
+        knob.position.set(Math.cos(a) * 0.68, 0.74, Math.sin(a) * 0.68);
+        tip.castShadow = knob.castShadow = true;
+        g.add(tip, knob);
+      }
+      g.position.set(l.x, l.y + 0.7, l.z);
       this.root.add(g);
-      return { group: g, flames, ring };
+      return { group: g, ...this.crownMark(l) };
+    });
+  }
+
+  // A flat picture lying on the path or on a key.
+  decal(map, x, y, z, w, h, turn, colour) {
+    const mat = new MeshBasicMaterial({ map, transparent: true, depthWrite: false, color: colour });
+    const mesh = new Mesh(new PlaneGeometry(w, h).rotateX(-Math.PI / 2), mat);
+    mesh.position.set(x, y + 0.05, z);
+    mesh.rotation.y = turn;
+    this.root.add(mesh);
+    return mesh;
+  }
+
+  // Beside a straight: on the piano key there, or on the path when there is none.
+  beside(segment, along, across) {
+    const s = this.level.segments[segment];
+    const [dx, dz] = DIRS[s.dir];
+    const keyed = this.level.keys.find((k) => k.beat === s.beat);
+    const off = keyed ? s.h + across : 0;
+    const x = s.x + dx * along + dz * off, z = s.z + dz * along + dx * off;
+    // Text runs along a key's edge, and across the path.
+    const flip = Boolean(keyed) === (s.dir === 1);
+    return { x, z, y: keyed ? keyed.top : s.heightAt(along), turn: flip ? -Math.PI / 2 : Math.PI };
+  }
+
+  // The outline that fills with gold once its crown is taken.
+  crownMark(l) {
+    const s = this.level.segments[l.segment];
+    // Inside the pyramid there is no room, so its crown is drawn beside the way in.
+    const spot = s.dir === EXIT
+      ? this.beside(l.segment - 2, this.level.segments[l.segment - 2].len / 2 - s.h, 2.6)
+      : this.beside(l.segment, Math.min(s.len - 0.8, (l.beat - s.beat) * this.level.upb + 2.4), 2.3);
+    const make = (filled) => this.decal(crownTexture(filled), spot.x, spot.y + (filled ? 0 : 0.01), spot.z, 1.9, 1.9, spot.turn, "#ffffff");
+    return { fill: make(true), outline: make(false), spot, at: null };
+  }
+
+  takeCrown(i) {
+    const c = this.crowns[i];
+    c.at = performance.now();
+    const p = c.group.position;
+    this.effects.crown(p.x, p.y, p.z, { ...c.spot, y: c.spot.y + 0.3 });
+  }
+
+  drawCrowns(lit, spin) {
+    this.crowns.forEach((c, i) => {
+      const got = lit.has(i);
+      if (!got) c.at = null;
+      c.group.visible = !got;
+      c.group.rotation.y = spin * 0.8;
+      const { wash, fill, settle } = got ? crownFill(c.at === null ? 9 : (performance.now() - c.at) / 1000) : crownFill(0);
+      c.fill.visible = fill > 0;
+      c.fill.material.opacity = fill;
+      c.fill.material.color.set("#fff65a").lerp(new Color("#f3cd45"), settle);
+      const ink = c.outline.material.color.copy(this.mat.guide.color);
+      if (settle < 1) ink.lerp(new Color("#fffbd0"), wash * (1 - settle));
+    });
+  }
+
+  // How far along the level you are, painted every tenth.
+  buildMarks() {
+    const { level } = this;
+    this.marks = [];
+    for (let n = 1; n < 10; n++) {
+      const beat = (n / 10) * level.beats;
+      let s = level.segments.findLast((q) => q.beat <= beat);
+      // The number needs room, so short straights pass it to a neighbour.
+      const near = level.segments.filter((q) => q.dir !== EXIT && q.len > 3.5 && !q.gaps.length && Math.abs(q.beat + q.beats / 2 - beat) < 4);
+      if (s.len < 3.5 || s.gaps.length || s.dir === EXIT) s = near.sort((a, b) => Math.abs(a.beat + a.beats / 2 - beat) - Math.abs(b.beat + b.beats / 2 - beat))[0] ?? s;
+      const along = Math.max(s.len * 0.3, Math.min(s.len * 0.7, (beat - s.beat) * level.upb));
+      const spot = this.beside(s.index, along, 1.5);
+      const w = Math.min(3, level.def.width * 0.95);
+      const mark = this.decal(textTexture(`${n * 10}%`), spot.x, spot.y, spot.z, w, w / 2, spot.turn, "#ffffff");
+      this.marks.push({ mesh: mark, y: mark.position.y, beat: s.beat });
+    }
+  }
+
+  // The guide line: dashes and dots down the middle, a dashed square at each corner.
+  buildGuides() {
+    const { level } = this;
+    const bits = [];
+    const add = (x, y, z, w, d, beat, turn = 0) => bits.push({ x, y, z, w, d, beat, turn });
+    const SQUARE = 0.62, THIN = 0.09;
+    for (const s of level.segments) {
+      const [dx, dz] = DIRS[s.dir];
+      const last = s.index === level.segments.length - 1;
+      const inGap = (a) => s.gaps.some(([from, to]) => a > from && a < to);
+      for (let a = s.index ? SQUARE + 0.25 : 0.9, dash = true; a < s.len - (last ? 0 : SQUARE + 0.2); dash = !dash) {
+        const size = dash ? 0.62 : 0.14;
+        const mid = a + size / 2;
+        if (!inGap(mid)) {
+          add(s.x + dx * mid, s.heightAt(mid), s.z + dz * mid, size, THIN, s.beat + mid / level.upb, -Math.atan2(dz, dx));
+        }
+        a += size + 0.17;
+      }
+      if (!s.index) continue;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(s.x + sx * SQUARE, s.y, s.z + sz * SQUARE, 0.2, 0.2, s.beat);
+      for (const side of [-1, 1]) for (const k of [-0.27, 0, 0.27]) {
+        add(s.x + side * SQUARE, s.y, s.z + k, THIN, 0.15, s.beat);
+        add(s.x + k, s.y, s.z + side * SQUARE, 0.15, THIN, s.beat);
+      }
+    }
+    bits.sort((a, b) => a.beat - b.beat);
+    this.guideBits = bits;
+    this.guides = this.instanced(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.mat.guide, Math.max(1, bits.length));
+    this.guidesFrom = 0;
+    bits.forEach((b, i) => this.drawGuide(b, i));
+    this.root.add(this.guides);
+  }
+
+  drawGuide(b, i) {
+    place(this.guides, i, b.x, b.y + 0.045, b.z, b.w, 1, b.d, b.turn);
+  }
+
+  // Everything the line has passed is cleared away.
+  moveGuides(beat, show) {
+    this.guides.visible = show;
+    const bits = this.guideBits;
+    const old = this.guidesFrom;
+    while (this.guidesFrom < bits.length && bits[this.guidesFrom].beat < beat) this.guides.setMatrixAt(this.guidesFrom++, HIDDEN);
+    while (this.guidesFrom > 0 && bits[this.guidesFrom - 1].beat >= beat) this.drawGuide(bits[--this.guidesFrom], this.guidesFrom);
+    if (old !== this.guidesFrom) this.guides.instanceMatrix.needsUpdate = true;
+    if (this.level.def.rise) {
+      let n = this.guidesFrom;
+      while (n < bits.length && this.sunk(bits[n].beat, beat) < 0.05) n++;
+      this.guides.count = Math.max(1, n);
+    }
+  }
+
+  /* Path that rises into place just ahead of the line */
+
+  // How far below its place a piece of path still is.
+  sunk(at, beat) {
+    const r = this.level.def.rise?.find((q) => at >= q.from && at < q.to);
+    if (!r || this.calm) return 0;
+    const k = clamp01((beat + r.ahead - at) / (r.over ?? 1));
+    return (r.depth ?? 30) * (1 - k) ** 3;
+  }
+
+  raise(beat) {
+    if (!this.level.def.rise) return;
+    this.level.tiles.forEach((t, i) => {
+      const down = this.sunk(t.beat, beat);
+      if (down === t.down) return;
+      t.down = down;
+      const h = t.top - this.floor;
+      place(this.path, i, (t.x0 + t.x1) / 2, t.top - h / 2 - down, (t.z0 + t.z1) / 2, t.x1 - t.x0, h, t.z1 - t.z0);
+      this.path.instanceMatrix.needsUpdate = true;
     });
   }
 
@@ -295,6 +507,12 @@ export class World {
     this.trail = this.instanced(stamps ? skin.stamp() : new BoxGeometry(1, 1, 1), this.mat.line, stamps ? STAMP_MAX : TRAIL_MAX);
     this.trail.castShadow = this.trail.receiveShadow = true;
     this.lineGroup.add(this.head, this.trail);
+    this.spikes = null;
+    if (skin.spike) {
+      this.spikes = this.instanced(skin.spike(), this.mat.line, STAMP_MAX);
+      this.spikes.castShadow = this.spikes.receiveShadow = true;
+      this.lineGroup.add(this.spikes);
+    }
     this.scene.add(this.lineGroup);
     this.clearTrail();
   }
@@ -303,11 +521,15 @@ export class World {
 
   clearTrail() {
     this.pieces = 0;
+    this.spikeCount = 0;
     this.live = null;
     this.stamps = [];
     this.sinceStamp = 0;
-    for (let i = 0; i < this.trail.count; i++) this.trail.setMatrixAt(i, HIDDEN);
-    this.trail.instanceMatrix.needsUpdate = true;
+    for (const mesh of [this.trail, this.spikes]) {
+      if (!mesh) continue;
+      for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, HIDDEN);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   trailStart(x, y, z) {
@@ -323,34 +545,48 @@ export class World {
     if (skin.trail === "box") {
       if (!this.live) this.trailStart(x, y, z);
       const s = this.live;
-      place(
-        this.trail, s.i, (s.x + x) / 2, y + skin.height / 2, (s.z + z) / 2,
-        Math.abs(x - s.x) + skin.size, skin.height, Math.abs(z - s.z) + skin.size
-      );
+      bar(this.trail, s.i, s.x, s.z, x, z, y + skin.height / 2, skin.size, skin.height);
     } else {
       this.sinceStamp += moved;
       if (this.sinceStamp < skin.every) return;
       this.sinceStamp %= skin.every;
-      const i = this.pieces++ % this.trail.count;
-      const n = this.pieces;
-      this.stamps.push({
-        i, x, y, z, age: 0,
-        turn: n * skin.spin,
-        size: 1 + (((n * 37) % 10) / 10 - 0.5) * skin.wobble,
-      });
+      const n = this.pieces++;
+      const size = 1 + ((((n + 1) * 37) % 10) / 10 - 0.5) * skin.wobble;
+      this.stamp(this.trail, n, x, y + skin.lift, z, size, size, 0, (n + 1) * skin.spin, 0);
+      if (this.spikes) this.spike(x, y, z, 0.6 + ((n * 53) % 10) / 11, 0.45);
     }
     this.trail.instanceMatrix.needsUpdate = true;
   }
 
+  stamp(mesh, n, x, y, z, wide, tall, rx, ry, rz) {
+    this.stamps.push({ mesh, i: n % mesh.count, x, y, z, wide, tall, age: 0, q: new Quaternion().setFromEuler(euler.set(rx, ry, rz)) });
+  }
+
+  spike(x, y, z, tall, lean) {
+    const n = this.spikeCount++;
+    const a = n * 2.4;
+    this.stamp(this.spikes, n, x + Math.cos(a) * 0.12, y, z + Math.sin(a) * 0.12, 0.75 + tall * 0.3, tall, Math.sin(a) * lean, 0, -Math.cos(a) * lean);
+  }
+
+  // Taller rocks burst up where the line turns.
+  corner(x, y, z) {
+    if (!this.spikes) return;
+    for (let i = 0; i < CORNER_SPIKES; i++) this.spike(x, y, z, 1.75 + ((i * 7) % 5) * 0.16, 0.42);
+  }
+
   growStamps(dt) {
     if (!this.stamps.length) return;
-    for (const s of this.stamps) {
-      s.age = Math.min(1, s.age + dt * 5);
-      const k = (this.calm ? 1 : backOut(s.age)) * s.size;
-      place(this.trail, s.i, s.x, s.y + this.skin.lift * k, s.z, k, k, k, s.turn);
-    }
-    this.stamps = this.stamps.filter((s) => s.age < 1);
+    const { life } = this.skin;
+    this.stamps = this.stamps.filter((s) => {
+      s.age += dt;
+      const out = life ? clamp01((life - s.age) / 0.3) : 1;
+      const k = (this.calm ? 1 : backOut(clamp01(s.age * 5))) * out;
+      m4.compose(pos.set(s.x, s.y, s.z), s.q, scl.set(s.wide * k, s.tall * k, s.wide * k));
+      s.mesh.setMatrixAt(s.i, k > 0 ? m4 : HIDDEN);
+      return life ? out > 0 : s.age < 0.2;
+    });
     this.trail.instanceMatrix.needsUpdate = true;
+    if (this.spikes) this.spikes.instanceMatrix.needsUpdate = true;
   }
 
   /* Other racers */
@@ -402,22 +638,25 @@ export class World {
       g.on = g.head.visible = true;
       g.head.position.set(x, y + 0.25, z);
       if (!p.air) {
-        const draw = (s, ex, ez) => place(
-          g.trail, s.i, (s.x + ex) / 2, s.y + 0.13, (s.z + ez) / 2,
-          Math.abs(ex - s.x) + 0.34, 0.26, Math.abs(ez - s.z) + 0.34
-        );
+        const draw = (s, ex, ez) => bar(g.trail, s.i, s.x, s.z, ex, ez, s.y + 0.13, 0.34, 0.26);
         const start = (sx, sz) => { g.live = { i: g.pieces++ % GHOST_TRAIL, x: sx, y, z: sz }; };
         if (g.live && g.last.dir !== p.dir) {
           // Both ends of the turn are known, so the corner is where they cross.
-          const cx = p.dir === 1 ? x : g.last.x, cz = p.dir === 1 ? g.last.z : z;
-          draw(g.live, cx, cz);
-          start(cx, cz);
+          const c = crossing(g.last, g.last.dir, { x, z }, p.dir);
+          draw(g.live, c.x, c.z);
+          start(c.x, c.z);
         } else if (!g.live || Math.abs(g.live.y - y) > 0.05) start(x, z);
         draw(g.live, x, z);
         g.trail.instanceMatrix.needsUpdate = true;
       } else g.live = null;
       g.last = { x, z, dir: p.dir };
     }
+  }
+
+  splash(x, y, z) {
+    this.water.ring(x, z);
+    this.effects.splash(x, y, z);
+    this.burst(x, y - 0.2, z, "#eafaff", 22, 5.5);
   }
 
   /* Small flying cubes */
@@ -467,6 +706,10 @@ export class World {
     const k = cur.over ? smooth(clamp01((beat - cur.beat) / cur.over)) : 1;
     const mix = {};
     for (const key of LOOK_COLOURS) mix[key] = new Color(from[key]).lerp(new Color(to[key]), k);
+    for (const key of ["deep", "shallow"]) {
+      const a = from[key] ?? to[key] ?? WATER[key], b = to[key] ?? a;
+      mix[key] = new Color(a).lerp(new Color(b), k);
+    }
     mix.light = from.light + (to.light - from.light) * k;
     mix.sky2 = from.sky2 + (to.sky2 - from.sky2) * k;
     return mix;
@@ -477,11 +720,11 @@ export class World {
     this.colours = c;
     this.scene.background.copy(c.sky);
     this.scene.fog.color.copy(c.sky);
-    for (const k of ["ground", "path", "line", "a", "b", "c", "gem"]) this.mat[k].color.copy(c[k]);
+    for (const k of ["ground", "path", "line", "a", "b", "c"]) this.mat[k].color.copy(c[k]);
     this.mat.pad.color.copy(c.b).multiplyScalar(0.95);
-    this.mat.guide.color.copy(c.line);
+    this.mat.pyramid.color.copy(c[this.level.def.pyramid || "path"]);
+    this.mat.guide.color.set(c.path.getHSL({}).l > 0.62 ? "#4a4034" : "#ffffff");
     this.mat.b.emissive.copy(c.b).multiplyScalar(0.25);
-    this.mat.gem.emissive.copy(c.gem).multiplyScalar(0.35);
     this.sun.color.copy(c.sun);
     this.sun.intensity = c.light;
     this.hemi.color.copy(c.sky).lerp(new Color("#ffffff"), 0.6);
@@ -496,8 +739,9 @@ export class World {
     const to = cams[i];
     const from = cams[Math.max(0, i - 1)];
     const k = to.over ? smooth(clamp01((beat - to.beat) / to.over)) : 1;
-    const mix = (key) => from[key] + (to[key] - from[key]) * k;
-    return { yaw: mix("yaw"), pitch: mix("pitch"), dist: mix("dist") };
+    const at = (cam, key) => cam[key] ?? VIEW[key];
+    const mix = (key) => at(from, key) + (at(to, key) - at(from, key)) * k;
+    return { yaw: mix("yaw"), pitch: mix("pitch"), dist: mix("dist"), fov: mix("fov"), lead: mix("lead") };
   }
 
   snapCamera(p) {
@@ -515,6 +759,7 @@ export class World {
     this.head.visible = !player.crashed;
     this.head.position.set(player.x, player.y + lift, player.z);
     if (this.skin.trail === "stamps") this.head.rotation.y += dt * 3;
+    else this.head.rotation.y = player.dir === EXIT ? Math.PI / 4 : 0;
 
     const pulse = this.calm ? 0 : Math.pow(1 - (((beat % 1) + 1) % 1), 3);
 
@@ -535,29 +780,21 @@ export class World {
       if (gemsTaken.has(i)) this.gems.setMatrixAt(i, HIDDEN);
       else {
         const s = 1 + pulse * 0.18;
-        place(this.gems, i, g.x, g.y + 0.95, g.z, s * 0.85, s * 1.15, s * 0.85, spin);
+        place(this.gems, i, g.x, g.y + 0.85 - this.sunk(g.beat, beat), g.z, s, s, s, spin);
       }
     });
     this.gems.instanceMatrix.needsUpdate = true;
 
-    this.level.turns.forEach((t, i) => {
-      if (!showGuides || (follow ? t.beat < beat : i < player.turn) || t.beat > beat + 8) this.guides.setMatrixAt(i, HIDDEN);
-      else {
-        const s = 1 + 0.7 * clamp01((t.beat - beat) / 2);
-        place(this.guides, i, t.x, t.y + 0.05, t.z, s, 1, s);
-      }
-    });
-    this.guides.instanceMatrix.needsUpdate = true;
-
-    this.lanterns.forEach((l, i) => {
-      const lit = view.lit.has(i);
-      l.flames.forEach((f) => {
-        f.scale.setScalar(lit ? 1.35 + pulse * 0.2 : 0.55);
-        f.rotation.y = spin;
-      });
-      l.ring.visible = !lit;
-    });
-
+    this.moveGuides(beat, Boolean(showGuides));
+    this.drawCrowns(view.lit, spin);
+    for (const { mesh, y, beat: at } of this.marks) {
+      mesh.material.color.copy(this.mat.guide.color);
+      mesh.material.opacity = 0.75;
+      mesh.position.y = y - this.sunk(at, beat);
+    }
+    this.stage?.update(beat, this.colours);
+    this.movePyramid(beat);
+    this.raise(beat);
     this.growStamps(dt);
     this.moveGhosts(view.ghosts);
     this.moveBits(dt);
@@ -571,13 +808,19 @@ export class World {
       const dx = eye.x - this.focus.x, dy = eye.y - this.focus.y, dz = eye.z - this.focus.z;
       const ahead = (dx * fx + dz * fz) * (1 - Math.exp(-6 * dt));
       const side = (dz * fx - dx * fz) * (1 - Math.exp(-1.6 * dt));
-      this.focus.x += fx * ahead - fz * side;
-      this.focus.z += fz * ahead + fx * side;
+      // The camera hangs back once the line goes into the pyramid.
+      const keep = eye.dir === EXIT ? 0.12 : 1;
+      this.focus.x += (fx * ahead - fz * side) * keep;
+      this.focus.z += (fz * ahead + fx * side) * keep;
       this.focus.y += dy * (1 - Math.exp(-3 * dt));
     }
     this.zoom = (this.zoom ?? 1) + ((state === "done" ? 1.35 : 1) - (this.zoom ?? 1)) * (1 - Math.exp(-1.2 * dt));
     const dist = r.dist * this.reach * this.zoom;
-    const lead = 5.5 * Math.min(1.3, this.reach);
+    const lead = r.lead * Math.min(1.3, this.reach);
+    if (Math.abs(this.camera.fov - r.fov) > 0.01) {
+      this.camera.fov = r.fov;
+      this.camera.updateProjectionMatrix();
+    }
     const tx = this.focus.x + fx * lead, tz = this.focus.z + fz * lead;
     this.camera.position.set(
       tx - fx * Math.cos(pitch) * dist,
@@ -590,13 +833,26 @@ export class World {
       this.shake = Math.max(0, this.shake - dt * 2);
     }
     this.camera.lookAt(tx, this.focus.y, tz);
-    this.scene.fog.near = dist + 14;
-    this.scene.fog.far = dist + 62;
+    const [near, far] = this.level.def.fog || FOG;
+    this.scene.fog.near = dist + near;
+    this.scene.fog.far = dist + far;
 
     this.ground.position.set(this.focus.x, FLOOR, this.focus.z);
-    this.sun.position.set(this.focus.x - 8, this.focus.y + 34, this.focus.z + 16);
+    const [sx, sy, sz] = this.level.def.sun || SUN;
+    this.sun.position.set(this.focus.x + sx, this.focus.y + sy, this.focus.z + sz);
     this.sun.target.position.set(this.focus.x + 4, this.focus.y, this.focus.z + 4);
 
+    const sea = this.level.waterAt(beat);
+    this.water.mesh.visible = Boolean(sea);
+    if (sea) {
+      this.water.update(dt, {
+        y: sea.y, focus: this.focus, colours: this.colours, fog: this.scene.fog, calm: this.calm,
+        sun: this.sun.position.clone().sub(this.sun.target.position),
+      });
+    }
+
+    this.effects.calm = this.calm;
+    this.effects.update(dt, this.camera);
     this.renderer.render(this.scene, this.camera);
   }
 }

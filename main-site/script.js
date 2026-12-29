@@ -86,7 +86,7 @@ function drawLevels() {
         <span class="level-stats">
           <span>Best ${r.best}%</span>
           <span><i data-icon="gem"></i>${r.gems}/${l.gems.length}</span>
-          <span><i data-icon="lantern"></i>${r.lanterns}/${l.lanterns.length}</span>
+          <span><i data-icon="crown"></i>${r.lanterns}/${l.lanterns.length}<b class="visually-hidden"> crowns kept</b></span>
         </span>
         <span class="meter"><i style="width:${r.best}%"></i></span>
       </span>
@@ -119,6 +119,8 @@ function applySettings() {
 }
 
 function drawSettings() {
+  $("guideBtn").setAttribute("aria-pressed", String(settings.guides));
+  $("guideState").textContent = settings.guides ? "ON" : "OFF";
   document.querySelectorAll("[data-setting]").forEach((el) => {
     const v = settings[el.dataset.setting];
     if (el.type === "checkbox") el.checked = v;
@@ -150,23 +152,92 @@ function hint(text = "") {
   $("hint").classList.toggle("on", Boolean(text));
 }
 
-function drawCounts(g) {
-  $("hudGems").textContent = `${g.gemsTaken.size}/${g.level.gems.length}`;
-  $("hudLanterns").textContent = `${g.lit.size}/${g.level.lanterns.length}`;
+// The start screen shows while a solo run waits for its first tap.
+function syncStart() {
+  const on = Boolean(game?.running && !game.race && game.state === "ready" && game.song !== undefined && !topModal());
+  if ($("start").hidden === !on) return;
+  $("start").hidden = !on;
+  $("game").classList.toggle("starting", on);
+  // Space should start the run, so don't leave focus nowhere.
+  if (on && document.activeElement === document.body) $("stage").focus({ preventScroll: true });
 }
 
-let shownPercent = -1;
 function onFrame(g) {
-  const percent = Math.floor(g.progress * 100);
-  $("hudFill").style.transform = `scaleX(${g.progress})`;
-  if (percent !== shownPercent) {
-    shownPercent = percent;
-    $("hudPercent").textContent = `${percent}%`;
-  }
+  syncStart();
   if (g.state === "playing") {
     const beat = g.time / g.level.spb;
     hint((g.level.def.hints || []).find((h) => beat >= h.beat && beat < h.until)?.text);
   }
+}
+
+/* Result screens */
+
+// `kept` holds the indexes of the crowns to draw in gold.
+function drawResult(id, g, percent, kept, gems) {
+  const l = g.level;
+  const part = (name) => $(id).querySelector(`[data-r="${name}"]`);
+  part("name").textContent = l.def.name;
+  part("crowns").innerHTML = l.lanterns.map((_, i) => `<i data-icon="crown"${kept.has(i) ? ' class="kept"' : ""}></i>`).join("");
+  part("crowns").setAttribute("aria-label", `${kept.size} of ${l.lanterns.length} crowns kept`);
+  part("percent").textContent = `${percent}%`;
+  part("bar").innerHTML = `<i style="width:${percent}%"></i>` +
+    l.lanterns.map((c) => `<b style="left:${(c.beat / l.beats) * 100}%"></b>`).join("");
+  if (part("gems")) part("gems").textContent = `${gems}/${l.gems.length}`;
+  hydrateIcons($(id));
+  $(id).querySelector(".modal").scrollTop = 0;
+}
+
+let shareText = "";
+async function share() {
+  const url = "https://dancingline.uwuapps.org/";
+  if (navigator.share) {
+    try {
+      return await navigator.share({ text: shareText, url });
+    } catch (err) {
+      if (err.name === "AbortError") return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${shareText} ${url}`);
+    toast("Copied");
+  } catch {
+    toast("Couldn't copy");
+  }
+}
+
+// The finish screen: crowns drop in one by one, the gems count up, confetti falls.
+function celebrate(crowns, gems) {
+  const box = $("completeModal");
+  box.querySelector(".confetti")?.remove();
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  box.querySelectorAll('[data-r="crowns"] .kept').forEach((icon, i) => {
+    if (!still) icon.style.animation = `crown-in .45s ${i * 0.28}s backwards`;
+    later(() => audio.chime(i), 120 + i * 280);
+  });
+  const start = 300 + crowns * 280;
+  if (gems) {
+    const out = box.querySelector('[data-r="gems"]');
+    const total = out.textContent.split("/")[1];
+    later(() => audio.count(), start);
+    if (!still) out.textContent = `0/${total}`;
+    for (let i = 1; i <= gems && !still; i++) later(() => { out.textContent = `${i}/${total}`; }, start + (i / gems) * 700);
+    later(() => audio.count(true), start + 760);
+  }
+  if (still) return;
+  const bits = document.createElement("div");
+  bits.className = "confetti";
+  bits.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 60; i++) {
+    const bit = document.createElement("i");
+    bit.style.cssText = `left:${(i % 2 ? 0 : 62) + Math.random() * 38}%;background:hsl(${Math.random() * 360} 85% 55%);animation-duration:${2.4 + Math.random() * 2}s;animation-delay:${Math.random() * 0.7}s;--drift:${(Math.random() - 0.5) * 160}px`;
+    bits.append(bit);
+  }
+  box.append(bits);
+  later(() => bits.remove(), 5400);
+}
+
+function setShare(g, percent) {
+  shareText = `I reached ${percent}% on ${g.level.def.name} in Dancing Line Fan-made`;
 }
 
 // Only a run that replays to the same result is kept.
@@ -185,13 +256,14 @@ function keepRun(g) {
 
 const events = {
   ready(g) {
-    drawCounts(g);
     if (g.race) hint("Get ready");
-    else if (g.song !== undefined) hint(g.time > 0 ? "Tap to carry on" : "Tap to start");
+    else if (g.song !== undefined) hint();
+    syncStart();
   },
-  start: () => hint(),
-  gem: drawCounts,
-  lantern: drawCounts,
+  start() {
+    hint();
+    syncStart();
+  },
   frame: onFrame,
 
   dead(g) {
@@ -199,14 +271,17 @@ const events = {
     const run = keepRun(g);
     if (g.race) return finishRace(g, "You're out");
     const best = recordFor(g.level.def.id).best;
-    $("deathTitle").textContent = g.cause === "crash" ? "Crashed" : "Off the path";
-    $("deathPercent").textContent = $("revivePercent").textContent = `${run.best}%`;
-    $("deathFill").style.width = `${run.best}%`;
+    const kept = new Set([...g.lit].filter((i) => !g.used.has(i)));
+    $("deathCause").textContent = { crash: "Crashed", water: "In the water" }[g.cause] || "Off the path";
+    $("reviveCause").textContent = "Carry on?";
+    drawResult("deathModal", g, run.best, kept, run.gems);
+    drawResult("reviveModal", g, run.best, kept);
+    setShare(g, run.best);
     $("deathNote").textContent = run.note ? run.note
       : run.beaten ? "That's your best run yet." : `Your best is ${best}%.`;
     if (g.checkpoint) {
       const beat = g.level.lanterns[g.checkpoint.index].beat;
-      $("reviveNote").textContent = `Your last lantern is at ${Math.floor((beat / g.level.beats) * 100)}%. Using it means it no longer counts as kept.`;
+      $("reviveNote").textContent = `Your last crown is at ${Math.floor((beat / g.level.beats) * 100)}%. Using it means it no longer counts as kept.`;
     }
     later(() => openModal(g.checkpoint ? "reviveModal" : "deathModal"), 750);
   },
@@ -216,12 +291,18 @@ const events = {
     const run = keepRun(g);
     if (g.race) return finishRace(g, "Finished");
     const l = g.level;
-    $("doneGems").textContent = `${run.gems}/${l.gems.length}`;
-    $("doneLanterns").textContent = `${run.lanterns}/${l.lanterns.length}`;
+    const kept = new Set([...g.lit].filter((i) => !g.used.has(i)));
+    $("completeCause").textContent = "Level complete";
+    drawResult("completeModal", g, 100, kept, run.gems);
+    setShare(g, 100);
     $("completeNote").textContent = run.note ? run.note
-      : run.gems === l.gems.length && run.lanterns === l.lanterns.length ? "A perfect run. Every gem, every lantern." : "";
-    $("nextBtn").hidden = current + 1 >= LEVELS.length;
-    later(() => openModal("completeModal"), 1900);
+      : run.gems === l.gems.length && run.lanterns === l.lanterns.length ? "A perfect run. Every gem, every crown."
+      : run.beaten ? "That's your best run yet." : "";
+    // With no next level, replay takes the wide spot.
+    const last = current + 1 >= LEVELS.length;
+    $("nextBtn").hidden = last;
+    $("replayBtn").classList.toggle("wide", last);
+    later(() => { openModal("completeModal"); celebrate(kept.size, run.gems); }, 1900);
   },
 };
 
@@ -263,11 +344,12 @@ async function openLevel(index, inRace = false, watch = false) {
   $("stage").focus({ preventScroll: true });
   await loading;
   if (current !== index || !game.running) return;
+  syncStart();
   if (watch) {
     game.out = true;
     hint("Watching. You're in the next race.");
   } else if (inRace) race.loaded();
-  else if (game.state === "ready") hint("Tap to start");
+  else hint();
 }
 
 function goHome() {
@@ -276,6 +358,7 @@ function goHome() {
   hint();
   if (game) game.race = game.company = null;
   game?.hide();
+  syncStart();
   meetOthers();
   document.body.classList.remove("playing");
   $("game").classList.add("hidden");
@@ -292,6 +375,7 @@ function resumeWithCount() {
   el.classList.remove("hidden");
   [3, 2, 1].forEach((n, i) => later(() => { el.textContent = n; audio.tick(); }, i * 500));
   later(() => { el.classList.add("hidden"); game.resume(); }, 1500);
+  $("stage").focus({ preventScroll: true });
 }
 
 function pause() {
@@ -306,7 +390,14 @@ function pause() {
 
 const actions = {
   resume: resumeWithCount,
-  settings: () => { drawSettings(); resetNameForm(); openModal("settingsModal"); },
+  settings() {
+    drawSettings();
+    resetNameForm();
+    openModal("settingsModal");
+    $("settingsModal").querySelector(".modal").scrollTop = 0;
+    syncStart();
+  },
+  share,
   home: goHome,
   next: () => openLevel(current + 1),
   restart() {
@@ -324,6 +415,7 @@ const actions = {
   chat() {
     if (game?.running && !topModal() && !game.race) pause();
     openChat();
+    syncStart();
   },
   raceStay: () => closeModal("raceQuitModal"),
   raceQuit() {
@@ -519,7 +611,8 @@ function wire() {
     }
     if (!game?.running || topModal() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "p" || e.key === "P") return pause();
-    if ([" ", "Enter", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key) && document.activeElement !== $("pauseBtn")) {
+    if ([" ", "Enter", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key) &&
+        !document.activeElement?.closest("#pauseBtn, #gearBtn, #start button")) {
       e.preventDefault();
       tap(e);
     }
@@ -546,6 +639,20 @@ function wire() {
   });
 
   $("pauseBtn").addEventListener("click", pause);
+  $("backBtn").addEventListener("click", goHome);
+  $("guideBtn").addEventListener("click", () => {
+    settings.guides = !settings.guides;
+    saveSettings();
+    drawSettings();
+    applySettings();
+  });
+  $("syncBtn").addEventListener("click", () => {
+    actions.settings();
+    $("setOffset").focus({ preventScroll: true });
+    $("setOffset").scrollIntoView({ block: "center" });
+  });
+  // After a mouse or touch press, Space goes back to starting the run.
+  $("guideBtn").addEventListener("click", (e) => { if (e.detail) $("stage").focus({ preventScroll: true }); });
   $("themeBtn").addEventListener("click", () => openModal("themeModal"));
   $("settingsBtn").addEventListener("click", actions.settings);
 

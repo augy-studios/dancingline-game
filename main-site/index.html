@@ -50,7 +50,7 @@
         })();
     </script>
 
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Quicksand:wght@300;500&display=swap" crossorigin="anonymous">
     <link rel="stylesheet" href="/css/theme.css">
     <link rel="stylesheet" href="/style.css">
     <meta name="theme-color" content="#ccffcc" />
@@ -100,16 +100,29 @@
 
     <div id="game" class="hidden">
         <canvas id="stage" tabindex="0" aria-label="Game. Tap, or press Space, to turn."></canvas>
+        <div id="start" class="thin" hidden>
+            <div class="start-tools">
+                <div class="start-toggles">
+                    <button class="start-toggle" id="guideBtn" type="button" aria-pressed="true" aria-label="Guidance Line">
+                        <span class="start-tile"><span data-icon="road"></span><b id="guideState">ON</b></span>
+                        <span>Guidance Line</span>
+                    </button>
+                    <button class="start-toggle" id="syncBtn" type="button" aria-haspopup="dialog" aria-label="Synchronization: music timing">
+                        <span class="start-tile"><span data-icon="notes"></span><b>SYNC</b></span>
+                        <span>Synchronization</span>
+                    </button>
+                </div>
+                <p class="start-tap">tap to play</p>
+            </div>
+            <button class="start-back" id="backBtn" type="button" aria-label="Back to all levels"><span data-icon="back"></span></button>
+        </div>
         <div class="hud">
-            <div class="hud-chip" id="hudPercent">0%</div>
-            <div class="hud-chip"><span data-icon="gem"></span><span id="hudGems">0/0</span></div>
-            <div class="hud-chip"><span data-icon="lantern"></span><span id="hudLanterns">0/0</span></div>
             <button class="icon-btn chat-open" id="chatBtn" type="button" data-act="chat" aria-label="Chat"><span data-icon="chat"></span></button>
+            <button class="icon-btn" id="gearBtn" type="button" data-act="settings" aria-label="Settings"><span data-icon="gear"></span></button>
             <button class="icon-btn" id="pauseBtn" type="button" aria-label="Pause"><span data-icon="pause"></span></button>
         </div>
         <ol class="race-order gone" id="raceOrder" aria-label="Players"></ol>
         <div class="chat-news" id="chatNews" role="log" aria-label="New messages"></div>
-        <div class="hud-bar" aria-hidden="true"><div id="hudFill"></div></div>
         <p class="hint" id="hint" role="status"></p>
         <div class="count hidden" id="count" aria-hidden="true"></div>
     </div>
@@ -129,74 +142,88 @@
     </div>
 
     <!-- Revive -->
-    <div class="modal-backdrop hidden" id="reviveModal" data-locked>
-        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="reviveTitle">
-            <h2 id="reviveTitle">Carry on?</h2>
-            <p class="big" id="revivePercent"></p>
-            <p class="note" id="reviveNote"></p>
-            <div class="actions">
-                <button class="btn btn-primary" type="button" data-act="revive" data-autofocus><span data-icon="lantern"></span>Continue from lantern</button>
-                <button class="btn" type="button" data-act="giveup">End run</button>
+    <div class="modal-backdrop result-screen thin hidden" id="reviveModal" data-locked>
+        <div class="modal result" role="dialog" aria-modal="true" aria-labelledby="reviveTitle" aria-describedby="reviveCause">
+            <div class="result-info">
+                <h2 class="result-name" id="reviveTitle" data-r="name"></h2>
+                <p class="visually-hidden" id="reviveCause"></p>
+                <div class="crowns" data-r="crowns" role="img"></div>
+                <p class="result-percent" id="revivePercent" data-r="percent"></p>
+                <div class="progress" data-r="bar" aria-hidden="true"><i></i></div>
+                <p class="note" id="reviveNote"></p>
+            </div>
+            <div class="result-actions stacked">
+                <button class="result-continue" type="button" data-act="revive" data-autofocus><span data-icon="crown"></span>Continue</button>
+                <button class="result-quiet" type="button" data-act="giveup">End run</button>
             </div>
         </div>
     </div>
 
     <!-- Death -->
-    <div class="modal-backdrop hidden" id="deathModal" data-locked>
-        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="deathTitle">
-            <h2 id="deathTitle">Off the path</h2>
-            <p class="big" id="deathPercent"></p>
-            <div class="meter"><div id="deathFill"></div></div>
-            <p class="note" id="deathNote"></p>
-            <div class="run-panel" data-run hidden>
-                <p class="run-points"></p>
-                <form class="run-form" autocomplete="off">
-                    <label for="deathName">Add this run to the leaderboard</label>
-                    <div class="field-row">
-                        <input id="deathName" class="field" type="text" placeholder="Your name" maxlength="20"
-                            autocomplete="nickname" spellcheck="false" enterkeyhint="done">
-                        <button class="btn btn-primary" type="submit">Add</button>
-                    </div>
-                    <p class="note">Names are shared: anyone who picks the same one shares its entry.</p>
-                </form>
-                <p class="run-status" role="status"></p>
+    <div class="modal-backdrop result-screen thin hidden" id="deathModal" data-locked>
+        <div class="modal result" role="dialog" aria-modal="true" aria-labelledby="deathTitle" aria-describedby="deathCause">
+            <div class="result-info">
+                <h2 class="result-name" id="deathTitle" data-r="name"></h2>
+                <p class="visually-hidden" id="deathCause"></p>
+                <div class="crowns" data-r="crowns" role="img"></div>
+                <p class="result-percent" id="deathPercent" data-r="percent"></p>
+                <div class="progress" data-r="bar" aria-hidden="true"><i></i></div>
+                <p class="result-gems"><span data-icon="gem" aria-hidden="true"></span><span class="visually-hidden">Gems</span><span data-r="gems"></span></p>
+                <p class="note" id="deathNote"></p>
+                <div class="run-panel" data-run hidden>
+                    <p class="run-points"></p>
+                    <form class="run-form" autocomplete="off">
+                        <label for="deathName">Add this run to the leaderboard</label>
+                        <div class="field-row">
+                            <input id="deathName" class="field" type="text" placeholder="Your name" maxlength="20"
+                                autocomplete="nickname" spellcheck="false" enterkeyhint="done">
+                            <button class="btn btn-primary" type="submit">Add</button>
+                        </div>
+                        <p class="note">Names are shared: anyone who picks the same one shares its entry.</p>
+                    </form>
+                    <p class="run-status" role="status"></p>
+                </div>
             </div>
-            <div class="actions">
-                <button class="btn btn-primary" type="button" data-act="restart" data-autofocus><span data-icon="restart"></span>Try again</button>
-                <button class="btn chat-open" type="button" data-act="chat"><span data-icon="chat"></span>Chat</button>
-                <button class="btn" type="button" data-act="home"><span data-icon="home"></span>All levels</button>
+            <div class="result-actions">
+                <button class="result-btn" type="button" data-act="home" aria-label="All levels"><span data-icon="home"></span></button>
+                <button class="result-btn wide" type="button" data-act="restart" data-autofocus aria-label="Replay"><span data-icon="restart"></span></button>
+                <button class="result-btn chat-open" type="button" data-act="chat" aria-label="Chat"><span data-icon="chat"></span></button>
+                <button class="result-btn" type="button" data-act="share" aria-label="Share"><span data-icon="share"></span></button>
             </div>
         </div>
     </div>
 
     <!-- Complete -->
-    <div class="modal-backdrop hidden" id="completeModal" data-locked>
-        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
-            <h2 id="completeTitle">Level complete</h2>
-            <p class="big">100%</p>
-            <div class="tally">
-                <div><span data-icon="gem"></span><span id="doneGems"></span><small>Gems</small></div>
-                <div><span data-icon="lantern"></span><span id="doneLanterns"></span><small>Lanterns kept</small></div>
+    <div class="modal-backdrop result-screen thin hidden" id="completeModal" data-locked>
+        <div class="modal result" role="dialog" aria-modal="true" aria-labelledby="completeTitle" aria-describedby="completeCause">
+            <div class="result-info">
+                <h2 class="result-name" id="completeTitle" data-r="name"></h2>
+                <p class="visually-hidden" id="completeCause"></p>
+                <div class="crowns" data-r="crowns" role="img"></div>
+                <p class="result-percent" data-r="percent"></p>
+                <div class="progress" data-r="bar" aria-hidden="true"><i></i></div>
+                <p class="result-gems"><span data-icon="gem" aria-hidden="true"></span><span class="visually-hidden">Gems</span><span data-r="gems"></span></p>
+                <p class="note" id="completeNote"></p>
+                <div class="run-panel" data-run hidden>
+                    <p class="run-points"></p>
+                    <form class="run-form" autocomplete="off">
+                        <label for="completeName">Add this run to the leaderboard</label>
+                        <div class="field-row">
+                            <input id="completeName" class="field" type="text" placeholder="Your name" maxlength="20"
+                                autocomplete="nickname" spellcheck="false" enterkeyhint="done">
+                            <button class="btn btn-primary" type="submit">Add</button>
+                        </div>
+                        <p class="note">Names are shared: anyone who picks the same one shares its entry.</p>
+                    </form>
+                    <p class="run-status" role="status"></p>
+                </div>
             </div>
-            <p class="note" id="completeNote"></p>
-            <div class="run-panel" data-run hidden>
-                <p class="run-points"></p>
-                <form class="run-form" autocomplete="off">
-                    <label for="completeName">Add this run to the leaderboard</label>
-                    <div class="field-row">
-                        <input id="completeName" class="field" type="text" placeholder="Your name" maxlength="20"
-                            autocomplete="nickname" spellcheck="false" enterkeyhint="done">
-                        <button class="btn btn-primary" type="submit">Add</button>
-                    </div>
-                    <p class="note">Names are shared: anyone who picks the same one shares its entry.</p>
-                </form>
-                <p class="run-status" role="status"></p>
-            </div>
-            <div class="actions">
-                <button class="btn btn-primary" type="button" data-act="next" id="nextBtn"><span data-icon="next"></span>Next level</button>
-                <button class="btn" type="button" data-act="restart" data-autofocus><span data-icon="restart"></span>Play again</button>
-                <button class="btn chat-open" type="button" data-act="chat"><span data-icon="chat"></span>Chat</button>
-                <button class="btn" type="button" data-act="home"><span data-icon="home"></span>All levels</button>
+            <div class="result-actions">
+                <button class="result-btn" type="button" data-act="home" aria-label="All levels"><span data-icon="home"></span></button>
+                <button class="result-btn" type="button" data-act="restart" data-autofocus id="replayBtn" aria-label="Replay"><span data-icon="restart"></span></button>
+                <button class="result-btn wide" type="button" data-act="next" id="nextBtn" aria-label="Next level"><span data-icon="play"></span></button>
+                <button class="result-btn chat-open" type="button" data-act="chat" aria-label="Chat"><span data-icon="chat"></span></button>
+                <button class="result-btn" type="button" data-act="share" aria-label="Share"><span data-icon="share"></span></button>
             </div>
         </div>
     </div>
@@ -227,7 +254,7 @@
                 <input type="range" id="setOffset" data-setting="offset" min="-200" max="200" step="10"></label>
             <p class="note left">Raise it if you hear the music late, for example over Bluetooth.</p>
             <label class="switch"><span>See other players<small>Shows who's on the same level right now, and lets you chat with them. Nothing is kept.</small></span><input type="checkbox" data-setting="live"></label>
-            <label class="switch"><span>Corner markers</span><input type="checkbox" data-setting="guides"></label>
+            <label class="switch"><span>Guidance line</span><input type="checkbox" data-setting="guides"></label>
             <label class="switch"><span>Shadows</span><input type="checkbox" data-setting="shadows"></label>
             <button class="btn btn-small" id="clearBtn" type="button">Clear records</button>
         </div>

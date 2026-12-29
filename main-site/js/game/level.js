@@ -1,12 +1,18 @@
 // Turns a short level definition into tiles, items and turn times.
 
 export const GRAVITY = 48;
-export const DIRS = [[1, 0], [0, 1]];
+// Two headings the player switches between, then the slant into the pyramid.
+export const DIRS = [[1, 0], [0, 1], [Math.SQRT1_2, Math.SQRT1_2]];
+export const EXIT = 2;
 
 const LEAD_IN = 7;
-const LEAD_OUT = 46;
+const PYRAMID = 40;
+const PYRAMID_GAP = 1.4; // clear ground between the last corner and the pyramid
 const PAD_LIP = 0.7;
 const LANDING_LIP = 1;
+const KEY_TOP = 1.2;
+const KEY_LENGTH = 60;
+const KEY_WIDTH = 4.5;
 
 const asSegment = (s) => (typeof s === "number" ? { b: s } : s);
 
@@ -28,25 +34,26 @@ export function compileLevel(def) {
 
   const out = {
     def, spb, upb,
-    segments: [], tiles: [], walls: [], pads: [], gems: [], lanterns: [], turns: [],
+    segments: [], tiles: [], walls: [], pads: [], gems: [], lanterns: [], turns: [], keys: [],
   };
 
-  let x = 0, y = 0, z = 0, beat = 0, dir = 0;
+  let x = 0, y = 0, z = 0, beat = 0, dir = def.dir ?? 0;
 
   raw.forEach((s, i) => {
-    const [dx, dz] = DIRS[dir];
     const len = s.b * upb;
     const h = half(i);
     const last = i === raw.length - 1;
+    if (last) dir = EXIT;
+    const [dx, dz] = DIRS[dir];
     const at = (a) => ({ x: x + dx * a, z: z + dz * a });
 
-    const seg = { index: i, dir, beat, beats: s.b, x, y, z, h, len };
+    const seg = { index: i, dir, beat, beats: s.b, x, y, z, h, len, gaps: [] };
     out.segments.push(seg);
     if (i > 0) out.turns.push({ beat, x, y, z });
 
     // Every segment owns its starting corner, so tiles never overlap.
     let from = i === 0 ? -LEAD_IN : -half(i - 1);
-    const to = last ? len + LEAD_OUT : len - half(i + 1);
+    const to = last ? len : len - half(i + 1);
     const startY = y;
     let topY = y;
     const heights = [];
@@ -63,6 +70,7 @@ export function compileLevel(def) {
     const features = [];
     if (s.jump) features.push({ kind: "jump", at: s.jump[0], air: s.jump[1], dy: s.jump[2] || 0 });
     if (s.drop) features.push({ kind: "drop", at: s.drop[0], dy: -s.drop[1] });
+    if (s.glide) features.push({ kind: "glide", at: s.glide[0], air: s.glide[1], dy: -s.glide[2] });
     features.sort((a, b) => a.at - b.at);
 
     for (const f of features) {
@@ -75,6 +83,17 @@ export function compileLevel(def) {
         out.pads.push({ ...at(a), y: topY, dir, h, vy, beat: beat + f.at });
         heights.push({ a, land, y: topY, vy, dy: f.dy });
         from = land - LANDING_LIP;
+        seg.gaps.push([a, land]);
+      } else if (f.kind === "glide") {
+        // Off an edge and gently down to the next one, with no pad.
+        const land = (f.at + f.air) * upb;
+        const T = f.air * spb;
+        const g = (-2 * f.dy) / (T * T);
+        addTile(from, a);
+        out.pads.push({ ...at(a), y: topY, dir, h, vy: 0, g, beat: beat + f.at });
+        heights.push({ a, land, y: topY, vy: 0, dy: f.dy, g });
+        seg.gaps.push([a, land]);
+        from = land - LANDING_LIP;
       } else {
         addTile(from, a);
         heights.push({ a, land: a, y: topY, vy: 0, dy: f.dy });
@@ -82,7 +101,13 @@ export function compileLevel(def) {
       }
       topY += f.dy;
     }
-    addTile(from, to);
+    if (last) {
+      // The corner, then the ground under the pyramid. Missing the turn runs off the edge.
+      const near = h + PYRAMID_GAP;
+      out.tiles.push({ x0: x - h, x1: x + near, z0: z - h, z1: z + near, top: y, beat });
+      out.tiles.push({ x0: x + near - 1, x1: x + near + PYRAMID, z0: z + near - 1, z1: z + near + PYRAMID, top: y, beat });
+      out.pyramid = { x: x + near, y, z: z + near, size: PYRAMID, slit: h + 0.3, beat };
+    } else addTile(from, to);
 
     // Height of the ideal line, including the arc of a jump.
     const heightAt = (a) => {
@@ -91,11 +116,13 @@ export function compileLevel(def) {
         if (a >= f.land) hy = f.y + f.dy;
         else if (a > f.a) {
           const t = (a - f.a) / def.speed;
-          return f.y + f.vy * t - (GRAVITY * t * t) / 2;
+          return f.y + f.vy * t - ((f.g ?? GRAVITY) * t * t) / 2;
         }
       }
       return hy;
     };
+
+    seg.heightAt = heightAt;
 
     for (const g of [].concat(s.gem ?? [])) {
       out.gems.push({ ...at(g * upb), y: heightAt(g * upb), beat: beat + g });
@@ -114,6 +141,34 @@ export function compileLevel(def) {
       });
     }
 
+    // Piano keys fill the outer side of each straight, so they fence the path in.
+    if (!last && (def.keys || []).some(([a, b]) => beat >= a && beat < b)) {
+      const start = i === 0 ? -LEAD_IN : -h;
+      const end = len - h;
+      const n = Math.max(1, Math.round((end - start) / KEY_WIDTH));
+      for (let k = 0; k < n; k++) {
+        const p = at(start + ((end - start) * k) / n), q = at(start + ((end - start) * (k + 1)) / n);
+        const key = {
+          x0: dir === 0 ? p.x : x + h, x1: dir === 0 ? q.x : x + h + KEY_LENGTH,
+          z0: dir === 0 ? z + h : p.z, z1: dir === 0 ? z + h + KEY_LENGTH : q.z,
+          bottom: topY, top: topY + KEY_TOP, beat, dir,
+        };
+        out.keys.push(key);
+        out.walls.push({ ...key, unseen: true });
+      }
+      // One more across the end of the last straight, for a missed final turn.
+      if (i === raw.length - 2) {
+        const p = at(len + h + 1.1);
+        const key = {
+          x0: dir === 0 ? p.x : x - h - 4, x1: dir === 0 ? p.x + KEY_LENGTH : x + 0.6,
+          z0: dir === 0 ? z - h - 4 : p.z, z1: dir === 0 ? z + 0.6 : p.z + KEY_LENGTH,
+          bottom: topY, top: topY + KEY_TOP, beat, dir: 1 - dir,
+        };
+        out.keys.push(key);
+        out.walls.push({ ...key, unseen: true });
+      }
+    }
+
     x += dx * len;
     z += dz * len;
     y = topY;
@@ -122,10 +177,22 @@ export function compileLevel(def) {
     dir = 1 - dir;
   });
 
+  // The water around a beat, if there is any.
+  const seas = [].concat(def.water ?? []);
+  out.waterAt = (b) => seas.find((w) => b >= (w.from ?? -Infinity) && b < (w.to ?? Infinity));
   out.beats = beat;
   out.duration = beat * spb;
-  out.finish = { x, y, z, dir: 1 - dir, h: half(raw.length - 1) };
+  out.finish = { x, y, z, dir: EXIT, h: half(raw.length - 1) };
   return out;
+}
+
+// Where two straights meet: one heading `da` through a, one heading `db` through b.
+export function crossing(a, da, b, db) {
+  const [ax, az] = DIRS[da], [bx, bz] = DIRS[db];
+  const det = az * bx - ax * bz;
+  if (Math.abs(det) < 1e-6) return { x: b.x, z: b.z };
+  const along = ((b.z - a.z) * bx - (b.x - a.x) * bz) / det;
+  return { x: a.x + ax * along, z: a.z + az * along };
 }
 
 // Ideal position at a beat, used by scenery and previews.

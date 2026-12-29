@@ -14,7 +14,11 @@ The Dancing Line Fan-made PWA.
 | `js/game/level.js` | Turns level data into a path |
 | `js/game/world.js` | 3D scene and camera |
 | `js/game/looks.js`, `js/game/lines.js` | Scene palettes and line styles |
+| `js/game/decals.js`, `effects.js` | Percentages and crowns on the path, glows, puffs and splashes |
+| `js/game/piano.js` | Scenery for The Piano |
+| `js/game/water.js` | The sea |
 | `js/game/song.js`, `song-worker.js`, `audio.js` | Music and sound |
+| `js/sound-files.js`, `api/audio.js` | Recorded songs and effects from the private bucket |
 | `js/game/points.js` | Points for a run |
 | `js/levels/` | One file per level, see "Level files" below |
 | `js/leaderboard.js`, `js/api.js` | Leaderboard window, names and sending runs |
@@ -38,7 +42,7 @@ Each game session (one go at a level, revives included) logs its taps. `checkRun
 
 - were not played by hand from start to end
 - don't replay to a valid finish or death
-- continue from a lantern that wasn't lit
+- continue from a crown that wasn't taken
 - were played faster or slower than real time
 - used scripted input, or hit 16 corners in a row with robotic precision
 
@@ -51,7 +55,7 @@ Only checked runs become records. The leaderboard gets the taps, never a score, 
 | Best | Each player's single best run |
 | Total | Each player's best run on every level, added up |
 
-Points: 10 for each percent, 50 for a gem, 100 for a lantern kept and 500 for finishing, times the level's difficulty. Runs made offline are kept on the device and sent later. There are no accounts, so anyone who picks the same name shares its entry.
+Points: 10 for each percent, 50 for a gem, 100 for a crown kept and 500 for finishing, times the level's difficulty. Runs made offline are kept on the device and sent later. There are no accounts, so anyone who picks the same name shares its entry.
 
 ## Races with friends
 
@@ -85,28 +89,38 @@ track: [4, 2, { b: 2, gem: 1 }, { b: 3, jump: [1, 1] }]
 | `b` | Length in beats |
 | `w` | Path width for this straight |
 | `gem` | Beat within the straight where a gem sits, or a list of beats |
-| `lantern` | Beat within the straight for a checkpoint |
+| `lantern` | Beat within the straight for a crown, the checkpoint |
 | `jump` | `[start beat, beats in the air, height change]` |
 | `drop` | `[beat, how far down]` |
+| `glide` | `[beat, beats in the air, how far down]`, a gentle flight off an edge |
 | `wall` | `true` puts a block after the corner, so a late turn crashes |
 
 The rest of the file:
 
 - `bpm`, `speed`, `width`, `seed`: tempo, units per second, default path width, and the number that fixes scenery and melody
+- `dir`: `1` to start towards the right
+- `keys`: `[from beat, to beat]` pairs where piano keys fence the path in
+- `rise`: parts of the path that come up just ahead of the line
+- `water`: `{ y, from, to }`, the height of the water. Falling in ends the run with a splash.
+- `fog`: where the haze starts and ends, counted from the camera's distance
+- `stage`: scenery with its own file, `piano` for now. Leave out `scenery` then.
+- `pyramid`: palette colour of the pyramid, `path` if left out
 - `scenes`: palette changes, by name from `js/game/looks.js`
 - `scenery`: `garden`, `lanterns` or `crystals`
-- `camera`: angle, tilt and distance, eased over `over` beats
+- `camera`: angle, tilt, distance and optional `fov` and `lead`, eased over `over` beats
 - `song`: key, chords and which instruments play from which beat. The lead plays a note on every turn.
 - `hints`: optional on-screen text
 
-To use a recorded track, set `song: { src: "/music/name.mp3" }`. The first beat must be at 0 seconds.
+The last straight always slants into the pyramid, which opens as the line gets near. No taps count after the last corner.
+
+To use a recorded track, add its name to `SOUND_FILES` in `js/sound-files.js`, set `src: soundUrl("name")` in `song`, and upload `name.mp3` to the `dancingline-audio` bucket. Keep it under 4 MB. The level starts at 0 seconds in the file. The rest of `song` is still needed: it plays when the recording can't load. After replacing a file, redeploy so the old one leaves the cache.
 
 ### Adding a level
 
 1. Copy a level file and give it a new `id`.
 2. Add it to `js/levels/index.js`.
 3. Save a 640x480 preview as `images/levels/<id>.webp`.
-4. Add both files, and any music, to `ASSETS` in `sw.js`, then bump `VERSION`.
+4. Add both files to `ASSETS` in `sw.js`, then bump `VERSION`.
 5. Run `node --test tests/*.test.mjs`. It fails if the level can't be finished.
 
 ## three.js
@@ -119,4 +133,4 @@ To use another three.js class, list it in an entry file that re-exports from `th
 npx esbuild entry.js --bundle --minify --format=esm --outfile=three.min.js
 ```
 
-The current exports are the names imported in `js/game/world.js` and `js/game/lines.js`.
+The current exports are the names imported by the files in `js/game/`.

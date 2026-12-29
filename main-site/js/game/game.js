@@ -2,6 +2,7 @@
 
 import { compileLevel, GRAVITY } from "./level.js";
 import { Run, TICK } from "./run.js";
+import { GEM_COLOUR } from "./looks.js";
 import { World } from "./world.js";
 
 export class Game extends Run {
@@ -43,6 +44,7 @@ export class Game extends Run {
 
   /* Sound and visuals for what the rules report */
 
+  // `dist` is how far the line moved, or which crown was taken.
   fx(name, p, dist) {
     const { world, audio } = this;
     const colour = (k) => world.colours?.[k] || "#ffffff";
@@ -58,9 +60,11 @@ export class Game extends Run {
         this.emit("ready", this);
         break;
       case "move":
-        world.trailTo(p.x, p.y, p.z, dist);
+        if (p.grounded || world.skin.floats) world.trailTo(p.x, p.y, p.z, dist);
         break;
       case "turn":
+        world.corner(p.x, p.y, p.z);
+        if (this.options.guides) world.effects.flash(p.x, p.y, p.z);
         world.trailBreak();
         world.trailTo(p.x, p.y, p.z, 0);
         break;
@@ -68,7 +72,8 @@ export class Game extends Run {
         world.trailBreak();
         break;
       case "land":
-        world.burst(p.x, p.y, p.z, colour("path"), 5, 2.4);
+        audio.land();
+        world.effects.puff(p.x, p.y, p.z);
         world.trailTo(p.x, p.y, p.z, 0);
         break;
       case "jump":
@@ -77,12 +82,13 @@ export class Game extends Run {
         break;
       case "gem":
         audio.gem();
-        world.burst(p.x, p.y + 0.6, p.z, colour("gem"), 8, 4);
+        world.effects.gem(p.x, p.y + 0.85, p.z);
+        world.burst(p.x, p.y + 0.5, p.z, GEM_COLOUR, 9, 3.2);
         this.emit("gem", this);
         break;
       case "lantern":
-        audio.lantern();
-        world.burst(p.x, p.y + 1.4, p.z, colour("b"), 14, 5);
+        audio.crown(dist);
+        world.takeCrown(dist);
         this.emit("lantern", this);
         break;
       case "dead":
@@ -91,6 +97,9 @@ export class Game extends Run {
           audio.crash();
           world.shake = 1.1;
           world.burst(p.x, p.y, p.z, colour("line"), 26, 7);
+        } else if (this.cause === "water") {
+          audio.splash();
+          world.splash(p.x, p.y, p.z);
         } else {
           audio.fall();
         }

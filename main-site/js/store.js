@@ -32,6 +32,7 @@ function write(name, value) {
 
 export const settings = read("settings", DEFAULTS);
 delete settings.autoplay;
+if (settings.line === "icicle") settings.line = "stalagmite"; // renamed line
 settings.name = typeof settings.name === "string" ? settings.name.trim().slice(0, 20) || null : null;
 // Adding runs automatically needs a name to add them under.
 settings.autoSubmit = Boolean(settings.name) && settings.autoSubmit === true;

@@ -10,6 +10,7 @@ import { cleanName } from "../main-site/api/_lib/names.js";
 import submit from "../main-site/api/leaderboard/submit.js";
 import nameCheck from "../main-site/api/leaderboard/name.js";
 import board from "../main-site/api/leaderboard/index.js";
+import audio from "../main-site/api/audio.js";
 
 const def = LEVELS[1];
 
@@ -68,6 +69,7 @@ async function call(handler, { method = "POST", body, query } = {}) {
     setHeader: (k, v) => { out.headers[k] = v; },
     status(code) { out.status = code; return this; },
     json(data) { out.body = data; this.headersSent = true; },
+    send(data) { out.body = data; this.headersSent = true; },
   };
   await handler({ method, body, query, headers: {} }, res);
   return out;
@@ -232,4 +234,28 @@ test("wrong method and missing configuration", async () => {
     assert.deepEqual([res.status, res.body], [503, { error: "not_configured" }]);
   }
   assert.equal(calls.length, 0);
+});
+
+test("recorded sounds: only listed files, straight from the private bucket", async () => {
+  const get = (file) => call(audio, { method: "GET", query: { file } });
+  for (const file of [undefined, "../secrets", "toString", ["gem", "crash"]]) {
+    assert.equal((await get(file)).status, 404);
+  }
+  assert.equal(calls.length, 0);
+
+  reply = () => new Response(new Uint8Array([1, 2, 3]));
+  let res = await get("the-piano");
+  assert.equal(res.status, 200);
+  assert.deepEqual([...res.body], [1, 2, 3]);
+  assert.equal(res.headers["Content-Type"], "audio/mpeg");
+  assert.match(calls[0].url, /\/storage\/v1\/object\/dancingline-audio\/the-piano\.mp3$/);
+
+  // Not uploaded yet, then a fault upstream. Neither may be cached.
+  for (const [upstream, status] of [[400, 404], [500, 502]]) {
+    reply = () => new Response("{}", { status: upstream });
+    res = await get("gem");
+    assert.deepEqual([res.status, res.headers["Cache-Control"]], [status, "no-store"]);
+  }
+  delete process.env.SUPABASE_SERVICE_KEY;
+  assert.equal((await get("gem")).status, 503);
 });

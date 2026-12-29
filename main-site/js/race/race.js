@@ -3,7 +3,7 @@
 // Each device plays its own run and reports it; the host replays it to score it.
 
 import { checkRun } from "../game/check-run.js";
-import { compileLevel, DIRS } from "../game/level.js";
+import { compileLevel, DIRS, EXIT } from "../game/level.js";
 import { pointsFor } from "../game/points.js";
 import { createChatLimiter, readChatText } from "../chat.js";
 import { BOT_NAMES, botRun } from "./bot.js";
@@ -67,7 +67,7 @@ export function cleanPos(p) {
   if (!p || typeof p !== "object") return null;
   return {
     t: number(p.t, 0, 3600), x: number(p.x, -1e5, 1e5), y: number(p.y, -1e3, 1e3), z: number(p.z, -1e5, 1e5),
-    d: p.d === 1 ? 1 : 0,
+    d: p.d === 1 || p.d === EXIT ? p.d : 0,
     s: ["playing", "dead", "done"].includes(p.s) ? p.s : "ready",
     air: p.air === true,
     best: Math.floor(number(p.best, 0, 100)),

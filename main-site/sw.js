@@ -1,6 +1,7 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v5";
+const VERSION = "dancingline-v6";
 const FONTS = "dancingline-fonts";
+const SOUNDS = "dancingline-sounds";
 
 const ASSETS = [
   "/",
@@ -18,16 +19,21 @@ const ASSETS = [
   "/js/chat-box.js",
   "/js/display-names.js",
   "/js/word-filter.js",
+  "/js/sound-files.js",
   "/js/game/audio.js",
   "/js/game/check-run.js",
+  "/js/game/decals.js",
+  "/js/game/effects.js",
   "/js/game/game.js",
   "/js/game/level.js",
   "/js/game/lines.js",
   "/js/game/looks.js",
+  "/js/game/piano.js",
   "/js/game/points.js",
   "/js/game/run.js",
   "/js/game/song.js",
   "/js/game/song-worker.js",
+  "/js/game/water.js",
   "/js/game/world.js",
   "/js/live/follow.js",
   "/js/live/limits.js",
@@ -44,8 +50,10 @@ const ASSETS = [
   "/js/levels/index.js",
   "/js/levels/first-steps.js",
   "/js/levels/lantern-garden.js",
+  "/js/levels/the-piano.js",
   "/images/levels/first-steps.webp",
   "/images/levels/lantern-garden.webp",
+  "/images/levels/the-piano.webp",
   "/vendor/three.min.js",
   "/DLF-192.png",
   "/DLF-512.png",
@@ -70,7 +78,7 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k.startsWith("dancingline-") && k !== VERSION && k !== FONTS)
+          .filter((k) => k.startsWith("dancingline-") && k !== VERSION && k !== FONTS && k !== SOUNDS)
           .map((k) => caches.delete(k))
       )
     )
@@ -91,6 +99,12 @@ self.addEventListener("fetch", (event) => {
 
   if (FONT_HOSTS.includes(url.hostname)) {
     event.respondWith(cacheFirst(request, FONTS));
+    return;
+  }
+
+  // Recorded songs are kept once played, so those levels work offline too.
+  if (url.origin === self.location.origin && url.pathname === "/api/audio") {
+    event.respondWith(cacheFirst(request, SOUNDS));
     return;
   }
 

@@ -4,7 +4,7 @@
 //
 // Pure: no page and no connection, so it is tested in Node.
 
-import { DIRS, GRAVITY } from "../game/level.js";
+import { crossing, DIRS, EXIT, GRAVITY } from "../game/level.js";
 import {
   CATCH_UP_SCALE, FIRST_GO_MILLISECONDS, GLIDE_ON_MILLISECONDS, GO_LEAST_GAP_MILLISECONDS, PLACE_MOST, POINTS_KEPT, POINTS_MOST,
   RUN_MOST, SKIP_SECONDS, SLOWEST_PLAY, SONG_SECONDS_MOST,
@@ -36,16 +36,15 @@ export function readPosition(value) {
     run: Number.isInteger(value.run) ? clamp(value.run, 0, RUN_MOST) : 0,
     state,
     best: Number.isFinite(value.best) ? Math.floor(clamp(value.best, 0, 100)) : 0,
-    point: { t: clamp(value.t, 0, SONG_SECONDS_MOST), x: place(value.x), y: place(value.y), z: place(value.z), d: value.d === 1 ? 1 : 0, air: value.air === true },
+    point: { t: clamp(value.t, 0, SONG_SECONDS_MOST), x: place(value.x), y: place(value.y), z: place(value.z), d: value.d === 1 || value.d === EXIT ? value.d : 0, air: value.air === true },
   };
 }
 
 // Where a turn between two positions was: where the old heading and the new one
 // cross.
 function cornerBetween(from, to, speed) {
-  const x = from.d === 0 ? to.x : from.x;
-  const z = from.d === 0 ? from.z : to.z;
-  const along = Math.abs(x - from.x) + Math.abs(z - from.z);
+  const { x, z } = crossing(from, from.d, to, to.d);
+  const along = Math.hypot(x - from.x, z - from.z);
   const t = clamp(from.t + along / speed, from.t, to.t);
   return { t, x, y: to.y, z, d: to.d, air: to.air };
 }
@@ -194,7 +193,10 @@ function between(from, to, time) {
   const length = firstLength + Math.abs(to[second] - from[second]);
   const gone = share * length;
   const place = { x: from.x, y: from.y + (to.y - from.y) * share, z: from.z, dir: from.d, air: from.air };
-  if (gone <= firstLength || length === firstLength) {
+  if (from.d === EXIT) {
+    place.x += (to.x - from.x) * share;
+    place.z += (to.z - from.z) * share;
+  } else if (gone <= firstLength || length === firstLength) {
     place[first] = from[first] + Math.sign(to[first] - from[first]) * Math.min(gone, firstLength);
   } else {
     place[first] = to[first];

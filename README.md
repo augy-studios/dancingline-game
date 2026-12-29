@@ -2,7 +2,7 @@
 
 A web version of the tap-to-turn rhythm game, built as a UwU Apps PWA. Plain HTML, CSS and JavaScript, no build step.
 
-This is a fan project. It isn't affiliated with the makers of the official Dancing Line. Levels, scenery and music here are original.
+This is a fan project. It isn't affiliated with the makers of the official Dancing Line. First Steps and Lantern Garden are original. The other levels are rebuilt from recordings of the official game, and their recorded songs aren't in this repository.
 
 | Folder | What's in it |
 |---|---|
@@ -24,9 +24,12 @@ node --test tests/*.test.mjs
 2. In Vercel, set `main-site` as the root directory and add the variables listed in `main-site/.env.example`.
 3. In Vercel, open Firewall and add a rule: requests to `/api/turn`, rate limit by IP, 30 per 60 seconds.
 
-The game works without any of this. The leaderboard needs steps 1 and 2, and the relay for races needs 2 and 3.
+4. In Supabase, open Storage, then `dancingline-audio`, and upload the MP3s. `main-site/js/sound-files.js` lists the names, so `the-piano` is `the-piano.mp3`. Leave the bucket private.
+
+The game works without any of this. The leaderboard needs steps 1 and 2, the relay for races needs 2 and 3, and the recorded songs need 1, 2 and 4. Until a file is uploaded, the game plays its own version.
 
 ## Credits
 
 - Game rules follow [Godot Line](https://github.com/godotline/godot-line) (MIT, copyright 2026 godotline), rewritten in JavaScript.
+- The water comes from [Stack](https://github.com/augy-studios/stack-game) (MIT, copyright 2026 Augy Studios).
 - [three.js](https://threejs.org) (MIT) draws the 3D scenes. Its licence is in `main-site/vendor/`.
