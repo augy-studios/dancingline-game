@@ -19,6 +19,7 @@ The Dancing Line Fan-made PWA.
 | `js/game/looks.js`, `js/game/lines.js` | Scene palettes and line styles |
 | `js/game/decals.js`, `effects.js` | Percentages and crowns on the path, glows, puffs and splashes |
 | `js/game/piano.js`, `chaos.js`, `journey.js`, `racing.js` | Scenery for The Piano, The Chaos, The Journey and The Racing |
+| `js/game/journey/` | The Journey's sections, one file each, and `kit.js`, which they all build with |
 | `js/game/sculpt.js` | Low-poly modelling: blocks, rocks and crystals |
 | `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |
 | `js/game/props.js` | Ready-made things to put in a scene: ship, bear, cactus, balloon, islands and more |
