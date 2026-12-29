@@ -613,6 +613,7 @@ export class World {
   // Puts back every box from `beat` on.
   resetBoxes(beat) {
     this.boxesFrom = 0;
+    this.boxesUsed = new Set();
     const size = (BOX * 2) / BOX_FILL;
     this.level.turns.forEach((t, i) => {
       // The final corner turns by itself, so it has no box.
@@ -623,9 +624,18 @@ export class World {
   }
 
   // A box lights up and goes when the line turns while touching it.
-  useBox(i, p) {
-    const t = this.level.turns[i];
-    if (!t || i === this.level.turns.length - 1 || Math.max(Math.abs(p.x - t.x), Math.abs(p.z - t.z)) > TOUCH) return;
+  // It is found by place, as extra taps put the line's own count of turns ahead.
+  useBox(p, beat) {
+    const { turns, upb } = this.level;
+    const far = (t) => Math.max(Math.abs(p.x - t.x), Math.abs(p.z - t.z));
+    let i = -1;
+    for (let n = 0; n < turns.length - 1; n++) {
+      if (this.boxesUsed.has(n) || Math.abs(turns[n].beat - beat) > 4 / upb || far(turns[n]) > TOUCH) continue;
+      if (i < 0 || far(turns[n]) < far(turns[i])) i = n;
+    }
+    if (i < 0) return;
+    const t = turns[i];
+    this.boxesUsed.add(i);
     this.boxes.setMatrixAt(i, HIDDEN);
     this.boxes.instanceMatrix.needsUpdate = true;
     if (this.boxes.visible) this.effects.box(t.x, t.y, t.z, BOX);

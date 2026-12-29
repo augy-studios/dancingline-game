@@ -65,7 +65,7 @@ export class Game extends Run {
         break;
       case "turn":
         world.corner(p.x, p.y, p.z);
-        world.useBox(p.turn - 1, p);
+        world.useBox(p, this.beat);
         world.trailBreak();
         world.trailTo(p.x, p.y, p.z, 0);
         break;
