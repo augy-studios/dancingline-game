@@ -184,7 +184,9 @@ export class Run {
       }
     }
     const sea = this.level.waterAt(this.time / this.level.spb);
+    const bed = this.level.bedAt(this.time / this.level.spb);
     if (sea && p.y < sea.y) this.die("water");
+    else if (bed && p.y < bed.y) this.die("crash");
     else if (p.y < p.from - 3.4) this.die("fall");
   }
 

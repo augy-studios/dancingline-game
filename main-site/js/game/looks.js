@@ -56,4 +56,40 @@ Object.assign(LOOKS, {
   },
 });
 
+Object.assign(LOOKS, {
+  // The Journey. `fog` is where the haze starts and ends, `ink` colours signs and guidance.
+  arctic: {
+    sky: "#e0fdfa", ground: "#f3fcff", path: "#f3fcff", line: "#a9dfe9", ink: "#8fd4de", air: "#eef6ff", fog: [16, 95],
+    a: "#40d5f8", b: "#ffffff", c: "#a5abaf", sun: "#fffaf2", light: 2.1, sky2: 1.55, deep: "#01283d", shallow: "#0f7a92",
+  },
+  opensea: {
+    sky: "#e0fdfa", ground: "#f3fcff", path: "#f3fcff", line: "#a9dfe9", ink: "#8fd4de", air: "#eef6ff", fog: [40, 150],
+    a: "#40d5f8", b: "#ffffff", c: "#a5abaf", sun: "#fffaf2", light: 2.1, sky2: 1.55, deep: "#02304a", shallow: "#2f8fa0",
+  },
+  reef: {
+    sky: "#cfe6e6", ground: "#455869", path: "#51667a", line: "#a9dfe9", ink: "#8fd4de", air: "#dfeeff", fog: [20, 90],
+    a: "#56828f", b: "#ffffff", c: "#202933", sun: "#fffaf2", light: 1.9, sky2: 1.2, deep: "#02293d", shallow: "#1b7288",
+  },
+  storm: {
+    sky: "#91a0a0", ground: "#415465", path: "#4c6072", line: "#b4dbe2", ink: "#8fd4de", air: "#d5e2e8", fog: [30, 130],
+    a: "#56828f", b: "#ffffff", c: "#202933", sun: "#e8f2f4", light: 1.5, sky2: 1.25, deep: "#06364a", shallow: "#3a7f8d",
+  },
+  ruins: {
+    sky: "#fdb94c", ground: "#f8b154", path: "#fcc561", line: "#b7dcd8", ink: "#7a4a1a", air: "#ffe6c4", fog: [0, 62],
+    a: "#a4a73b", b: "#ffffff", c: "#cab994", sun: "#fff3da", light: 2.05, sky2: 1.15, glow: "#fdb94c",
+  },
+  dunes: {
+    sky: "#fdb94c", ground: "#f8b154", path: "#fcc561", line: "#e23c0c", ink: "#7a4a1a", air: "#ffe6c4", fog: [10, 95],
+    a: "#a4a73b", b: "#ffffff", c: "#cab994", sun: "#fff3da", light: 2.05, sky2: 1.15, glow: "#fdb94c",
+  },
+  canyon: {
+    sky: "#e0fdfa", ground: "#535e8e", path: "#5e699b", line: "#e23c0c", ink: "#232a4c", air: "#d3dcff", fog: [20, 110],
+    a: "#ff2e51", b: "#ffffff", c: "#42496e", sun: "#fff6ee", light: 1.9, sky2: 1.15, glow: "#d8f4f2",
+  },
+  sky: {
+    sky: "#e0fdfa", ground: "#ccec91", path: "#d3f27a", line: "#e23c0c", ink: "#4c5a4a", air: "#eefaf4", fog: [30, 170],
+    a: "#d0f06c", b: "#ffffff", c: "#8f9994", sun: "#fff8ec", light: 2.25, sky2: 1.6, glow: "#d6e8e6",
+  },
+});
+
 export const LOOK_COLOURS = ["sky", "ground", "path", "line", "a", "b", "c", "sun"];

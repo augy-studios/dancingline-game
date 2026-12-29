@@ -17,7 +17,9 @@ The Dancing Line Fan-made PWA.
 | `js/game/world.js` | 3D scene and camera |
 | `js/game/looks.js`, `js/game/lines.js` | Scene palettes and line styles |
 | `js/game/decals.js`, `effects.js` | Percentages and crowns on the path, glows, puffs and splashes |
-| `js/game/piano.js`, `chaos.js` | Scenery for The Piano and The Chaos |
+| `js/game/piano.js`, `chaos.js`, `journey.js` | Scenery for The Piano, The Chaos and The Journey |
+| `js/game/sculpt.js` | Low-poly modelling: blocks, rocks, crystals and ground cut to fit around a path |
+| `js/game/props.js` | Ready-made things to put in a scene: ship, bear, cactus, balloon, islands and more |
 | `js/game/haze.js` | A glow that low things sink into |
 | `js/game/water.js` | The sea |
 | `js/game/song.js`, `song-worker.js`, `audio.js` | Music and sound |
@@ -109,9 +111,14 @@ The rest of the file:
 - `haze`: a glow over low things, by beat: the height where it covers all (`low`), where it starts (`high`), and how far out it fades (`near`, `far`)
 - `ground`: height of a flat floor below everything
 - `pads`: `false` hides the jump pads
+- `peak`: `[width, height]` of the pyramid
+- `bare`: `[from beat, to beat]` pairs where the path isn't drawn, such as when the line runs on water
+- `railGap`: how far the `rails` stand from the path
+- `bed`: solid ground under the path, `{ y, from, to }`. Falling onto it crashes the line.
+- `veil`: `[beat, colour, 0 to 1]` over the whole screen, for lightning or a fade
 - `water`: `{ y, from, to }`, the height of the water. Falling in ends the run with a splash.
 - `fog`: where the haze starts and ends, counted from the camera's distance
-- `stage`: scenery with its own file, `piano` or `chaos`. Leave out `scenery` then.
+- `stage`: scenery with its own file, `piano`, `chaos` or `journey`. Leave out `scenery` then.
 - `teaches`: `true` turns Guidance on until the player chooses otherwise
 - `pyramid`: palette colour of the pyramid, `path` if left out
 - `scenes`: palette changes, by name from `js/game/looks.js`

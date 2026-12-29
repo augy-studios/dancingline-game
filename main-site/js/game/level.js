@@ -6,7 +6,6 @@ export const DIRS = [[1, 0], [0, 1], [Math.SQRT1_2, Math.SQRT1_2]];
 export const EXIT = 2;
 
 const LEAD_IN = 7;
-const PYRAMID = 40;
 const PYRAMID_GAP = 1.4; // clear ground between the last corner and the pyramid
 const PAD_LIP = 0.7;
 const LANDING_LIP = 1;
@@ -31,6 +30,7 @@ export function mulberry32(seed) {
 export function compileLevel(def) {
   const spb = 60 / def.bpm;
   const upb = def.speed * spb;
+  const [PYRAMID, peak] = def.peak ?? [40, 46];
   const raw = def.track.map(asSegment);
   const half = (i) => (raw[Math.max(0, Math.min(i, raw.length - 1))].w || def.width) / 2;
 
@@ -112,7 +112,7 @@ export function compileLevel(def) {
       const near = h + PYRAMID_GAP;
       out.tiles.push({ x0: x - h, x1: x + near, z0: z - h, z1: z + near, top: y, beat });
       out.tiles.push({ x0: x + near - 1, x1: x + near + PYRAMID, z0: z + near - 1, z1: z + near + PYRAMID, top: y, beat });
-      out.pyramid = { x: x + near, y, z: z + near, size: PYRAMID, slit: h + 0.3, beat };
+      out.pyramid = { x: x + near, y, z: z + near, size: PYRAMID, tall: peak, slit: h + 0.3, beat };
     } else addTile(from, to);
 
     // Height of the ideal line, including the arc of a jump.
@@ -152,7 +152,8 @@ export function compileLevel(def) {
       const early = [h, len + h + RAIL], late = [-h - RAIL, len - h];
       for (const [side, [a, b]] of [[-1, early], [1, late]]) {
         const p = at(a), q = at(b);
-        const near = side * h, far = side * (h + RAIL);
+        const start = h + (def.railGap ?? 0);
+        const near = side * start, far = side * (start + RAIL);
         out.walls.push({
           x0: dx ? p.x : x + Math.min(near, far), x1: dx ? q.x : x + Math.max(near, far),
           z0: dz ? p.z : z + Math.min(near, far), z1: dz ? q.z : z + Math.max(near, far),
@@ -200,6 +201,8 @@ export function compileLevel(def) {
   // The water around a beat, if there is any.
   const seas = [].concat(def.water ?? []);
   out.waterAt = (b) => seas.find((w) => b >= (w.from ?? -Infinity) && b < (w.to ?? Infinity));
+  // Solid ground below the path, which ends a fall with a crash.
+  out.bedAt = (b) => (def.bed ?? []).find((w) => b >= w.from && b < w.to);
   out.beats = beat;
   out.duration = beat * spb;
   out.finish = { x, y, z, dir: EXIT, h: half(raw.length - 1) };

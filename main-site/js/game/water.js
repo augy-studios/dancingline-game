@@ -68,7 +68,8 @@ const FRAGMENT = `
     float k = 6.2831853 / len;
     float w = sqrt(9.8 * k) * 0.6;
     vec2 d = normalize(dir);
-    nrm.xz -= d * cos(k * dot(d, p) - w * t) * 0.055 * (1.0 - smoothstep(len * 30.0, len * 90.0, dist));
+    float bend = (noise(p * 0.55 / len) - 0.5) * 5.0;
+    nrm.xz -= d * cos(k * dot(d, p) - w * t + bend) * 0.055 * min(1.0, uSwell / 1.6) * (1.0 - smoothstep(len * 12.0, len * 40.0, dist));
   }
   void main() {
     vec2 p = vFlat;
@@ -159,7 +160,7 @@ export class Water {
     this.uniforms.uRings.value[this.next++ % RINGS].set(x / k, z / k, 0, force);
   }
 
-  update(dt, { y, focus, colours, sun, fog, calm }) {
+  update(dt, { y, focus, colours, sun, fog, calm, swell = 1.6 }) {
     if (this.simple) {
       this.plain.position.set(focus.x, y, focus.z);
       this.bed.position.set(focus.x, y - 2.6, focus.z);
@@ -168,6 +169,7 @@ export class Water {
       return;
     }
     const u = this.uniforms;
+    u.uSwell.value = swell;
     u.uTime.value += calm ? dt * 0.3 : dt;
     for (const r of u.uRings.value) if (r.z >= 0) r.z = r.z > 6 ? -1 : r.z + dt;
     // Whole steps, so the mesh never slides under the waves.

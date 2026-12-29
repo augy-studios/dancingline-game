@@ -13,12 +13,13 @@ import { BOX_FILL, boxTexture, crownTexture, textTexture } from "./decals.js";
 import { Effects, crownFill } from "./effects.js";
 import { buildChaos } from "./chaos.js";
 import { Haze } from "./haze.js";
+import { buildJourney } from "./journey.js";
 import { buildPiano } from "./piano.js";
 import { Water } from "./water.js";
 
 const FLOOR = -4.5;
 const DEEP_FLOOR = -46;
-const STAGES = { piano: buildPiano, chaos: buildChaos };
+const STAGES = { piano: buildPiano, chaos: buildChaos, journey: buildJourney };
 const TRAIL_MAX = 320;
 const STAMP_MAX = 520;
 const BIT_MAX = 90;
@@ -138,6 +139,11 @@ export class World {
     this.bitNext = 0;
     this.scene.add(this.bits);
 
+    this.veil = new Mesh(new PlaneGeometry(9, 9), new MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false }));
+    this.veil.renderOrder = 99;
+    this.veil.frustumCulled = false;
+    this.scene.add(this.veil);
+
     this.effects = new Effects(this.scene);
     this.water = new Water(this.scene);
     this.focus = new Vector3();
@@ -163,6 +169,22 @@ export class World {
     this.renderer.shadowMap.enabled = shadows;
     this.sun.castShadow = shadows;
     this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  }
+
+  // A colour over the whole picture, for fades, dust and lightning.
+  drawVeil(beat) {
+    const keys = this.level.def.veil;
+    const i = keys ? keys.findLastIndex(([at]) => at <= beat) : -1;
+    const [at, colour, much] = keys?.[i] ?? [0, "#000000", 0];
+    const [to, next, more] = keys?.[i + 1] ?? [at + 1, colour, much];
+    const k = clamp01((beat - at) / (to - at));
+    const { material } = this.veil;
+    material.color.set(colour).lerp(new Color(next), k);
+    material.opacity = much + (more - much) * k;
+    this.veil.visible = i >= 0 && material.opacity > 0.004;
+    this.veil.position.copy(this.camera.position);
+    this.veil.quaternion.copy(this.camera.quaternion);
+    this.veil.translateZ(-1);
   }
 
   resize(w, h) {
@@ -223,6 +245,7 @@ export class World {
 
     const path = this.instanced(box, this.mat.path, tiles.length);
     tiles.forEach((t, i) => {
+      if (this.level.def.bare?.some(([a, b]) => t.beat >= a && t.beat < b)) return;
       const h = this.depthOf(t);
       place(path, i, (t.x0 + t.x1) / 2, t.top - h / 2, (t.z0 + t.z1) / 2, t.x1 - t.x0, h, t.z1 - t.z0);
     });
@@ -249,8 +272,7 @@ export class World {
   /* The pyramid every level ends in */
 
   buildPyramid() {
-    const { x, y, z, size: b } = this.level.pyramid;
-    const top = b * 1.15;
+    const { x, y, z, size: b, tall: top } = this.level.pyramid;
     // Cut in two along the line's way in, from its near corner to its far one.
     const near = [0, 0, 0], far = [b, 0, b], tip = [b / 2, top, b / 2];
     this.halves = [-1, 1].map((side) => {
@@ -801,12 +823,15 @@ export class World {
     const from = LOOKS[scenes[Math.max(0, i - 1)].look];
     const k = cur.over ? smooth(clamp01((beat - cur.beat) / cur.over)) : 1;
     const mix = {};
-    for (const key of ["glow", "air"]) if (to[key]) mix[key] = new Color(from[key] ?? to[key]).lerp(new Color(to[key]), k);
+    for (const key of ["glow", "air", "ink"]) if (to[key]) mix[key] = new Color(from[key] ?? to[key]).lerp(new Color(to[key]), k);
     for (const key of LOOK_COLOURS) if (to[key]) mix[key] = new Color(from[key]).lerp(new Color(to[key]), k);
     for (const key of ["deep", "shallow"]) {
       const a = from[key] ?? to[key] ?? WATER[key], b = to[key] ?? a;
       mix[key] = new Color(a).lerp(new Color(b), k);
     }
+    const [near, far] = to.fog ?? this.level.def.fog ?? FOG;
+    const [near0, far0] = from.fog ?? [near, far];
+    mix.fog = [near0 + (near - near0) * k, far0 + (far - far0) * k];
     mix.light = from.light + (to.light - from.light) * k;
     mix.sky2 = from.sky2 + (to.sky2 - from.sky2) * k;
     return mix;
@@ -820,7 +845,7 @@ export class World {
     for (const k of ["ground", "path", "line", "a", "b", "c"]) this.mat[k].color.copy(c[k]);
     this.mat.pad.color.copy(c.b).multiplyScalar(0.95);
     this.mat.pyramid.color.copy(c[this.level.def.pyramid || "path"]);
-    this.mat.guide.color.set(this.level.def.ink ?? (c.path.getHSL({}).l > 0.62 ? "#4a4034" : "#ffffff"));
+    this.mat.guide.color.set(c.ink ?? this.level.def.ink ?? (c.path.getHSL({}).l > 0.62 ? "#4a4034" : "#ffffff"));
     this.mat.b.emissive.copy(c.b).multiplyScalar(0.25);
     this.sun.color.copy(c.sun);
     this.sun.intensity = c.light;
@@ -929,7 +954,7 @@ export class World {
       tz - fz * Math.cos(pitch) * dist
     );
     this.camera.lookAt(tx, this.focus.y, tz);
-    const [near, far] = this.level.def.fog || FOG;
+    const [near, far] = this.colours.fog;
     this.scene.fog.near = dist + near;
     this.scene.fog.far = dist + far;
 
@@ -944,11 +969,12 @@ export class World {
     this.water.show(Boolean(sea));
     if (sea) {
       this.water.update(dt, {
-        y: sea.y, focus: this.focus, colours: this.colours, fog: this.scene.fog, calm: this.calm,
+        y: sea.y, focus: this.focus, colours: this.colours, fog: this.scene.fog, calm: this.calm, swell: sea.swell,
         sun: this.sun.position.clone().sub(this.sun.target.position),
       });
     }
 
+    this.drawVeil(beat);
     this.effects.calm = this.calm;
     this.effects.update(dt, this.camera);
     this.renderer.render(this.scene, this.camera);
