@@ -169,23 +169,32 @@ export function gantry(s, half) {
   return s;
 }
 
-// A lattice arch over the track
+// An arch over the track: a round lattice outside, and dark boards with white marks under it
 export function arch(s, half, tall) {
-  const at = (t, r) => [Math.cos(t) * half * r, Math.sin(t) * tall * r];
+  const at = (t, r, z) => [Math.cos(t) * half * r, Math.sin(t) * tall * r, z];
   const n = 18;
-  for (const z of [0, 1.4]) {
+  for (const z of [0, 1.6]) {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI, b = ((i + 1) / n) * Math.PI;
-      s.pole([...at(a, 1), z], [...at(b, 1), z], 0.13, "#8d979c", 0.13, 3);
-      s.pole([...at(a, 0.88), z], [...at(b, 0.88), z], 0.13, "#7d878c", 0.13, 3);
-      s.pole([...at(a, i % 2 ? 1 : 0.88), z], [...at(b, i % 2 ? 0.88 : 1), z], 0.09, "#9aa4a8", 0.09, 3);
+      s.pole(at(a, 1, z), at(b, 1, z), 0.2, "#5f767b", 0.2, 4);
+      s.pole(at(a, 0.9, z), at(b, 0.9, z), 0.16, "#5a7075", 0.16, 4);
+      s.pole(at(a, i % 2 ? 1 : 0.9, z), at(b, i % 2 ? 0.9 : 1, z), 0.1, "#6c8388", 0.1, 3);
     }
   }
-  // Boards in the two lower corners
-  for (const [from, to] of [[0, 7], [n - 7, n]]) {
-    for (let i = from; i < to; i++) {
-      const a = (i / n) * Math.PI, b = ((i + 1) / n) * Math.PI;
-      s.quad([...at(a, 0.88), 0.4], [...at(b, 0.88), 0.4], [...at(b, 0.8), 0.4], [...at(a, 0.8), 0.4], i % 3 ? "#3a2f36" : "#7a3238");
+  for (const k of [0, 1]) {
+    const t = (v) => (k ? Math.PI - v : v), Z = 0.8, F = Z + 0.05;
+    for (const [from, to] of [[0.02, 0.34], [0.37, 1.02], [1.08, 1.3]]) {
+      const m = 6;
+      for (let i = 0; i < m; i++) {
+        const a = t(from + ((to - from) * i) / m), b = t(from + ((to - from) * (i + 1)) / m);
+        s.quad(at(a, 0.88, Z), at(b, 0.88, Z), at(b, 0.7, Z), at(a, 0.7, Z), "#33282d");
+        s.quad(at(a, 0.7, Z), at(b, 0.7, Z), at(b, 0.685, Z), at(a, 0.685, Z), "#6d878c");
+      }
+    }
+    // Two chevrons back to back
+    for (const [a, b] of [[0.44, 0.68], [0.94, 0.7]]) {
+      const w = (b - a) * 0.28;
+      for (const e of [0.735, 0.85]) s.quad(at(t(a), 0.79, F), at(t(a + w), 0.79, F), at(t(b), e, F), at(t(b - w), e, F), "#dfeef0");
     }
   }
   return s;
@@ -215,10 +224,12 @@ export function pine(s, tall, colour = "#1f5a4c") {
 
 export function palm(s, rand, tall) {
   s.pole([0, 0, 0], [0.4, tall, 0], 0.22, "#cfe2d3", 0.13, 5);
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * 6.283 + rand() * 0.4, r = 2.6 + rand();
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * 6.283 + rand() * 0.4, r = 2.6 + rand();
     const p = (k, y, w) => [0.4 + Math.cos(a + w) * r * k, tall + y, Math.sin(a + w) * r * k];
-    s.quad(p(0, 0, 0), p(0.5, 0.7, -0.22), p(0.95, -0.4, 0), p(0.5, 0.7, 0.22), "#7fb890", "#5c9c80");
+    for (const k of [-1, 1]) {
+      s.quad(p(0, 0.1, 0), p(0.5, 1, 0), p(1, -0.9, 0), p(0.55, 0.3, k * 0.34), k > 0 ? "#6fae8c" : "#5a9a80", "#4d8f78");
+    }
   }
   return s;
 }
@@ -266,6 +277,17 @@ export function billboard(s) {
 export function canopy(s) {
   for (const [x, z] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) s.at({ x, z }, () => s.box(0.2, 3, 0.2, "#d7dcd8", undefined, undefined, true));
   for (const [a, b] of [[[-5, -4], [5, -4]], [[5, -4], [5, 4]], [[5, 4], [-5, 4]], [[-5, 4], [-5, -4]]]) s.tri([a[0], 3, a[1]], [b[0], 3, b[1]], [0, 4.6, 0], "#e6ddc0");
+  return s;
+}
+
+// A cup on a stand
+export function trophy(s, colour = "#a9c43c") {
+  const n = 12, rows = [[0.55, 0], [0.6, 0.14], [0.2, 0.3], [0.14, 0.8], [0.5, 1.05], [0.95, 1.6], [1.08, 2.4], [1, 2.42]];
+  for (let i = 0; i + 1 < rows.length; i++) s.pole([0, rows[i][1], 0], [0, rows[i + 1][1], 0], rows[i][0], shade(colour, 0.8 + 0.05 * (i % 4)), rows[i + 1][0], n);
+  for (const k of [-1, 1]) {
+    const p = [[1, 2.2], [1.6, 2.1], [1.55, 1.5], [0.8, 1.25]];
+    for (let i = 0; i < 3; i++) s.pole([k * p[i][0], p[i][1], 0], [k * p[i + 1][0], p[i + 1][1], 0], 0.11, colour, 0.11, 5);
+  }
   return s;
 }
 

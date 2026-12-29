@@ -5,6 +5,7 @@ import { DIRS, EXIT, mulberry32, pointAt } from "./level.js";
 
 const R = Math.SQRT1_2;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const smooth = (v) => v * v * (3 - 2 * v);
 const tidy = (v) => Math.round(v * 1000) / 1000;
 
 /* Pieces of ground */
@@ -166,7 +167,8 @@ function journey(level) {
 
 // The straight road that best follows the line from one beat to another.
 // On it +x is to the right and -z is ahead. Beats count from the first corner.
-export function road(level, first, [from, to], straight = false) {
+export function road(level, first, [begin, to], straight = false) {
+  const from = Math.max(begin, -first);
   const spots = [];
   for (const s of level.segments) {
     if (s.dir === EXIT) continue;
@@ -191,36 +193,43 @@ export function road(level, first, [from, to], straight = false) {
 }
 
 export const ROADS = [[-9, 32], [32, 64], [64, 96], [96, 128], [128, 144], [144, 160], [160, 176], [176, 192], [192, 256]];
-const CAR = { wide: 1.5, long: 3.1, clear: 2.75 };
+const CAR = { wide: 1.85, long: 3.8, clear: 3.2 };
 
 // from, to, kind, colour, stripe, how far to the right, how far ahead
 const swerve = (b, a, z) => Math.sin(clamp01((b - a) / z) * Math.PI);
 const CARS = [
   [-9, 32, "rally", "#a82428", "#20181c", -3.6, 1.2],
   [-9, 32, "rally", "#2468b8", "#58a8e4", 3.6, 1.5],
-  [64, 96, "sport", "#a411b4", "#5b0a66", (b) => -4.6 - 1.5 * swerve(b, 73, 7), (b) => 14 - 22 * swerve(b, 72, 9)],
-  [64, 96, "sport", "#d8d04a", null, 4.4, (b) => -13 + Math.sin(b * 0.4) * 4],
-  [64, 96, "sport", "#1fae3c", "#d8f2dc", -3.6, (b) => -22 + Math.sin(b * 0.33 + 2) * 6],
-  [96, 128, "sport", "#12c516", "#f1fff1", -3.6, 2.4],
-  [96, 128, "sport", "#a81a24", "#f3e4e4", 3.6, 2.4],
-  [97, 110, "sport", "#3a8fae", null, (b) => 7 - (b - 97) * 0.1, (b) => 28 - (b - 97) * 3.4],
-  [108, 123, "sport", "#a02cc0", "#5b0a66", (b) => -7.4 + (b - 108) * 0.1, (b) => -9 + (b - 108) * 2.6],
-  [114, 127, "sport", "#d8cc58", null, 6.6, (b) => 4 + (b - 114) * 2],
+  // Seen from the front here, so the right is on the left and `ahead` is towards the camera
+  [64, 96, "sport", "#a411b4", "#5b0a66", 6.4, (b) => -13 + 17 * smooth(clamp01((b - 73.5) / 1.7)) * (1 - smooth(clamp01((b - 78.6) / 3)))],
+  [64, 96, "sport", "#d8d04a", null, -6, (b) => -13 + Math.sin(b * 0.4) * 3],
+  [64, 96, "sport", "#1fae3c", "#d8f2dc", 2.4, (b) => -24 + Math.sin(b * 0.33 + 2) * 7],
+  [96, 128, "sport", "#12c516", "#f1fff1", -3.6, 0.6],
+  [96, 128, "sport", "#a81a24", "#f3e4e4", 3.6, 0.4],
+  // Slower ones, caught up with and left behind
+  [97, 105.6, "sport", "#3a8fae", null, 9, (b) => 57 - (b - 97) * 9.3],
+  [105, 113.8, "sport", "#a02cc0", "#5b0a66", -8.4, (b) => 61 - (b - 105) * 9.3],
+  [113.8, 122.4, "sport", "#d8cc58", null, 8.6, (b) => 61 - (b - 113.8) * 9.8],
+  [113.8, 121.8, "sport", "#3a8fae", null, -8.2, (b) => 57 - (b - 113.8) * 10],
+  [118, 126.6, "sport", "#a02cc0", "#5b0a66", -8.2, (b) => 60 - (b - 118) * 9.6],
   [128, 144, "rally", "#d9dde0", "#d8b431", -3, 27],
   [128, 144, "rally", "#7c2030", "#20181c", 1.6, 25],
   [128, 144, "rally", "#2a5f94", null, -2, 42],
-  [144, 160, "formula", "#7d10a0", "#3a1148", -3.8, 2.2],
-  [144, 160, "formula", "#6f8a10", "#22280e", 3.6, 4.4],
+  [144, 160, "formula", "#7d10a0", "#3a1148", -3.8, 0],
+  [144, 160, "formula", "#6f8a10", "#22280e", 3.6, 3.4],
   [144, 160, "formula", "#b02424", "#3a1014", -3.4, 19],
-  [160, 176, "rally", "#8c2a32", "#20181c", -3.6, 1.6],
+  [160, 176, "rally", "#8c2a32", "#20181c", -3.6, 0.4],
   [160, 176, "rally", "#1c70b0", "#4aa4dc", 3.4, 5],
   [176, 192, "jeep", "#cf8a34", "#ead94a", 0.4, 15],
-  ...[192, 200, 212, 224, 236, 248].flatMap((from, i) => {
-    const to = [200, 212, 224, 236, 248, 400][i];
-    const one = [["#1cae38", "#d8f2dc"], ["#b4232e", "#f3e4e4"]], two = [["#d8cf52", null], ["#1c43c0", "#173070"]];
-    const [near, far] = i % 2 ? [two, one] : [one, two];
-    return [[near[0], -3.6, 2.6], [near[1], 3.6, 2.6], [far[0], -2.6, 34], [far[1], 2.6, 27]]
-      .map(([paint, side, ahead]) => [from, to, "sport", ...paint, side, ahead]);
+  // Two and two: a pair waits far ahead, takes over beside the line, then drops back.
+  ...[180, 199.5, 211.5, 223.5, 235.5, 247.75].flatMap((from, i, all) => {
+    const to = all[i + 1] ?? 999, paint = i % 2 ? [["#d8cf52", "#6a6528"], ["#1c43c0", "#173070"]] : [["#1cae38", "#d8f2dc"], ["#b4232e", "#f3e4e4"]];
+    const near = (b) => (i ? smooth(clamp01((b - from - 0.1) / 0.95)) : 1);
+    return paint.map(([colour, stripe], n) => [
+      Math.max(192, (all[i - 1] ?? 0) + 1.1), to + 0.45, "sport", colour, stripe,
+      (b) => (n ? 1 : -1) * (2.6 + near(b)),
+      (b) => (n ? 26 : 36) + (n ? -23.4 : -33.4) * near(b) + 60 * (1 - smooth(clamp01((b - (all[i - 1] ?? 0) - 1.1) / 3))) * (i > 1 ? 1 : 0) - 170 * Math.max(0, b - to) ** 2,
+    ]);
   }),
 ];
 
@@ -258,7 +267,8 @@ function traffic(level, first, roads) {
     const get = (v, b) => (typeof v === "function" ? v(b) : v);
     const place = (b) => {
       const s = get(side, b), sign = s < 0 ? -1 : 1, off = Math.abs(s);
-      const x = off < 3.3 ? (lane(1, b) + lane(-1, b)) / 2 + s : lane(sign, b) + sign * (CAR.clear + off - 3.6 + 0.15 + 0.15 * Math.sin(b * 0.5 + n));
+      const k = smooth(clamp01((off - 2.6) / 0.8));
+      const x = ((lane(1, b) + lane(-1, b)) / 2 + s) * (1 - k) + k * (lane(sign, b) + sign * (CAR.clear + off - 3.6 + 0.15 + 0.15 * Math.sin(b * 0.5 + n)));
       const p = pointAt(level, Math.max(0, Math.min(level.beats, b + first)));
       const z = r.into(p.x, p.z)[1] - get(ahead, b) - 0.6 * Math.sin(b * 0.3 + n * 2);
       return [x, z];
@@ -293,22 +303,13 @@ function racing(level) {
     put(i, kind, 0, 0, [[x0, a], [x1, a], [x1, b], [x0, b]], more);
   };
 
-  // Rocks and cacti by turns, along the desert road
-  for (let b = 7, n = 0; b < 40; b += 4, n++) {
-    const side = n % 2 ? 1 : -1, x = side * pick(38, 44);
-    for (let i = 0; i < 4; i++) {
-      const w = pick(14, 22), d = pick(12, 20);
-      put(0, "stone", x + pick(-8, 8), roads[0].at(b + 2) + pick(-10, 10), box(w * 0.7, d * 0.7), { w, d, tall: pick(7, 13) });
-    }
-    put(0, "cactus", -side * pick(23, 26), roads[0].at(b + pick(-1, 1)), box(1.5, 1.5), { tall: pick(5, 7.5) });
-  }
   // A corridor between two banks, full of cubes everywhere but on the path
   strip(1, "bank", -13, -6.4);
-  strip(1, "bank", 6.4, 12.4);
+  strip(1, "bank", 5.4, 12.4);
   const free = (x, z, r) => level.tiles.every((t) => x < t.x0 - r || x > t.x1 + r || z < t.z0 - r || z > t.z1 + r);
   const cubes = [];
-  for (let i = 0; i < 2600 && cubes.length < 330; i++) {
-    const x = pick(-5.4, 5.4), z = roads[1].at(pick(26, 78)), size = pick(0.95, 1.4), turn = rand() * 6;
+  for (let i = 0; i < 2600 && cubes.length < 380; i++) {
+    const x = pick(-5.5, 4.6), z = roads[1].at(pick(26, 78)), size = pick(0.85, 1.25), turn = rand() * 6;
     if (!free(...roads[1].out(x, z), size * 0.72) || cubes.some((p) => Math.hypot(p[0] - x, p[1] - z) < 1.9)) continue;
     cubes.push([x, z]);
     put(1, "cube", x, z, box(size, size, turn), { size, turn });

@@ -71,6 +71,10 @@ export default {
   bare: [[0, 999]],
   open: [[0, 999]],
   slabs: [[0, 0.3]],
+  // Marks are painted on the road. This one is on the bank: how far left of the road, and how high.
+  painted: true,
+  marks: { 2: { beat: at(50.5), across: 8.1, up: 1.24, size: 3.2 } },
+  doors: [at(256.2), at(258)],
   ground: -0.06,
   sun: [-9, 24, 4],
 

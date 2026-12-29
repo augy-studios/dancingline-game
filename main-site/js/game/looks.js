@@ -131,7 +131,7 @@ Object.assign(LOOKS, {
     a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#ffffff", light: 2.0, sky2: 1.45,
   },
   racenight: {
-    sky: "#486fa9", ground: "#2f9566", path: "#4a5a70", line: "#d09a50", ink: "#10161f", air: "#a9b4d4", fog: [30, 140],
+    sky: "#486fa9", ground: "#479a55", path: "#4a5a70", line: "#d09a50", ink: "#10161f", air: "#a9b4d4", fog: [30, 140],
     a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#cfc4d6", light: 1.35, sky2: 1.35,
   },
 });

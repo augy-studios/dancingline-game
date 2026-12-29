@@ -393,7 +393,9 @@ export class World {
   movePyramid(beat) {
     const { x, z, slit, beat: corner } = this.level.pyramid;
     const left = (corner - beat) * this.level.spb;
-    const open = smooth(clamp01((OPENS - left) / OPENING)) * slit * Math.SQRT1_2;
+    const doors = this.level.def.doors;
+    const k = doors ? (beat - doors[0]) / (doors[1] - doors[0]) : (OPENS - left) / OPENING;
+    const open = smooth(clamp01(k)) * slit * Math.SQRT1_2;
     const away = this.stage?.away?.(beat) ?? 0;
     for (const { mesh, side } of this.halves) {
       mesh.position.x = x - side * open + away;
@@ -533,7 +535,7 @@ export class World {
           if (level.tiles.some((t) => hit(r, t, 0.2)) || this.signs.some((t) => hit(r, t, 0.6))) continue;
           if (!key && level.walls.some((t) => hit(r, t, 0.2))) continue;
           const lie = s.gaps.some(([from, to]) => along > from - 1 && along < to + 1) ? s.heightAt(s.len) : s.heightAt(along);
-          best = { ...r, x, z, score, beat: s.beat, y: key ? key.top : lie - 0.2, bare: Boolean(key), turn: dx ? Math.PI : -Math.PI / 2 };
+          best = { ...r, x, z, score, beat: s.beat, y: key ? key.top : level.def.painted ? lie + 0.012 : lie - 0.2, bare: Boolean(key || level.def.painted), turn: dx ? Math.PI : -Math.PI / 2 };
         }
       }
     }
@@ -546,7 +548,16 @@ export class World {
     const { level } = this;
     this.signs = [];
     this.crownSpots = level.lanterns.map((l) => this.roomFor(l.beat + 2.4 / level.upb, 2.1, 2.1));
-    this.markSpots = Array.from({ length: 9 }, (_, i) => this.roomFor(((i + 1) / 10) * level.beats, 2.7, 1.35));
+    this.markSpots = Array.from({ length: 9 }, (_, i) => this.placed(level.def.marks?.[i + 1]) ?? this.roomFor(((i + 1) / 10) * level.beats, 2.7, 1.35));
+  }
+
+  // A mark put beside the road by hand, read from the other side of it.
+  placed(mark) {
+    if (!mark) return null;
+    const p = this.road(mark.beat), q = this.road(mark.beat + 0.5), len = Math.hypot(q.x - p.x, q.z - p.z);
+    const x = p.x + ((q.z - p.z) / len) * mark.across, z = p.z - ((q.x - p.x) / len) * mark.across;
+    const turn = Math.atan2(q.x - p.x, q.z - p.z) - Math.PI / 2;
+    return { x, z, y: mark.up, size: mark.size, beat: mark.beat, bare: true, turn, x0: x - 1, x1: x + 1, z0: z - 1, z1: z + 1 };
   }
 
   // A sign's group: the plate, with whatever is drawn on it added later.
@@ -607,7 +618,7 @@ export class World {
     this.marks = this.markSpots.flatMap((spot, i) => {
       if (!spot) return [];
       const sign = this.sign(spot);
-      return [{ sign, spot, mesh: this.decal(sign, textTexture(`${(i + 1) * 10}%`), 0, 2.6, 1.3, spot.turn, "#ffffff") }];
+      return [{ sign, spot, mesh: this.decal(sign, textTexture(`${(i + 1) * 10}%`), 0, 2.6 * (spot.size ?? 1), 1.3 * (spot.size ?? 1), spot.turn, "#ffffff") }];
     });
   }
 
@@ -1095,7 +1106,7 @@ export class World {
       this.focus.z += along + across;
       this.focus.y += dy * (1 - Math.exp(-3 * dt));
     }
-    this.zoom = (this.zoom ?? 1) + ((state === "done" ? 1.35 : 1) - (this.zoom ?? 1)) * (1 - Math.exp(-1.2 * dt));
+    this.zoom = (this.zoom ?? 1) + ((state === "done" && !this.stage?.after ? 1.35 : 1) - (this.zoom ?? 1)) * (1 - Math.exp(-1.2 * dt));
     const dist = r.dist * this.reach * this.zoom;
     const lead = r.lead * Math.min(1.3, this.reach);
     if (Math.abs(this.camera.fov - r.fov) > 0.01) {
@@ -1116,6 +1127,7 @@ export class World {
       const { x, y, z } = this.camera.position;
       this.camera.lookAt(x + fx * Math.cos(tilt), y - Math.sin(tilt), z + fz * Math.cos(tilt));
     }
+    if (this.stage?.after) this.stage.after(state === "done" ? beat : 0, this.camera);
     const [near, far] = this.colours.fog;
     this.scene.fog.near = dist + near;
     this.scene.fog.far = dist + far;

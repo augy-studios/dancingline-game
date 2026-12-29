@@ -24,6 +24,7 @@ The Dancing Line Fan-made PWA.
 | `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |
 | `js/game/props.js` | Ready-made things to put in a scene: ship, bear, cactus, balloon, islands and more |
 | `js/game/circuit.js` | Things for a race track: cars, stands, arches, flags, pit buildings and more |
+| `js/game/podium.js` | The prize giving after The Racing: a cup, a crowd taking pictures and confetti |
 | `js/game/haze.js` | A glow that low things sink into |
 | `js/game/water.js` | The sea |
 | `js/game/song.js`, `song-worker.js`, `audio.js` | Music and sound |
