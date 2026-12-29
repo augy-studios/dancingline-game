@@ -1,7 +1,7 @@
 // The sea, from Augy Studios' Stack: Gerstner waves with ripples on top, sky
 // mirrored towards the horizon, sun glint and foam.
 
-import { Color, Mesh, PlaneGeometry, ShaderMaterial, Vector3, Vector4 } from "../../vendor/three.min.js";
+import { Color, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Vector3, Vector4 } from "../../vendor/three.min.js";
 
 const RINGS = 4;
 const WIDE = 300;
@@ -68,7 +68,7 @@ const FRAGMENT = `
     float k = 6.2831853 / len;
     float w = sqrt(9.8 * k) * 0.6;
     vec2 d = normalize(dir);
-    nrm.xz -= d * cos(k * dot(d, p) - w * t) * 0.035 * (1.0 - smoothstep(len * 30.0, len * 90.0, dist));
+    nrm.xz -= d * cos(k * dot(d, p) - w * t) * 0.055 * (1.0 - smoothstep(len * 30.0, len * 90.0, dist));
   }
   void main() {
     vec2 p = vFlat;
@@ -102,7 +102,9 @@ const FRAGMENT = `
     float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
     vec3 sky = mix(uHorizon, uTop, smoothstep(0.0, 0.6, reflect(-v, n).y));
     vec3 body = mix(uDeep, uShallow, 0.12 + 0.3 * noise(p * 0.16 + 3.0));
-    body += uShallow * 0.18 * clamp(vHeight / 0.04, 0.0, 1.0);
+    body += uShallow * 0.12 * clamp(vHeight / 0.04, 0.0, 1.0);
+    // Seen from above, ripples show as lit and shaded sides.
+    body *= 1.0 + clamp(dot(n.xz, normalize(uSun.xz)) * 1.5, -0.35, 0.6);
     vec3 c = mix(body, sky, fresnel);
 
     float nh = max(dot(n, normalize(uSun + v)), 0.0);
@@ -132,8 +134,19 @@ export class Water {
     );
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
+    // For low graphics: a see-through sheet over a dark bed
+    const sheet = (o) => new Mesh(new PlaneGeometry(WIDE, WIDE).rotateX(-Math.PI / 2), new MeshBasicMaterial(o));
+    this.plain = sheet({ transparent: true, opacity: 0.6, depthWrite: false });
+    this.bed = sheet({});
+    this.simple = false;
     this.next = 0;
-    scene.add(this.mesh);
+    scene.add(this.mesh, this.plain, this.bed);
+    this.show(false);
+  }
+
+  show(on) {
+    this.mesh.visible = on && !this.simple;
+    this.plain.visible = this.bed.visible = on && this.simple;
   }
 
   clear() {
@@ -147,6 +160,13 @@ export class Water {
   }
 
   update(dt, { y, focus, colours, sun, fog, calm }) {
+    if (this.simple) {
+      this.plain.position.set(focus.x, y, focus.z);
+      this.bed.position.set(focus.x, y - 2.6, focus.z);
+      this.plain.material.color.copy(colours.shallow);
+      this.bed.material.color.copy(colours.deep);
+      return;
+    }
     const u = this.uniforms;
     u.uTime.value += calm ? dt * 0.3 : dt;
     for (const r of u.uRings.value) if (r.z >= 0) r.z = r.z > 6 ? -1 : r.z + dt;

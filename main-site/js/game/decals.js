@@ -80,6 +80,23 @@ export function glowTexture() {
   });
 }
 
+// The dashed square drawn at each corner. The outline runs `BOX_FILL` of the way to the edge.
+export const BOX_FILL = 0.86;
+export function boxTexture() {
+  return drawn(128, 128, (c) => {
+    const edge = 64 * BOX_FILL;
+    c.fillStyle = "#fff";
+    const bar = (x, y, w, h) => c.fillRect(64 + x - w / 2, 64 + y - h / 2, w, h);
+    for (const a of [-1, 1]) {
+      for (const b of [-1, 1]) bar(a * edge, b * edge, 15, 15);
+      for (const k of [-0.42, 0, 0.42]) {
+        bar(a * edge, k * edge, 7, 12);
+        bar(k * edge, a * edge, 12, 7);
+      }
+    }
+  });
+}
+
 // The square that lights up under a well timed turn.
 export function flashTexture() {
   return drawn(128, 128, (c) => {

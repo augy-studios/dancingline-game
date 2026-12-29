@@ -21,6 +21,7 @@ export const icons = {
   gem: svg('<path d="M7 4h10l4.5 5.5L12 21 2.5 9.5z"/><path d="M2.5 9.5h19M7 4l1.5 5.5L12 21l3.5-11.5L17 4M8.5 9.5 12 4l3.5 5.5"/>'),
   crown: svg('<path fill="currentColor" d="M4.5 16 2.5 6.5 8 10l4-6.5 4 6.5 5.5-3.5-2 9.5z"/><path d="M5 20h14"/>'),
   road: svg('<path fill="currentColor" d="M9 3h6l6 18H3z"/><path stroke="#fff" d="M12 6v2M12 11.5v2.5M12 17.5V19"/>'),
+  box: svg('<path stroke-dasharray="3 2.6" d="M4 4h16v16H4z"/><path fill="currentColor" d="M9.5 9.5h5v5h-5z"/>'),
   notes: svg('<path d="M9 17V6l11-2v11M9 9.5l11-2"/><circle cx="6.5" cy="17" r="2.5"/><circle cx="17.5" cy="15" r="2.5"/>'),
   back: svg('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
   gear: svg('<path fill="currentColor" fill-rule="evenodd" stroke="none" d="M18.9 10.1 L21.9 10.3 L21.9 13.7 L18.9 13.9 L18.3 15.5 L20.2 17.8 L17.8 20.2 L15.5 18.3 L13.9 18.9 L13.7 21.9 L10.3 21.9 L10.1 18.9 L8.5 18.3 L6.2 20.2 L3.8 17.8 L5.7 15.5 L5.1 13.9 L2.1 13.7 L2.1 10.3 L5.1 10.1 L5.7 8.5 L3.8 6.2 L6.2 3.8 L8.5 5.7 L10.1 5.1 L10.3 2.1 L13.7 2.1 L13.9 5.1 L15.5 5.7 L17.8 3.8 L20.2 6.2 L18.3 8.5Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>'),

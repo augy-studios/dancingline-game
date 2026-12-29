@@ -9,7 +9,8 @@ export const DEFAULTS = {
   effects: true,
   offset: 0,
   guides: true,
-  shadows: true,
+  boxes: null, // until someone chooses, only on levels that teach
+  graphics: "ultra",
   live: true,
   name: null,
   autoSubmit: false,
@@ -33,6 +34,9 @@ function write(name, value) {
 
 export const settings = read("settings", DEFAULTS);
 delete settings.autoplay;
+// Shadows used to have their own switch.
+if (settings.shadows === false) settings.graphics = "high";
+delete settings.shadows;
 if (settings.line === "icicle") settings.line = "stalagmite"; // renamed line
 settings.name = typeof settings.name === "string" ? settings.name.trim().slice(0, 20) || null : null;
 // Adding runs automatically needs a name to add them under.

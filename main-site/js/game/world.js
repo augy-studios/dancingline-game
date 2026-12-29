@@ -9,7 +9,7 @@ import {
 import { crossing, DIRS, EXIT, mulberry32, pointAt } from "./level.js";
 import { CROWN_COLOUR, GEM_COLOUR, LOOKS, LOOK_COLOURS } from "./looks.js";
 import { lineById } from "./lines.js";
-import { crownTexture, textTexture } from "./decals.js";
+import { BOX_FILL, boxTexture, crownTexture, textTexture } from "./decals.js";
 import { Effects, crownFill } from "./effects.js";
 import { buildPiano } from "./piano.js";
 import { Water } from "./water.js";
@@ -31,6 +31,13 @@ const WATER = { deep: "#0b4460", shallow: "#4fc3cf" };
 const CORNER_SPIKES = 5;
 const OPENS = 4; // seconds before the last corner when the pyramid starts to open
 const OPENING = 1.6;
+const BOX = 0.62; // half the width of the box at each corner
+// `sharp` caps the pixels drawn per screen pixel.
+const GRAPHICS = {
+  ultra: { shadows: true, water: true, sharp: 2 },
+  high: { shadows: false, water: true, sharp: 2 },
+  low: { shadows: false, water: false, sharp: 1 },
+};
 const UP = new Vector3(0, 1, 0);
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 
@@ -129,8 +136,9 @@ export class World {
     this.focus = new Vector3();
     this.shake = 0;
     this.calm = false;
+    this.sharp = 2;
     this.root = null;
-    this.setShadows(true);
+    this.setGraphics("ultra");
   }
 
   instanced(geo, mat, count) {
@@ -141,14 +149,18 @@ export class World {
     return mesh;
   }
 
-  setShadows(on) {
-    this.renderer.shadowMap.enabled = on;
-    this.sun.castShadow = on;
-    for (const m of Object.values(this.mat)) m.needsUpdate = true;
+  // "ultra", "high" or "low"
+  setGraphics(level) {
+    const { shadows, water, sharp } = GRAPHICS[level] ?? GRAPHICS.ultra;
+    this.sharp = sharp;
+    this.water.simple = !water;
+    this.renderer.shadowMap.enabled = shadows;
+    this.sun.castShadow = shadows;
+    this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
   }
 
   resize(w, h) {
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.sharp));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // Narrow screens step back so upcoming corners stay in view.
@@ -165,7 +177,7 @@ export class World {
     this.ground.visible = !level.def.stage;
     this.effects.clear();
     this.water.clear();
-    this.water.mesh.visible = false;
+    this.water.show(false);
     this.buildPath();
     this.buildScenery();
     this.buildItems();
@@ -420,17 +432,17 @@ export class World {
     }
   }
 
-  // The guide line: dashes and dots down the middle, a dashed square at each corner.
+  // The guidance line, dashes and dots down the middle, and the guidance box at each corner.
   buildGuides() {
     const { level } = this;
     const bits = [];
     const add = (x, y, z, w, d, beat, turn = 0) => bits.push({ x, y, z, w, d, beat, turn });
-    const SQUARE = 0.62, THIN = 0.09;
+    const THIN = 0.09;
     for (const s of level.segments) {
       const [dx, dz] = DIRS[s.dir];
       const last = s.index === level.segments.length - 1;
       const inGap = (a) => s.gaps.some(([from, to]) => a > from && a < to);
-      for (let a = s.index ? SQUARE + 0.25 : 0.9, dash = true; a < s.len - (last ? 0 : SQUARE + 0.2); dash = !dash) {
+      for (let a = s.index ? BOX + 0.25 : 0.9, dash = true; a < s.len - (last ? 0 : BOX + 0.2); dash = !dash) {
         const size = dash ? 0.62 : 0.14;
         const mid = a + size / 2;
         if (!inGap(mid)) {
@@ -438,19 +450,37 @@ export class World {
         }
         a += size + 0.17;
       }
-      if (!s.index) continue;
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(s.x + sx * SQUARE, s.y, s.z + sz * SQUARE, 0.2, 0.2, s.beat);
-      for (const side of [-1, 1]) for (const k of [-0.27, 0, 0.27]) {
-        add(s.x + side * SQUARE, s.y, s.z + k, THIN, 0.15, s.beat);
-        add(s.x + k, s.y, s.z + side * SQUARE, 0.15, THIN, s.beat);
-      }
     }
     bits.sort((a, b) => a.beat - b.beat);
     this.guideBits = bits;
     this.guides = this.instanced(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.mat.guide, Math.max(1, bits.length));
     this.guidesFrom = 0;
     bits.forEach((b, i) => this.drawGuide(b, i));
-    this.root.add(this.guides);
+    const ink = new MeshBasicMaterial({ map: boxTexture(), transparent: true, depthWrite: false });
+    this.boxes = this.instanced(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), ink, Math.max(1, level.turns.length));
+    this.boxes.renderOrder = 1;
+    this.resetBoxes(-Infinity);
+    this.root.add(this.guides, this.boxes);
+  }
+
+  // Puts back every box from `beat` on.
+  resetBoxes(beat) {
+    const size = (BOX * 2) / BOX_FILL;
+    this.level.turns.forEach((t, i) => {
+      if (t.beat <= beat) this.boxes.setMatrixAt(i, HIDDEN);
+      else place(this.boxes, i, t.x, t.y + 0.05, t.z, size, 1, size);
+    });
+    this.boxes.instanceMatrix.needsUpdate = true;
+  }
+
+  // A box goes when the line turns inside it, never before. Returns whether it did.
+  useBox(i, p) {
+    const t = this.level.turns[i];
+    if (!t || Math.max(Math.abs(p.x - t.x), Math.abs(p.z - t.z)) > BOX) return false;
+    this.boxes.setMatrixAt(i, HIDDEN);
+    this.boxes.instanceMatrix.needsUpdate = true;
+    if (this.boxes.visible) this.effects.box(t.x, t.y, t.z, this.mat.guide.color, BOX);
+    return true;
   }
 
   drawGuide(b, i) {
@@ -458,8 +488,11 @@ export class World {
   }
 
   // Everything the line has passed is cleared away.
-  moveGuides(beat, show) {
+  moveGuides(beat, show, boxes) {
     this.guides.visible = show;
+    this.boxes.visible = boxes;
+    this.boxes.material.color.copy(this.mat.guide.color);
+    this.boxes.material.opacity = 0.75;
     const bits = this.guideBits;
     const old = this.guidesFrom;
     while (this.guidesFrom < bits.length && bits[this.guidesFrom].beat < beat) this.guides.setMatrixAt(this.guidesFrom++, HIDDEN);
@@ -469,6 +502,8 @@ export class World {
       let n = this.guidesFrom;
       while (n < bits.length && this.sunk(bits[n].beat, beat) < 0.05) n++;
       this.guides.count = Math.max(1, n);
+      const hidden = this.level.turns.findIndex((t) => t.beat > beat && this.sunk(t.beat, beat) >= 0.05);
+      this.boxes.count = Math.max(1, hidden < 0 ? this.level.turns.length : hidden);
     }
   }
 
@@ -749,7 +784,7 @@ export class World {
   }
 
   update(dt, view) {
-    const { player, beat, gemsTaken, showGuides, follow } = view;
+    const { player, beat, gemsTaken, showGuides, showBoxes, follow } = view;
     const state = follow ? "playing" : view.state;
     const eye = follow || player;
     this.paint(beat);
@@ -785,7 +820,7 @@ export class World {
     });
     this.gems.instanceMatrix.needsUpdate = true;
 
-    this.moveGuides(beat, Boolean(showGuides));
+    this.moveGuides(beat, Boolean(showGuides), Boolean(showBoxes));
     this.drawCrowns(view.lit, spin);
     for (const { mesh, y, beat: at } of this.marks) {
       mesh.material.color.copy(this.mat.guide.color);
@@ -843,7 +878,7 @@ export class World {
     this.sun.target.position.set(this.focus.x + 4, this.focus.y, this.focus.z + 4);
 
     const sea = this.level.waterAt(beat);
-    this.water.mesh.visible = Boolean(sea);
+    this.water.show(Boolean(sea));
     if (sea) {
       this.water.update(dt, {
         y: sea.y, focus: this.focus, colours: this.colours, fog: this.scene.fog, calm: this.calm,

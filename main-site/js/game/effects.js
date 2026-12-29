@@ -2,11 +2,12 @@
 // Timings were measured from the official game.
 
 import { Mesh, MeshBasicMaterial, PlaneGeometry } from "../../vendor/three.min.js";
-import { flashTexture, glowTexture } from "./decals.js";
+import { BOX_FILL, boxTexture, flashTexture, glowTexture } from "./decals.js";
 
 const GLOWS = 40;
 const FLASHES = 6;
 const FLASH_LIFE = 0.5;
+const BOX_LIFE = 0.42;
 const CROWN_FLIGHT = 0.45;
 
 const ease = (k) => 1 - (1 - k) * (1 - k);
@@ -23,12 +24,13 @@ export class Effects {
     });
     this.glows = pool(GLOWS, glowTexture(), new PlaneGeometry(2, 2));
     this.flashes = pool(FLASHES, flashTexture(), new PlaneGeometry(2, 2).rotateX(-Math.PI / 2));
+    this.frames = pool(FLASHES, boxTexture(), new PlaneGeometry(2, 2).rotateX(-Math.PI / 2));
     this.nextGlow = 0;
     this.nextFlash = 0;
   }
 
   clear() {
-    for (const g of [...this.glows, ...this.flashes]) {
+    for (const g of [...this.glows, ...this.flashes, ...this.frames]) {
       g.live = null;
       g.mesh.visible = false;
     }
@@ -81,10 +83,14 @@ export class Effects {
     this.glow(x, y + 0.4, z, { from: 0.6, to: 2.2, grow: 0.25, life: 0.45 });
   }
 
-  flash(x, y, z) {
-    const f = this.flashes[this.nextFlash++ % FLASHES];
-    f.live = { age: 0 };
-    f.mesh.position.set(x, y + 0.04, z);
+  // A used guidance box: it fills with light while its outline pinches in, then springs open and fades.
+  box(x, y, z, colour, half) {
+    const i = this.nextFlash++ % FLASHES;
+    for (const f of [this.flashes[i], this.frames[i]]) {
+      f.live = { age: 0, half };
+      f.mesh.position.set(x, y + 0.055, z);
+    }
+    this.frames[i].mesh.material.color.copy(colour);
   }
 
   update(dt, camera) {
@@ -125,8 +131,18 @@ export class Effects {
       const k = f.live.age / FLASH_LIFE;
       f.mesh.visible = k < 1;
       if (k >= 1) { f.live = null; continue; }
-      f.mesh.scale.setScalar(this.calm ? 1 : 0.6 + 1.8 * ease(k));
+      f.mesh.scale.setScalar(f.live.half * (this.calm ? 1 : 0.5 + 1.9 * ease(k)));
       f.mesh.material.opacity = 0.95 * (1 - k) ** 1.5;
+    }
+    for (const f of this.frames) {
+      if (!f.live) continue;
+      f.live.age += dt;
+      const k = f.live.age / BOX_LIFE;
+      f.mesh.visible = k < 1;
+      if (k >= 1) { f.live = null; continue; }
+      const size = k < 0.25 ? 1 - 0.25 * ease(k / 0.25) : 0.75 + 1.15 * ease((k - 0.25) / 0.75);
+      f.mesh.scale.setScalar((f.live.half / BOX_FILL) * (this.calm ? 1 : size));
+      f.mesh.material.opacity = k < 0.25 ? 1 : 1 - (k - 0.25) / 0.75;
     }
   }
 }

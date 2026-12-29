@@ -107,6 +107,10 @@
                         <span class="start-tile"><span data-icon="road"></span><b id="guideState">ON</b></span>
                         <span>Guidance Line</span>
                     </button>
+                    <button class="start-toggle" id="boxBtn" type="button" aria-pressed="false" aria-label="Guidance Boxes">
+                        <span class="start-tile"><span data-icon="box"></span><b id="boxState">OFF</b></span>
+                        <span>Guidance Boxes</span>
+                    </button>
                     <button class="start-toggle" id="syncBtn" type="button" aria-haspopup="dialog" aria-label="Synchronization: music timing">
                         <span class="start-tile"><span data-icon="notes"></span><b>SYNC</b></span>
                         <span>Synchronization</span>
@@ -256,7 +260,14 @@
             <p class="note left">Raise it if you hear the music late, for example over Bluetooth.</p>
             <label class="switch"><span>See other players<small>Shows who's on the same level right now, and lets you chat with them. Nothing is kept.</small></span><input type="checkbox" data-setting="live"></label>
             <label class="switch"><span>Guidance line</span><input type="checkbox" data-setting="guides"></label>
-            <label class="switch"><span>Shadows</span><input type="checkbox" data-setting="shadows"></label>
+            <label class="switch"><span>Guidance boxes<small>Marks each corner until you turn inside it</small></span><input type="checkbox" data-setting="boxes"></label>
+            <p class="modal-section-label" id="graphicsLabel">Graphics</p>
+            <div class="mode-toggle" id="graphics" role="group" aria-labelledby="graphicsLabel">
+                <button class="mode-btn" type="button" data-graphics="ultra" aria-pressed="true">Ultra</button>
+                <button class="mode-btn" type="button" data-graphics="high" aria-pressed="false">High</button>
+                <button class="mode-btn" type="button" data-graphics="low" aria-pressed="false">Low</button>
+            </div>
+            <p class="note left" id="graphicsNote"></p>
             <button class="btn btn-small" id="clearBtn" type="button">Clear records</button>
         </div>
     </div>

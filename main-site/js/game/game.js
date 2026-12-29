@@ -11,7 +11,7 @@ export class Game extends Run {
     this.audio = audio;
     this.emit = emit;
     this.world = new World(canvas);
-    this.options = { guides: true, offset: 0 };
+    this.options = { guides: true, boxes: false, offset: 0 };
     this.running = false;
     this.carry = 0;
     this.race = null;
@@ -57,6 +57,7 @@ export class Game extends Run {
         world.clearTrail();
         world.trailTo(p.x, p.y, p.z, 0);
         world.snapCamera(p);
+        world.resetBoxes(this.legs.at(-1).from < 0 ? -Infinity : this.startTime / this.level.spb);
         this.emit("ready", this);
         break;
       case "move":
@@ -64,7 +65,7 @@ export class Game extends Run {
         break;
       case "turn":
         world.corner(p.x, p.y, p.z);
-        if (this.options.guides) world.effects.flash(p.x, p.y, p.z);
+        world.useBox(p.turn - 1, p);
         world.trailBreak();
         world.trailTo(p.x, p.y, p.z, 0);
         break;
@@ -230,6 +231,7 @@ export class Game extends Run {
       gemsTaken: this.gemsTaken,
       lit: this.lit,
       showGuides: this.options.guides,
+      showBoxes: this.options.boxes,
     });
   }
 }

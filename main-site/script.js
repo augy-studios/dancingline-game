@@ -105,16 +105,25 @@ function drawLines() {
 
 /* Settings */
 
+const GRAPHICS_NOTES = {
+  ultra: "Shadows and detailed water.",
+  high: "Detailed water, no shadows.",
+  low: "Simple water and fewer pixels, for slower devices.",
+};
+const boxesOn = () => settings.boxes ?? Boolean(LEVELS[current]?.teaches);
+
 function applySettings() {
   audio.setVolumes(settings.music / 100, settings.effects ? settings.sfx / 100 : 0);
   if (!game) return;
   Object.assign(game.options, {
     guides: settings.guides,
+    boxes: boxesOn(),
     offset: settings.offset / 1000,
   });
-  if (game.shadows !== settings.shadows) {
-    game.shadows = settings.shadows;
-    game.world.setShadows(settings.shadows);
+  if (game.graphics !== settings.graphics) {
+    game.graphics = settings.graphics;
+    game.world.setGraphics(settings.graphics);
+    fit();
   }
 }
 
@@ -122,8 +131,16 @@ function drawSettings() {
   $("setSfx").disabled = !settings.effects;
   $("guideBtn").setAttribute("aria-pressed", String(settings.guides));
   $("guideState").textContent = settings.guides ? "ON" : "OFF";
+  $("boxBtn").setAttribute("aria-pressed", String(boxesOn()));
+  $("boxState").textContent = boxesOn() ? "ON" : "OFF";
+  document.querySelectorAll("[data-graphics]").forEach((el) => {
+    const on = el.dataset.graphics === settings.graphics;
+    el.classList.toggle("active", on);
+    el.setAttribute("aria-pressed", String(on));
+  });
+  $("graphicsNote").textContent = GRAPHICS_NOTES[settings.graphics];
   document.querySelectorAll("[data-setting]").forEach((el) => {
-    const v = settings[el.dataset.setting];
+    const v = el.dataset.setting === "boxes" ? boxesOn() : settings[el.dataset.setting];
     if (el.type === "checkbox") el.checked = v;
     else {
       el.value = v;
@@ -334,6 +351,7 @@ async function openLevel(index, inRace = false, watch = false) {
     calm.addEventListener("change", () => { game.world.calm = calm.matches; });
   }
   applySettings();
+  drawSettings();
   game.setAutoplay(autoplay);
   game.race = inRace ? race : null;
   game.company = inRace ? race : company;
@@ -641,19 +659,21 @@ function wire() {
 
   $("pauseBtn").addEventListener("click", pause);
   $("backBtn").addEventListener("click", () => (game?.race ? pause() : goHome()));
-  $("guideBtn").addEventListener("click", () => {
-    settings.guides = !settings.guides;
+  const flip = (id, turn) => $(id).addEventListener("click", (e) => {
+    turn();
     saveSettings();
     drawSettings();
     applySettings();
+    // After a mouse or touch press, Space goes back to starting the run.
+    if (e.detail) $("stage").focus({ preventScroll: true });
   });
+  flip("guideBtn", () => { settings.guides = !settings.guides; });
+  flip("boxBtn", () => { settings.boxes = !boxesOn(); });
   $("syncBtn").addEventListener("click", () => {
     actions.settings();
     $("setOffset").focus({ preventScroll: true });
     $("setOffset").scrollIntoView({ block: "center" });
   });
-  // After a mouse or touch press, Space goes back to starting the run.
-  $("guideBtn").addEventListener("click", (e) => { if (e.detail) $("stage").focus({ preventScroll: true }); });
   $("themeBtn").addEventListener("click", () => openModal("themeModal"));
   $("settingsBtn").addEventListener("click", actions.settings);
 
@@ -665,6 +685,14 @@ function wire() {
     drawSettings();
     applySettings();
     if (key === "live") meetOthers();
+  });
+  $("graphics").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-graphics]");
+    if (!btn) return;
+    settings.graphics = btn.dataset.graphics;
+    saveSettings();
+    drawSettings();
+    applySettings();
   });
   let sure = false;
   $("clearBtn").addEventListener("click", (e) => {

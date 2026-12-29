@@ -9,6 +9,7 @@ export default {
   bpm: 100,
   speed: 10,
   width: 3.4,
+  teaches: true,
 
   track: [
     4, 4,
