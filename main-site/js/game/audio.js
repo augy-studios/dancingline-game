@@ -5,7 +5,7 @@ import { RATE } from "./song.js";
 
 const LOAD_MS = 20000;
 
-// Crown flourishes in D major: each later one starts higher and climbs further.
+// Crown flourishes in D major: more crowns start higher and climb further.
 const CROWNS = [
   [293.7, 370, 440, 587.3],
   [370, 440, 587.3, 740, 880],
@@ -198,19 +198,10 @@ export class AudioEngine {
     source.stop(t + dur + 0.02);
   }
 
-  // Short glassy chime, then a few tiny sparkles
-  gem() {
-    if (this.recorded("gem")) return;
-    this.tone(1760, 0.32, 0.16);
-    this.tone(1760 * 2.76, 0.14, 0.05);
-    this.tone(1760 * 1.5, 0.22, 0.07, { delay: 0.035 });
-    [3520, 4699, 5920, 7040].forEach((f, i) => this.tone(f, 0.16, 0.028 - i * 0.004, { delay: 0.07 + i * 0.045 }));
-    this.noise(0.3, 0.02, "highpass", 7000, { delay: 0.03, attack: 0.04 });
-  }
-
-  // Warm rising flourish for crown 0, 1 or 2
-  crown(n = 0) {
-    const tier = Math.max(0, Math.min(2, n | 0));
+  // The finish screen opening with 1, 2 or 3 crowns kept: a warm rising flourish
+  crowns(n) {
+    if (!n) return;
+    const tier = Math.min(3, n) - 1;
     if (this.recorded(`crown-${tier + 1}`)) return;
     const notes = CROWNS[tier];
     notes.forEach((f, i) => {
@@ -262,16 +253,6 @@ export class AudioEngine {
     for (let i = 0; i < 7; i++) {
       this.tone(420 + Math.random() * 700, 0.07, 0.05 * (1 - i / 9), { slide: 1.7, delay: 0.24 + i * 0.075 + Math.random() * 0.04 });
     }
-  }
-
-  // A crown landing on the finish screen
-  chime(n) { this.crown(n); }
-
-  // The gem count on the finish screen, running up and then done
-  count(done = false) {
-    if (this.recorded(done ? "counted" : "count")) return;
-    if (done) this.tone(1175, 0.4, 0.12, { type: "triangle" });
-    else for (let i = 0; i < 8; i++) this.tone(880 + i * 40, 0.06, 0.06, { delay: i * 0.09 });
   }
 
   tick() { this.blip(880, 0.08, "sine", 0.2); }

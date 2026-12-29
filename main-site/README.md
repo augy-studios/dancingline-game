@@ -57,7 +57,7 @@ Only checked runs become records, and each record keeps the run that earned it. 
 | Best | Each player's single best run |
 | Total | Each player's best run on every level, added up |
 
-Points: 10 for each percent, 50 for a gem, 100 for a crown kept and 500 for finishing, times the level's difficulty. Runs made offline are kept on the device and sent later. There are no accounts, so anyone who picks the same name shares its entry.
+Points: 10 for each percent, 50 for a gem, 100 for a crown kept and 500 for finishing, times the level's difficulty. Runs made offline are kept on the device and sent later. Players have no accounts, so anyone who picks the same name shares its entry.
 
 ## Races with friends
 

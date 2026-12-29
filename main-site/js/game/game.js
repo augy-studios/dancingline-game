@@ -83,13 +83,11 @@ export class Game extends Run {
         world.burst(p.x, p.y, p.z, colour("b"), 6, 3);
         break;
       case "gem":
-        audio.gem();
         world.effects.gem(p.x, p.y + 0.85, p.z);
         world.burst(p.x, p.y + 0.5, p.z, GEM_COLOUR, 9, 3.2);
         this.emit("gem", this);
         break;
       case "lantern":
-        audio.crown(dist);
         world.takeCrown(dist);
         this.emit("lantern", this);
         break;

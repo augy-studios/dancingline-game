@@ -225,18 +225,16 @@ function celebrate(crowns, gems) {
   const box = $("completeModal");
   box.querySelector(".confetti")?.remove();
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  audio.crowns(crowns);
   box.querySelectorAll('[data-r="crowns"] .kept').forEach((icon, i) => {
     if (!still) icon.style.animation = `crown-in .45s ${i * 0.28}s backwards`;
-    later(() => audio.chime(i), 120 + i * 280);
   });
   const start = 300 + crowns * 280;
   if (gems) {
     const out = box.querySelector('[data-r="gems"]');
     const total = out.textContent.split("/")[1];
-    later(() => audio.count(), start);
     if (!still) out.textContent = `0/${total}`;
     for (let i = 1; i <= gems && !still; i++) later(() => { out.textContent = `${i}/${total}`; }, start + (i / gems) * 700);
-    later(() => audio.count(true), start + 760);
   }
   if (still) return;
   const bits = document.createElement("div");

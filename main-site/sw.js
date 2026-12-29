@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v13";
+const VERSION = "dancingline-v14";
 const FONTS = "dancingline-fonts";
 const SOUNDS = "dancingline-sounds";
 

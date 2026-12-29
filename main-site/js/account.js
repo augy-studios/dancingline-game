@@ -9,8 +9,8 @@ const KEY = "dancingline.session";
 const REOPEN = "dancingline.reopenAccount";
 const MAX_BYTES = 4 * 1024 * 1024;
 const LABELS = {
-  gem: "Gem", crash: "Crash", splash: "Splash", count: "Counting gems", counted: "Gems counted",
-  "crown-1": "Crown 1", "crown-2": "Crown 2", "crown-3": "Crown 3",
+  crash: "Crash", splash: "Splash",
+  "crown-1": "Finished with 1 crown", "crown-2": "Finished with 2 crowns", "crown-3": "Finished with 3 crowns",
 };
 const TEXTS = {
   offline: "You're offline. Try again when you're connected.",
@@ -71,7 +71,8 @@ async function during(btn, work) {
 async function offerToSave(id, password) {
   if (!("PasswordCredential" in window)) return true;
   try {
-    await navigator.credentials.store(new PasswordCredential({ id, name: id, password }));
+    const saving = navigator.credentials.store(new PasswordCredential({ id, name: id, password }));
+    await Promise.race([saving, new Promise((done) => setTimeout(done, 800))]);
   } catch {
     // Saving passwords is turned off.
   }
@@ -172,19 +173,21 @@ function hush() {
 function drawSounds(box, sounds) {
   hush();
   const names = sounds.map((s) => s.name);
-  const send = (btn, jobs) => during(btn, async () => {
+  const send = (btn, jobs, left = "") => during(btn, async () => {
     for (const [i, [name, file]] of jobs.entries()) {
       say(`Uploading ${title(name)}, ${i + 1} of ${jobs.length}`);
       await upload(name, file);
     }
     await loadSounds(box);
-    say(`${jobs.length} uploaded.`);
+    say(`${jobs.length} uploaded.${left}`);
   });
   const all = button("Upload several", () => pick(true, (files) => {
     const jobs = files.map((f) => [f.name.replace(/\.mp3$/i, "").toLowerCase(), f]);
     const lost = jobs.filter(([name]) => !names.includes(name));
-    if (lost.length) say(`Rename these to match the list first: ${lost.map(([, f]) => f.name).join(", ")}`);
-    else send(all, jobs);
+    const left = lost.length ? ` Not on the list, so left out: ${lost.map(([, f]) => f.name).join(", ")}.` : "";
+    const good = jobs.filter(([name]) => names.includes(name));
+    if (good.length) send(all, good, left);
+    else say(left.trim());
   }), "btn-primary");
   const row = (s) => {
     const about = s.updated_at

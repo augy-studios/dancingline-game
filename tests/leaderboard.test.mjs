@@ -238,7 +238,7 @@ test("wrong method and missing configuration", async () => {
 
 test("recorded sounds: only listed files, straight from the private bucket", async () => {
   const get = (file) => call(audio, { method: "GET", query: { file } });
-  for (const file of [undefined, "../secrets", "toString", ["gem", "crash"]]) {
+  for (const file of [undefined, "../secrets", "toString", ["crash", "splash"]]) {
     assert.equal((await get(file)).status, 404);
   }
   assert.equal(calls.length, 0);
@@ -253,9 +253,9 @@ test("recorded sounds: only listed files, straight from the private bucket", asy
   // Not uploaded yet, then a fault upstream. Neither may be cached.
   for (const [upstream, status] of [[400, 404], [500, 502]]) {
     reply = () => new Response("{}", { status: upstream });
-    res = await get("gem");
+    res = await get("crash");
     assert.deepEqual([res.status, res.headers["Cache-Control"]], [status, "no-store"]);
   }
   delete process.env.SUPABASE_SERVICE_KEY;
-  assert.equal((await get("gem")).status, 503);
+  assert.equal((await get("crash")).status, 503);
 });

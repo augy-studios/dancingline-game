@@ -29,8 +29,8 @@ test.beforeEach(() => {
     if (url.pathname.endsWith("/rpc/dancingline_hit")) return send(allowed);
     if (url.pathname.includes("/storage/")) {
       storage.push({ path: url.pathname, upsert: init.headers["x-upsert"] });
-      if (url.pathname.includes("/list/")) return send([{ name: "gem.mp3", updated_at: "2026-01-01T00:00:00Z", metadata: { size: 900 } }]);
-      return send({ url: "/object/upload/sign/dancingline-audio/gem.mp3?token=t" });
+      if (url.pathname.includes("/list/")) return send([{ name: "crash.mp3", updated_at: "2026-01-01T00:00:00Z", metadata: { size: 900 } }]);
+      return send({ url: "/object/upload/sign/dancingline-audio/crash.mp3?token=t" });
     }
     const table = url.pathname.endsWith("dancingline_users") ? "users" : "sessions";
     const key = ["id", "username", "token_hash"].find((k) => eq(k));
@@ -104,7 +104,7 @@ test("a wrong password and an unknown name get the same answer, and tries are li
 
 test("only admins reach the sounds and the accounts", async () => {
   const token = await signedIn("helper", { is_approved: true });
-  for (const [handler, method, body] of [[sounds, "GET"], [sounds, "POST", { name: "gem" }], [users, "GET"], [users, "PATCH", {}], [users, "DELETE"]]) {
+  for (const [handler, method, body] of [[sounds, "GET"], [sounds, "POST", { name: "crash" }], [users, "GET"], [users, "PATCH", {}], [users, "DELETE"]]) {
     assert.equal((await call(handler, method, body)).status, 401);
     assert.equal((await call(handler, method, body, token)).status, 403);
   }
@@ -115,11 +115,11 @@ test("an admin gets upload addresses only for sounds the game knows", async () =
   const token = await signedIn("boss", { is_approved: true, is_admin: true });
   const list = (await call(sounds, "GET", undefined, token)).body.sounds;
   assert.deepEqual(list.map((s) => s.name), SOUND_FILES);
-  assert.equal(list.find((s) => s.name === "gem").bytes, 900);
+  assert.equal(list.find((s) => s.name === "crash").bytes, 900);
   assert.equal(list.find((s) => s.name === "the-piano").bytes, null);
-  assert.match((await call(sounds, "POST", { name: "gem" }, token)).body.upload_url, /^http:\/\/db\.invalid\/storage\/v1\/object\/upload\/sign\//);
+  assert.match((await call(sounds, "POST", { name: "crash" }, token)).body.upload_url, /^http:\/\/db\.invalid\/storage\/v1\/object\/upload\/sign\//);
   assert.equal(storage.at(-1).upsert, "true");
-  for (const name of ["../secret", "gem.mp3", "", null]) assert.equal((await call(sounds, "POST", { name }, token)).status, 400);
+  for (const name of ["../secret", "crash.mp3", "", null]) assert.equal((await call(sounds, "POST", { name }, token)).status, 400);
 });
 
 test("an admin runs other accounts, never their own", async () => {
