@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v17";
+const VERSION = "dancingline-v18";
 const FONTS = "dancingline-fonts";
 const SOUNDS = "dancingline-sounds";
 
@@ -24,10 +24,12 @@ const ASSETS = [
   "/js/sound-files.js",
   "/js/game/audio.js",
   "/js/game/chaos.js",
+  "/js/game/circuit.js",
   "/js/game/check-run.js",
   "/js/game/decals.js",
   "/js/game/effects.js",
   "/js/game/game.js",
+  "/js/game/ground.js",
   "/js/game/haze.js",
   "/js/game/journey.js",
   "/js/game/level.js",
@@ -35,6 +37,7 @@ const ASSETS = [
   "/js/game/looks.js",
   "/js/game/piano.js",
   "/js/game/props.js",
+  "/js/game/racing.js",
   "/js/game/sculpt.js",
   "/js/game/points.js",
   "/js/game/run.js",
@@ -58,6 +61,7 @@ const ASSETS = [
   "/js/levels/first-steps.js",
   "/js/levels/lantern-garden.js",
   "/js/levels/the-piano.js",
+  "/js/levels/the-racing.js",
   "/js/levels/the-chaos.js",
   "/js/levels/the-journey.js",
   "/images/levels/first-steps.webp",
@@ -65,6 +69,7 @@ const ASSETS = [
   "/images/levels/the-piano.webp",
   "/images/levels/the-chaos.webp",
   "/images/levels/the-journey.webp",
+  "/images/levels/the-racing.webp",
   "/vendor/three.min.js",
   "/DLF-192.png",
   "/DLF-512.png",

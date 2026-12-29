@@ -1,5 +1,7 @@
 // Turns a short level definition into tiles, items and turn times.
 
+import { solidsOf } from "./ground.js";
+
 export const GRAVITY = 48;
 // Two headings the player switches between, then the slant into the pyramid.
 export const DIRS = [[1, 0], [0, 1], [Math.SQRT1_2, Math.SQRT1_2]];
@@ -201,6 +203,17 @@ export function compileLevel(def) {
   // The water around a beat, if there is any.
   const seas = [].concat(def.water ?? []);
   out.waterAt = (b) => seas.find((w) => b >= (w.from ?? -Infinity) && b < (w.to ?? Infinity));
+  // Ground the line can drive on beside the path. Only solid things stop it there.
+  out.openAt = (b) => (def.open ?? []).some(([from, to]) => b >= from && b < to);
+  let solids = null;
+  Object.defineProperty(out, "solids", { get: () => (solids ??= solidsOf(out)) });
+  // How low a piece of path reaches, and the beat it is in place by.
+  for (const t of out.tiles) {
+    const depth = def.slabs?.findLast(([from]) => t.beat >= from)?.[1];
+    const rise = def.rise?.find((q) => t.beat >= q.from && t.beat < q.to);
+    t.bottom = depth == null ? -Infinity : t.top - depth;
+    t.ready = rise ? t.beat - rise.ahead + (rise.over ?? 1) * 0.7 : -Infinity;
+  }
   // Solid ground below the path, which ends a fall with a crash.
   out.bedAt = (b) => (def.bed ?? []).find((w) => b >= w.from && b < w.to);
   out.beats = beat;

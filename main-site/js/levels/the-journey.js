@@ -45,10 +45,9 @@ export default {
   peak: [24, 17],
   // The line runs on the water itself, then along a bridge.
   bare: [[0, at(126)], [at(209.4), at(217.4)]],
+  // On the water it can go anywhere until it hits ice or rock.
+  open: [[0, at(126)]],
   slabs: [[0, 0.5], [at(126), 1.2], [at(163), 1.6], [at(217), 1]],
-  // Ice and rock on both sides of the channel
-  rails: [[0, at(65)], [at(96), at(112)]],
-  railGap: 0.3,
   water: [
     { y: -0.35, from: -99, to: at(110), swell: 0.7 },
     { y: -0.35, from: at(110), to: at(124), swell: 1.7 },

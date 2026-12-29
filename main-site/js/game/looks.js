@@ -57,21 +57,21 @@ Object.assign(LOOKS, {
 });
 
 Object.assign(LOOKS, {
-  // The Journey. `fog` is where the haze starts and ends, `ink` colours signs and guidance.
+  // The Journey. `fog` is where the haze starts and ends, `ink` colours signs and guidance, `guide` guidance alone.
   arctic: {
-    sky: "#e0fdfa", ground: "#f3fcff", path: "#f3fcff", line: "#a9dfe9", ink: "#8fd4de", air: "#eef6ff", fog: [16, 95],
+    sky: "#e0fdfa", ground: "#f3fcff", path: "#f3fcff", line: "#a9dfe9", ink: "#6fbccb", guide: "#ffffff", air: "#eef6ff", fog: [16, 95],
     a: "#40d5f8", b: "#ffffff", c: "#a5abaf", sun: "#fffaf2", light: 2.1, sky2: 1.55, deep: "#01283d", shallow: "#0f7a92",
   },
   opensea: {
-    sky: "#e0fdfa", ground: "#f3fcff", path: "#f3fcff", line: "#a9dfe9", ink: "#8fd4de", air: "#eef6ff", fog: [40, 150],
+    sky: "#e0fdfa", ground: "#f3fcff", path: "#f3fcff", line: "#a9dfe9", ink: "#6fbccb", guide: "#ffffff", air: "#eef6ff", fog: [40, 150],
     a: "#40d5f8", b: "#ffffff", c: "#a5abaf", sun: "#fffaf2", light: 2.1, sky2: 1.55, deep: "#02304a", shallow: "#2f8fa0",
   },
   reef: {
-    sky: "#cfe6e6", ground: "#455869", path: "#51667a", line: "#a9dfe9", ink: "#8fd4de", air: "#dfeeff", fog: [20, 90],
+    sky: "#cfe6e6", ground: "#455869", path: "#51667a", line: "#a9dfe9", ink: "#6fbccb", guide: "#ffffff", air: "#dfeeff", fog: [20, 90],
     a: "#56828f", b: "#ffffff", c: "#202933", sun: "#fffaf2", light: 1.9, sky2: 1.2, deep: "#02293d", shallow: "#1b7288",
   },
   storm: {
-    sky: "#91a0a0", ground: "#415465", path: "#4c6072", line: "#b4dbe2", ink: "#8fd4de", air: "#d5e2e8", fog: [30, 130],
+    sky: "#91a0a0", ground: "#415465", path: "#4c6072", line: "#b4dbe2", ink: "#6fbccb", guide: "#ffffff", air: "#d5e2e8", fog: [30, 130],
     a: "#56828f", b: "#ffffff", c: "#202933", sun: "#e8f2f4", light: 1.5, sky2: 1.25, deep: "#06364a", shallow: "#3a7f8d",
   },
   ruins: {
@@ -89,6 +89,50 @@ Object.assign(LOOKS, {
   sky: {
     sky: "#e0fdfa", ground: "#ccec91", path: "#d3f27a", line: "#e23c0c", ink: "#4c5a4a", air: "#eefaf4", fog: [30, 170],
     a: "#d0f06c", b: "#ffffff", c: "#8f9994", sun: "#fff8ec", light: 2.25, sky2: 1.6, glow: "#d6e8e6",
+  },
+});
+
+Object.assign(LOOKS, {
+  // The Racing
+  highway: {
+    sky: "#4cefff", ground: "#9aa55c", path: "#30484a", line: "#fe9f2a", ink: "#0c1416", air: "#ffffff", fog: [80, 185],
+    a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#ffffff", light: 2.0, sky2: 1.45,
+  },
+  paddock: {
+    sky: "#4cefff", ground: "#47b045", path: "#2f4649", line: "#fd9827", ink: "#0c1416", air: "#ffffff", fog: [50, 175],
+    a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#ffffff", light: 2.0, sky2: 1.45,
+  },
+  meadowtrack: {
+    sky: "#4cefff", ground: "#4bb02a", path: "#31494c", line: "#fe9a26", ink: "#0c1416", air: "#ffffff", fog: [50, 165],
+    a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#ffffff", light: 2.0, sky2: 1.45,
+  },
+  stadium: {
+    sky: "#4cefff", ground: "#339652", path: "#4a6e72", line: "#eaa748", ink: "#16262a", air: "#e4fbff", fog: [6, 85],
+    a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#ffffff", light: 2.0, sky2: 1.45,
+  },
+  dunewood: {
+    sky: "#4cefff", ground: "#e6e488", path: "#e6e488", line: "#fe9929", ink: "#14181a", air: "#ffffff", fog: [22, 105],
+    a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#ffffff", light: 2.0, sky2: 1.45,
+  },
+  formula: {
+    sky: "#4cefff", ground: "#4ab846", path: "#31504f", line: "#fb9a2a", ink: "#0c1416", air: "#ffffff", fog: [50, 165],
+    a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#ffffff", light: 2.0, sky2: 1.45,
+  },
+  mountain: {
+    sky: "#4cefff", ground: "#356b71", path: "#356b71", line: "#e2ae52", ink: "#10252a", air: "#e4fbff", fog: [25, 130],
+    a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#ffffff", light: 2.0, sky2: 1.45,
+  },
+  bleached: {
+    sky: "#58f6ff", ground: "#f6ffda", path: "#f6ffda", line: "#fbe48a", ink: "#17444a", air: "#ffffff", fog: [35, 130],
+    a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#ffffff", light: 1.7, sky2: 1.75,
+  },
+  raceday: {
+    sky: "#4cefff", ground: "#4bbc55", path: "#5b7f83", line: "#e8b356", ink: "#142226", air: "#f0ffff", fog: [35, 150],
+    a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#ffffff", light: 2.0, sky2: 1.45,
+  },
+  racenight: {
+    sky: "#486fa9", ground: "#2f9566", path: "#4a5a70", line: "#d09a50", ink: "#10161f", air: "#a9b4d4", fog: [30, 140],
+    a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#cfc4d6", light: 1.35, sky2: 1.35,
   },
 });
 

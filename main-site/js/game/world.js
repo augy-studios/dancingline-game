@@ -1,10 +1,10 @@
 // Everything drawn in 3D: path, scenery, items, the line and the camera.
 
 import {
-  BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DodecahedronGeometry,
+  BoxGeometry, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DodecahedronGeometry,
   DynamicDrawUsage, Euler, Float32BufferAttribute, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera,
-  PlaneGeometry, Quaternion, Scene, SphereGeometry, Vector3, WebGLRenderer,
+  PlaneGeometry, Quaternion, Scene, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
 } from "../../vendor/three.min.js";
 import { crossing, DIRS, EXIT, mulberry32, pointAt } from "./level.js";
 import { CROWN_COLOUR, GEM_COLOUR, LOOKS, LOOK_COLOURS } from "./looks.js";
@@ -14,12 +14,13 @@ import { Effects, crownFill } from "./effects.js";
 import { buildChaos } from "./chaos.js";
 import { Haze } from "./haze.js";
 import { buildJourney } from "./journey.js";
+import { buildRacing } from "./racing.js";
 import { buildPiano } from "./piano.js";
 import { Water } from "./water.js";
 
 const FLOOR = -4.5;
 const DEEP_FLOOR = -46;
-const STAGES = { piano: buildPiano, chaos: buildChaos, journey: buildJourney };
+const STAGES = { piano: buildPiano, chaos: buildChaos, journey: buildJourney, racing: buildRacing };
 const TRAIL_MAX = 320;
 const STAMP_MAX = 520;
 const BIT_MAX = 90;
@@ -120,9 +121,8 @@ export class World {
       this.mat[k] = new MeshLambertMaterial({ flatShading: ["a", "b", "c", "gem"].includes(k) });
     }
     this.mat.pad = new MeshBasicMaterial();
+    this.ink = new Color();
     this.mat.guide = new MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false });
-    this.mat.gem.color.set(GEM_COLOUR);
-    this.mat.gem.emissive.set(GEM_COLOUR).multiplyScalar(0.35);
     this.mat.pyramid = new MeshLambertMaterial({ flatShading: true });
     this.mat.crown = new MeshLambertMaterial({ color: CROWN_COLOUR, emissive: new Color(CROWN_COLOUR).multiplyScalar(0.35) });
     this.mat.bits = new MeshLambertMaterial();
@@ -273,6 +273,7 @@ export class World {
 
   buildPyramid() {
     const { x, y, z, size: b, tall: top } = this.level.pyramid;
+    const checks = this.level.def.checks && this.chequered(b, top);
     // Cut in two along the line's way in, from its near corner to its far one.
     const near = [0, 0, 0], far = [b, 0, b], tip = [b / 2, top, b / 2];
     this.halves = [-1, 1].map((side) => {
@@ -281,8 +282,9 @@ export class World {
       if (side < 0) for (let i = 0; i < 9; i += 3) [faces[i], faces[i + 1]] = [faces[i + 1], faces[i]];
       const geo = new BufferGeometry();
       geo.setAttribute("position", new Float32BufferAttribute(faces.flat(), 3));
+      geo.setAttribute("uv", new Float32BufferAttribute([0, 1, 2].flatMap(() => [0, 0, 1, 0, 0.5, 1]), 2));
       geo.computeVertexNormals();
-      const mesh = new Mesh(geo, this.mat.pyramid);
+      const mesh = new Mesh(geo, checks ?? this.mat.pyramid);
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.position.set(x, y, z);
       this.root.add(mesh);
@@ -290,14 +292,32 @@ export class World {
     });
   }
 
+  // A black and white pyramid
+  chequered(b, top) {
+    const n = 10, c = document.createElement("canvas");
+    c.width = c.height = 256;
+    const g = c.getContext("2d");
+    const rows = Math.round((n * Math.hypot(top, b / 2)) / b);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < rows; j++) {
+        g.fillStyle = (i + j) % 2 ? "#f1fbfd" : "#1a4147";
+        g.fillRect((i * 256) / n, (j * 256) / rows, 256 / n + 1, 256 / rows + 1);
+      }
+    }
+    const map = new CanvasTexture(c);
+    map.colorSpace = SRGBColorSpace;
+    return new MeshLambertMaterial({ map });
+  }
+
   // The halves slide apart when the line comes near.
   movePyramid(beat) {
     const { x, z, slit, beat: corner } = this.level.pyramid;
     const left = (corner - beat) * this.level.spb;
     const open = smooth(clamp01((OPENS - left) / OPENING)) * slit * Math.SQRT1_2;
+    const away = this.stage?.away?.(beat) ?? 0;
     for (const { mesh, side } of this.halves) {
-      mesh.position.x = x - side * open;
-      mesh.position.z = z + side * open;
+      mesh.position.x = x - side * open + away;
+      mesh.position.z = z + side * open + away;
     }
   }
 
@@ -368,6 +388,9 @@ export class World {
 
   buildItems() {
     const { gems, lanterns } = this.level;
+    const gem = this.level.def.gem ?? GEM_COLOUR;
+    this.mat.gem.color.set(gem);
+    this.mat.gem.emissive.set(gem).multiplyScalar(0.35);
     this.gems = this.instanced(new IcosahedronGeometry(0.62, 0), this.mat.gem, Math.max(1, gems.length));
     this.gems.castShadow = true;
     this.root.add(this.gems);
@@ -494,7 +517,7 @@ export class World {
       c.fill.visible = fill > 0;
       c.fill.material.opacity = fill;
       c.fill.material.color.set("#fff65a").lerp(new Color("#f3cd45"), settle);
-      const ink = c.outline.material.color.copy(this.mat.guide.color);
+      const ink = c.outline.material.color.copy(this.ink);
       if (settle < 1) ink.lerp(new Color("#fffbd0"), wash * (1 - settle));
     });
   }
@@ -532,7 +555,8 @@ export class World {
     this.guides = this.instanced(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.mat.guide, Math.max(1, bits.length));
     this.guidesFrom = 0;
     bits.forEach((b, i) => this.drawGuide(b, i));
-    const ink = new MeshBasicMaterial({ map: boxTexture(), transparent: true, depthWrite: false });
+    this.boxMaps = [boxTexture(), boxTexture(1.45)];
+    const ink = new MeshBasicMaterial({ map: this.boxMaps[0], transparent: true, depthWrite: false });
     this.boxes = this.instanced(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), ink, Math.max(1, level.turns.length));
     this.boxes.renderOrder = 1;
     this.resetBoxes(-Infinity);
@@ -561,7 +585,8 @@ export class World {
   }
 
   drawGuide(b, i) {
-    place(this.guides, i, b.x, b.y + 0.045, b.z, b.w, 1, b.d, b.turn);
+    const bold = this.level.waterAt(b.beat) || this.look(b.beat).path.getHSL({}).l > 0.62 ? 2.2 : 1;
+    place(this.guides, i, b.x, b.y + 0.045, b.z, b.w, 1, b.d * bold, b.turn);
   }
 
   // Everything the line has passed is cleared away.
@@ -569,7 +594,9 @@ export class World {
     this.guides.visible = show;
     this.boxes.visible = show;
     this.boxes.material.color.copy(this.mat.guide.color);
-    this.boxes.material.opacity = 0.75;
+    this.boxes.material.map = this.boxMaps[this.pale ? 1 : 0];
+    this.boxes.material.opacity = this.pale ? 0.95 : 0.75;
+    this.mat.guide.opacity = this.pale ? 0.9 : 0.6;
     // One the line went past without turning on goes with the dashes.
     const { turns, upb } = this.level;
     while (this.boxesFrom < turns.length && turns[this.boxesFrom].beat + TOUCH / upb < beat) {
@@ -824,6 +851,8 @@ export class World {
     const k = cur.over ? smooth(clamp01((beat - cur.beat) / cur.over)) : 1;
     const mix = {};
     for (const key of ["glow", "air", "ink"]) if (to[key]) mix[key] = new Color(from[key] ?? to[key]).lerp(new Color(to[key]), k);
+    const guide = to.guide ?? to.ink;
+    if (guide) mix.guide = new Color(from.guide ?? from.ink ?? guide).lerp(new Color(guide), k);
     for (const key of LOOK_COLOURS) if (to[key]) mix[key] = new Color(from[key]).lerp(new Color(to[key]), k);
     for (const key of ["deep", "shallow"]) {
       const a = from[key] ?? to[key] ?? WATER[key], b = to[key] ?? a;
@@ -845,7 +874,11 @@ export class World {
     for (const k of ["ground", "path", "line", "a", "b", "c"]) this.mat[k].color.copy(c[k]);
     this.mat.pad.color.copy(c.b).multiplyScalar(0.95);
     this.mat.pyramid.color.copy(c[this.level.def.pyramid || "path"]);
-    this.mat.guide.color.set(c.ink ?? this.level.def.ink ?? (c.path.getHSL({}).l > 0.62 ? "#4a4034" : "#ffffff"));
+    // Light ground and water need stronger markings.
+    const light = c.path.getHSL({}).l > 0.62;
+    this.pale = light || Boolean(this.level.waterAt(beat));
+    this.ink.set(c.ink ?? this.level.def.ink ?? (light ? "#33291d" : "#ffffff"));
+    this.mat.guide.color.copy(c.guide ?? this.ink);
     this.mat.b.emissive.copy(c.b).multiplyScalar(0.25);
     this.sun.color.copy(c.sun);
     this.sun.intensity = c.light;
@@ -868,7 +901,9 @@ export class World {
     const k = to.over ? smooth(clamp01((beat - to.beat) / to.over)) : 1;
     const at = (cam, key) => cam[key] ?? VIEW[key];
     const mix = (key) => at(from, key) + (at(to, key) - at(from, key)) * k;
-    return { yaw: mix("yaw"), pitch: mix("pitch"), dist: mix("dist"), fov: mix("fov"), lead: mix("lead") };
+    // `tilt` is how far down it looks, for a view that isn't aimed at the line.
+    const tilt = (cam) => cam.tilt ?? at(cam, "pitch");
+    return { yaw: mix("yaw"), pitch: mix("pitch"), dist: mix("dist"), fov: mix("fov"), lead: mix("lead"), tilt: tilt(from) + (tilt(to) - tilt(from)) * k };
   }
 
   snapCamera(p) {
@@ -914,7 +949,7 @@ export class World {
     this.moveGuides(beat, Boolean(showGuides));
     this.drawCrowns(view.lit, view.used, spin, beat);
     for (const { mesh, sign, spot } of this.marks) {
-      mesh.material.color.copy(this.mat.guide.color);
+      mesh.material.color.copy(this.ink);
       mesh.material.opacity = 0.75;
       sign.position.y = this.signHeight(spot, beat);
     }
@@ -953,7 +988,12 @@ export class World {
       this.focus.y + Math.sin(pitch) * dist,
       tz - fz * Math.cos(pitch) * dist
     );
-    this.camera.lookAt(tx, this.focus.y, tz);
+    const tilt = (r.tilt * Math.PI) / 180;
+    if (tilt === pitch) this.camera.lookAt(tx, this.focus.y, tz);
+    else {
+      const { x, y, z } = this.camera.position;
+      this.camera.lookAt(x + fx * Math.cos(tilt), y - Math.sin(tilt), z + fz * Math.cos(tilt));
+    }
     const [near, far] = this.colours.fog;
     this.scene.fog.near = dist + near;
     this.scene.fog.far = dist + far;

@@ -1,10 +1,8 @@
 // Low-poly modelling: flat-shaded shapes with their own colours, joined into one mesh.
-// Also cuts the ground beside a path into pieces that fit around it.
 
 import { BufferGeometry, Color, Euler, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Mesh, MeshLambertMaterial, Quaternion, Vector3 } from "../../vendor/three.min.js";
-import { pointAt } from "./level.js";
+import { area } from "./ground.js";
 
-const R = Math.SQRT1_2;
 const known = new Map();
 // A colour as [r, g, b], kept so each is only worked out once.
 export function rgb(c) {
@@ -136,101 +134,4 @@ export class Sculpt {
 
 export const painted = (o) => new MeshLambertMaterial({ vertexColors: true, ...o });
 
-/* Pieces of ground */
-
-const area = (p) => p.reduce((t, [x, z], i) => {
-  const [X, Z] = p[(i + 1) % p.length];
-  return t + (x * Z - X * z) / 2;
-}, 0);
-
-// The part of a convex outline on the near side of a line.
-function clip(poly, nx, nz, d) {
-  const out = [];
-  poly.forEach((a, i) => {
-    const b = poly[(i + 1) % poly.length];
-    const da = a[0] * nx + a[1] * nz - d, db = b[0] * nx + b[1] * nz - d;
-    if (da <= 0) out.push(a);
-    if (da * db < 0) {
-      const k = da / (da - db);
-      out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]);
-    }
-  });
-  return out;
-}
-
-export function shrink(poly, by) {
-  const way = Math.sign(area(poly));
-  let out = poly;
-  poly.forEach((a, i) => {
-    const b = poly[(i + 1) % poly.length];
-    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
-    const nx = (dz / len) * way, nz = (-dx / len) * way;
-    out = clip(out, nx, nz, a[0] * nx + a[1] * nz - by);
-  });
-  return out;
-}
-
-// Places beside the path. `first` is the beat of the first corner.
-export function around(level, first) {
-  const spot = (beat) => pointAt(level, Math.max(0, beat + first));
-  // The middle of the zigzag, so things keep clear of all of it.
-  const centre = (beat) => {
-    const p = [-2, -1, 0, 1, 2].map((o) => spot(beat + o));
-    return { x: p.reduce((t, a) => t + a.x, 0) / 5, z: p.reduce((t, a) => t + a.z, 0) / 5 };
-  };
-  // `across` is positive to the left on screen, `ahead` is up the screen.
-  const beside = (beat, across, ahead = 0) => {
-    const p = centre(beat);
-    return { x: p.x + (ahead + across) * R, z: p.z + (ahead - across) * R };
-  };
-  return { spot, centre, beside };
-}
-
-// Splits the ground from one beat to another into pieces that leave the path free.
-// Each has its outline, its middle, the beat it is beside and how far `across` it is.
-export function pieces(level, { first, from, to, size, reach, gap, rand, bank = 0 }) {
-  const { centre } = around(level, first);
-  const line = [];
-  for (let b = from; b <= to; b += 0.5) line.push({ b, ...centre(b) });
-  const near = (x, z) => {
-    let best = null, far = Infinity;
-    for (const p of line) {
-      const d = Math.hypot(p.x - x, p.z - z);
-      if (d < far) [best, far] = [p, d];
-    }
-    return { beat: best.b, across: (x - best.x - z + best.z) * R, ahead: (x - best.x + z - best.z) * R, far };
-  };
-  const xs = line.map((p) => p.x), zs = line.map((p) => p.z);
-  const seeds = [];
-  for (let x = Math.min(...xs) - reach; x < Math.max(...xs) + reach; x += size) {
-    for (let z = Math.min(...zs) - reach; z < Math.max(...zs) + reach; z += size) {
-      const p = [x + rand() * size * 0.85, z + rand() * size * 0.85];
-      const info = near(...p);
-      if (info.far < reach + size * 2) seeds.push({ p, info });
-    }
-  }
-  const out = [];
-  for (const { p, info } of seeds) {
-    if (info.far > reach) continue;
-    const s = size * 1.5;
-    let poly = [[p[0] - s, p[1] - s], [p[0] + s, p[1] - s], [p[0] + s, p[1] + s], [p[0] - s, p[1] + s]];
-    for (const { p: o } of seeds) {
-      const dx = o[0] - p[0], dz = o[1] - p[1], d = Math.hypot(dx, dz);
-      if (d < 0.01 || d > size * 4) continue;
-      poly = clip(poly, dx / d, dz / d, ((o[0] ** 2 + o[1] ** 2 - p[0] ** 2 - p[1] ** 2) / 2) / d);
-    }
-    for (const t of level.tiles) {
-      const sides = [[1, 0, t.x0 - bank], [-1, 0, -t.x1 - bank], [0, 1, t.z0 - bank], [0, -1, -t.z1 - bank]];
-      if (sides.some(([x, z, d]) => clip(poly, -x, -z, -d).length < 3)) continue;
-      const cuts = sides.map((c) => clip(poly, ...c)).filter((c) => c.length > 2);
-      poly = cuts.sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0] ?? [];
-      if (!poly.length) break;
-    }
-    if (poly.length < 3) continue;
-    if (gap) poly = shrink(poly, gap / 2);
-    if (poly.length < 3 || Math.abs(area(poly)) < size * size * 0.06) continue;
-    const mid = poly.reduce((t, c) => [t[0] + c[0] / poly.length, t[1] + c[1] / poly.length], [0, 0]);
-    out.push({ poly, x: mid[0], z: mid[1], ...near(...mid), size: Math.abs(area(poly)) });
-  }
-  return out;
-}
+export { around, pieces, shrink } from "./ground.js";

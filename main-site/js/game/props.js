@@ -105,11 +105,11 @@ export function bearBody(s, rand) {
 }
 export const bearLeg = (s) => s.at({ y: -0.75 }, () => s.box(0.78, 1.6, 0.7, "#eef2f3", "#e3e8ea", "#b9c0c4"));
 
-export function cactus(s, rand, tall = 6) {
-  const lit = "#b4b73c", low = "#5c6a26";
+export function cactus(s, rand, tall = 6, green = null) {
+  const lit = green ?? "#b4b73c", low = green ? shade(green, 0.5) : "#5c6a26";
   const stem = (a, b, r) => {
     s.pole(a, b, r, mixed(lit, low, 0.55), r * 0.94, 6);
-    s.at({ x: b[0], y: b[1], z: b[2] }, () => s.rock(rand, r * 1.95, r * 1.8, r * 1.95, "#c8cc48", { rough: 0.08, low: lit }));
+    s.at({ x: b[0], y: b[1], z: b[2] }, () => s.rock(rand, r * 1.95, r * 1.8, r * 1.95, green ?? "#c8cc48", { rough: 0.08, low: lit }));
   };
   stem([0, -0.5, 0], [0, tall, 0], 0.62);
   const turn = rand() * 6.28;

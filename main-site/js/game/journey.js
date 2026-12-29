@@ -65,6 +65,8 @@ export function buildJourney(world) {
   // The end beats also catch everything beyond them, so those pieces are dropped.
   const cut = (from, to, o) => pieces(level, { first: FIRST, from, to, size: 9, reach: 26, gap: 0.6, rand, ...o })
     .filter((c) => c.beat > from && c.beat < to);
+  // The solid shapes the rules know about
+  const of = (kind) => level.solids.filter((s) => s.kind === kind);
   // A boulder that fits where a piece of ground was cut
   const boulder = (s, c, tall, y, colour, low, wide = 1) => {
     const w = Math.sqrt(c.size) * wide;
@@ -116,34 +118,15 @@ export function buildJourney(world) {
   };
 
   part(-20, 68, (s) => {
-    for (const c of cut(-13, 58, { size: 10.5, reach: 62, gap: 0 })) {
-      // One white shore either side, and loose floes between
-      if (Math.abs(c.across) > 16) {
-        s.prism(c.poly, -0.6, 3, { cap: SNOW, high: "#f0f5f7", low: c.across > 0 ? "#8a8f93" : "#dbe3e6" });
-      } else {
-        const poly = shrink(c.poly, pick(0.2, 0.7));
-        if (poly.length > 2) floe(s, poly, pick(0.75, 1.05));
-      }
-    }
+    // One white shore either side, and loose floes between
+    for (const c of of("shore")) s.prism(c.poly, -0.6, c.top, { cap: SNOW, high: "#f0f5f7", low: c.across > 0 ? "#8a8f93" : "#dbe3e6" });
+    for (const c of of("floe")) floe(s, c.poly, c.top);
   });
   part(-20, 70, () => {
     const s = new Sculpt(), low = new Sculpt();
-    const block = (beat, across, ahead, w, d, tall, turn) => {
-      const p = beside(beat, across, ahead);
-      const poly = Array.from({ length: 7 }, (_, i) => {
-        const a = (i / 7) * 6.283, r = 0.85 + rand() * 0.25;
-        const x = Math.cos(a) * w * 0.5 * r, z = Math.sin(a) * d * 0.5 * r;
-        return [p.x + x * Math.cos(turn) - z * Math.sin(turn), p.z + x * Math.sin(turn) + z * Math.cos(turn)];
-      });
-      berg(s, poly, tall);
-    };
-    block(3, 17, 1, 17, 14, 8.5, 0.4);
-    block(19, -18, 2, 19, 14, 9, 1);
-    block(38, 24, 4, 14, 12, 6, 0.2);
-    block(47, -25, 2, 15, 12, 7, 0.9);
+    for (const c of of("berg")) berg(s, c.poly, c.top);
     // The wall ahead, split by a channel
-    for (const c of cut(56.5, 66, { size: 11, reach: 30, gap: 0 })) {
-      if (c.beat < 59.5 || c.beat > 65.4) continue;
+    for (const c of of("wall")) {
       const tall = pick(9, 13), wide = Math.sqrt(c.size) * 0.85;
       if (hides(c.x, c.z, wide, tall, 60, 74)) floe(low, c.poly, 0.9);
       else berg(s, c.poly, tall, pick(0.97, 1.05));
@@ -210,9 +193,7 @@ export function buildJourney(world) {
 
   part(52, 108, (s) => {
     // Loose floes at the corners, and pale shallows
-    for (const c of cut(66, 95, { size: 7.5, reach: 13, gap: 1.2 })) {
-      if (rand() < 0.36 && Math.abs(c.beat - 91) > 3) floe(s, c.poly, pick(0.8, 1.7), true);
-    }
+    for (const c of of("drift")) floe(s, c.poly, c.top, true);
     const shallow = basic({ map: glow("#a9d1ac", "#b9dcb6"), transparent: true, opacity: 0.8, depthWrite: false });
     return [[86, 13, -4, 11], [95, 14, -2, 13], [76, 18, -8, 9], [103, 15, 0, 9]].map(([b, across, ahead, r]) => {
       const mesh = new Mesh(new PlaneGeometry(r * 3, r * 3).rotateX(-Math.PI / 2), shallow);
@@ -272,11 +253,8 @@ export function buildJourney(world) {
     }
   });
   part(80, 126, (s) => {
-    for (const c of cut(97, 122, { size: 7.5, reach: 27, gap: 1 })) {
-      const off = Math.abs(c.across), storm = c.beat > 111.5;
-      if (off > 9 && !storm && c.beat > 98) slab(s, c.poly, pick(4, 13) * (off > 15 ? 1.3 : 0.8), { grow: pick(0.75, 0.95), slope: pick(-0.12, 0.12) });
-      else if (rand() < (storm ? 0.42 : 0.92)) slab(s, c.poly, pick(0.7, 1.7), { slope: pick(-0.05, 0.05) });
-    }
+    for (const c of of("crag")) slab(s, c.poly, c.top, { grow: pick(0.75, 0.95), slope: pick(-0.12, 0.12) });
+    for (const c of of("rock")) slab(s, c.poly, c.top, { slope: pick(-0.05, 0.05) });
     for (const [b, across, w, tall] of [[131, 34, 40, 6], [128, -22, 46, 8], [138, 6, 34, 6]]) {
       const p = beside(118, 0), d = b - 118;
       s.at({ x: p.x + d * 3.6 + across * 0.7, y: -1, z: p.z + d * 3.6 - across * 0.7, ry: Math.PI / 4 }, () => s.rock(rand, 14, tall * 2, w, "#ffffff", { low: "#5fc6d6", rough: 0.35 }));

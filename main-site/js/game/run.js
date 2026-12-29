@@ -1,6 +1,7 @@
 // The rules of one game session, with no drawing or sound.
 // Runs on a fixed tick, so the same taps always give the same result.
 
+import { blocked } from "./ground.js";
 import { DIRS, EXIT, GRAVITY } from "./level.js";
 
 export const TICK = 1 / 240;
@@ -101,7 +102,19 @@ export class Run {
     if (p.dir !== last.dir) return null;
     const { end, len, h } = last;
     const [left, off] = p.dir === 0 ? [end.x - p.x, end.z - p.z] : [end.z - p.z, end.x - p.x];
-    return left < len - h && Math.abs(off) <= h + EDGE ? left : null;
+    return left < Math.max(len - h, len * 0.85) && Math.abs(off) <= h + EDGE ? left : null;
+  }
+
+  // On open ground any way in counts: how far across the way into the pyramid the line is, or null.
+  toAxis() {
+    const p = this.player, { segments } = this.level, last = segments.at(-1);
+    if (p.dir === EXIT || !this.level.openAt(this.beat)) return null;
+    const along = (p.x - last.x + p.z - last.z) * Math.SQRT1_2;
+    return along > -1.2 && along < this.level.pyramid.size * 0.7 ? (p.x - last.x - p.z + last.z) * Math.SQRT1_2 : null;
+  }
+
+  get beat() {
+    return this.time / this.level.spb;
   }
 
   // Taps do nothing once the last tapped turn is made.
@@ -127,8 +140,10 @@ export class Run {
     const dist = this.level.def.speed * TICK;
     if (p.grounded) {
       const exit = this.toExit();
+      const axis = this.toAxis();
       const left = this.toCorner();
       if (exit !== null && exit <= dist / 2) this.slant();
+      else if (axis !== null && Math.abs(axis) <= dist / 2) this.slant();
       else if (this.autoplay && left !== null && left <= dist / 2) this.turn();
     }
     this.tick += 1;
@@ -138,8 +153,10 @@ export class Run {
     if (this.state !== "playing") return;
     this.touch();
     if (this.state === "playing" && this.time >= this.level.duration) {
-      this.state = "done";
-      this.fx("complete");
+      if (this.player.dir === EXIT) {
+        this.state = "done";
+        this.fx("complete");
+      } else if (!this.level.openAt(this.beat) || this.time > this.level.duration + 3) this.die("fall");
     }
   }
 
@@ -151,7 +168,7 @@ export class Run {
   }
 
   floorAt(p) {
-    let top = -Infinity;
+    let top = this.level.openAt(this.beat) && p.y > -0.02 ? 0 : -Infinity;
     for (const t of this.level.tiles) {
       if (p.x < t.x0 - EDGE || p.x > t.x1 + EDGE || p.z < t.z0 - EDGE || p.z > t.z1 + EDGE) continue;
       if (t.top <= p.y + 0.02 && t.top > top) top = t.top;
@@ -196,12 +213,14 @@ export class Run {
 
     // The front or side of a tile that is higher than the line
     for (const t of level.tiles) {
-      if (p.x > t.x0 && p.x < t.x1 && p.z > t.z0 && p.z < t.z1 && p.y < t.top - 0.25) return this.die("crash");
+      if (p.x > t.x0 && p.x < t.x1 && p.z > t.z0 && p.z < t.z1 && p.y < t.top - 0.25 && p.y > t.bottom && this.beat >= t.ready) return this.die("crash");
     }
     for (const w of level.walls) {
       if (p.y < w.top && p.y > w.bottom - 1 &&
           p.x > w.x0 - HEAD && p.x < w.x1 + HEAD && p.z > w.z0 - HEAD && p.z < w.z1 + HEAD) return this.die("crash");
     }
+
+    if (level.openAt(this.beat) && p.dir !== EXIT && (blocked(level, this.beat, p.x, p.z) || this.atPyramid())) return this.die("crash");
 
     if (p.grounded) {
       for (const pad of level.pads) {
@@ -233,6 +252,12 @@ export class Run {
       this.checkpoint = { index: i, gems: new Set([...this.spent, ...this.gemsTaken]) };
       this.fx("lantern", l, i);
     });
+  }
+
+  // Against the pyramid instead of in at its door
+  atPyramid() {
+    const { x, z, size } = this.level.pyramid, p = this.player;
+    return p.x > x && p.x < x + size && p.z > z && p.z < z + size;
   }
 
   die(cause) {

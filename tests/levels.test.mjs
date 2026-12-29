@@ -4,7 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { LEVELS } from "../main-site/js/levels/index.js";
-import { compileLevel, DIRS, mulberry32 } from "../main-site/js/game/level.js";
+import { blocked } from "../main-site/js/game/ground.js";
+import { compileLevel, DIRS, mulberry32, pointAt } from "../main-site/js/game/level.js";
 import { Run, TICK } from "../main-site/js/game/run.js";
 import { checkRun } from "../main-site/js/game/check-run.js";
 import { LOOKS } from "../main-site/js/game/looks.js";
@@ -212,7 +213,8 @@ test("the last corner leads into the pyramid, and missing the one before it ends
     assert.ok(level.pyramid.slit * 2 > (def.track.at(-1).w ?? def.width), "the gap is wider than the path");
 
     const taps = perfect(level);
-    assert.equal(play(newGame(def), taps.slice(0, -2)).state, "dead", def.id);
+    // On open ground there is more than one way in.
+    if (!level.openAt(last.beat)) assert.equal(play(newGame(def), taps.slice(0, -2)).state, "dead", def.id);
 
     // Taps inside the pyramid change nothing and aren't logged.
     const done = play(newGame(def), [...taps, level.duration - 0.2]);
@@ -263,4 +265,47 @@ test("going back to a crown uses it up, with the gems before it, as often as nee
   assert.equal(run.state, "done");
   assert.equal(run.score.gems, level.gems.length - before);
   assert.equal(run.score.lanterns, level.lanterns.length - 1);
+});
+
+test("on open ground only solid things stop the line, and it may take its own way", () => {
+  const racing = LEVELS.find((d) => d.id === "the-racing");
+  const level = compileLevel(racing);
+  // Leaving out two corners in a row skips a bend. The line carries on beside the path.
+  const taps = perfect(level);
+  const at = taps.findIndex((t) => t / level.spb > 72);
+  const game = newGame(racing);
+  let next = 0;
+  const cut = [...taps.slice(0, at), ...taps.slice(at + 2)];
+  while (game.state === "playing" && game.beat < taps[at + 1] / level.spb + 0.05) {
+    if (game.time >= cut[next]) { game.turn(); next += 1; }
+    step(game);
+  }
+  assert.equal(game.state, "playing");
+  const off = (p, a) => Math.hypot(p.x - a.x, p.z - a.z);
+  assert.ok(off(game.player, pointAt(level, game.beat)) > racing.width / 2, "it has left the path");
+
+  // Every death on open ground is against something that is there to see.
+  for (const def of LEVELS.filter((d) => d.open)) {
+    const map = compileLevel(def);
+    for (let seed = 1; seed <= 60; seed++) {
+      const rand = mulberry32(seed), run = newGame(def), all = perfect(map);
+      const skip = Math.floor(rand() * all.length * 0.5);
+      play(run, all.filter((_, i) => i !== skip && i !== skip + 1 + Math.floor(rand() * 3)));
+      if (run.state !== "dead" || !map.openAt(run.beat)) continue;
+      const { x, z } = run.player;
+      assert.equal(run.cause, "crash");
+      assert.ok(blocked(map, run.beat, x, z) || run.atPyramid(), `${def.id} ${seed}`);
+    }
+  }
+});
+
+test("solid things never touch the path itself", () => {
+  for (const def of LEVELS.filter((d) => d.open)) {
+    const level = compileLevel(def);
+    for (let b = 0; b < level.segments.at(-1).beat; b += 0.05) {
+      if (!level.openAt(b)) continue;
+      const p = pointAt(level, b);
+      for (const [dx, dz] of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) assert.ok(!blocked(level, b, p.x + dx, p.z + dz), `${def.id} beat ${b}`);
+    }
+  }
 });

@@ -84,7 +84,7 @@ export class Game extends Run {
         break;
       case "gem":
         world.effects.gem(p.x, p.y + 0.85, p.z);
-        world.burst(p.x, p.y + 0.5, p.z, GEM_COLOUR, 9, 3.2);
+        world.burst(p.x, p.y + 0.5, p.z, this.level.def.gem ?? GEM_COLOUR, 9, 3.2);
         this.emit("gem", this);
         break;
       case "lantern":

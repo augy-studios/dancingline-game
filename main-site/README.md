@@ -17,9 +17,11 @@ The Dancing Line Fan-made PWA.
 | `js/game/world.js` | 3D scene and camera |
 | `js/game/looks.js`, `js/game/lines.js` | Scene palettes and line styles |
 | `js/game/decals.js`, `effects.js` | Percentages and crowns on the path, glows, puffs and splashes |
-| `js/game/piano.js`, `chaos.js`, `journey.js` | Scenery for The Piano, The Chaos and The Journey |
-| `js/game/sculpt.js` | Low-poly modelling: blocks, rocks, crystals and ground cut to fit around a path |
+| `js/game/piano.js`, `chaos.js`, `journey.js`, `racing.js` | Scenery for The Piano, The Chaos, The Journey and The Racing |
+| `js/game/sculpt.js` | Low-poly modelling: blocks, rocks and crystals |
+| `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |
 | `js/game/props.js` | Ready-made things to put in a scene: ship, bear, cactus, balloon, islands and more |
+| `js/game/circuit.js` | Things for a race track: cars, stands, arches, flags, pit buildings and more |
 | `js/game/haze.js` | A glow that low things sink into |
 | `js/game/water.js` | The sea |
 | `js/game/song.js`, `song-worker.js`, `audio.js` | Music and sound |
@@ -112,18 +114,21 @@ The rest of the file:
 - `ground`: height of a flat floor below everything
 - `pads`: `false` hides the jump pads
 - `peak`: `[width, height]` of the pyramid
+- `checks`: `true` for a black and white pyramid
+- `gem`: colour of the gems
+- `open`: `[from beat, to beat]` pairs where the ground beside the path holds the line too. It can go its own way there, and only solid things stop it. `js/game/ground.js` lists those for each `stage`.
 - `bare`: `[from beat, to beat]` pairs where the path isn't drawn, such as when the line runs on water
 - `railGap`: how far the `rails` stand from the path
 - `bed`: solid ground under the path, `{ y, from, to }`. Falling onto it crashes the line.
 - `veil`: `[beat, colour, 0 to 1]` over the whole screen, for lightning or a fade
 - `water`: `{ y, from, to }`, the height of the water. Falling in ends the run with a splash.
 - `fog`: where the haze starts and ends, counted from the camera's distance
-- `stage`: scenery with its own file, `piano`, `chaos` or `journey`. Leave out `scenery` then.
+- `stage`: scenery with its own file, `piano`, `chaos`, `journey` or `racing`. Leave out `scenery` then.
 - `teaches`: `true` turns Guidance on until the player chooses otherwise
 - `pyramid`: palette colour of the pyramid, `path` if left out
 - `scenes`: palette changes, by name from `js/game/looks.js`
 - `scenery`: `garden`, `lanterns` or `crystals`
-- `camera`: angle, tilt, distance and optional `fov` and `lead`, eased over `over` beats
+- `camera`: angle, tilt, distance and optional `fov` and `lead`, eased over `over` beats. `tilt` is how far down it looks, if it isn't aimed at the line.
 - `song`: key, chords and which instruments play from which beat. The lead plays a note on every turn.
 - `hints`: optional on-screen text
 
