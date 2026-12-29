@@ -25,6 +25,12 @@ export function glow(colour, middle = "#ffffff") {
   return t;
 }
 
+// How high above its place the last island still hangs: it comes down from the sky.
+export const hanging = (b) => {
+  const left = Math.max(0, 265.8 - b);
+  return 4.7 * (left < 3 ? (left * left) / 6 : left - 1.5);
+};
+
 // `salt` gives each section its own run of chance, so one never changes another.
 export function makeKit(world, stage, salt) {
   const { level } = world;
@@ -107,5 +113,5 @@ export function makeKit(world, stage, salt) {
     return mesh;
   };
 
-  return { world, level, rand, pick, any, spot, centre, beside, group, solid, flat, basic, part, parts, cut, of, boulder, hides, move, on, loose, bob, cloud };
+  return { world, level, rand, pick, any, spot, centre, beside, group, solid, flat, owned, basic, part, parts, cut, of, boulder, hides, move, on, loose, bob, cloud };
 }

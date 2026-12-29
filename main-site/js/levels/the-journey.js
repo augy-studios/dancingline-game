@@ -42,9 +42,12 @@ export default {
 
   stage: "journey",
   pyramid: "b",
-  peak: [24, 17],
+  peak: [32, 23],
+  faces: { first: "#ffffff", second: "#d2d9d8", foot: "#c9e08e" },
+  leave: 2.1,
+  doors: [at(267.5), at(274)],
   // The line runs on the water itself, then along a bridge.
-  bare: [[0, at(126)], [at(209.4), at(217.4)]],
+  bare: [[0, at(126)], [at(160), at(169)], [at(202.5), at(217.4)]],
   // On the water it can go anywhere until it hits ice or rock.
   open: [[0, at(126)]],
   slabs: [[0, 0.5], [at(126), 1.2], [at(163), 1.6], [at(217), 1]],
@@ -59,6 +62,23 @@ export default {
     { beat: at(200), low: -30, high: -10, near: 60, far: 170 },
   ],
   sun: [27, 26, -9],
+  // Marks painted on the ice and rock beside the path: where, which way the surface faces, and the turn
+  marks: {
+    1: { at: [64.43, 0.95, 93.7], turn: -2.36, size: 1.6 },
+    2: { at: [102, 0.99, 167.31], turn: -2.356, size: 1.6 },
+    3: { at: [196.08, 1.3, 211.27], turn: -2.75, size: 1.3 },
+    4: { at: [254.51, 1.14, 250.94], turn: -2.55, size: 1.7 },
+    5: { at: [311.27, 4.64, 324.75], on: [-1, 0, 0], turn: -1.571, size: 1.5 },
+    6: { at: [364.14, 0.07, 369.83], on: [-0.998, 0.066, 0], turn: -1.571, size: 0.8 },
+    7: { at: [432.65, 0, 437.65], turn: -1.75, size: 2 },
+    8: { at: [481.54, -0.06, 498.14], turn: -2.2, size: 1.7 },
+    9: { at: [561.76, -55, 603.79], turn: -2.356, size: 6 },
+  },
+  crownMarks: [
+    { at: [256.2, 2.2, 233], turn: -2.083, size: 2 },
+    { at: [354.61, 1.03, 369.63], on: [0.035, 0.998, -0.05], turn: -2.356, size: 1.3 },
+    { at: [534.59, -0.46, 508.34], on: [0.055, 0.998, 0.005], turn: -2.356, size: 1.3 },
+  ],
 
   scenes: [
     { beat: 0, look: "arctic" },
@@ -72,8 +92,7 @@ export default {
   ],
   // [beat, colour, how much]: lightning, the dark between sea and desert, then dust
   veil: [
-    [0, "#ffffff", 0], [at(114.9), "#ffffff", 0], [at(115), "#ffffff", 0.75], [at(115.8), "#ffffff", 0],
-    [at(114), "#e9f4fa", 0], [at(114.2), "#e9f4fa", 0.86], [at(114.45), "#e9f4fa", 0.7], [at(114.8), "#e9f4fa", 0],
+    [0, "#ffffff", 0], [at(114), "#e9f4fa", 0], [at(114.2), "#e9f4fa", 0.86], [at(114.45), "#e9f4fa", 0.7], [at(114.8), "#e9f4fa", 0],
     [at(117.9), "#ffffff", 0], [at(118), "#ffffff", 0.6], [at(118.5), "#202428", 0.2], [at(121.8), "#050506", 1],
     [at(124.6), "#050506", 1], [at(126), "#8e672e", 0.94], [at(127.6), "#d99a42", 0.8], [at(129.2), "#fdb94c", 0.45], [at(131.4), "#fdb94c", 0.06],
     [at(133.4), "#fdb94c", 0.2], [at(134.7), "#fbc268", 0.6], [at(136.6), "#fdb94c", 0],

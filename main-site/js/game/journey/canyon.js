@@ -1,65 +1,523 @@
 // The Journey: the crystal canyon and the pillars
 
-import { BoxGeometry, Mesh } from "../../../vendor/three.min.js";
-import { FIRST } from "./kit.js";
+import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Mesh, PlaneGeometry, SRGBColorSpace } from "../../../vendor/three.min.js";
+import { mixed, Sculpt } from "../sculpt.js";
+import { FIRST, glow } from "./kit.js";
 
-const NAVY = "#5c679c", NAVY_LOW = "#343b62", CRIMSON = "#ff2e51", PLUM = "#6e3a4d";
+// Places below are [ahead, across, height]: along the road, left of it, and up
+const R = Math.SQRT1_2;
+const P = (a, c, y) => [(a + c) * R, y, (a - c) * R];
+const SKY = "#e0fdfa";
+const TONE = { R: "#fe2f4b", K: "#d65a88", P: "#9e6786", W: "#542f4c", C: "#a32c4c", N: "#2b3049", M: "#464f79", D: "#332a48", U: "#5c2e4b", H: "#565d7c", J: "#7c87a0", S: "#cfe9ea" };
+const CAP = ["#5f6aa0", "#5a649a", "#646fa6"], SIDE = "#545d8c", DEEP = "#343b62";
+const triples = (list, from = 0) => Array.from({ length: (list.length - from) / 3 }, (_, i) => list.slice(from + i * 3, from + i * 3 + 3));
+const pairs = (list, from = 0) => Array.from({ length: (list.length - from) / 2 }, (_, i) => list.slice(from + i * 2, from + i * 2 + 2));
+
+// Slab tops as [y, ahead, across, ...], traced off the recording
+const SLABS = [
+  [-0.05,586.1,-17.6,592.6,-11.1,596.0,-14.6,595.0,-15.4,594.2,-16.6,588.9,-19.9,585.3,-18.1,584.6,-16.5],
+  [-0.05,592.6,-11.1,596.8,-8.3,600.1,-7.0,603.1,-9.5,607.1,-13.6,606.6,-13.9,600.1,-11.0,597.1,-14.4,596.0,-14.6],
+  [-0.05,600.2,0.8,604.1,-1.6,609.6,-8.4,609.0,-10.5,606.6,-13.6,603.1,-9.5,600.0,-6.9,597.6,-4.5],
+  [-0.05,589.5,-14.9,594.2,-16.6,594.0,-18.0,593.0,-19.4,588.2,-20.0,586.1,-17.6],
+  [-0.05,600.1,-11.8,601.8,-13.7,603.4,-17.3,605.7,-17.9,606.4,-19.6,608.2,-21.8,597.3,-22.0,597.3,-19.3,596.7,-16.3,597.6,-15.1],
+  [-0.1,588.7,-20.8,592.9,-19.3,594.4,-19.3,593.1,-22.0,589.1,-22.1],
+  [-0.05,606.6,-13.6,610.6,-13.7,614.9,-17.5,613.9,-18.6,612.1,-19.0,609.8,-16.6,606.9,-17.2,604.0,-13.6,603.1,-10.0],
+  [-0.05,608.9,-10.8,615.9,-14.3,613.3,-16.7,610.4,-13.9,607.1,-13.6],
+  [-0.05,610.1,-8.3,620.2,-11.6,617.8,-14.4,615.9,-12.5,609.4,-9.8],
+  [-0.05,611.0,1.2,618.6,3.5,627.6,-8.8,622.8,-11.7,621.4,-10.0,613.1,-7.6,610.2,-7.9],
+  [0.36,606.6,5.2,623.8,17.7,621.3,8.0,612.1,3.6],
+  [0.48,629.6,30.9,656.7,32.2,648.0,18.4,621.0,7.5,623.6,17.4],
+  [-0.1,605.7,-18.0,608.6,-17.4,609.0,-18.6,610.4,-19.0,609.5,-19.3,606.5,-19.6],
+  [-0.6,616.5,-16.2,618.3,-17.2,614.6,-21.1,613.1,-20.4,612.6,-18.9],
+  [-0.05,570.5,-8.6,572.7,-7.7,575.9,-10.0,579.1,-12.0,581.9,-9.3,583.1,-10.4,586.3,-13.4,583.3,-14.2,579.5,-17.7],
+  [-0.05,572.4,-6.5,574.5,-4.4,581.6,-3.6,582.8,-5.2,572.7,-6.6],
+  [-0.05,575.0,-5.1,581.6,-3.6,591.5,-8.9,589.2,-10.2,586.2,-7.4,583.4,-7.0,581.7,-7.7],
+  [-0.05,580.7,-7.6,583.3,-7.4,587.3,-9.8,585.0,-10.7],
+  [-0.05,586.2,-13.4,588.1,-11.8,589.0,-9.7,594.2,-8.4,592.8,-11.0,592.1,-11.7,586.1,-17.6,582.6,-14.3],
+  [0.36,569.3,4.5,568.3,7.8,572.7,11.9,576.8,3.6,573.6,1.2],
+  [-0.05,570.8,-0.6,576.3,0.2,581.0,-1.2,572.0,-6.1],
+  [-0.05,581.9,-2.9,584.2,-0.9,589.8,-6.4,590.9,-7.3,581.7,-3.5],
+  [-0.05,583.1,12.2,586.3,13.0,589.2,4.7,594.4,2.2,595.9,-0.3,592.2,-2.9,589.9,-6.6,584.3,-1.1],
+  [0.36,583.1,17.9,587.1,19.6,599.3,7.8,597.9,6.8,587.0,9.7],
+  [-0.05,592.0,-2.4,594.1,-1.1,596.4,-1.0,596.4,-5.1,597.2,-6.7,595.5,-7.0,592.7,-5.5],
+  [-0.05,588.0,10.5,591.1,13.6,592.6,12.4,600.2,7.5,594.5,-6.2,585.9,-4.8,590.1,-0.5],
+  [-0.05,581.5,4.4,586.8,9.0,588.8,-1.0,580.0,0.7],
+  [-0.05,579.0,-1.4,585.8,-3.9,585.0,-5.4,581.7,-5.4,578.0,-7.6,578.0,-5.6],
+  [-0.05,578.4,-7.9,584.8,-5.7,586.2,-8.2,582.3,-11.8,579.1,-10.2],
+  [-0.05,575.1,-4.1,578.6,-1.7,577.9,-5.7,577.2,-9.9,576.0,-8.0,575.4,-6.1],
+  [-0.05,575.1,-7.9,581.0,-13.1,581.5,-16.1,580.5,-16.4,576.6,-12.8,575.4,-13.4,573.8,-11.6,572.2,-10.9],
+  [-0.3,569.4,-8.1,572.2,-10.7,570.9,-12.5,569.1,-8.8],
+  [-0.05,596.7,-17.0,600.2,-24.8,595.2,-31.5,592.4,-31.3,589.5,-28.9,590.3,-24.3,593.6,-19.8],
+  [-0.1,590.3,-24.2,589.1,-27.3,585.1,-33.1,582.8,-33.0,580.0,-31.1,579.1,-29.2,586.0,-29.1],
+  [-0.3,580.5,-23.5,590.3,-24.4,586.3,-29.5,579.3,-29.5,578.2,-22.4],
+  [-0.05,617.1,-9.2,611.7,-16.7,604.9,-17.7,605.9,-11.4],
+  [-0.05,599.3,-10.6,604.8,-16.0,599.1,-20.6,595.1,-13.8],
+  [-0.05,599.4,-2.0,612.2,-4.0,606.0,-11.6,597.1,-9.2],
+  [-0.05,593.2,-1.6,599.8,-1.5,606.5,-14.9,605.0,-16.6,599.0,-11.0,595.1,-9.3],
+  [-0.05,581.8,15.6,585.9,15.5,586.7,4.1,585.2,8.0,582.3,7.9],
+  [-0.05,593.2,10.2,600.2,3.3,614.5,11.6,619.6,5.1,615.5,1.8,598.8,-1.5],
+  [-0.1,591.3,-8.1,595.2,-9.0,599.1,-10.8,595.7,-13.8,592.6,-12.2],
+  [-0.05,625.4,12.4,630.5,-2.4,624.4,-7.3,617.4,2.8],
+  [0.36,622.1,21.3,631.7,29.1,652.4,26.6,632.1,4.1,625.2,11.9],
+  [-0.05,583.2,-5.7,585.8,-5.9,587.9,-8.3,583.8,-9.5,583.4,-9.1],
+];
+// The glow and the walls beside it as [colour of each corner, ahead, across, y, ...]
+const GLOW = [
+  ["RRRRRR",576.1,4.3,-0.015,578.0,5.9,-0.015,584.0,-0.6,-0.015,581.8,-2.8,-0.015,580.2,-1.2,-0.015,580.7,-0.7,-0.015],
+  ["RRRR",571.6,-5.8,-0.0149,580.6,-0.7,-0.0149,582.3,-2.6,-0.0149,572.3,-6.5,-0.0149],
+  ["RRRR",581.3,-3.1,-0.0148,590.8,-7.0,-0.0148,591.5,-8.4,-0.0148,582.5,-5.0,-0.0148],
+  ["RRRR",579.1,-11.9,-0.0147,582.0,-9.2,-0.0147,583.0,-10.3,-0.0147,580.0,-12.4,-0.0147],
+  ["RRRR",581.7,-9.1,-0.0146,582.8,-9.8,-0.0146,586.7,-13.8,-0.0146,586.1,-13.8,-0.0146],
+  ["RRRR",592.5,-6.6,-0.0145,597.0,-9.4,-0.0145,596.7,-10.0,-0.0145,592.8,-7.6,-0.0145],
+  ["RRRR",592.7,-5.2,-0.0144,596.0,-7.1,-0.0144,596.0,-8.5,-0.0144,593.1,-6.6,-0.0144],
+  ["WRWW",570.5,4.2,-0.0368,576.7,4.3,-0.0368,580.8,-0.9,-0.0368,576.1,0.4,-0.0368],
+  ["CRRWWWCW",585.3,10.9,-0.0367,587.3,11.6,-0.0367,599.2,7.2,-0.0367,600.1,4.7,-0.0367,600.1,-1.1,-0.0367,596.0,-1.5,-0.0367,594.4,2.8,-0.0367,588.9,5.3,-0.0367],
+  ["WWCWW",600.0,-7.5,-0.0441,601.0,-7.0,-0.0441,607.2,-13.7,-0.0441,606.4,-14.4,-0.0441,601.0,-9.6,-0.0441],
+  ["RWWC",600.0,-2.3,-0.0365,606.8,-9.9,-0.0365,606.1,-10.9,-0.0365,599.9,-4.6,-0.0365],
+  ["RRCR",606.5,-13.8,-0.0214,609.0,-10.3,-0.0214,608.7,-11.4,-0.0214,606.9,-13.9,-0.0214],
+  ["WRC",615.8,13.3,-0.0338,625.0,19.4,-0.0338,618.3,4.4,-0.0338],
+  ["WRW",578.0,-17.3,-1.0,582.5,-14.3,-0.0337,582.2,-16.4,-4.0],
+  ["KCKW",579.4,-17.6,-0.0436,585.8,-17.1,-0.0436,588.1,-19.9,-0.0436,583.3,-21.6,-0.0436],
+  ["CRWW",586.1,-17.6,-0.036,593.9,-13.0,-0.036,594.0,-14.7,-0.036,588.1,-19.9,-0.036],
+  ["CKPP",588.5,-20.5,-0.0434,593.9,-16.5,-0.0434,594.3,-19.2,-0.0434,588.8,-20.4,-0.0434],
+  ["WPKK",584.0,-22.2,-0.0433,588.8,-20.4,-0.0433,594.3,-19.2,-0.0433,593.2,-22.0,-0.0433],
+  ["KKPP",595.5,-16.3,-0.0432,597.2,-16.2,-0.0432,597.2,-19.3,-0.0432,594.3,-19.2,-0.0432],
+  ["WRWW",592.6,-11.2,-0.0356,596.0,-14.6,-0.0356,596.5,-16.3,-0.0356,593.1,-12.7,-0.0356],
+  ["WCWW",600.1,-11.2,-0.043,601.9,-12.2,-0.043,601.9,-13.9,-0.043,600.2,-13.0,-0.043],
+  ["NNNW",618.4,4.0,-0.0429,628.1,-8.6,-0.0429,623.4,-11.4,-0.0429,615.6,-2.0,-0.0429],
+  ["CRRW",580.2,0.9,-0.0278,588.9,-1.3,-0.0278,587.5,-3.5,-0.0278,578.8,-1.3,-0.0278],
+  ["WRRW",577.9,-7.6,-0.0277,585.2,-4.1,-0.0277,586.2,-4.5,-0.0277,577.2,-9.9,-0.0277],
+  ["RRRR",585.9,-4.2,-0.0126,595.0,-5.8,-0.0126,591.5,-8.5,-0.0126,585.7,-6.8,-0.0126],
+  ["RRRR",593.4,3.6,-0.0125,593.2,2.2,-0.0125,586.1,-4.6,-0.0125,585.8,-3.9,-0.0125],
+  ["RCKR",583.6,-13.9,-0.0274,586.9,-16.8,-0.0274,585.1,-18.7,-0.0274,583.0,-16.6,-0.0274],
+  ["KPK",582.7,-15.6,-0.0423,585.4,-18.8,-0.0423,579.9,-20.0,-0.0423],
+  ["PPPKK",586.1,-18.5,-0.0422,591.5,-20.0,-0.0422,592.4,-22.0,-0.0422,586.3,-22.3,-0.0422,585.9,-19.2,-0.0422],
+  ["RRC",592.8,-10.8,-0.0221,595.1,-13.9,-0.0221,589.5,-13.8,-0.0221],
+  ["CWWC",592.4,-14.5,-0.042,593.5,-18.7,-0.042,588.4,-19.1,-0.042,588.0,-16.8,-0.042],
+  ["WCWW",584.9,-19.5,-0.0419,583.5,-22.4,-0.0419,578.5,-22.3,-0.0419,578.6,-21.2,-0.0419],
+  ["PKPP",578.3,-22.4,-0.0418,590.2,-24.1,-0.0418,589.7,-24.5,-0.0418,578.1,-22.7,-0.0418],
+  ["RRRR",594.9,-5.7,-0.0117,597.1,-8.7,-0.0117,595.1,-10.0,-0.0117,591.4,-8.3,-0.0117],
+  ["RRRR",583.0,-1.5,-0.0116,590.4,-4.9,-0.0116,590.6,-8.8,-0.0116,583.2,-5.3,-0.0116],
+  ["RRCR",582.3,7.8,-0.019,585.1,8.3,-0.019,586.6,0.8,-0.019,582.9,-1.3,-0.019],
+  ["RRRR",591.8,-6.7,-0.0114,594.9,-8.8,-0.0114,594.8,-9.6,-0.0114,591.8,-7.2,-0.0114],
+  ["RRRR",592.7,-5.1,-0.0113,594.9,-7.0,-0.0113,594.6,-8.8,-0.0113,592.4,-6.5,-0.0113],
+  ["RRC",592.0,-11.1,-0.0212,595.0,-14.1,-0.0212,593.2,-14.1,-0.0212],
+  ["KCWK",596.5,-19.2,-0.0411,599.6,-18.6,-0.0411,600.9,-23.0,-0.0411,597.9,-23.3,-0.0411],
+  ["CKKC",592.1,-13.4,-0.041,593.2,-17.6,-0.041,590.8,-19.5,-0.041,588.7,-17.2,-0.041],
+  ["WCW",598.7,-10.5,-0.0409,599.3,-18.6,-0.0409,596.1,-19.4,-0.0409],
+  ["WCWW",597.3,-2.6,-0.0408,602.7,-6.9,-0.0408,604.5,-12.7,-0.0408,598.3,-6.9,-0.0408],
+];
+// Lumps of rock as [ahead, across, height] round each top
+const LUMPS = [
+  [605.9,14.3,1.0,611.1,25.1,1.0,633.0,26.2,1.0,626.1,2.0,1.0,605.9,5.5,1.0],
+  [605.5,4.7,0.0,626.6,1.0,0.0,621.2,-8.4,0.0,617.7,-10.9,0.0,609.0,-2.6,0.0,606.0,3.8,0.0],
+  [668.1,-2.1,1.5,674.5,-8.5,1.5,670.3,-13.8,0.8,668.1,-13.8,0.8,664.3,-8.7,1.5,662.2,-8.7,1.5],
+  [678.6,2.1,4.0,686.5,2.2,4.0,682.6,-3.6,4.0,676.7,-2.9,4.0,676.6,0.1,4.0],
+  [677.0,-11.7,2.0,677.8,-12.7,3.2,683.9,-18.8,3.2,672.1,-24.1,3.2,667.9,-21.2,3.2,669.8,-17.9,3.2,674.8,-13.8,3.2],
+  [664.8,-15.7,1.0,666.8,-17.5,1.0,662.8,-20.9,0.3,664.2,-15.5,0.3],
+  [676.6,-14.3,6.0,676.6,-32.3,6.0,667.8,-23.0,2.0,669.6,-21.3,2.0,677.8,-14.4,2.0],
+  [672.8,-27.4,0.0,670.5,-32.9,1.5,670.2,-34.3,0.0,670.0,-25.5,0.0],
+  [674.5,-3.1,1.0,679.1,-4.3,1.0,679.0,-7.4,1.0,675.9,-6.8,1.0,673.3,-6.2,1.0,673.2,-4.3,1.0],
+  [679.5,-5.4,1.2,681.9,-5.3,1.2,686.3,-13.4,1.2,683.9,-13.2,1.2,678.7,-7.5,1.2],
+  [686.5,3.5,2.5,692.3,2.9,2.5,692.3,-1.1,2.5,687.7,-0.5,2.5,686.3,1.5,2.5],
+  [691.2,0.6,3.0,699.7,3.4,3.0,699.7,0.1,3.0,693.3,-2.9,3.0,686.6,-4.2,3.0,691.0,-1.7,3.0],
+  [697.5,-0.9,3.6,702.0,-4.2,3.6,698.5,-6.2,3.6,690.9,-7.4,3.6,690.9,-3.9,3.6],
+  [692.5,-3.8,2.0,693.8,-5.0,2.0,695.7,-10.4,2.0,692.7,-10.6,2.0,687.7,-7.6,2.0],
+  [684.9,-7.8,0.4,686.9,-9.5,0.4,687.5,-10.8,0.4,685.3,-13.5,0.4,682.9,-8.6,0.4],
+];
+// The high side of the great rock: its top edge, then where it meets the floor
+const WALL = [[697.1,-10.1,3.4,701.8,-14.2,3.6,688.4,-24.8,3.2,692.0,-27.2,4,695.3,-34.0,4.2,687.5,-40.4,4,681.4,-34.7,3.4,687.5,-24.4,3.2],[685.4,-13.0,-0.1,683.3,-15.9,-0.1,680.9,-17.2,-0.1,675.5,-21.3,-0.1,673.3,-23.0,-0.1,671.3,-24.5,-0.1,671.4,-28.0,-0.1,674.4,-31.1,-0.1]];
+// The right-hand cliff as [ahead, across, height] round each top
+const CLIFF = [
+  [661.1,-15.3,8.4,662.2,-15.7,9.3,681.6,-40.1,8.4,681.0,-43.0,4.6,677.2,-36.7,6.3,666.7,-24.8,5.5,665.0,-22.0,6.3],
+  [654.5,-15.9,7.0,661.8,-25.0,6.7,661.0,-26.8,3.8,651.8,-18.9,0.3],
+  [662.0,-33.4,9.7,665.2,-39.8,7.0,660.4,-43.7,-3.4,654.5,-34.3,-1.0],
+  [644.7,-15.4,4.6,646.5,-17.4,4.9,651.2,-29.3,-1.8,649.1,-28.1,-3.3],
+  [646.0,-16.1,1.6,647.3,-18.5,0.7,648.4,-29.1,-9.2,646.0,-27.0,-10.1],
+  [670.0,-13.8,9.7,674.7,-18.9,10.4,677.0,-23.6,8.4,669.2,-14.4,8.0],
+  [679.6,-20.1,11.1,681.8,-29.0,11.5,671.7,-27.2,-0.2,670.7,-24.7,-0.7],
+];
+// The dark wall left of the pillars, faces like GLOW
+const LEFTWALL = [
+  ["NNNM",625.5,35.8,20.7,630.3,34.0,21.1,636.0,28.8,15.1,630.2,32.6,19.4],
+  ["NMCC",625.5,35.8,20.7,630.2,32.6,19.4,631.5,25.2,15.1,620.5,23.9,9.4],
+  ["MNNC",630.2,32.6,19.4,636.0,28.8,15.1,632.3,7.1,-1.2,631.5,25.2,15.1],
+  ["CNCN",631.5,25.2,15.1,632.3,7.1,-1.2,627.9,7.8,-2.2,620.5,23.9,9.4],
+  ["NCMN",620.5,23.9,9.4,627.9,7.8,-2.2,624.6,6.1,-4.4,617.8,15.9,3.2],
+  ["NNNM",627.9,7.8,-2.2,632.3,7.1,-1.2,632.1,2.8,-8.0,624.6,6.1,-4.4],
+  ["MMN",617.8,15.9,3.2,624.6,6.1,-4.4,613.9,6.9,-5.6],
+  ["NNUU",606.9,41.2,22.2,617.1,34.8,22.6,616.0,27.0,13.7,602.5,28.2,8.9],
+  ["NNMUU",617.1,34.8,22.6,627.6,28.1,23.1,632.9,19.9,15.4,619.7,23.9,10.4,616.0,27.0,13.7],
+  ["UUUCC",602.5,28.2,8.9,616.0,27.0,13.7,619.7,23.9,10.4,604.5,15.2,-0.9,602.7,24.2,8.2],
+  ["UMNU",619.7,23.9,10.4,632.9,19.9,15.4,630.5,5.6,-1.2,623.7,8.5,2.2],
+  ["CCU",602.5,28.2,8.9,604.5,15.2,-0.9,598.3,15.4,-4.1],
+  ["UUWC",619.7,23.9,10.4,623.7,8.5,2.2,612.5,13.1,0.4,604.5,15.2,-0.9],
+  ["NNUUN",599.7,51.8,23.6,620.0,35.3,24.1,626.6,23.3,15.2,606.7,27.1,5.7,594.1,37.7,7.4],
+  ["UUMUW",606.7,27.1,5.7,626.6,23.3,15.2,628.9,5.4,-1.8,617.2,7.9,-5.1,606.7,15.6,-2.4],
+  ["NUWC",594.1,37.7,7.4,606.7,27.1,5.7,606.7,15.6,-2.4,590.7,21.6,-4.5],
+];
+// [ahead, across, height] of the head and of a point below, half width, paleness
+const COLUMNS = [
+  [635.6,-23.7,-0.5,631.7,-25.0,-6.9,2.3,0],
+  [649.1,-1.7,9,644.8,-4,3.0,1.6,0],
+  [659.7,-2.1,3,651.4,-6.9,-8.1,2.0,0.3],
+  [652.2,8.5,-1,646.3,0.8,-10.0,3.3,0],
+  [642.1,13.8,-3,638.2,6.2,-9.5,3.9,0],
+  [633.8,-25.2,-0.5,625.0,-27.2,-13.7,3.1,0],
+  [647.7,-30.5,-1.5,636.0,-30.7,-16.0,3.3,0.15],
+  [629.9,-0.1,4,626.2,-5.9,-7.7,2.2,0.6],
+  [637.3,-25.1,-1,620.4,-27.8,-25.3,4.9,0.1],
+  [649.7,-30.4,-2,637.0,-30.8,-18.3,4.1,0.3],
+];
+// Close by the pillars, passed before the camera swings
+const PASSED = [
+  [634.1,0.1,4,631.8,-5.9,-5.4,2.7,0.45],
+  [642.7,-1.3,4,634.1,-11.0,-17.4,3.2,0.55],
+  [637.5,0.4,-4,636.5,-3.1,-9.0,2.1,0],
+];
+// Pale ones far ahead, gone before the camera gets there
+const STACKS = [
+  [673.2,18.1,0,664.7,9.7,-20.0,2.1,0.6],
+  [685.3,-1.8,5,676.4,-4.7,-6.4,2.1,0.65],
+  [668.8,-11.3,5,664.7,-12.3,-0.2999999999999998,2.1,0.55],
+  [681.2,26.2,0,668.2,16.3,-28.1,2.1,0.7],
+];
+
+// The dark roof of the canyon and the far wall fading under it, faces like GLOW
+const HAZE = [
+  ["DDUD",593.1,64.7,13.9,604.5,38.9,13.9,593.4,28.5,6.5,588.0,62.5,7.4],
+  ["DDUU",604.5,38.9,13.9,617.6,2.7,13.9,602.4,3.1,7.1,599.0,16.4,6.7],
+  ["DUU",604.5,38.9,13.9,599.0,16.4,6.7,593.4,28.5,6.5],
+  ["DDUD",617.6,2.7,13.9,622.9,-9.2,13.9,613.7,-8.7,7.5,614.0,-3.1,10.4],
+  ["UDCU",602.4,3.1,7.1,617.6,2.7,13.9,605.0,-1.1,7.9,599.1,3.9,4.0],
+  ["HHJSJ",588.9,66.2,7.1,597.6,35.9,5.2,593.0,18.0,-8.1,580.7,42.4,-15.8,586.0,68.1,1.8],
+  ["HHJJJ",597.6,35.9,5.2,602.5,20.1,6.0,603.2,11.6,2.8,595.6,9.1,-6.5,593.0,18.0,-8.1],
+  ["HJJJ",602.5,20.1,6.0,606.3,5.5,6.3,599.2,6.6,-0.8,603.2,11.6,2.8],
+];
+
+// A rock from the ring round its top, down to `bottom`
+function lump(s, ring, bottom, cap, high = SIDE, low = DEEP, foot = ring) {
+  const turn = ring.reduce((t, [a, c], i) => {
+    const [A, C] = ring[(i + 1) % ring.length];
+    return t + a * C - A * c;
+  }, 0);
+  const up = ring.map(([a, c, y]) => P(a, c, y)), down = foot.map(([a, c]) => P(a, c, bottom));
+  if (turn < 0) [up, down].forEach((l) => l.reverse());
+  const n = up.length;
+  for (let i = 1; i < n - 1; i++) s.tri(up[0], up[i], up[i + 1], cap);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    s.quad(up[j], up[i], down[i], down[j], high, low);
+  }
+}
+
+// Flat faces that keep their own colours: one letter for each corner
+function faces(s, list) {
+  for (const [tones, ...rest] of list) {
+    const at = triples(rest).map((p) => P(...p));
+    for (let i = 1; i < at.length - 1; i++) s.tri(at[0], at[i], at[i + 1], TONE[tones[0]], TONE[tones[i]], TONE[tones[i + 1]]);
+  }
+}
+
+// Broad slabs fitted together over an outline, each tilted its own way
+function slabs(s, rand, outline, size, draw) {
+  const clip = (poly, nx, ny, d) => poly.flatMap((a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    const da = a[0] * nx + a[1] * ny - d, db = b[0] * nx + b[1] * ny - d;
+    const out = da <= 0 ? [a] : [];
+    if (da * db < 0) out.push([a[0] + ((b[0] - a[0]) * da) / (da - db), a[1] + ((b[1] - a[1]) * da) / (da - db)]);
+    return out;
+  });
+  const within = (x, y) => outline.reduce((hit, [ax, ay], i) => {
+    const [bx, by] = outline[(i + 1) % outline.length];
+    return (ay > y) !== (by > y) && x < ax + ((bx - ax) * (y - ay)) / (by - ay) ? !hit : hit;
+  }, false);
+  const as = outline.map((p) => p[0]), cs = outline.map((p) => p[1]);
+  const seeds = [];
+  for (let a = Math.min(...as); a < Math.max(...as); a += size) {
+    for (let c = Math.min(...cs); c < Math.max(...cs); c += size) seeds.push([a + rand() * size * 0.8, c + rand() * size * 0.8]);
+  }
+  for (const p of seeds) {
+    if (!within(...p)) continue;
+    const r = size * 0.95;
+    let poly = [[p[0] - r, p[1] - r], [p[0] + r, p[1] - r], [p[0] + r, p[1] + r], [p[0] - r, p[1] + r]];
+    for (const o of seeds) {
+      const dx = o[0] - p[0], dy = o[1] - p[1], d = Math.hypot(dx, dy);
+      if (d > 0.01 && d < size * 3) poly = clip(poly, dx / d, dy / d, (o[0] ** 2 + o[1] ** 2 - p[0] ** 2 - p[1] ** 2) / 2 / d);
+    }
+    if (poly.length > 2) draw(p, poly);
+  }
+}
+
+// A long many-sided crystal hanging point down
+function crystal(s, rand, tip, base, r) {
+  const T = P(...tip), B = P(...base);
+  const axis = [0, 1, 2].map((i) => B[i] - T[i]);
+  const len = Math.hypot(...axis);
+  const u = [axis[2], 0, -axis[0]], ul = Math.hypot(u[0], u[2]) || 1;
+  u[0] /= ul; u[2] /= ul;
+  const v = [(axis[1] * u[2]) / len, (axis[2] * u[0] - axis[0] * u[2]) / len, (-axis[1] * u[0]) / len];
+  const ring = (k, wide) => Array.from({ length: 6 }, (_, i) => {
+    const t = (i / 6) * Math.PI * 2, w = r * wide * (0.75 + rand() * 0.45), h = k + (rand() - 0.5) * 0.08;
+    return T.map((p, j) => p + axis[j] * h + (u[j] * Math.cos(t) + v[j] * Math.sin(t)) * w);
+  });
+  const low = ring(0.34, 0.66), top = ring(1, 1.1);
+  const tones = ["#33233f", "#482746", "#382542", "#572b49", "#2f213b", "#632d4b"];
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6, c = tones[i];
+    s.tri(T, low[j], low[i], i === 1 ? "#fe2f4b" : i % 2 ? "#7a2a4a" : "#502a49", c, c);
+    s.quad(low[i], low[j], top[j], top[i], c, "#33243f");
+  }
+}
+
+// A leaning column in stepped lengths, going white towards the bottom
+function column(s, rand, [a, c, y, a2, c2, y2, half, pale]) {
+  const wide = half * 0.82;
+  const fade = (colour, h) => mixed(colour, SKY, Math.min(1, pale + Math.max(0, -h - 6) / 24));
+  const down = (h) => {
+    const k = (y - h) / (y - y2);
+    return [a + (a2 - a) * k, c + (c2 - c) * k, h];
+  };
+  const steps = [y, y - 6 - rand() * 4, y - 15 - rand() * 5, -34];
+  for (let n = 0; n < 3; n++) {
+    const w = wide * [1, 1.2, 1.35][n], off = (rand() - 0.5) * wide * 0.5;
+    const ring = (h) => {
+      const [x, z] = down(h);
+      return [[x - w, z - w * 0.8 + off], [x - w * 0.8, z + w + off], [x + w, z + w * 0.8 + off], [x + w * 0.8, z - w + off]];
+    };
+    const high = steps[n], low = steps[n + 1] - 1;
+    const up = ring(high).map(([x, z]) => P(x, z, high)), under = ring(low).map(([x, z]) => P(x, z, low));
+    s.quad(up[0], up[1], up[2], up[3], fade("#59649a", high));
+    ["#464f79", "#59649a", "#343b62", "#2f3555"].forEach((tone, i) => {
+      const j = (i + 1) % 4;
+      s.quad(up[j], up[i], under[i], under[j], fade(tone, high), fade(tone, low));
+    });
+  }
+}
+
+// Where each falling block is: [beat, ahead, across, height, size]
+const BLOCKS = [
+  [[177.88, 598.0, -14.9, 12.1, 4.13], [177.95, 599.6, -14.6, 11.0, 4.6], [178.05, 598.9, -15.0, 8.7, 3.84], [178.2, 593.1, -17.7, 4.6, 2.56], [178.3, 597.7, -17.7, 2.5, 1.55]],
+  [[177.9, 602.0, -20.2, 7.6, 7.4], [177.95, 601.6, -20.8, 5.8, 7.21], [178.05, 598.9, -22.0, 2.2, 4.66], [178.2, 591.6, -22.7, -0.2, 2.5], [178.3, 590.3, -23.7, -2.5, 1.75]],
+  [[178.85, 606.0, -14.4, 11.2, 5.59], [178.95, 605.8, -15.3, 9.6, 6.34], [179.1, 596.6, -18.4, 5.0, 4.43], [179.25, 601.4, -19.7, 1.7, 2.91], [179.45, 607.2, -17.1, -0.3, 1.31]],
+  // A small one drifting past, top right
+  [[173.0, 586.3, -15.8, 13.5, 1.6], [173.2, 586.0, -15.9, 12.8, 1.6], [173.45, 583.8, -16.3, 9.9, 1.6], [173.7, 581.8, -16.8, 7.1, 1.6]],
+];
+// The light shafts: top, then bottom
+const BEAMS = [
+  [583.7, -7.7, 15.7, 587.4, -3.9, 4.1], [584.7, -9.7, 15.7, 586.8, -5.3, 2.6], [586.5, -13.4, 15.7, 587.9, -11.3, 0.4], [587.6, -15.7, 15.7, 590.5, -14.8, 1.5], [588.6, -17.8, 15.7, 594.3, -16.1, 5.2],
+  [580.3, -6.1, 10.6, 584.6, -14.2, -10.6], [582.3, -5.5, 11.1, 580.2, -6.4, -4], [597.7, -5.2, 11.1, 599.8, -4.6, -2.8], [605.2, -5.1, 11.1, 602.6, -7.4, -5.2], [612.1, -5, 11.1, 607.9, -15.9, -12.4], [619.2, -8.5, 8, 611.2, -18.7, -14.8],
+];
+// Hanging crystals: tip, far end, half width
+const CRYSTALS = [
+  [[592.7, -10.4, 3.5], [589, -6.4, 29], 3.2], [[592, -13.4, 5.2], [588.8, 1.5, 29], 3.8], [[598.7, -15.9, 9], [593.8, -15.1, 33], 3.4],
+  [[589, -3.2, 8.2], [580, 13, 27], 7], [[595.4, -13.4, 8], [615, -8.3, 21], 1.3], [[596, -5, 12], [588, 12, 32], 7],
+  [[603, -2, 10], [597, 9, 30], 3.6], [[585, 6, 12], [577, 20, 28], 5.5], [[612, 2, 12], [610, 12, 30], 4],
+];
+// The ground the canyon covers, and the great rock after the pillars
+const CANYON = [[569.5, -8], [556, -9], [554, -16], [554, -27], [566, -28], [570, -19], [575, -24.5], [579, -30], [586, -32], [595, -31], [600, -23], [606, -17], [607, -13], [616, -10], [630, -6], [634, 3], [624, 10], [610, 12], [592, 15], [584, 20], [576, 19], [574, 4], [573, -3]];
+const GREAT = [[655, -9], [663, -7], [675, -7], [688, -6], [695.5, -6], [696.5, -16], [690, -27], [676, -31], [664, -28], [655, -21]];
 
 export function canyon(kit) {
-  const { level, rand, pick, any, centre, beside, basic, part, cut, of, on } = kit;
+  const { level, rand, pick, any, basic, part, move } = kit;
+  const flat = basic({ vertexColors: true, side: 2 });
+  const unlit = (s) => new Mesh(s.geometry(), flat);
+  const along = ({ x, z }) => [(x + z) * R, (x - z) * R];
+  // How far a point is to the side of the path
+  const clear = (a, c) => {
+    const [x, , z] = P(a, c, 0);
+    return Math.min(...level.tiles.map((t) => Math.hypot(Math.max(t.x0 - x, 0, x - t.x1), Math.max(t.z0 - z, 0, z - t.z1))));
+  };
 
-  /* Crystal canyon and pillars */
+  // A ring of rock moved over so no corner stands above the path
+  const beside = (ring) => {
+    const a0 = ring.reduce((t, p) => t + p[0], 0) / ring.length, c0 = ring.reduce((t, p) => t + p[1], 0) / ring.length;
+    let near = 0, best = Infinity;
+    for (let b = 180; b < 215; b += 0.5) {
+      const [a, c] = along(kit.centre(b));
+      if (Math.abs(a - a0) < best) [near, best] = [c, Math.abs(a - a0)];
+    }
+    const side = c0 > near ? 0.5 : -0.5;
+    return ring.map(([a, c, y]) => {
+      if (y > -0.06) for (let i = 0; i < 40 && clear(a, c) < 1.6; i++) c += side;
+      return [a, c, y];
+    });
+  };
 
-  part(150, 216, (s) => {
-    for (const c of cut(167.8, 184, { size: 6.5, reach: 15, gap: 0.8 })) {
-      const off = Math.abs(c.across);
-      // Low on the side the camera looks from
-      const top = off < 7 ? pick(-1.4, 0.5) : pick(-3, off > 13 ? 6 : 2);
-      const red = rand() < 0.42 && off < 17;
-      s.prism(c.poly, -34, top, { cap: any([NAVY, "#535e8e", "#6b79a2"]), high: red ? any([CRIMSON, "#c23558"]) : NAVY, low: red ? PLUM : NAVY_LOW, grow: pick(0.72, 1), slope: pick(-0.1, 0.1) });
+  // The canyon: fused slabs with glowing cracks, and the crystals over them
+  part(167.5, 194, (s) => {
+    slabs(s, rand, CANYON, 4.6, (p, poly) => {
+      const y = pick(-1.7, -0.5), sa = pick(-0.14, 0.14), sc = pick(-0.14, 0.14);
+      const ring = poly.map(([a, c]) => [a, c, Math.min(-0.3, y + (a - p[0]) * sa + (c - p[1]) * sc)]);
+      const red = rand() < 0.2;
+      lump(s, ring, -30, any(CAP), red ? "#a32c4c" : SIDE, red ? "#6e3a4d" : DEEP);
+    });
+    for (const [y, ...rest] of SLABS) lump(s, pairs(rest).map(([a, c]) => [a, c, y]), -6, any(CAP));
+    for (const [a, c, y] of [[579, -28, -1], [588, -29, 0.4], [598, -26, 0.8]]) {
+      lump(s, [[a - 4, c - 2, y - 1.5], [a, c - 4, y], [a + 5, c - 1, y + 0.3], [a + 3, c + 4, y - 0.8], [a - 3, c + 3, y - 0.6]], -30, any(CAP));
     }
-    // Huge crystals hanging over the pit
-    for (const [b, across, ahead, r, h, lean] of [[176, 15, 13, 6, 36, 0.12], [178, 4, 22, 7, 40, -0.05], [173, 22, 16, 7, 42, 0.1], [181, 27, 14, 6, 34, 0]]) {
-      s.at({ ...beside(b, across, ahead), y: 40, rz: Math.PI + lean, ry: rand() * 6 }, () => s.shard(r * 1.25, h, "#33243f", any(["#a32c4c", "#7c2f4c"]), 5));
-    }
-    for (let i = 0; i < 16; i++) {
-      const side = i % 2 ? 1 : -1;
-      s.at({ ...beside(pick(170, 184), side * pick(6.5, 17), pick(-2, 6)), y: pick(-5, -2), rz: pick(-0.6, 0.6), rx: pick(-0.6, 0.6) }, () => s.shard(pick(0.7, 1.7), pick(3, 7), PLUM, CRIMSON, 5));
+    for (const [a, c, y, w, d] of [[562, -22, -1.5, 8, 9], [571, -27, 0.8, 9, 10], [581, -31, 0.5, 8, 7], [558, -17, -3, 6, 7], [590, -30, -1, 7, 8]]) {
+      const [x, , z] = P(a, c, 0);
+      s.at({ x, y: y - 6, z, ry: pick(0.4, 1.2), rx: pick(-0.16, 0.16), rz: pick(-0.16, 0.16) }, () => s.prism([[-w * 0.5, -d * 0.2], [-w * 0.2, -d * 0.5], [w * 0.45, -d * 0.35], [w * 0.5, d * 0.3], [-w * 0.1, d * 0.5]], -16, 6, { cap: any(CAP), high: SIDE, low: DEEP, grow: 0.8, slope: pick(-0.2, 0.2) }));
     }
   });
-  part(168, 218, (s) => {
-    // The way crosses from pillar to pillar.
+  // These come in with the camera cut
+  part(169.5, 194, () => {
+    const lit = new Sculpt();
+    faces(lit, GLOW);
+    faces(lit, LEFTWALL);
+    faces(lit, HAZE);
+    for (const [tip, base, r] of CRYSTALS) crystal(lit, rand, tip, base, r * 1.15);
+    return [unlit(lit)];
+  });
+
+  // The way crosses on beams, each corner on a ragged leg
+  part(179, 205, (s) => {
     for (const g of level.segments) {
       const b = g.beat - FIRST;
-      if (b < 182 || b > 199) continue;
-      s.at({ x: g.x, y: -1.4, z: g.z, ry: pick(-0.1, 0.1) }, () => s.box(pick(4, 5), 2.2, pick(4, 5), NAVY, NAVY, NAVY_LOW));
-      s.at({ x: g.x, y: -22, z: g.z }, () => s.box(3, 40, 3, NAVY, NAVY, NAVY_LOW));
+      if (b < 181 || b > 200) continue;
+      const long = g.beats * level.upb, x = g.dir === 1 ? g.x + long / 2 : g.x, z = g.dir === 1 ? g.z : g.z + long / 2;
+      const wide = (w, d) => (g.dir === 1 ? [d, w] : [w, d]);
+      for (const [y, w, h, d] of [[-0.82, 3.3, 0.6, long - 0.8], [-1.4, 2.1, 0.55, long * 0.6]]) {
+        const [bx, bz] = wide(w, d);
+        s.at({ x, y, z }, () => s.box(bx, h, bz, "#59649a", SIDE, DEEP));
+      }
+      let y = -0.55;
+      for (const [w, h] of [[3.5, 1], [2.4, 1.3], [3, 0.8], [1.9, 3], [2.3, 1.2], [1.5, 6], [1.9, 2], [1.2, 16]]) {
+        y -= h;
+        const low = mixed(DEEP, SKY, Math.max(0, -y - 14) / 18);
+        s.at({ x: g.x + pick(-0.25, 0.25), y: y + h / 2, z: g.z + pick(-0.25, 0.25), ry: pick(-0.2, 0.2) }, () => s.box(w * pick(0.85, 1.05), h, w * pick(0.85, 1.05), SIDE, "#464f79", low));
+      }
     }
-    const clear = (x, z, r) => level.tiles.every((t) => x < t.x0 - r || x > t.x1 + r || z < t.z0 - r || z > t.z1 + r);
-    for (let i = 0; i < 34; i++) {
-      const p = centre(pick(181, 203));
-      const x = p.x + pick(-14, 52), z = p.z + pick(-36, 34);
-      const w = pick(2.2, 4);
-      if (!clear(x, z, w + 1.6)) continue;
-      const ahead = x - p.x;
-      s.at({ x, y: -36, z, rx: pick(-0.09, 0.09), rz: pick(-0.09, 0.09), ry: pick(0, 1.5) }, () => s.box(w, 36 + (ahead > 6 ? pick(-6, 9) : pick(-16, -4)), w, NAVY, NAVY, NAVY_LOW, true));
+    const far = new Sculpt();
+    for (const c of COLUMNS) column(far, rand, c);
+    // Broken blocks piled low on the near side
+    for (const [a, c, y, w] of [[628, 9, -12, 4], [634, 12, -10, 3], [641, 9, -13, 3.5], [622, -26, -14, 3], [652, 6, -12, 3]]) {
+      column(far, rand, [a, c, y, a - 6, c - 3, y - 14, w, 0]);
     }
-    // The great rock the pillars lead to
-    for (const c of cut(199.4, 209.4, { size: 8, reach: 17, gap: 0.1 })) {
-      const right = c.across < 0;
-      const top = Math.abs(c.across) < 7 ? pick(-0.7, 0.2) : right ? pick(0, 5) : pick(-7, 3);
-      s.prism(c.poly, -34, top, { cap: any([NAVY, "#59649a", "#535e8e"]), high: NAVY, low: NAVY_LOW, grow: pick(0.85, 1), slope: pick(-0.06, 0.06) });
+    return [unlit(far)];
+  });
+
+  for (const [to, list] of [[195.3, PASSED], [197.2, STACKS]]) {
+    part(181.3, to, () => {
+      const s = new Sculpt();
+      for (const c of list) column(s, rand, c);
+      return [unlit(s)];
+    });
+  }
+
+  // The cliff on the right of the chasm
+  part(181, 204, (s) => {
+    for (const rest of CLIFF) {
+      const ring = beside(triples(rest));
+      lump(s, ring, -34, any(CAP), "#4a5380", "#343b62", ring.map(([a, c, y]) => [a - 4, c, y]));
+    }
+    slabs(s, rand, [[646, -26], [676, -24], [682, -44], [650, -46]], 9, (p, poly) => {
+      const y = pick(-6, 5);
+      lump(s, poly.map(([a, c]) => [a, c, y + (a - p[0]) * 0.15]), -34, any(CAP), "#4a5380", "#343b62");
+    });
+  });
+
+  // The great rock that carries the path to the rope bridge
+  part(189, 218, (s) => {
+    slabs(s, rand, GREAT, 7.5, (p, poly) => {
+      const edge = p[1] > -6 || p[1] < -24, tilt = edge ? pick(-0.12, 0.12) : 0, y = edge ? pick(-2.5, -0.4) : -0.06;
+      lump(s, poly.map(([a, c]) => [a, c, Math.min(-0.06, y + (c - p[1]) * tilt)]), -34, edge ? any(CAP) : CAP[0]);
+    });
+    for (const rest of LUMPS) {
+      const ring = beside(triples(rest));
+      // Only the ones on the great rock, which starts past the canyon
+      if (ring[0][0] > 640) lump(s, ring, -5, any(CAP), "#4a5380", "#2f3555", ring.map(([a, c, y]) => [a + 0.3, c + 0.3, y]));
+    }
+    const [top, foot] = WALL.map((l) => beside(triples(l)));
+    lump(s, top, -34, CAP[0], "#47507c", "#3a4268", foot);
+    // Chunks along both edges
+    for (const [a, c, y, w] of [[664, -4, -3, 2.2], [672, -4.5, -1.6, 2], [690, -4, -2, 1.6], [672, -33, -2, 3], [685, -31, -1, 3]]) {
+      s.at({ x: P(a, c, 0)[0], y, z: P(a, c, 0)[2], ry: pick(0, 3), rx: pick(-0.2, 0.2), rz: pick(-0.2, 0.2) }, () => s.box(w * 1.4, w, w, any(CAP), SIDE, DEEP));
     }
   });
-  // Light from below
-  part(168, 192, () => {
-    const beam = basic({ color: "#ffd9a8", transparent: true, opacity: 0.13, depthWrite: false });
-    return [[174, 8, 6, 0.3], [178, -7, 5, -0.35], [180, 9, 3, 0.45], [182, -10, 9, -0.2]].map(([b, across, ahead, lean]) => {
-      const mesh = new Mesh(new BoxGeometry(1.6, 60, 1.6), beam);
-      const p = beside(b, across, ahead);
-      mesh.position.set(p.x, 6, p.z);
-      mesh.rotation.set(lean, 0.6, lean);
-      return mesh;
+
+  // Raised rock at the far end of the canyon
+  part(176, 192, (s) => {
+    for (const rest of LUMPS) {
+      const ring = triples(rest);
+      if (ring[0][0] <= 640) lump(s, ring, -4, any(CAP));
+    }
+  });
+
+  // Blocks breaking off and falling into the chasm, close to the camera
+  for (const keys of BLOCKS) {
+    const from = keys[0][0], to = keys[keys.length - 1][0];
+    let mesh;
+    part(from, to, () => {
+      const box = new Sculpt();
+      box.box(1, 1, 1, "#464f79", "#343b62", "#2a2f47");
+      mesh = unlit(box);
+      return [mesh];
     });
+    move(from, to, (b) => {
+      let i = 1;
+      while (i < keys.length - 1 && keys[i][0] < b) i++;
+      const p = keys[i - 1], q = keys[i], k = Math.max(0, Math.min(1, (b - p[0]) / (q[0] - p[0])));
+      const at = (n) => p[n] + (q[n] - p[n]) * k;
+      mesh.position.set((at(1) + at(2)) * R, at(3), (at(1) - at(2)) * R);
+      mesh.scale.setScalar(at(4));
+      mesh.rotation.set((b - from) * 0.9, 0.5 + (b - from) * 0.6, 0.15);
+    });
+  }
+
+  // A puff of dust as the canyon comes out of the fog
+  const dust = basic({ map: glow("#8d7a66", "#6f5f55"), transparent: true, depthWrite: false, opacity: 0 });
+  const puff = [];
+  part(168.6, 171.4, () => {
+    for (const [a, c, y, w] of [[585.6, 33, 3, 30], [583, 29, 6, 17], [589, 36, 0, 20]]) {
+      const mesh = new Mesh(new PlaneGeometry(w, w * 0.8), dust);
+      mesh.position.set(...P(a, c, y));
+      mesh.rotation.order = "YXZ";
+      mesh.rotation.set(-0.55, -Math.PI * 0.75, 0);
+      puff.push(mesh);
+    }
+    return puff;
+  });
+  move(168.6, 171.4, (b) => {
+    dust.opacity = Math.max(0, Math.min(1, (b - 169.1) / 0.35, (171.4 - b) / 1.2)) * 0.8;
+    const grow = 0.6 + Math.max(0, b - 169.1) * 0.22;
+    for (const m of puff) m.scale.setScalar(grow);
+  });
+
+  // Thin shafts of light from above, sliding slowly
+  const shaft = document.createElement("canvas");
+  shaft.width = 32; shaft.height = 4;
+  const g = shaft.getContext("2d"), fill = g.createLinearGradient(0, 0, 32, 0);
+  fill.addColorStop(0, "#d8c2a800"); fill.addColorStop(0.5, "#d8c2a8"); fill.addColorStop(1, "#d8c2a800");
+  g.fillStyle = fill;
+  g.fillRect(0, 0, 32, 4);
+  const light = new CanvasTexture(shaft);
+  light.colorSpace = SRGBColorSpace;
+  const beam = basic({ map: light, transparent: true, opacity: 0, depthWrite: false, side: 2 });
+  const fans = [];
+  part(174.3, 186.5, () => {
+    for (let n = 0; n < 2; n++) {
+      const geo = new BufferGeometry(), pos = [], uv = [];
+      BEAMS.forEach((q, i) => {
+        if (i % 2 !== n) return;
+        const top = P(...q), foot = P(q[3], q[4], q[5]);
+        // Stretched past both ends, and as wide as seen from behind
+        const at = (k, side) => top.map((v, j) => v + (foot[j] - v) * k + [R, 0, -R][j] * side * (0.55 + k * 0.45 + (i % 3) * 0.3));
+        const corners = [[at(-0.6, -1), 0], [at(-0.6, 1), 1], [at(1.25, 1), 1], [at(1.25, -1), 0]];
+        for (const k of [0, 1, 2, 0, 2, 3]) {
+          pos.push(...corners[k][0]);
+          uv.push(corners[k][1], 0.5);
+        }
+      });
+      geo.setAttribute("position", new Float32BufferAttribute(pos, 3));
+      geo.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+      fans.push(new Mesh(geo, beam));
+    }
+    return fans;
+  });
+  move(174.3, 186.5, (b, t) => {
+    beam.opacity = 0.42 * Math.max(0, Math.min(1, (b - 174.3) / 1.5, (186.5 - b) / 1.5));
+    fans.forEach((m, i) => m.position.set(Math.sin(t * 0.35 + i * 3) * 0.9 * R, 0, -Math.sin(t * 0.35 + i * 3) * 0.9 * R));
   });
 }

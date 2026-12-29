@@ -47,7 +47,7 @@ export class Haze {
     u.hazeSpan.value.set(what.low, what.high, 0);
     u.hazeReach.value.set(what.near, what.far, 0);
     u.hazeAt.value.set(at.x, at.z, 0);
-    u.hazeNear.value.copy(colours.glow).convertLinearToSRGB();
+    u.hazeNear.value.copy(colours.glow ?? colours.sky).convertLinearToSRGB();
     u.hazeFar.value.copy(colours.sky).convertLinearToSRGB();
   }
 }

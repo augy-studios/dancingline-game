@@ -288,6 +288,7 @@ export class World {
         o.material.dispose();
       }
     });
+    this.shaded?.dispose();
     this.stage?.dispose();
     this.stage = null;
     this.root = null;
@@ -353,7 +354,10 @@ export class World {
 
   buildPyramid() {
     const { x, y, z, size: b, tall: top } = this.level.pyramid;
-    const checks = this.level.def.checks && this.chequered(b, top);
+    const { checks: chequer, faces: colours } = this.level.def;
+    const checks = chequer && this.chequered(b, top);
+    // Its own colours for each side, with the glow of the ground at its foot
+    const shaded = this.shaded = colours && this.haze.add(new MeshBasicMaterial({ vertexColors: true }));
     // Cut in two along the line's way in, from its near corner to its far one.
     const near = [0, 0, 0], far = [b, 0, b], tip = [b / 2, top, b / 2];
     this.halves = [-1, 1].map((side) => {
@@ -361,6 +365,7 @@ export class World {
       const faces = [near, out, tip, out, far, tip, far, near, tip];
       if (side < 0) for (let i = 0; i < 9; i += 3) [faces[i], faces[i + 1]] = [faces[i + 1], faces[i]];
       const geo = new BufferGeometry();
+      if (shaded) return { mesh: this.shadedHalf(faces, colours, side, shaded), side };
       geo.setAttribute("position", new Float32BufferAttribute(faces.flat(), 3));
       geo.setAttribute("uv", new Float32BufferAttribute([0, 1, 2].flatMap(() => [0, 0, 1, 0, 0.5, 1]), 2));
       geo.computeVertexNormals();
@@ -370,6 +375,31 @@ export class World {
       this.root.add(mesh);
       return { mesh, side };
     });
+  }
+
+  // Half a pyramid, each face in two parts: the glow reaches a third of the way up.
+  shadedHalf(faces, colours, side, material) {
+    const spots = [], tints = [];
+    const main = new Color(side < 0 ? colours.first : colours.second), foot = new Color(colours.foot);
+    const put = (list, low) => list.forEach((p) => { spots.push(...p); tints.push(...(low.includes(p) ? foot : main).toArray()); });
+    for (let i = 0; i < 9; i += 3) {
+      const three = faces.slice(i, i + 3), k = three.findIndex((p) => p[1] > 0);
+      const [tip, a, c] = [three[k], three[(k + 1) % 3], three[(k + 2) % 3]];
+      const up = (p) => p.map((v, n) => v + (tip[n] - v) * 0.34), a2 = up(a), c2 = up(c);
+      put([a, c, c2], [a, c]);
+      put([a, c2, a2], [a]);
+      put([a2, c2, tip], []);
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute("position", new Float32BufferAttribute(spots, 3));
+    geo.setAttribute("color", new Float32BufferAttribute(tints, 3));
+    geo.computeVertexNormals();
+    const mesh = new Mesh(geo, material);
+    mesh.castShadow = true;
+    const { x, y, z } = this.level.pyramid;
+    mesh.position.set(x, y, z);
+    this.root.add(mesh);
+    return mesh;
   }
 
   // A black and white pyramid
@@ -400,6 +430,7 @@ export class World {
     for (const { mesh, side } of this.halves) {
       mesh.position.x = x - side * open + away;
       mesh.position.z = z + side * open + away;
+      mesh.position.y = this.level.pyramid.y + (this.stage?.lift?.(beat) ?? 0);
     }
   }
 
@@ -547,13 +578,17 @@ export class World {
   planSigns() {
     const { level } = this;
     this.signs = [];
-    this.crownSpots = level.lanterns.map((l) => this.roomFor(l.beat + 2.4 / level.upb, 2.1, 2.1));
+    this.crownSpots = level.lanterns.map((l, i) => this.placed(level.def.crownMarks?.[i]) ?? this.roomFor(l.beat + 2.4 / level.upb, 2.1, 2.1));
     this.markSpots = Array.from({ length: 9 }, (_, i) => this.placed(level.def.marks?.[i + 1]) ?? this.roomFor(((i + 1) / 10) * level.beats, 2.7, 1.35));
   }
 
   // A mark put beside the road by hand, read from the other side of it.
   placed(mark) {
     if (!mark) return null;
+    if (mark.at) {
+      const [x, y, z] = mark.at;
+      return { ...mark, x, y, z, bare: true, x0: x - 1, x1: x + 1, z0: z - 1, z1: z + 1 };
+    }
     const p = this.road(mark.beat), q = this.road(mark.beat + 0.5), len = Math.hypot(q.x - p.x, q.z - p.z);
     const x = p.x + ((q.z - p.z) / len) * mark.across, z = p.z - ((q.x - p.x) / len) * mark.across;
     const turn = Math.atan2(q.x - p.x, q.z - p.z) - Math.PI / 2;
@@ -564,6 +599,8 @@ export class World {
   sign(spot) {
     const g = new Group();
     g.position.set(spot.x, spot.y, spot.z);
+    // Lies on whatever it is painted on, tilted or upright
+    if (spot.on) g.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...spot.on));
     if (!spot.bare) {
       const deep = this.level.def.stage ? 0.5 : spot.y - this.floor;
       const plate = new Mesh(new BoxGeometry(spot.x1 - spot.x0, deep, spot.z1 - spot.z0), this.tinted?.from <= spot.beat ? this.tinted.mat : this.mat.path);
@@ -583,7 +620,7 @@ export class World {
   crownMark(spot) {
     if (!spot) return { at: null };
     const sign = this.sign(spot);
-    const make = (filled) => this.decal(sign, crownTexture(filled), filled ? 0 : 0.01, 1.9, 1.9, spot.turn, "#ffffff");
+    const make = (filled) => this.decal(sign, crownTexture(filled), filled ? 0 : 0.01, 1.9 * (spot.size ?? 1), 1.9 * (spot.size ?? 1), spot.turn, "#ffffff");
     return { fill: make(true), outline: make(false), sign, spot, at: null };
   }
 
@@ -1106,7 +1143,7 @@ export class World {
       this.focus.z += along + across;
       this.focus.y += dy * (1 - Math.exp(-3 * dt));
     }
-    this.zoom = (this.zoom ?? 1) + ((state === "done" && !this.stage?.after ? 1.35 : 1) - (this.zoom ?? 1)) * (1 - Math.exp(-1.2 * dt));
+    this.zoom = (this.zoom ?? 1) + ((state === "done" && !this.stage?.after ? this.level.def.leave ?? 1.35 : 1) - (this.zoom ?? 1)) * (1 - Math.exp(-1.2 * dt));
     const dist = r.dist * this.reach * this.zoom;
     const lead = r.lead * Math.min(1.3, this.reach);
     if (Math.abs(this.camera.fov - r.fov) > 0.01) {

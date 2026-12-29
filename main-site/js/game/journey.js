@@ -4,7 +4,7 @@ import { Group } from "../../vendor/three.min.js";
 import { canyon } from "./journey/canyon.js";
 import { desert } from "./journey/desert.js";
 import { ice } from "./journey/ice.js";
-import { FIRST, makeKit } from "./journey/kit.js";
+import { FIRST, hanging, makeKit } from "./journey/kit.js";
 import { reef } from "./journey/reef.js";
 import { sky } from "./journey/sky.js";
 import { painted } from "./sculpt.js";
@@ -18,6 +18,7 @@ export function buildJourney(world) {
   let seconds = 0;
   return {
     group: stage.group,
+    lift: (beat) => hanging(beat - FIRST),
     update(beat, colours, dt = 0) {
       const b = beat - FIRST;
       if (!world.calm) seconds += dt;

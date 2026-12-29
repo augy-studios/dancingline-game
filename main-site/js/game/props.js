@@ -71,14 +71,26 @@ export function ship(s, rand) {
 
 // The same hull hung under a balloon.
 export function airship(s, rand) {
-  hull(s, rand, { long: 16, wide: 5, tall: 3 });
-  s.at({ y: 21, sx: 1.5 }, () => s.rock(rand, 13, 11, 12, "#8a7058", { rough: 0.05, low: "#4f3f36", detail: 2 }));
-  for (const x of [-4.5, 0, 4.5]) s.pole([x, 2.4, 0], [x * 1.1, 17, 0], 0.28, RAIL);
+  hull(s, rand, { long: 19, wide: 5.4, tall: 3.2 });
+  s.at({ y: 18 }, () => s.rock(rand, 27, 12, 15, "#96887a", { rough: 0.12, low: "#665448" }));
+  // Two masts, one of them dark with white bands
+  s.pole([-3, 2.4, 0], [-2.4, 14, 0], 0.42, RAIL);
+  s.pole([5, 2.6, 0], [6, 14, 0], 0.3, RAIL);
+  for (const y of [7, 11]) s.pole([-3 + (y - 2.4) * 0.044, y, 0], [-2.93 + (y - 2.4) * 0.044, y + 1.4, 0], 0.46, "#e8e2d8");
   for (let i = 0; i < 9; i++) {
-    const x = -7 + i * 1.75;
-    for (const side of [-1, 1]) s.pole([x * 0.86, 3.2, side * 2.1], [x * 1.1, 17.4, side * 4.6], 0.05, "#d9d2c6", 0.05, 3);
+    const x = -8.4 + i * 2.1;
+    for (const side of [-1, 1]) s.pole([x * 0.86, 3.2, side * 2], [x * 1.12, 14.6, side * 5], 0.07, "#d9d2c6", 0.07, 3);
   }
-  s.tri([-7.4, 1.4, 0], [-10.6, -1.8, 0], [-7.4, -1.6, 0], RAIL).tri([-7.4, 1.4, 0], [-7.4, -1.6, 0], [-10.6, -1.8, 0], RAIL);
+  // Slack cables hanging in loops
+  for (const [from, to, sag] of [[-9, -2, 6], [-4, 5, 8], [2, 9, 5]]) {
+    for (const z of [-4.6, 4.6]) {
+      const at = (k) => [from + (to - from) * k, 13.5 - sag * 4 * k * (1 - k), z];
+      for (let i = 0; i < 6; i++) s.pole(at(i / 6), at((i + 1) / 6), 0.07, "#cfc6b6", 0.07, 3);
+    }
+  }
+  // Propeller under the stern
+  s.tri([-7.6, 1.4, 0], [-10, -0.6, 0], [-7.6, -0.4, 0], RAIL).tri([-7.6, 1.4, 0], [-7.6, -0.4, 0], [-10, -0.6, 0], RAIL);
+  for (const a of [0.4, 2, 3.5, 5.1]) s.pole([-10, -0.5, 0], [-10, -0.5 + Math.sin(a) * 1.7, Math.cos(a) * 1.7], 0.16, "#b9a58c", 0.28, 4);
   return s;
 }
 
@@ -186,10 +198,26 @@ export function daisy(s) {
   return s;
 }
 
-export function ladder(s, long, wide = 2.6, deck = false) {
-  for (const z of [-1, 1]) s.pole([0, 0, (z * wide) / 2], [long, 0, (z * wide) / 2], 0.13, "#efe9dd", 0.13, 4);
-  if (deck) s.at({ x: long / 2, y: -0.14 }, () => s.box(long, 0.14, wide * 0.94, "#5d5149", "#463c36"));
-  for (let x = 0.5; x < long; x += 1.35) s.at({ x, y: 0.02 }, () => s.box(0.34, 0.12, wide, "#f3eee4", "#cfc6b6"));
+// A rope bridge: separate dark planks with open gaps, thin pale rails on short posts.
+// It runs along +x with the planks' tops at 0, and dips by `sag` in the middle.
+export function ladder(s, long, wide = 3.2, { sag = 0, drop = 0, plank = "#6e5b4f", rail = "#efe9dd" } = {}) {
+  const y = (x) => (drop * x) / long - sag * 4 * (x / long) * (1 - x / long);
+  const n = Math.round(long / 1.7), step = long / n, half = wide / 2;
+  for (let i = 0; i < n; i++) {
+    const a = i * step + 0.2, b = (i + 1) * step - 0.2, z = half * 0.96;
+    s.quad([a, y(a), -z], [a, y(a), z], [b, y(b), z], [b, y(b), -z], plank);
+    s.quad([a, y(a), z], [a, y(a) - 0.18, z], [b, y(b) - 0.18, z], [b, y(b), z], "#4a3c34");
+    s.quad([b, y(b), -z], [b, y(b) - 0.18, -z], [a, y(a) - 0.18, -z], [a, y(a), -z], "#4a3c34");
+    s.quad([a, y(a), -z], [a, y(a) - 0.18, -z], [a, y(a) - 0.18, z], [a, y(a), z], "#4a3c34");
+  }
+  const spans = Math.max(1, Math.round(long / 3.4)), run = long / spans;
+  for (let i = 0; i < spans; i++) {
+    const a = i * run, b = a + run;
+    for (const z of [-half, half]) {
+      s.pole([a, y(a) + 0.32, z], [b, y(b) + 0.32, z], 0.08, rail, 0.08, 3);
+      s.pole([a, y(a) - 0.2, z], [a, y(a) + 0.36, z], 0.08, "#4a3c34", 0.08, 3);
+    }
+  }
   return s;
 }
 
