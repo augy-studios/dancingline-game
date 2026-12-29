@@ -49,8 +49,8 @@ export class Run {
   place(from) {
     const l = this.level.lanterns[from];
     const at = l
-      ? { x: l.x, y: l.y, z: l.z, dir: l.dir, turn: l.segment }
-      : { x: 0, y: 0, z: 0, dir: this.level.segments[0].dir, turn: 0 };
+      ? { x: l.x, y: l.y, z: l.z, up: l.up, dir: l.dir, turn: l.segment }
+      : { x: 0, y: 0, z: 0, up: 1, dir: this.level.segments[0].dir, turn: 0 };
     this.player = { ...at, vy: 0, grounded: true, crashed: false };
     this.startTime = l ? l.beat * this.level.spb : 0;
     this.time = this.startTime;
@@ -176,10 +176,25 @@ export class Run {
     return top;
   }
 
+  // The underside the line hangs from
+  roofAt(p) {
+    let low = Infinity;
+    for (const t of this.level.tiles) {
+      if (!t.under || p.x < t.x0 - EDGE || p.x > t.x1 + EDGE || p.z < t.z0 - EDGE || p.z > t.z1 + EDGE) continue;
+      if (t.bottom >= p.y - 0.02 && t.bottom < low) low = t.bottom;
+    }
+    return low;
+  }
+
+  // `p.up` is -1 while gravity pulls the line up against the underside of the path.
+  held(p) {
+    return p.up > 0 ? this.floorAt(p) >= p.y - 0.02 : this.roofAt(p) <= p.y + 0.02;
+  }
+
   vertical() {
     const p = this.player;
     if (p.grounded) {
-      if (this.floorAt(p) >= p.y - 0.02) return;
+      if (this.held(p)) return;
       p.grounded = false;
       p.vy = 0;
       p.g = this.level.pads.find((pad) => pad.edge && pad.dir === p.dir && Math.hypot(pad.x - p.x, pad.z - p.z) < pad.h + 0.6)?.g;
@@ -187,11 +202,11 @@ export class Run {
       this.fx("air", p);
     }
     const before = { x: p.x, z: p.z, y: p.y };
-    p.vy -= (p.g ?? GRAVITY) * TICK;
+    p.vy -= (p.g ?? GRAVITY * p.up) * TICK;
     p.y += p.vy * TICK;
-    if (p.vy <= 0) {
-      const top = this.floorAt(before);
-      if (p.y <= top) {
+    if (p.vy * p.up <= 0) {
+      const top = p.up > 0 ? this.floorAt(before) : this.roofAt(before);
+      if (p.up > 0 ? p.y <= top : p.y >= top) {
         p.y = top;
         p.vy = 0;
         p.g = undefined;
@@ -204,7 +219,7 @@ export class Run {
     const bed = this.level.bedAt(this.time / this.level.spb);
     if (sea && p.y < sea.y) this.die("water");
     else if (bed && p.y < bed.y) this.die("crash");
-    else if (p.y < p.from - 3.4) this.die("fall");
+    else if ((p.from - p.y) * p.up > 3.4) this.die("fall");
   }
 
   touch() {
@@ -213,7 +228,7 @@ export class Run {
 
     // The front or side of a tile that is higher than the line
     for (const t of level.tiles) {
-      if (p.x > t.x0 && p.x < t.x1 && p.z > t.z0 && p.z < t.z1 && p.y < t.top - 0.25 && p.y > t.bottom && this.beat >= t.ready) return this.die("crash");
+      if (p.x > t.x0 && p.x < t.x1 && p.z > t.z0 && p.z < t.z1 && p.y < t.top - 0.25 * p.up && p.y > t.bottom + (t.under ? 0.05 + 0.2 * (p.up < 0) : 0) && this.beat >= t.ready) return this.die("crash");
     }
     for (const w of level.walls) {
       if (p.y < w.top && p.y > w.bottom - 1 &&
@@ -226,11 +241,12 @@ export class Run {
       for (const pad of level.pads) {
         const along = pad.dir === 0 ? p.x - pad.x : p.z - pad.z;
         const across = pad.dir === 0 ? p.z - pad.z : p.x - pad.x;
-        if (!pad.edge && pad.dir === p.dir && along >= 0 && along < 0.6 && Math.abs(across) < pad.h + EDGE && Math.abs(p.y - pad.y) < 0.1) {
+        if (!pad.edge && pad.up === p.up && pad.dir === p.dir && along >= 0 && along < 0.6 && Math.abs(across) < pad.h + EDGE && Math.abs(p.y - pad.y) < 0.1) {
           p.grounded = false;
           p.vy = pad.vy;
           p.g = pad.g;
           p.from = p.y;
+          if (pad.flip) p.up = -p.up;
           this.fx("jump", p);
         }
       }

@@ -11,6 +11,7 @@ const LEAD_IN = 7;
 const PYRAMID_GAP = 1.4; // clear ground between the last corner and the pyramid
 const PAD_LIP = 0.7;
 const LANDING_LIP = 1;
+const THIN = 0.5; // how thick the path is where the line hangs under it
 const KEY_TOP = 1.8;
 const KEY_LENGTH = 60;
 const KEY_WIDTH = 4.5;
@@ -42,6 +43,7 @@ export function compileLevel(def) {
   };
 
   let x = 0, y = 0, z = 0, beat = 0, dir = def.dir ?? 0;
+  let up = 1; // -1 while the line hangs under the path
 
   raw.forEach((s, i) => {
     const len = s.b * upb;
@@ -51,9 +53,9 @@ export function compileLevel(def) {
     const [dx, dz] = DIRS[dir];
     const at = (a) => ({ x: x + dx * a, z: z + dz * a });
 
-    const seg = { index: i, dir, beat, beats: s.b, x, y, z, h, len, gaps: [] };
+    const seg = { index: i, dir, beat, beats: s.b, x, y, z, h, len, up, gaps: [] };
     out.segments.push(seg);
-    if (i > 0) out.turns.push({ beat, x, y, z });
+    if (i > 0) out.turns.push({ beat, x, y, z, up });
 
     // Every segment owns its starting corner, so tiles never overlap.
     // `over` lengthens a straight past its corners, for bars the line only uses part of.
@@ -69,7 +71,8 @@ export function compileLevel(def) {
       out.tiles.push({
         x0: Math.min(p.x, q.x) - dz * h, x1: Math.max(p.x, q.x) + dz * h,
         z0: Math.min(p.z, q.z) - dx * h, z1: Math.max(p.z, q.z) + dx * h,
-        top: topY, beat: beat + Math.max(0, a) / upb, dir,
+        top: up > 0 ? topY : topY + THIN, beat: beat + Math.max(0, a) / upb, dir,
+        ...(up < 0 && { under: true, bottom: topY }),
       });
     };
 
@@ -77,6 +80,7 @@ export function compileLevel(def) {
     if (s.jump) features.push({ kind: "jump", at: s.jump[0], air: s.jump[1], dy: s.jump[2] || 0, high: s.jump[3] });
     if (s.drop) features.push({ kind: "drop", at: s.drop[0], dy: -s.drop[1] });
     if (s.glide) features.push({ kind: "glide", at: s.glide[0], air: s.glide[1], dy: -s.glide[2] });
+    for (const [a, air] of !s.flip ? [] : Array.isArray(s.flip[0]) ? s.flip : [s.flip]) features.push({ kind: "flip", at: a, air });
     features.sort((a, b) => a.at - b.at);
 
     for (const f of features) {
@@ -85,13 +89,25 @@ export function compileLevel(def) {
         const land = (f.at + f.air) * upb;
         const T = f.air * spb;
         // A set height gives the jump its own gravity.
-        const g = f.high ? (8 * f.high) / (T * T) : GRAVITY;
+        const g = (f.high ? (8 * f.high) / (T * T) : GRAVITY) * up;
         const vy = f.dy / T + (g * T) / 2;
         addTile(from, a + PAD_LIP);
-        out.pads.push({ ...at(a), y: topY, dir, h, vy, g, beat: beat + f.at });
+        out.pads.push({ ...at(a), y: topY, dir, h, vy, g, up, beat: beat + f.at });
         heights.push({ a, land, y: topY, vy, dy: f.dy, g });
         from = land - LANDING_LIP;
         seg.gaps.push([a, land]);
+      } else if (f.kind === "flip") {
+        // Through a gap to the other side of the path, where gravity pulls the other way.
+        const land = (f.at + f.air) * upb;
+        const T = f.air * spb, dy = -THIN * up, g = -GRAVITY * up;
+        const vy = dy / T + (g * T) / 2;
+        addTile(from, a);
+        out.pads.push({ ...at(a), y: topY, dir, h, vy, g, up, flip: true, beat: beat + f.at });
+        heights.push({ a, land, y: topY, vy, dy, g });
+        from = land - LANDING_LIP;
+        seg.gaps.push([a, land]);
+        up = -up;
+        f.dy = dy;
       } else if (f.kind === "glide") {
         // Off an edge and gently down to the next one, with no pad.
         const land = (f.at + f.air) * upb;
@@ -131,13 +147,16 @@ export function compileLevel(def) {
     };
 
     seg.heightAt = heightAt;
+    // Which side of the path the line is on
+    const first = seg.up, flips = features.filter((f) => f.kind === "flip").map((f) => f.at * upb);
+    seg.upAt = (a) => (flips.filter((f) => f < a).length % 2 ? -first : first);
 
     for (const g of [].concat(s.gem ?? [])) {
-      out.gems.push({ ...at(g * upb), y: heightAt(g * upb), beat: beat + g });
+      out.gems.push({ ...at(g * upb), y: heightAt(g * upb), up: seg.upAt(g * upb), beat: beat + g });
     }
     if (s.lantern != null) {
       const a = s.lantern * upb;
-      out.lanterns.push({ ...at(a), y: heightAt(a), dir, h, beat: beat + s.lantern, segment: i });
+      out.lanterns.push({ ...at(a), y: heightAt(a), up: seg.upAt(a), dir, h, beat: beat + s.lantern, segment: i });
     }
     if (s.wall && !last) {
       const inner = len + half(i + 1);
@@ -215,7 +234,7 @@ export function compileLevel(def) {
   for (const t of out.tiles) {
     const depth = def.slabs?.findLast(([from]) => t.beat >= from)?.[1];
     const rise = def.rise?.find((q) => t.beat >= q.from && t.beat < q.to);
-    t.bottom = depth == null ? -Infinity : t.top - depth;
+    if (!t.under) t.bottom = depth == null ? -Infinity : t.top - depth;
     t.ready = rise ? t.beat - rise.ahead + (rise.over ?? 1) * 0.7 : -Infinity;
   }
   // Solid ground below the path, which ends a fall with a crash.

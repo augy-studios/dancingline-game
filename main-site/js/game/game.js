@@ -55,27 +55,27 @@ export class Game extends Run {
         this.tries += 1;
         this.out = this.watching = false;
         world.clearTrail();
-        world.trailTo(p.x, p.y, p.z, 0);
+        world.trailTo(p.x, p.y, p.z, 0, p.up);
         world.snapCamera(p);
         world.resetBoxes(this.legs.at(-1).from < 0 ? -Infinity : this.startTime / this.level.spb);
         this.emit("ready", this);
         break;
       case "move":
-        if (p.grounded || world.skin.floats) world.trailTo(p.x, p.y, p.z, dist);
+        if (p.grounded || world.skin.floats) world.trailTo(p.x, p.y, p.z, dist, p.up);
         break;
       case "turn":
-        world.corner(p.x, p.y, p.z);
+        world.corner(p.x, p.y, p.z, p.up);
         world.useBox(p, this.beat);
         world.trailBreak();
-        world.trailTo(p.x, p.y, p.z, 0);
+        world.trailTo(p.x, p.y, p.z, 0, p.up);
         break;
       case "air":
         world.trailBreak();
         break;
       case "land":
         audio.land();
-        world.effects.puff(p.x, p.y, p.z);
-        world.trailTo(p.x, p.y, p.z, 0);
+        world.effects.puff(p.x, p.up > 0 ? p.y : p.y - 0.6, p.z);
+        world.trailTo(p.x, p.y, p.z, 0, p.up);
         break;
       case "jump":
         audio.jump();
@@ -83,8 +83,8 @@ export class Game extends Run {
         world.burst(p.x, p.y, p.z, colour("b"), 6, 3);
         break;
       case "gem":
-        world.effects.gem(p.x, p.y + 0.85, p.z);
-        world.burst(p.x, p.y + 0.5, p.z, this.level.def.gem ?? GEM_COLOUR, 9, 3.2);
+        world.effects.gem(p.x, p.y + 0.85 * p.up, p.z);
+        world.burst(p.x, p.y + 0.5 * p.up, p.z, this.level.def.gem ?? GEM_COLOUR, 9, 3.2);
         this.emit("gem", this);
         break;
       case "lantern":

@@ -103,6 +103,7 @@ track: [4, 2, { b: 2, gem: 1 }, { b: 3, jump: [1, 1] }]
 | `jump` | `[start beat, beats in the air, height change, how high]`, the last one optional |
 | `drop` | `[beat, how far down]` |
 | `glide` | `[beat, beats in the air, how far down]`, a gentle flight off an edge |
+| `flip` | `[beat, beats in the air]`, or a list of them. The line goes to the other side of the path and gravity turns over. The path there is thin, and like glass while the line is under it. |
 | `wall` | `true` puts a block after the corner, so a late turn crashes |
 
 The rest of the file:
@@ -135,8 +136,13 @@ The rest of the file:
 - `pyramid`: palette colour of the pyramid, `path` if left out
 - `scenes`: palette changes, by name from `js/game/looks.js`
 - `scenery`: `garden`, `lanterns` or `crystals`
-- `camera`: angle, tilt, distance and optional `fov` and `lead`, eased over `over` beats. `tilt` is how far down it looks, if it isn't aimed at the line.
+- `camera`: angle, tilt, distance and optional `fov` and `lead`, eased over `over` beats. `kind` is `2d` for a flat view from above or `iso` for isometric, and 3D if left out. `tilt` is how far down it looks, if it isn't aimed at the line.
 - `flight`: the camera as a smooth curve, used instead of `camera`. Rows of `[beat, yaw, pitch, distance, lead]`. Two rows on the same beat make a cut.
+- `road`: beats where the camera starts over. It glides along the middle of the road in between.
+- `crownMarks`, `marks`: signs put in place by hand, as `{ at: [x, y, z], turn, size, on }`. `on` tilts it to lie on a slope.
+- `faces`: pyramid colours for each side, as `{ first, second, foot }`
+- `leave`: how far the camera pulls back after the end, `1.35` if left out
+- `landing`: half the width of the landing where a new keyboard starts
 - `song`: key, chords and which instruments play from which beat. The lead plays a note on every turn.
 - `hints`: optional on-screen text
 
