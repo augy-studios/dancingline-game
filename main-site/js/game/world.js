@@ -31,6 +31,7 @@ const WATER = { deep: "#0b4460", shallow: "#4fc3cf" };
 const CORNER_SPIKES = 5;
 const OPENS = 4; // seconds before the last corner when the pyramid starts to open
 const OPENING = 1.6;
+const SIGN_GAP = 0.45; // between the path and the signs beside it
 const BOX = 0.62; // half the width of the box at each corner
 // `sharp` caps the pixels drawn per screen pixel.
 const GRAPHICS = {
@@ -178,6 +179,7 @@ export class World {
     this.effects.clear();
     this.water.clear();
     this.water.show(false);
+    this.planSigns();
     this.buildPath();
     this.buildScenery();
     this.buildItems();
@@ -282,6 +284,7 @@ export class World {
       !(x > peak.x - 6 && z > peak.z - 6) &&
       tiles.every((t) => x < t.x0 - r || x > t.x1 + r || z < t.z0 - r || z > t.z1 + r) &&
       level.walls.every((t) => x < t.x0 - r || x > t.x1 + r || z < t.z0 - r || z > t.z1 + r) &&
+      this.signs.every((t) => x < t.x0 - r || x > t.x1 + r || z < t.z0 - r || z > t.z1 + r) &&
       this.props.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + r - 0.4);
 
     for (let beat = -1; beat < level.beats + 7; beat += 0.5) {
@@ -338,7 +341,7 @@ export class World {
     const ball = new SphereGeometry(0.13, 10, 8);
     const spike = new ConeGeometry(0.2, 0.62, 4);
     const band = new CylinderGeometry(0.62, 0.52, 0.3, 15, 1);
-    this.crowns = lanterns.map((l) => {
+    this.crowns = lanterns.map((l, n) => {
       const g = new Group();
       const ring = new Mesh(band, this.mat.crown);
       ring.castShadow = true;
@@ -355,56 +358,98 @@ export class World {
       }
       g.position.set(l.x, l.y + 0.7, l.z);
       this.root.add(g);
-      return { group: g, ...this.crownMark(l) };
+      return { group: g, ...this.crownMark(this.crownSpots[n]) };
     });
   }
 
   // A flat picture lying on the path or on a key.
-  decal(map, x, y, z, w, h, turn, colour) {
+  decal(parent, map, y, w, h, turn, colour) {
     const mat = new MeshBasicMaterial({ map, transparent: true, depthWrite: false, color: colour });
     const mesh = new Mesh(new PlaneGeometry(w, h).rotateX(-Math.PI / 2), mat);
-    mesh.position.set(x, y + 0.05, z);
+    mesh.position.y = y + 0.05;
     mesh.rotation.y = turn;
-    this.root.add(mesh);
+    parent.add(mesh);
     return mesh;
   }
 
-  // Beside a straight: on the piano key there, or on the path when there is none.
-  beside(segment, along, across) {
-    const s = this.level.segments[segment];
-    const [dx, dz] = DIRS[s.dir];
-    const keyed = this.level.keys.find((k) => k.beat === s.beat);
-    const off = keyed ? s.h + across : 0;
-    const x = s.x + dx * along + dz * off, z = s.z + dz * along + dx * off;
-    // Text runs along a key's edge, and across the path.
-    const flip = Boolean(keyed) === (s.dir === 1);
-    return { x, z, y: keyed ? keyed.top : s.heightAt(along), turn: flip ? -Math.PI / 2 : Math.PI };
+  // Finds room beside the path for a sign, as near to `beat` as it can.
+  // Never on the path, so the line can't cover it.
+  roomFor(beat, wide, deep) {
+    const { level } = this;
+    const { upb } = level;
+    const hit = (r, t, gap) => r.x0 < t.x1 + gap && r.x1 > t.x0 - gap && r.z0 < t.z1 + gap && r.z1 > t.z0 - gap;
+    const reach = [12, 30, Infinity].find((n) => level.segments.some((s) => Math.abs(s.beat + s.beats / 2 - beat) < n && s.len > wide));
+    let best = null;
+    for (const s of level.segments) {
+      const off = Math.max(s.beat - beat, beat - s.beat - s.beats, 0);
+      if (s.dir === EXIT || off > reach || (best && off > best.score)) continue;
+      const [dx, dz] = DIRS[s.dir];
+      const key = level.keys.find((k) => k.beat === s.beat);
+      for (const side of key ? [1] : [-1, 1]) {
+        const across = side * (s.h + (key ? 0.3 : SIGN_GAP) + deep / 2);
+        for (let along = 0; along <= s.len; along += 0.5) {
+          const score = Math.abs(s.beat + along / upb - beat) + (side > 0 ? 0.4 : 0);
+          if (best && score >= best.score) continue;
+          const x = s.x + dx * along + dz * across, z = s.z + dz * along + dx * across;
+          const w = (dx ? wide : deep) / 2, d = (dx ? deep : wide) / 2;
+          const r = { x0: x - w, x1: x + w, z0: z - d, z1: z + d };
+          if (level.tiles.some((t) => hit(r, t, 0.2)) || this.signs.some((t) => hit(r, t, 0.6))) continue;
+          if (!key && level.walls.some((t) => hit(r, t, 0.2))) continue;
+          const lie = s.gaps.some(([from, to]) => along > from - 1 && along < to + 1) ? s.heightAt(s.len) : s.heightAt(along);
+          best = { ...r, x, z, score, beat: s.beat, y: key ? key.top : lie - 0.2, bare: Boolean(key), turn: dx ? Math.PI : -Math.PI / 2 };
+        }
+      }
+    }
+    if (best) this.signs.push(best);
+    return best;
   }
 
-  // The outline that fills with gold once its crown is taken.
-  crownMark(l) {
-    const s = this.level.segments[l.segment];
-    // Inside the pyramid there is no room, so its crown is drawn beside the way in.
-    const spot = s.dir === EXIT
-      ? this.beside(l.segment - 2, this.level.segments[l.segment - 2].len / 2 - s.h, 2.6)
-      : this.beside(l.segment, Math.min(s.len - 0.8, (l.beat - s.beat) * this.level.upb + 2.4), 2.3);
-    const make = (filled) => this.decal(crownTexture(filled), spot.x, spot.y + (filled ? 0 : 0.01), spot.z, 1.9, 1.9, spot.turn, "#ffffff");
-    return { fill: make(true), outline: make(false), spot, at: null };
+  // Every tenth of the level, and a mark for each crown, on plates beside the path.
+  planSigns() {
+    const { level } = this;
+    this.signs = [];
+    this.crownSpots = level.lanterns.map((l) => this.roomFor(l.beat + 2.4 / level.upb, 2.1, 2.1));
+    this.markSpots = Array.from({ length: 9 }, (_, i) => this.roomFor(((i + 1) / 10) * level.beats, 2.7, 1.35));
+  }
+
+  // A sign's group: the plate, with whatever is drawn on it added later.
+  sign(spot) {
+    const g = new Group();
+    g.position.set(spot.x, spot.y, spot.z);
+    if (!spot.bare) {
+      const deep = this.level.def.stage ? 0.5 : spot.y - this.floor;
+      const plate = new Mesh(new BoxGeometry(spot.x1 - spot.x0, deep, spot.z1 - spot.z0), this.mat.path);
+      plate.position.y = -deep / 2;
+      plate.receiveShadow = plate.castShadow = true;
+      g.add(plate);
+    }
+    this.root.add(g);
+    return g;
+  }
+
+  crownMark(spot) {
+    if (!spot) return { at: null };
+    const sign = this.sign(spot);
+    const make = (filled) => this.decal(sign, crownTexture(filled), filled ? 0 : 0.01, 1.9, 1.9, spot.turn, "#ffffff");
+    return { fill: make(true), outline: make(false), sign, spot, at: null };
   }
 
   takeCrown(i) {
     const c = this.crowns[i];
     c.at = performance.now();
     const p = c.group.position;
-    this.effects.crown(p.x, p.y, p.z, { ...c.spot, y: c.spot.y + 0.3 });
+    const to = c.spot ?? p;
+    this.effects.crown(p.x, p.y, p.z, { x: to.x, y: to.y + 0.3, z: to.z });
   }
 
-  drawCrowns(lit, spin) {
+  drawCrowns(lit, spin, beat) {
     this.crowns.forEach((c, i) => {
       const got = lit.has(i);
       if (!got) c.at = null;
       c.group.visible = !got;
       c.group.rotation.y = spin * 0.8;
+      if (!c.spot) return;
+      c.sign.position.y = c.spot.y - this.sunk(c.spot.beat, beat);
       const { wash, fill, settle } = got ? crownFill(c.at === null ? 9 : (performance.now() - c.at) / 1000) : crownFill(0);
       c.fill.visible = fill > 0;
       c.fill.material.opacity = fill;
@@ -414,22 +459,13 @@ export class World {
     });
   }
 
-  // How far along the level you are, painted every tenth.
+  // How far along the level you are, every tenth.
   buildMarks() {
-    const { level } = this;
-    this.marks = [];
-    for (let n = 1; n < 10; n++) {
-      const beat = (n / 10) * level.beats;
-      let s = level.segments.findLast((q) => q.beat <= beat);
-      // The number needs room, so short straights pass it to a neighbour.
-      const near = level.segments.filter((q) => q.dir !== EXIT && q.len > 3.5 && !q.gaps.length && Math.abs(q.beat + q.beats / 2 - beat) < 4);
-      if (s.len < 3.5 || s.gaps.length || s.dir === EXIT) s = near.sort((a, b) => Math.abs(a.beat + a.beats / 2 - beat) - Math.abs(b.beat + b.beats / 2 - beat))[0] ?? s;
-      const along = Math.max(s.len * 0.3, Math.min(s.len * 0.7, (beat - s.beat) * level.upb));
-      const spot = this.beside(s.index, along, 1.5);
-      const w = Math.min(3, level.def.width * 0.95);
-      const mark = this.decal(textTexture(`${n * 10}%`), spot.x, spot.y, spot.z, w, w / 2, spot.turn, "#ffffff");
-      this.marks.push({ mesh: mark, y: mark.position.y, beat: s.beat });
-    }
+    this.marks = this.markSpots.flatMap((spot, i) => {
+      if (!spot) return [];
+      const sign = this.sign(spot);
+      return [{ sign, spot, mesh: this.decal(sign, textTexture(`${(i + 1) * 10}%`), 0, 2.6, 1.3, spot.turn, "#ffffff") }];
+    });
   }
 
   // The guidance line, dashes and dots down the middle, and the guidance box at each corner.
@@ -821,11 +857,11 @@ export class World {
     this.gems.instanceMatrix.needsUpdate = true;
 
     this.moveGuides(beat, Boolean(showGuides), Boolean(showBoxes));
-    this.drawCrowns(view.lit, spin);
-    for (const { mesh, y, beat: at } of this.marks) {
+    this.drawCrowns(view.lit, spin, beat);
+    for (const { mesh, sign, spot } of this.marks) {
       mesh.material.color.copy(this.mat.guide.color);
       mesh.material.opacity = 0.75;
-      mesh.position.y = y - this.sunk(at, beat);
+      sign.position.y = spot.y - this.sunk(spot.beat, beat);
     }
     this.stage?.update(beat, this.colours);
     this.movePyramid(beat);
