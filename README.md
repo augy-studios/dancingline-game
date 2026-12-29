@@ -26,7 +26,7 @@ node --test tests/*.test.mjs
 
 4. In Supabase, open Storage, then `dancingline-audio`, and upload the MP3s. `main-site/js/sound-files.js` lists the names, so `the-piano` is `the-piano.mp3`. Leave the bucket private.
 
-The game works without any of this. The leaderboard needs steps 1 and 2, the relay for races needs 2 and 3, and the recorded songs need 1, 2 and 4. Until a file is uploaded, the game plays its own version.
+The game works without any of this. The leaderboard needs steps 1 and 2, the relay for races needs 2 and 3, and the recorded songs need 1, 2 and 4. Until a song is uploaded, its level is silent. Until an effect is uploaded, the game uses its own.
 
 ## Credits
 

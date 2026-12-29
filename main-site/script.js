@@ -363,6 +363,8 @@ async function openLevel(index, inRace = false, watch = false) {
   $("stage").focus({ preventScroll: true });
   await loading;
   if (current !== index || !game.running) return;
+  $("songNote").hidden = game.song !== null;
+  if (inRace && game.song === null) toast("The song didn't load");
   syncStart();
   if (watch) {
     game.out = true;

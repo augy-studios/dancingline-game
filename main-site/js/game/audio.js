@@ -46,18 +46,13 @@ export class AudioEngine {
     this.sfx.gain.value = sfx;
   }
 
-  // Levels may name a recorded file; otherwise the song is synthesised.
+  // The level's own recording, or for our own levels a synthesised song.
+  // A recording is never replaced: if it can't load, the level is silent and says so.
   prepare(level) {
     const id = level.def.id;
     if (!this.songs.has(id)) {
       const { src } = level.def.song;
-      // A recording that won't load or decode gives way to the synthesised song.
-      const job = src
-        ? this.decode(src).catch((err) => {
-          console.info("no recording, using the synth:", err.message);
-          return this.synth(level.def);
-        })
-        : this.synth(level.def);
+      const job = src ? this.decode(src) : this.synth(level.def);
       this.songs.set(id, job.catch((err) => {
         this.songs.delete(id);
         console.warn("song failed to load:", err);

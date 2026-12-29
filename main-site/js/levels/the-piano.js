@@ -68,21 +68,5 @@ export default {
     { beat: at(128.4), yaw: 45, pitch: 56, dist: 24, fov: 58, lead: 0, over: 3.6 },
   ],
 
-  // Without the recording, an original tune in the same time as the corners.
-  song: {
-    src: soundUrl("the-piano"),
-    voice: "piano",
-    pickup: START,
-    root: 50,
-    scale: "major",
-    chords: [0, 4, 5, 2, 3, 0, 1, 4],
-    parts: [
-      { beat: 0, left: 1 },
-      { beat: 32, left: 2 },
-      { beat: 64, left: 3, pad: 0.7 },
-      { beat: 112, left: 3, pad: 1 },
-      { beat: 128, left: 2 },
-      { beat: 144, left: 1 },
-    ],
-  },
+  song: { src: soundUrl("the-piano") },
 };

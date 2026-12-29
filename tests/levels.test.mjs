@@ -9,6 +9,7 @@ import { Run, TICK } from "../main-site/js/game/run.js";
 import { checkRun } from "../main-site/js/game/check-run.js";
 import { LOOKS } from "../main-site/js/game/looks.js";
 import { renderSong } from "../main-site/js/game/song.js";
+import { SOUND_FILES, soundUrl } from "../main-site/js/sound-files.js";
 
 const site = new URL("../main-site", import.meta.url).pathname;
 
@@ -98,6 +99,14 @@ for (const def of LEVELS) {
     for (const s of def.scenes) assert.ok(LOOKS[s.look], s.look);
     assert.ok(existsSync(`${site}/images/levels/${def.id}.webp`), "preview image");
   });
+
+  if (def.song.src) {
+    test(`${def.id}: plays its recording and nothing else`, () => {
+      assert.deepEqual(Object.keys(def.song), ["src"]);
+      assert.ok(SOUND_FILES.some((name) => soundUrl(name) === def.song.src));
+    });
+    continue;
+  }
 
   test(`${def.id}: song renders cleanly`, () => {
     const [left] = renderSong(compileLevel(def));

@@ -416,6 +416,8 @@ body.playing .update-notice { display: none; }
 .start-tile b { font-size: 0.7rem; letter-spacing: 0.08em; }
 .start-toggle[aria-pressed="true"] .start-tile { background: #fff; color: #1f7a42; text-shadow: none; }
 #guideBtn[aria-pressed="false"] svg path + path { stroke: #4d473e; }
+.start-song { max-width: 300px; padding: 0 16px; font-size: 0.9rem; text-align: center; }
+.start-song[hidden] { display: none; }
 .start-tap { font-size: 1.35rem; letter-spacing: 0.06em; animation: breathe 2.4s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: 0.55; } }
 /* In the corner of the start screen, then out of the thumbs' way at the top */
