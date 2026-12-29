@@ -165,10 +165,14 @@ export function compileLevel(def) {
     }
 
     // Piano keys fill the outer side of each straight, so they fence the path in.
-    if (!last && (def.keys || []).some(([a, b]) => beat >= a && beat < b)) {
-      const start = i === 0 ? -LEAD_IN : -h;
+    const keyed = (at) => (def.keys || []).some(([a, b]) => at >= a && at < b);
+    if (!last && keyed(beat)) {
+      // A new keyboard starts past a wide landing.
+      const wide = def.landing ?? h, before = (n) => keyed(out.segments[i - n].beat);
+      const start = i === 0 ? -LEAD_IN : !before(1) ? wide : i > 1 && !before(2) ? -wide : -h;
+      if (i && !before(1)) out.tiles.push({ x0: x - wide, x1: x + wide, z0: z - wide, z1: z + wide, top: topY, beat: beat - 0.01, dir });
       const end = len - h;
-      const n = Math.max(1, Math.round((end - start) / KEY_WIDTH));
+      const n = end - start < 1 ? 0 : Math.max(1, Math.round((end - start) / KEY_WIDTH));
       for (let k = 0; k < n; k++) {
         const p = at(start + ((end - start) * k) / n), q = at(start + ((end - start) * (k + 1)) / n);
         const key = {

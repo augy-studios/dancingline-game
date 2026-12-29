@@ -22,7 +22,7 @@ const ease = (t, a, b) => smooth(clamp01((t - a) / (b - a)));
 const pressed = (t) => ease(t, -0.08, 0.2) - ease(t, 0.46, 0.94);
 const swung = (t) => clamp01((t + 0.55) / 0.48) ** 1.6 - ease(t, -0.04, 0.42);
 
-const away = (t) => 1 - ease(t, -2.2, -0.9) + ease(t, 1.2, 3); // out of sight below
+const away = (t) => 1 - ease(t, -1.9, -0.8) + ease(t, 0.8, 2.2); // out of sight below
 
 // A hammer's head: a felt bulb around a strip of wood, with its flat sides across.
 // It points along +x, and turns on a hinge a shank's length below.
@@ -47,10 +47,11 @@ export function buildPiano(world) {
   const { level } = world;
   const group = new Group();
   const mat = {
-    white: new MeshLambertMaterial({ color: "#ffffff", emissive: "#6c6c69" }),
-    black: new MeshLambertMaterial({ color: "#2b2b28" }),
+    white: new MeshLambertMaterial({ color: "#ffffff", emissive: "#303032" }),
+    gap: new MeshLambertMaterial({ color: "#85857e" }),
+    black: new MeshLambertMaterial({ color: "#34342f" }),
     wood: new MeshLambertMaterial({ color: "#fbe3b6" }),
-    string: new MeshLambertMaterial({ color: "#6d4c36" }),
+    string: new MeshLambertMaterial({ color: "#63483a" }),
     felt: new MeshLambertMaterial({ color: "#f1f2ea", emissive: "#20201e" }),
     arm: new MeshLambertMaterial({ color: "#d9b898" }),
     shank: new MeshLambertMaterial({ color: "#ecdfc6" }),
@@ -69,7 +70,7 @@ export function buildPiano(world) {
 
   /* Keys */
 
-  const GAP = 0.05;
+  const GAP = 0.09;
   const { keys } = level;
   const whites = world.instanced(box(), mat.white, Math.max(1, keys.length));
   const put = (mesh, i, b) => world.place(
@@ -78,6 +79,16 @@ export function buildPiano(world) {
   const fitted = keys.map((k) => (k.dir === 0
     ? { ...k, x0: k.x0 + GAP, x1: k.x1 - GAP } : { ...k, z0: k.z0 + GAP, z1: k.z1 - GAP }));
   fitted.forEach((k, i) => put(whites, i, k));
+  // What shows between two keys: a dark strip a little below their tops
+  const gaps = world.instanced(box(), mat.gap, Math.max(1, keys.length));
+  keys.forEach((k, i) => {
+    const s = { ...k, top: k.top - 0.5, bottom: k.bottom + 0.1 };
+    const [edge, start] = k.dir === 0 ? ["x", "z"] : ["z", "x"];
+    s[`${edge}0`] = k[`${edge}1`] - GAP * 1.5;
+    s[`${edge}1`] = k[`${edge}1`] + GAP * 1.5;
+    s[`${start}0`] += 0.4;
+    put(gaps, i, s);
+  });
 
   // At each corner the line strikes the key it was heading for.
   const struck = new Map();
@@ -121,7 +132,7 @@ export function buildPiano(world) {
       const [edge, start] = dir === 0 ? ["x", "z"] : ["z", "x"];
       if (Math.abs(next[`${edge}0`] - k[`${edge}1`]) > 0.01) return;
       const mid = k[`${edge}1`], front = Math.max(k[`${start}0`], next[`${start}0`]) + BLACK_BACK;
-      const wide = Math.min(1.15, (k[`${edge}1`] - k[`${edge}0`]) * 0.36, (next[`${edge}1`] - next[`${edge}0`]) * 0.36);
+      const wide = Math.min(1.02, (k[`${edge}1`] - k[`${edge}0`]) * 0.36, (next[`${edge}1`] - next[`${edge}0`]) * 0.36);
       blacks.push({
         [`${edge}0`]: mid - wide, [`${edge}1`]: mid + wide, [`${start}0`]: front, [`${start}1`]: front + 60,
         bottom: k.top - 0.2, top: k.top + 1.1,
@@ -142,17 +153,17 @@ export function buildPiano(world) {
       turned ? long : wide, b.top - b.bottom, turned ? wide : long, turned ? Math.PI / 2 : 0);
   });
   for (const m of [whites, black]) m.castShadow = m.receiveShadow = true;
-  group.add(whites, black);
+  group.add(whites, gaps, black);
 
   /* The two wooden beds the keys stand on */
 
   const first = pointAt(level, FIRST + 64), second = pointAt(level, FIRST + 128);
   const h = level.def.width / 2;
   solid({ x0: -70, x1: first.x + h, z0: -70, z1: first.z + h, top: -0.004, bottom: -DEEP }, mat.wood);
-  solid({ x0: second.x - 0.6 * level.upb - 1, x1: second.x + 150, z0: second.z - h, z1: second.z + 150, top: second.y - 0.004, bottom: second.y - DEEP }, mat.wood);
+  solid({ x0: second.x - level.def.landing - 0.4, x1: second.x + 150, z0: second.z + level.def.landing - 0.4, z1: second.z + 150, top: second.y - 0.004, bottom: second.y - DEEP }, mat.wood);
 
   // The fallboard ahead rises out of the way as the keys run out.
-  const lid = solid({ x0: first.x - 8, x1: first.x + 64, z0: first.z + h + 0.1, z1: first.z + 64, top: 0.9, bottom: -7 }, mat.lid);
+  const lid = solid({ x0: first.x + 1, x1: first.x + 36, z0: first.z + h + 0.1, z1: first.z + 64, top: 0.9, bottom: -7 }, mat.lid);
   const lidY = lid.position.y;
 
   /* Strings beside every corner of the middle section */
@@ -179,11 +190,13 @@ export function buildPiano(world) {
       side, beat: t.beat, lean: null,
     };
   });
-  for (let b = FIRST + 60; b < FIRST + 134; b += 1.3) {
+  // The still ones stand side by side in a long row on each side, facing away.
+  for (let b = FIRST + 62; b < FIRST + 140; b += 0.88) {
     const p = pointAt(level, b);
     const mid = (p.x + p.z) / 2, off = (p.x - p.z) / 2;
     for (const side of [-1, 1]) {
-      hammers.push({ x: mid + off * 0.2 + side * 17, y: p.y - 19, z: mid - off * 0.2 - side * 17, side, beat: null });
+      const wide = side * 15.5;
+      hammers.push({ x: mid + off * 0.15 + wide, y: p.y - 11, z: mid - off * 0.15 - wide, side, beat: null, big: 1.05 });
     }
   }
   const pieces = [[parts.felt, mat.felt], [parts.core, mat.arm], [parts.tail, mat.arm], [parts.shank, mat.shank]]
@@ -191,11 +204,13 @@ export function buildPiano(world) {
   const UP = new Vector3(0, 1, 0), lean = new Quaternion(), one = new Vector3(1, 1, 1);
   // Turned to face the string, then leaned back by `back` and lowered by `low`.
   const setHammer = (n, i, back, low = 0) => {
-    tip.setFromAxisAngle(UP, n.side > 0 ? Math.PI : Math.PI / 2).multiply(lean.setFromAxisAngle(Z, back));
-    m.compose(at.set(n.x, n.y - SHANK - low, n.z), tip, one);
+    const turn = n.beat === null ? (n.side > 0 ? 0.25 : -0.75) * Math.PI : n.side > 0 ? Math.PI : Math.PI / 2, big = n.big ?? 1;
+    tip.setFromAxisAngle(UP, turn).multiply(lean.setFromAxisAngle(Z, back));
+    m.compose(at.set(n.x, n.y - SHANK * big - low, n.z), tip, one.setScalar(low > 21.9 ? 0 : big));
     pieces.forEach((mesh) => mesh.setMatrixAt(i, m));
+    if (n.beat === null) pieces[2].setMatrixAt(i, m.compose(at, tip, one.setScalar(0))); // no block behind the still ones
   };
-  hammers.forEach((n, i) => setHammer(n, i, REST, n.beat === null ? 0 : 22));
+  hammers.forEach((n, i) => setHammer(n, i, n.beat === null ? 0.05 : REST, n.beat === null ? 0 : 22));
   group.add(...pieces);
 
   const lidColour = new Color();
@@ -204,7 +219,8 @@ export function buildPiano(world) {
     update(beat, colours) {
       const since = Math.max(0, beat - FIRST - 60.5);
       lid.visible = since < 4;
-      lid.position.y = lidY + 6.5 * since * since;
+      strings.visible = beat > FIRST + 61.2;
+      lid.position.y = lidY + 3.4 * since * since;
       lidColour.copy(colours.path);
       mat.wood.color.copy(lidColour);
       mat.lid.color.copy(lidColour);

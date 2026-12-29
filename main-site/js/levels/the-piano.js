@@ -27,7 +27,7 @@ const EXTRAS = {
   76: { gem: 0 },
   92: { gem: 0, glide: [0.5, 1.1, 3] },
   106: { gem: 0 }, 120: { gem: 0 },
-  124: { glide: [0.6, 2.7, 3] },
+  124: { glide: [0.6, 2.9, 3] },
   128: { lantern: 0 }, 129: { gem: 0 },
   152.5: { gem: 0, lantern: 1.4 },
 };
@@ -50,23 +50,28 @@ export default {
   fog: [-14, 32],
   rise: [{ from: at(66), to: at(124), ahead: 3, over: 1.2, depth: 26 }],
   sun: [22, 30, -16],
+  landing: 3.3,
   keys: [[0, at(64)], [at(128), 999]],
+
+  // Everything pales once the line is in.
+  veil: [[at(156.5), "#fbfde8", 0], [at(161.5), "#fbfde8", 0.9]],
+  crownMarks: [null, { at: [329.4, -4.19, 329], turn: Math.PI, size: 1 }, { at: [379.1, -4.19, 392.1], turn: -2.356, size: 1 }],
 
   scenes: [
     { beat: 0, look: "keyboard" },
     { beat: at(61), look: "hammers", over: 3 },
     { beat: at(128), look: "keyboard", over: 6 },
   ],
-  camera: [
-    { beat: 0, yaw: 45, pitch: 56, dist: 24, fov: 58, lead: 0 },
-    { beat: at(62), yaw: 45, pitch: 60, dist: 24, fov: 58, lead: 0, over: 4 },
-    { beat: at(82), yaw: 38, pitch: 58, dist: 24, fov: 58, lead: 0, over: 6 },
-    { beat: at(94), yaw: 45, pitch: 58, dist: 24, fov: 58, lead: 0, over: 5 },
-    { beat: at(107), yaw: 0, pitch: 50, dist: 25, fov: 58, lead: 0, over: 10 },
-    { beat: at(117), yaw: -30, pitch: 48, dist: 26, fov: 58, lead: 0, over: 4 },
-    { beat: at(124), yaw: -12, pitch: 52, dist: 25, fov: 58, lead: 0, over: 3 },
-    { beat: at(128.4), yaw: 45, pitch: 56, dist: 24, fov: 58, lead: 0, over: 3.6 },
-  ],
+  // Which way the camera looks: beat and yaw, measured from the recording
+  flight: [
+    [-2.16, 45], [0, 45], [64, 45], [65, 45.5], [66, 46.8], [67, 48.5], [68, 50.5], [69, 52.5], [70, 54.2], [71, 55.2],
+    [72, 55.8], [76, 55.8], [77, 54.5], [78, 51.8], [79, 48], [80, 43.8], [81, 39.5], [82, 36], [83, 33.8], [84, 33],
+    [87, 33], [90, 33.8], [92, 34], [93, 34.5], [94, 36.2], [95, 38.2], [96, 40.8], [97, 43], [98, 45], [99, 46.2],
+    [100, 46.8], [101, 46.2], [102, 45.5], [103, 44.2], [104, 42.8], [105, 41.5], [106, 40.2], [107, 39.2], [108, 39],
+    [109, 37.5], [110, 33.8], [111, 28], [112, 20.8], [113, 12.5], [114, 3.8], [115, -5.5], [116, -13.8], [117, -21],
+    [118, -26.8], [119, -30.8], [120, -32.2], [122, -32.5], [123, -31.8], [124, -28.5], [125, -23.2], [126, -16.2],
+    [127, -7.8], [128, 2], [129, 11.8], [130, 21.2], [131, 29], [132, 36.5], [133, 42], [134, 44.4], [135, 45],
+  ].map(([beat, yaw]) => [at(beat), yaw, 60, 17.5]),
 
   song: { src: soundUrl("the-piano") },
 };
