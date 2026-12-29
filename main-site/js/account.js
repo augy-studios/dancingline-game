@@ -6,6 +6,7 @@ import { EFFECT_FILES } from "./sound-files.js";
 import { closeModal, hydrateIcons, openModal } from "./ui.js";
 
 const KEY = "dancingline.session";
+const REOPEN = "dancingline.reopenAccount";
 const MAX_BYTES = 4 * 1024 * 1024;
 const LABELS = {
   gem: "Gem", crash: "Crash", splash: "Splash", count: "Counting gems", counted: "Gems counted",
@@ -66,6 +67,17 @@ async function during(btn, work) {
   if (btn) btn.disabled = false;
 }
 
+// Asks the browser to save the login. True when it can't be asked, so a page load has to do it.
+async function offerToSave(id, password) {
+  if (!("PasswordCredential" in window)) return true;
+  try {
+    await navigator.credentials.store(new PasswordCredential({ id, name: id, password }));
+  } catch {
+    // Saving passwords is turned off.
+  }
+  return false;
+}
+
 /* Signed out */
 
 function drawForm() {
@@ -75,12 +87,12 @@ function drawForm() {
     b.setAttribute("aria-pressed", String(tab === id));
     return b;
   }));
-  const name = el("input", { className: "field", name: "username", autocomplete: "username", maxLength: 30, required: true, spellcheck: false });
+  const name = el("input", { className: "field", id: "accountName", name: "username", type: "text", autocomplete: "username", maxLength: 30, required: true, spellcheck: false });
   name.setAttribute("autocapitalize", "none");
-  const pass = el("input", { className: "field", type: "password", name: "password", autocomplete: isNew ? "new-password" : "current-password", maxLength: 200, required: true });
+  const pass = el("input", { className: "field", id: "accountPassword", type: "password", name: "password", autocomplete: isNew ? "new-password" : "current-password", maxLength: 200, required: true });
   const stay = el("input", { type: "checkbox" });
   const go = el("button", { type: "submit", className: "btn btn-primary", textContent: isNew ? "Create account" : "Sign in" });
-  const form = el("form", { className: "account" },
+  const form = el("form", { className: "account", id: "accountForm", method: "post", action: "/" },
     el("label", { className: "stack" }, el("span", { textContent: "Username" }), name),
     el("label", { className: "stack" }, el("span", { textContent: "Password" }), pass));
   if (isNew) form.append(el("p", { className: "note left", textContent: "At least 10 characters. There's no way to reset it yourself, so keep it somewhere safe." }));
@@ -98,6 +110,12 @@ function drawForm() {
       }
       const got = await call("POST", "/api/auth/login", { username: name.value, password: pass.value, remember: stay.checked });
       keep(got.token);
+      // Safari and Firefox offer to save a password when a page load follows its form.
+      if ((await offerToSave(got.user.username, pass.value)) && localStorage.getItem(KEY)) {
+        sessionStorage.setItem(REOPEN, "1");
+        location.reload();
+        return;
+      }
       user = got.user;
       draw();
     });

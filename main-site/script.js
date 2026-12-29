@@ -673,9 +673,19 @@ function wire() {
     $("setOffset").scrollIntoView({ block: "center" });
   });
   $("themeBtn").addEventListener("click", () => openModal("themeModal"));
-  $("accountBtn").addEventListener("click", () => {
+  const openAccount = () => {
     import("./js/account.js").then((m) => m.openAccount(), () => toast("Couldn't load that. Check your connection."));
-  });
+  };
+  $("accountBtn").addEventListener("click", openAccount);
+  // Signing in can load the page again, so the browser offers to save the password.
+  try {
+    if (sessionStorage.getItem("dancingline.reopenAccount")) {
+      sessionStorage.removeItem("dancingline.reopenAccount");
+      openAccount();
+    }
+  } catch {
+    // Storage is blocked.
+  }
   $("settingsBtn").addEventListener("click", actions.settings);
 
   $("settingsModal").addEventListener("input", (e) => {
