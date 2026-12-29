@@ -135,7 +135,6 @@ export class World {
     this.effects = new Effects(this.scene);
     this.water = new Water(this.scene);
     this.focus = new Vector3();
-    this.shake = 0;
     this.calm = false;
     this.sharp = 2;
     this.root = null;
@@ -898,11 +897,6 @@ export class World {
       this.focus.y + Math.sin(pitch) * dist,
       tz - fz * Math.cos(pitch) * dist
     );
-    if (this.shake > 0 && !this.calm) {
-      this.camera.position.x += (Math.random() - 0.5) * this.shake;
-      this.camera.position.y += (Math.random() - 0.5) * this.shake;
-      this.shake = Math.max(0, this.shake - dt * 2);
-    }
     this.camera.lookAt(tx, this.focus.y, tz);
     const [near, far] = this.level.def.fog || FOG;
     this.scene.fog.near = dist + near;

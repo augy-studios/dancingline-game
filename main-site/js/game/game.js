@@ -98,7 +98,6 @@ export class Game extends Run {
         if (this.cause === "water") audio.splash();
         else audio.crash();
         if (p.crashed) {
-          world.shake = 1.1;
           world.burst(p.x, p.y, p.z, colour("line"), 26, 7);
         } else if (this.cause === "water") {
           world.splash(p.x, p.y, p.z);
