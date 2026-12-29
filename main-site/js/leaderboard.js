@@ -13,7 +13,8 @@ const RETRY = "That didn't go through. Try again in a moment.";
 const $ = (id) => document.getElementById(id);
 // 413: the same report would be too large again.
 const permanent = (err) => [400, 409, 413].includes(err.status);
-const levelName = (id) => LEVELS.find((l) => l.id === id)?.name || "";
+const RETIRED = { "lantern-garden": "Lantern Garden" }; // still on the boards
+const levelName = (id) => LEVELS.find((l) => l.id === id)?.name || RETIRED[id] || "";
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const sending = new Map(); // level id -> promise
@@ -365,6 +366,8 @@ function render() {
 }
 
 export function initLeaderboard() {
+  // A run waiting for a level that is no longer in the game has nowhere to go.
+  for (const run of waitingRuns()) if (!LEVELS.some((l) => l.id === run.level)) dropWaiting(run);
   $("boardBtn").addEventListener("click", () => {
     $("pendingMsg").textContent = "";
     openLeaderboard();

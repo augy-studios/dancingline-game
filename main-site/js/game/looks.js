@@ -174,6 +174,36 @@ Object.assign(LOOKS, {
     sky: "#ff9f7e", ground: "#c9718c", path: "#fffaee", line: "#4d1658", ink: "#5e2348", air: "#e4bcd0", fog: [44, 170],
     a: "#a8507a", b: "#ffd062", c: "#66356a", sun: "#ffd29c", light: 2.5, sky2: 1.55,
   },
+
+  // Dazzling: from the last of the sun to the fireworks
+  fairsun: {
+    sky: "#ff8f86", ground: "#9a5f86", path: "#fff2dc", line: "#e01f5f", ink: "#fff2dc", fog: [22, 95],
+    a: "#ff5d73", b: "#ffd27a", c: "#5a3566", sun: "#ffc79a", light: 2.3, sky2: 1.5, air: "#ffd9d0",
+  },
+  fairrose: {
+    sky: "#b8558f", ground: "#6c4078", path: "#ffeedd", line: "#e01f5f", ink: "#ffeedd", fog: [20, 85],
+    a: "#ff5d73", b: "#ffd27a", c: "#47295c", sun: "#ffb6a0", light: 2.0, sky2: 1.5, air: "#ecc4e4",
+  },
+  fairlake: {
+    sky: "#43307e", ground: "#342a66", path: "#f6eaff", line: "#f0286e", ink: "#e9dcff", guide: "#4a2a80", air: "#ded4ff", fog: [22, 90],
+    a: "#59d6e6", b: "#ffd27a", c: "#2b2058", sun: "#ffc2d8", light: 1.7, sky2: 1.75, deep: "#0b0b34", shallow: "#2b2470",
+  },
+  fairtwilight: {
+    sky: "#27205e", ground: "#282257", path: "#f2e8ff", line: "#f0286e", ink: "#e9dcff", guide: "#4a2a80", air: "#d6ceff", fog: [22, 90],
+    a: "#59d6e6", b: "#ffd27a", c: "#231c4e", sun: "#d8c8ff", light: 1.6, sky2: 1.8, deep: "#07082a", shallow: "#1f2064",
+  },
+  fairtunnel: {
+    sky: "#120b30", ground: "#1b1442", path: "#ecdfff", line: "#f0286e", ink: "#e9dcff", guide: "#4a2a80", air: "#cfc2ff", fog: [14, 62],
+    a: "#59d6e6", b: "#ffb45e", c: "#1b1440", sun: "#cdbcff", light: 1.4, sky2: 1.75, deep: "#05041a", shallow: "#161048",
+  },
+  fairwheel: {
+    sky: "#0f1640", ground: "#252a5e", path: "#eee8ff", line: "#f0286e", ink: "#e9dcff", guide: "#4a2a80", air: "#d2d8ff", fog: [26, 105],
+    a: "#59d6e6", b: "#ffd27a", c: "#1a2050", sun: "#c9d2ff", light: 1.7, sky2: 1.75,
+  },
+  fairshow: {
+    sky: "#090a26", ground: "#181a44", path: "#f4ecff", line: "#f0286e", ink: "#f4ecff", guide: "#4a2a80", air: "#dcd6ff", fog: [30, 120],
+    a: "#59d6e6", b: "#ffd27a", c: "#171440", sun: "#d6ccff", light: 1.6, sky2: 1.85, deep: "#04051a", shallow: "#14164a",
+  },
 });
 
 export const LOOK_COLOURS = ["sky", "ground", "path", "line", "a", "b", "c", "sun"];

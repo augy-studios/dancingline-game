@@ -4,7 +4,7 @@ import { EFFECT_FILES, soundUrl } from "../sound-files.js";
 import { RATE } from "./song.js";
 
 const LOAD_MS = 20000;
-const CUT_TAIL = 4, CUT_FADE = 5;
+const TAIL = 1.5; // seconds of a cut song after the last beat
 
 export class AudioEngine {
   constructor() {
@@ -47,8 +47,7 @@ export class AudioEngine {
     const id = level.def.id;
     if (!this.songs.has(id)) {
       const { src } = level.def.song;
-      let job = src ? this.decode(src) : this.synth(level.def);
-      if (level.def.cut) job = job.then((buffer) => this.clip(buffer, level.def.cut, level.duration));
+      const job = src ? this.decode(src).then((buffer) => this.cut(buffer, level)) : this.synth(level.def);
       this.songs.set(id, job.catch((err) => {
         this.songs.delete(id);
         console.warn("song failed to load:", err);
@@ -56,6 +55,24 @@ export class AudioEngine {
       }));
     }
     return this.songs.get(id);
+  }
+
+  // A level may start `from` seconds into its recording and `fade` out as it ends.
+  cut(buffer, level) {
+    const { from = 0, fade = 0 } = level.def.song;
+    if (!from && !fade) return buffer;
+    const rate = buffer.sampleRate;
+    const start = Math.round(from * rate);
+    const length = Math.min(buffer.length - start, Math.ceil((level.duration + Math.max(TAIL, fade - 1)) * rate));
+    const out = this.ctx.createBuffer(buffer.numberOfChannels, length, rate);
+    const tail = Math.min(length, Math.round(fade * rate)), rise = start ? Math.round(0.01 * rate) : 0;
+    for (let c = 0; c < buffer.numberOfChannels; c++) {
+      const data = out.getChannelData(c);
+      data.set(buffer.getChannelData(c).subarray(start, start + length));
+      for (let i = 0; i < rise; i++) data[i] *= i / rise;
+      for (let i = 0; i < tail; i++) data[length - 1 - i] *= i / tail;
+    }
+    return out;
   }
 
   synth(def) {
@@ -74,22 +91,6 @@ export class AudioEngine {
       };
       worker.postMessage(def);
     });
-  }
-
-  // The part of a recording a level plays, fading out after its last beat.
-  clip(buffer, from, length) {
-    const rate = buffer.sampleRate;
-    const start = Math.floor(from * rate);
-    const n = Math.min(buffer.length - start, Math.ceil((length + CUT_TAIL) * rate));
-    const out = this.ctx.createBuffer(buffer.numberOfChannels, n, rate);
-    const fade = Math.min(n, Math.floor(CUT_FADE * rate)), rise = Math.floor(0.01 * rate);
-    for (let c = 0; c < buffer.numberOfChannels; c++) {
-      const data = out.getChannelData(c);
-      data.set(buffer.getChannelData(c).subarray(start, start + n));
-      for (let i = 0; i < rise; i++) data[i] *= i / rise;
-      for (let i = 0; i < fade; i++) data[n - 1 - i] *= i / fade;
-    }
-    return out;
   }
 
   async decode(src) {

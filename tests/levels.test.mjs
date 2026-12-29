@@ -114,7 +114,8 @@ for (const def of LEVELS) {
 
   if (def.song.src) {
     test(`${def.id}: plays its recording and nothing else`, () => {
-      assert.deepEqual(Object.keys(def.song), ["src"]);
+      // besides the recording, only where to start in it and how long to fade out
+      assert.deepEqual(Object.keys(def.song).filter((k) => !["from", "fade"].includes(k)), ["src"]);
       assert.ok(SOUND_FILES.some((name) => soundUrl(name) === def.song.src));
     });
     continue;

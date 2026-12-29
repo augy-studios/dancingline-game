@@ -22,6 +22,13 @@ The Dancing Line Fan-made PWA.
 | `js/game/journey/` | The Journey's sections, one file each, and `kit.js`, which they all build with |
 | `js/game/skyline.js`, `js/game/skyline/` | Scenery for Skyline: its sections, `kit.js`, which they build with, and `models.js`, which loads its models |
 | `models/skyline/kit.bin` | Boats, trains and a plane for Skyline, see "Models" below |
+| `js/game/dazzling.js` | Scenery for Dazzling |
+| `js/game/dazzling/gate.js`, `lake.js` | Dazzling's gate and midway, then the lake |
+| `js/game/dazzling/coaster.js`, `tunnel.js` | The coaster tracks and trains, then the lantern tunnel |
+| `js/game/dazzling/wheels.js`, `show.js` | The great wheels, hoops and searchlights, then the fireworks show |
+| `js/game/dazzling/sky.js` | Sunset, horizon glow, moon and stars |
+| `js/game/dazzling/kit.js`, `gear.js` | Lamps, glows, reflections, tents, decks and boats they all build with |
+| `js/game/dazzling/models.js`, `models/dazzling/funfair.json` | Borrowed models, see "Models" below |
 | `js/game/sculpt.js` | Low-poly modelling: blocks, rocks and crystals |
 | `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |
 | `js/game/props.js` | Ready-made things to put in a scene: ship, bear, cactus, balloon, islands and more |
@@ -133,7 +140,7 @@ The rest of the file:
 - `veil`: `[beat, colour, 0 to 1]` over the whole screen, for lightning or a fade
 - `water`: `{ y, from, to }`, the height of the water. Falling in ends the run with a splash.
 - `fog`: where the haze starts and ends, counted from the camera's distance
-- `stage`: scenery with its own file, `piano`, `chaos`, `journey`, `racing` or `skyline`. Leave out `scenery` then.
+- `stage`: scenery with its own file, `piano`, `chaos`, `journey`, `racing`, `dazzling` or `skyline`. Leave out `scenery` then.
 - `teaches`: `true` turns Guidance on until the player chooses otherwise
 - `pyramid`: palette colour of the pyramid, `path` if left out
 - `scenes`: palette changes, by name from `js/game/looks.js`
@@ -150,9 +157,7 @@ The rest of the file:
 
 The last straight always slants into the pyramid, which opens as the line gets near. No taps count after the last corner.
 
-`cut` on a level starts its recording that many seconds in, and fades it out after the last beat.
-
-To use a recorded track, add its name to `SOUND_FILES` in `js/sound-files.js`, set `src: soundUrl("name")` in `song`, and upload `name.mp3` to the `dancingline-audio` bucket. Keep it under 4 MB. The level starts at 0 seconds in the file. The file is the only music the level has. If it can't load, the level is silent and says so.
+To use a recorded track, add its name to `SOUND_FILES` in `js/sound-files.js`, set `src: soundUrl("name")` in `song`, and upload `name.mp3` to the `dancingline-audio` bucket. Keep it under 4 MB. The level starts at 0 seconds in the file, unless `song` has `from`, the second in the file where beat 0 is. `fade` fades the music out over that many seconds at the end. The file is the only music the level has. If it can't load, the level is silent and says so.
 
 ### Adding a level
 
@@ -164,13 +169,15 @@ To use a recorded track, add its name to `SOUND_FILES` in `js/sound-files.js`, s
 
 ## Models
 
-`models/skyline/kit.bin` holds flat-coloured triangles taken from free models, all released as [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Skyline still plays if it can't load.
+Taken from free models, all released as [CC0](https://creativecommons.org/publicdomain/zero/1.0/), and cut down to shapes and flat colours. A level still plays if its models can't load.
 
-| Models | Maker | Source |
-|---|---|---|
-| Fishing boat, tug, sail boat, rowing boat, buoy, freighter, cargo | Kenney, Watercraft Kit | https://opengameart.org/content/watercraft-kit |
-| Trains | Kenney, Train Kit | https://opengameart.org/content/train-kit |
-| Plane | drummyfish, 32 Low Poly Models | https://opengameart.org/content/32-low-poly-models |
+| Models | Maker | File | Source |
+|---|---|---|---|
+| Coaster cars and fairground stalls, from Coaster Kit | Kenney | `models/dazzling/funfair.json` | https://opengameart.org/content/coaster-kit |
+| Horse, from Farm Animals Pack | Quaternius | `models/dazzling/funfair.json` | https://opengameart.org/content/lowpoly-animated-farm-animal-pack |
+| Boats, buoy, freighter and cargo, from Watercraft Kit | Kenney | `models/skyline/kit.bin` | https://opengameart.org/content/watercraft-kit |
+| Trains, from Train Kit | Kenney | `models/skyline/kit.bin` | https://opengameart.org/content/train-kit |
+| Plane, from 32 Low Poly Models | drummyfish | `models/skyline/kit.bin` | https://opengameart.org/content/32-low-poly-models |
 
 ## three.js
 

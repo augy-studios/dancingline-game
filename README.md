@@ -2,7 +2,7 @@
 
 A web version of the tap-to-turn rhythm game, built as a UwU Apps PWA. Plain HTML, CSS and JavaScript, no build step.
 
-This is a fan project. It isn't affiliated with the makers of the official Dancing Line. First Steps and Lantern Garden are original. The other levels are rebuilt from recordings of the official game, and their recorded songs aren't in this repository.
+This is a fan project. It isn't affiliated with the makers of the official Dancing Line. First Steps and Dazzling are original, Dazzling with a song by Kei Morimoto. The other levels are rebuilt from recordings of the official game. No recorded song is in this repository.
 
 | Folder | What's in it |
 |---|---|

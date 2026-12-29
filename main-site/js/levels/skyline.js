@@ -87,7 +87,6 @@ export default {
     [334, 52, 32, 22, 4], [344, 45, 28, 22, 5], [350, 45, 22, 24, 5], [358, 45, 17, 27, 5], [370, 45, 12, 30, 5],
   ],
 
-  song: { src: soundUrl("skyline") },
-  // Where in the recording the level starts
-  cut: 11.53,
+  // `from` is where in the recording the level starts.
+  song: { src: soundUrl("skyline"), from: 11.53, fade: 5 },
 };

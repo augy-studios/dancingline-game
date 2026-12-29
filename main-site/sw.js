@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v29";
+const VERSION = "dancingline-v30";
 const FONTS = "dancingline-fonts";
 const SOUNDS = "dancingline-sounds";
 
@@ -30,6 +30,18 @@ const ASSETS = [
   "/js/game/circuit.js",
   "/js/game/podium.js",
   "/js/game/check-run.js",
+  "/js/game/dazzling.js",
+  "/js/game/dazzling/coaster.js",
+  "/js/game/dazzling/gate.js",
+  "/js/game/dazzling/gear.js",
+  "/js/game/dazzling/kit.js",
+  "/js/game/dazzling/lake.js",
+  "/js/game/dazzling/models.js",
+  "/js/game/dazzling/show.js",
+  "/js/game/dazzling/sky.js",
+  "/js/game/dazzling/tunnel.js",
+  "/js/game/dazzling/wheels.js",
+  "/models/dazzling/funfair.json",
   "/js/game/decals.js",
   "/js/game/effects.js",
   "/js/game/game.js",
@@ -69,7 +81,7 @@ const ASSETS = [
   "/js/race/race.js",
   "/js/levels/index.js",
   "/js/levels/first-steps.js",
-  "/js/levels/lantern-garden.js",
+  "/js/levels/dazzling.js",
   "/js/levels/the-piano.js",
   "/js/levels/the-racing.js",
   "/js/levels/the-chaos.js",
@@ -87,7 +99,7 @@ const ASSETS = [
   "/models/skyline/kit.bin",
   "/images/levels/skyline.webp",
   "/images/levels/first-steps.webp",
-  "/images/levels/lantern-garden.webp",
+  "/images/levels/dazzling.webp",
   "/images/levels/the-piano.webp",
   "/images/levels/the-chaos.webp",
   "/images/levels/the-journey.webp",

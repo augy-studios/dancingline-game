@@ -1,0 +1,109 @@
+// Dazzling: a funfair from the last of the sun into the night, set to the song by Kei Morimoto.
+// The recording is cut from its fifth bar on, so beat 0 is there. Turns land on its drums and melody.
+
+import { soundUrl } from "../sound-files.js";
+
+const BPM = 138;
+const END = 280;
+
+// Where the line turns in each bar of four beats.
+const BARS = {
+  ".": [], a: [0, 2], b: [0, 2, 3], c: [0, 1, 2, 3], d: [0, 1.5, 3], e: [0, 1.5, 2.5], f: [0, 1, 2],
+  // one long straight, with room for a jump
+  j: [0, 3],
+  // a quick double
+  x: [0, 1, 1.5, 3], y: [0, 1, 2, 2.5],
+};
+const SCORE = [
+  ".aaa", "bbbb", "ccbf", // gate and midway
+  "j", "cdcdcdc", // the drop, over the lake
+  "jcjdjcj", "f", // the coaster
+  "aaabaaab", // lantern tunnel
+  "aaaa", "bbbb", // building up
+  "jbjbjcjf", // the big wheel
+  "jcdcjdcx", // the show
+  "cdcdjdcy",
+].join("");
+const CORNERS = [...SCORE].flatMap((bar, i) => BARS[bar].map((beat) => i * 4 + beat)).concat(272);
+
+// Jumps, each from one beat: beats in the air, height gained and how high.
+const JUMPS = [
+  [49, 1, 0, 2.2],
+  [81, 1, 1, 1.4], [89, 1, 0.9, 1.3], [97, 1, 0.8, 1.2], [105, 1, -2.7, 0.9],
+  [177, 1, 1.4, 1.6], [185, 1, 1.4, 1.6], [193, 1, 1.4, 1.6], [201, 1, 1.4, 1.6],
+  [209, 1, -2.9, 1.8], [225, 1, -2.7, 1.2], [257, 1, 0, 2],
+];
+const GEMS = [10, 34, 59, 70, 101, 134, 166, 183, 238, 262];
+const CROWNS = [94, 151, 219];
+
+const within = (list, a, b) => list.filter((v) => v >= a && v < b).map((v) => v - a);
+const at = (beat) => ({ beat });
+
+export default {
+  id: "dazzling",
+  name: "Dazzling",
+  blurb: "A funfair from the last pink sun into a night of fireworks.",
+  difficulty: 3,
+  seed: 418,
+  bpm: BPM,
+  speed: 11.5,
+  width: 2.9,
+  dir: 1,
+
+  track: [0, ...CORNERS].map((from, i, all) => {
+    const to = all[i + 1] ?? END;
+    const jump = JUMPS.find(([b]) => b > from && b < to);
+    return {
+      b: to - from,
+      gem: within(GEMS, from, to),
+      lantern: within(CROWNS, from, to)[0],
+      ...(jump && { jump: [jump[0] - from, ...jump.slice(1)] }),
+    };
+  }),
+
+  stage: "dazzling",
+  ground: -0.65,
+  pyramid: "b",
+  peak: [32, 27],
+  faces: { first: "#ffcf5a", second: "#ff5fa8", foot: "#fff4cf" },
+  slabs: [[0, 0.65], [48, 0.4], [144, 0.65], [208, 0.4]],
+  water: [
+    { y: -0.55, from: 48, to: 144, swell: 0.8, glint: 0.35 },
+    { y: -0.55, from: 208, swell: 0.8, glint: 0.35 },
+  ],
+  // The paving of the two dry stretches, which ends a fall with a crash.
+  bed: [{ y: -0.65, from: 0, to: 48 }, { y: -0.65, from: 144, to: 208 }],
+  sun: [-30, 17, 6],
+  shade: 0.6,
+
+  scenes: [
+    { ...at(0), look: "fairsun" },
+    { ...at(14), look: "fairrose", over: 12 },
+    { ...at(48), look: "fairlake", over: 1 },
+    { ...at(78), look: "fairtwilight", over: 4 },
+    { ...at(111), look: "fairtunnel", over: 3 },
+    { ...at(143), look: "fairwheel", over: 3 },
+    { ...at(208), look: "fairshow", over: 1.5 },
+  ],
+  // [beat, colour, how much]: a flash on each drop, and the dip between tunnel and wheel
+  veil: [
+    [0, "#ffffff", 0], [49, "#e8d8ff", 0], [49.4, "#e8d8ff", 0.5], [50, "#ffffff", 0.75], [51.2, "#ffffff", 0],
+    [141.5, "#05030f", 0], [143.9, "#05030f", 1], [144.4, "#05030f", 1], [146.5, "#05030f", 0],
+    [207, "#ffffff", 0], [208, "#ffe9c8", 0.85], [208.3, "#ffe9c8", 0.7], [210, "#ffffff", 0],
+  ],
+  // beat, yaw, pitch, distance, lead
+  flight: [
+    [0, 45, 33, 16, 5], [6, 45, 34, 17, 5], [14, 42, 42, 18, 5], [22, 30, 45, 19, 5], [30, 36, 40, 19, 5],
+    [38, 58, 42, 19, 5], [46, 50, 38, 18, 5], [50, 45, 34, 20, 6],
+    [58, 62, 37, 20, 6], [68, 58, 40, 20, 5], [78, 40, 45, 20, 5],
+    [86, 28, 42, 21, 5], [98, 26, 38, 22, 5], [108, 40, 40, 19, 5],
+    [116, 45, 36, 15, 5], [128, 45, 33, 14.5, 5], [140, 45, 36, 15, 5],
+    [146, 45, 50, 17, 4], [160, 55, 44, 19, 5], [172, 56, 38, 20, 5],
+    [180, 62, 36, 21, 5], [192, 60, 38, 22, 5], [204, 48, 42, 21, 5], [208.5, 45, 40, 21, 5],
+    [208.5, 45, 27, 18, 7], [216, 45, 29, 20, 7], [224, 34, 33, 20, 6], [232, 30, 42, 20, 5],
+    [240, 52, 36, 21, 6], [248, 60, 31, 21, 6], [256, 45, 34, 22, 6], [264, 45, 38, 22, 5],
+    [272, 45, 34, 26, 6], [278, 45, 28, 30, 6], [284, 45, 22, 33, 6], [300, 45, 20, 34, 6],
+  ],
+
+  song: { src: soundUrl("dazzling"), from: 6.977, fade: 4 },
+};
