@@ -231,3 +231,26 @@ test("falling into water is its own ending", () => {
   assert.deepEqual([wet.cause, dry.cause], ["water", "fall"]);
   assert.ok(wet.time < dry.time);
 });
+
+test("going back to a crown uses it up, with the gems before it, as often as needed", () => {
+  const run = new Run(level);
+  run.autoplay = true;
+  const until = (stop) => {
+    run.state = "playing";
+    while (run.state === "playing" && !stop()) run.step();
+  };
+  until(() => run.lit.size === 2);
+  const before = run.gemsTaken.size;
+  assert.ok(before > 0);
+  for (let go = 0; go < 2; go++) {
+    until(() => run.gemsTaken.size > (go ? 0 : before));
+    run.toLantern();
+    assert.equal(run.score.gems, 0);
+    assert.equal(run.score.lanterns, 1);
+    assert.equal(run.lit.size, 2);
+  }
+  until(() => false);
+  assert.equal(run.state, "done");
+  assert.equal(run.score.gems, level.gems.length - before);
+  assert.equal(run.score.lanterns, level.lanterns.length - 1);
+});

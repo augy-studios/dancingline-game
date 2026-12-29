@@ -110,14 +110,13 @@ const GRAPHICS_NOTES = {
   high: "Detailed water, no shadows.",
   low: "Simple water and fewer pixels, for slower devices.",
 };
-const boxesOn = () => settings.boxes ?? Boolean(LEVELS[current]?.teaches);
+const guidesOn = () => settings.guides ?? Boolean(LEVELS[current]?.teaches);
 
 function applySettings() {
   audio.setVolumes(settings.music / 100, settings.effects ? settings.sfx / 100 : 0);
   if (!game) return;
   Object.assign(game.options, {
-    guides: settings.guides,
-    boxes: boxesOn(),
+    guides: guidesOn(),
     offset: settings.offset / 1000,
   });
   if (game.graphics !== settings.graphics) {
@@ -129,10 +128,8 @@ function applySettings() {
 
 function drawSettings() {
   $("setSfx").disabled = !settings.effects;
-  $("guideBtn").setAttribute("aria-pressed", String(settings.guides));
-  $("guideState").textContent = settings.guides ? "ON" : "OFF";
-  $("boxBtn").setAttribute("aria-pressed", String(boxesOn()));
-  $("boxState").textContent = boxesOn() ? "ON" : "OFF";
+  $("guideBtn").setAttribute("aria-pressed", String(guidesOn()));
+  $("guideState").textContent = guidesOn() ? "ON" : "OFF";
   document.querySelectorAll("[data-graphics]").forEach((el) => {
     const on = el.dataset.graphics === settings.graphics;
     el.classList.toggle("active", on);
@@ -140,7 +137,7 @@ function drawSettings() {
   });
   $("graphicsNote").textContent = GRAPHICS_NOTES[settings.graphics];
   document.querySelectorAll("[data-setting]").forEach((el) => {
-    const v = el.dataset.setting === "boxes" ? boxesOn() : settings[el.dataset.setting];
+    const v = el.dataset.setting === "guides" ? guidesOn() : settings[el.dataset.setting];
     if (el.type === "checkbox") el.checked = v;
     else {
       el.value = v;
@@ -299,7 +296,7 @@ const events = {
       : run.beaten ? "That's your best run yet." : `Your best is ${best}%.`;
     if (g.checkpoint) {
       const beat = g.level.lanterns[g.checkpoint.index].beat;
-      $("reviveNote").textContent = `Your last crown is at ${Math.floor((beat / g.level.beats) * 100)}%. Using it means it no longer counts as kept.`;
+      $("reviveNote").textContent = `Your last crown is at ${Math.floor((beat / g.level.beats) * 100)}%. Going back to it uses it up, along with the gems before it. You can go back as often as you like.`;
     }
     later(() => openModal(g.checkpoint ? "reviveModal" : "deathModal"), 750);
   },
@@ -669,8 +666,7 @@ function wire() {
     // After a mouse or touch press, Space goes back to starting the run.
     if (e.detail) $("stage").focus({ preventScroll: true });
   });
-  flip("guideBtn", () => { settings.guides = !settings.guides; });
-  flip("boxBtn", () => { settings.boxes = !boxesOn(); });
+  flip("guideBtn", () => { settings.guides = !guidesOn(); });
   $("syncBtn").addEventListener("click", () => {
     actions.settings();
     $("setOffset").focus({ preventScroll: true });

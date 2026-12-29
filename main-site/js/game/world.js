@@ -33,6 +33,7 @@ const OPENS = 4; // seconds before the last corner when the pyramid starts to op
 const OPENING = 1.6;
 const SIGN_GAP = 0.45; // between the path and the signs beside it
 const BOX = 0.62; // half the width of the box at each corner
+const TOUCH = BOX + 0.45; // how near the line's middle is when its side touches the box
 // `sharp` caps the pixels drawn per screen pixel.
 const GRAPHICS = {
   ultra: { shadows: true, water: true, sharp: 2 },
@@ -426,6 +427,11 @@ export class World {
     return g;
   }
 
+  // Signs move with whatever they lie on.
+  signHeight(spot, beat) {
+    return spot.y - this.sunk(spot.beat, beat) - (this.stage?.dip?.(spot, beat) ?? 0);
+  }
+
   crownMark(spot) {
     if (!spot) return { at: null };
     const sign = this.sign(spot);
@@ -441,15 +447,16 @@ export class World {
     this.effects.crown(p.x, p.y, p.z, { x: to.x, y: to.y + 0.3, z: to.z });
   }
 
-  drawCrowns(lit, spin, beat) {
+  // A crown gone back to is spent, so its mark is only an outline again.
+  drawCrowns(lit, used, spin, beat) {
     this.crowns.forEach((c, i) => {
       const got = lit.has(i);
       if (!got) c.at = null;
       c.group.visible = !got;
       c.group.rotation.y = spin * 0.8;
       if (!c.spot) return;
-      c.sign.position.y = c.spot.y - this.sunk(c.spot.beat, beat);
-      const { wash, fill, settle } = got ? crownFill(c.at === null ? 9 : (performance.now() - c.at) / 1000) : crownFill(0);
+      c.sign.position.y = this.signHeight(c.spot, beat);
+      const { wash, fill, settle } = got && !used.has(i) ? crownFill(c.at === null ? 9 : (performance.now() - c.at) / 1000) : crownFill(0);
       c.fill.visible = fill > 0;
       c.fill.material.opacity = fill;
       c.fill.material.color.set("#fff65a").lerp(new Color("#f3cd45"), settle);
@@ -500,6 +507,7 @@ export class World {
 
   // Puts back every box from `beat` on.
   resetBoxes(beat) {
+    this.boxesFrom = 0;
     const size = (BOX * 2) / BOX_FILL;
     this.level.turns.forEach((t, i) => {
       if (t.beat <= beat) this.boxes.setMatrixAt(i, HIDDEN);
@@ -508,14 +516,13 @@ export class World {
     this.boxes.instanceMatrix.needsUpdate = true;
   }
 
-  // A box goes when the line turns inside it, never before. Returns whether it did.
+  // A box lights up and goes when the line turns while touching it.
   useBox(i, p) {
     const t = this.level.turns[i];
-    if (!t || Math.max(Math.abs(p.x - t.x), Math.abs(p.z - t.z)) > BOX) return false;
+    if (!t || Math.max(Math.abs(p.x - t.x), Math.abs(p.z - t.z)) > TOUCH) return;
     this.boxes.setMatrixAt(i, HIDDEN);
     this.boxes.instanceMatrix.needsUpdate = true;
     if (this.boxes.visible) this.effects.box(t.x, t.y, t.z, this.mat.guide.color, BOX);
-    return true;
   }
 
   drawGuide(b, i) {
@@ -523,11 +530,17 @@ export class World {
   }
 
   // Everything the line has passed is cleared away.
-  moveGuides(beat, show, boxes) {
+  moveGuides(beat, show) {
     this.guides.visible = show;
-    this.boxes.visible = boxes;
+    this.boxes.visible = show;
     this.boxes.material.color.copy(this.mat.guide.color);
     this.boxes.material.opacity = 0.75;
+    // One the line went past without turning on goes with the dashes.
+    const { turns, upb } = this.level;
+    while (this.boxesFrom < turns.length && turns[this.boxesFrom].beat + TOUCH / upb < beat) {
+      this.boxes.setMatrixAt(this.boxesFrom++, HIDDEN);
+      this.boxes.instanceMatrix.needsUpdate = true;
+    }
     const bits = this.guideBits;
     const old = this.guidesFrom;
     while (this.guidesFrom < bits.length && bits[this.guidesFrom].beat < beat) this.guides.setMatrixAt(this.guidesFrom++, HIDDEN);
@@ -819,7 +832,7 @@ export class World {
   }
 
   update(dt, view) {
-    const { player, beat, gemsTaken, showGuides, showBoxes, follow } = view;
+    const { player, beat, gemsTaken, gemsSpent, showGuides, follow } = view;
     const state = follow ? "playing" : view.state;
     const eye = follow || player;
     this.paint(beat);
@@ -847,7 +860,7 @@ export class World {
 
     const spin = performance.now() / 700;
     this.level.gems.forEach((g, i) => {
-      if (gemsTaken.has(i)) this.gems.setMatrixAt(i, HIDDEN);
+      if (gemsTaken.has(i) || gemsSpent.has(i)) this.gems.setMatrixAt(i, HIDDEN);
       else {
         const s = 1 + pulse * 0.18;
         place(this.gems, i, g.x, g.y + 0.85 - this.sunk(g.beat, beat), g.z, s, s, s, spin);
@@ -855,12 +868,12 @@ export class World {
     });
     this.gems.instanceMatrix.needsUpdate = true;
 
-    this.moveGuides(beat, Boolean(showGuides), Boolean(showBoxes));
-    this.drawCrowns(view.lit, spin, beat);
+    this.moveGuides(beat, Boolean(showGuides));
+    this.drawCrowns(view.lit, view.used, spin, beat);
     for (const { mesh, sign, spot } of this.marks) {
       mesh.material.color.copy(this.mat.guide.color);
       mesh.material.opacity = 0.75;
-      sign.position.y = spot.y - this.sunk(spot.beat, beat);
+      sign.position.y = this.signHeight(spot, beat);
     }
     this.stage?.update(beat, this.colours);
     this.movePyramid(beat);

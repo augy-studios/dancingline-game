@@ -1,5 +1,7 @@
 // Registers the service worker and offers new versions. Never reloads by itself.
 
+import { sitBelow } from "./tray.js";
+
 const SW_URL = "/sw.js";
 
 let registration = null;
@@ -11,6 +13,7 @@ function render() {
   const existing = document.querySelector(".update-notice");
   if (!waitingWorker || dismissed) {
     existing?.remove();
+    sitBelow(null);
     return;
   }
   if (existing) return;
@@ -33,6 +36,7 @@ function render() {
     render();
   });
   document.body.prepend(bar);
+  sitBelow(bar);
 }
 
 function watchForUpdate() {

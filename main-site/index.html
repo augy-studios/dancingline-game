@@ -47,6 +47,10 @@
             }
             d.setAttribute("data-mode", m);
             d.setAttribute("data-color-theme", c);
+            // A tray left closed starts closed. The rest is in js/tray.js
+            try {
+                if (localStorage.getItem(k + ".trayOpen") === "0") d.classList.add("tray-start-collapsed");
+            } catch (e) {}
         })();
     </script>
 
@@ -68,13 +72,23 @@
 </head>
 
 <body>
+    <!-- Edge tray -->
+    <div class="hud-right">
+        <div id="tray" class="tray">
+            <button id="trayTab" class="tray-tab" type="button" aria-controls="trayButtons" aria-expanded="true" aria-label="Hide menu"><span data-icon="chevron"></span></button>
+            <div id="trayButtons" class="tray-buttons">
+                <button class="glass-btn" id="boardBtn" type="button" aria-haspopup="dialog" aria-label="Leaderboard" title="Leaderboard"><span data-icon="trophy"></span></button>
+                <button class="glass-btn" id="settingsBtn" type="button" aria-haspopup="dialog" aria-label="Settings" title="Settings"><span data-icon="settings"></span></button>
+                <button class="glass-btn" id="themeBtn" type="button" aria-haspopup="dialog" aria-label="Theme" title="Theme"><span data-icon="sun"></span></button>
+                <a class="glass-btn" href="https://donate.stripe.com/28o2akeAr3hv0DK6oo" target="_blank" rel="noopener noreferrer" aria-label="Buy Augy a Coffee" title="Buy Augy a Coffee"><span data-icon="coffee"></span></a>
+            </div>
+        </div>
+    </div>
+
     <div id="home">
-        <header class="topbar">
+        <header class="brand">
+            <img src="/DLF-192.png" alt="" width="40" height="40">
             <h1 id="gameTitle">Dancing Line <small>Fan-made</small></h1>
-            <button class="icon-btn" id="boardBtn" type="button" aria-haspopup="dialog" aria-label="Leaderboard"><span data-icon="trophy"></span></button>
-            <button class="icon-btn" id="settingsBtn" type="button" aria-label="Settings"><span data-icon="settings"></span></button>
-            <button class="icon-btn" id="themeBtn" type="button" aria-label="Theme"><span data-icon="sun"></span></button>
-            <a class="icon-btn" href="https://donate.stripe.com/28o2akeAr3hv0DK6oo" target="_blank" rel="noopener noreferrer" aria-label="Buy Augy a Coffee"><span data-icon="coffee"></span></a>
         </header>
 
         <main>
@@ -103,13 +117,9 @@
         <div id="start" class="thin" hidden>
             <div class="start-tools">
                 <div class="start-toggles">
-                    <button class="start-toggle" id="guideBtn" type="button" aria-pressed="true" aria-label="Guidance Line">
+                    <button class="start-toggle" id="guideBtn" type="button" aria-pressed="true" aria-label="Guidance">
                         <span class="start-tile"><span data-icon="road"></span><b id="guideState">ON</b></span>
-                        <span>Guidance Line</span>
-                    </button>
-                    <button class="start-toggle" id="boxBtn" type="button" aria-pressed="false" aria-label="Guidance Boxes">
-                        <span class="start-tile"><span data-icon="box"></span><b id="boxState">OFF</b></span>
-                        <span>Guidance Boxes</span>
+                        <span>Guidance</span>
                     </button>
                     <button class="start-toggle" id="syncBtn" type="button" aria-haspopup="dialog" aria-label="Synchronization: music timing">
                         <span class="start-tile"><span data-icon="notes"></span><b>SYNC</b></span>
@@ -260,8 +270,7 @@
                 <input type="range" id="setOffset" data-setting="offset" min="-200" max="200" step="10"></label>
             <p class="note left">Raise it if you hear the music late, for example over Bluetooth.</p>
             <label class="switch"><span>See other players<small>Shows who's on the same level right now, and lets you chat with them. Nothing is kept.</small></span><input type="checkbox" data-setting="live"></label>
-            <label class="switch"><span>Guidance line</span><input type="checkbox" data-setting="guides"></label>
-            <label class="switch"><span>Guidance boxes<small>Marks each corner until you turn inside it</small></span><input type="checkbox" data-setting="boxes"></label>
+            <label class="switch"><span>Guidance<small>The dashed line, and a box at each corner</small></span><input type="checkbox" data-setting="guides"></label>
             <p class="modal-section-label" id="graphicsLabel">Graphics</p>
             <div class="mode-toggle" id="graphics" role="group" aria-labelledby="graphicsLabel">
                 <button class="mode-btn" type="button" data-graphics="ultra" aria-pressed="true">Ultra</button>

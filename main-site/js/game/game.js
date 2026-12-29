@@ -11,7 +11,7 @@ export class Game extends Run {
     this.audio = audio;
     this.emit = emit;
     this.world = new World(canvas);
-    this.options = { guides: true, boxes: false, offset: 0 };
+    this.options = { guides: false, offset: 0 };
     this.running = false;
     this.carry = 0;
     this.race = null;
@@ -228,9 +228,10 @@ export class Game extends Run {
       follow: lead,
       state: this.state,
       gemsTaken: this.gemsTaken,
+      gemsSpent: this.spent,
       lit: this.lit,
+      used: this.used,
       showGuides: this.options.guides,
-      showBoxes: this.options.boxes,
     });
   }
 }

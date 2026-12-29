@@ -8,8 +8,7 @@ export const DEFAULTS = {
   sfx: 70,
   effects: true,
   offset: 0,
-  guides: true,
-  boxes: null, // until someone chooses, only on levels that teach
+  guides: null, // until someone chooses, only on levels that teach
   graphics: "ultra",
   live: true,
   name: null,
@@ -34,6 +33,11 @@ function write(name, value) {
 
 export const settings = read("settings", DEFAULTS);
 delete settings.autoplay;
+// The boxes used to have their own switch. Now they come with the line.
+if ("boxes" in settings) {
+  if (settings.guides) settings.guides = settings.boxes;
+  delete settings.boxes;
+}
 // Shadows used to have their own switch.
 if (settings.shadows === false) settings.graphics = "high";
 delete settings.shadows;

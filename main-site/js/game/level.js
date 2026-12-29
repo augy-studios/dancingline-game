@@ -10,7 +10,7 @@ const PYRAMID = 40;
 const PYRAMID_GAP = 1.4; // clear ground between the last corner and the pyramid
 const PAD_LIP = 0.7;
 const LANDING_LIP = 1;
-const KEY_TOP = 1.2;
+const KEY_TOP = 1.8;
 const KEY_LENGTH = 60;
 const KEY_WIDTH = 4.5;
 

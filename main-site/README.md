@@ -6,6 +6,7 @@ The Dancing Line Fan-made PWA.
 |---|---|
 | `index.html`, `style.css`, `script.js` | Home screen, menus and wiring |
 | `css/theme.css`, `js/theme.js` | Theme system from `docs/uwuapps-theme.md` |
+| `js/tray.js` | The menu tray at the right edge |
 | `js/update-bar.js`, `sw.js` | Offline support and the "new version" bar |
 | `js/store.js` | Settings and records, saved on the device |
 | `js/game/run.js` | Rules of one game session, on a fixed tick |
@@ -104,7 +105,7 @@ The rest of the file:
 - `water`: `{ y, from, to }`, the height of the water. Falling in ends the run with a splash.
 - `fog`: where the haze starts and ends, counted from the camera's distance
 - `stage`: scenery with its own file, `piano` for now. Leave out `scenery` then.
-- `teaches`: `true` shows the guidance boxes until the player chooses otherwise
+- `teaches`: `true` turns Guidance on until the player chooses otherwise
 - `pyramid`: palette colour of the pyramid, `path` if left out
 - `scenes`: palette changes, by name from `js/game/looks.js`
 - `scenery`: `garden`, `lanterns` or `crystals`

@@ -28,6 +28,7 @@ export class Run {
     this.gemsTaken = new Set();
     this.lit = new Set();
     this.used = new Set();
+    this.spent = new Set();
     this.checkpoint = null;
     this.flags = new Set(this.autoplay ? ["autoplay"] : []);
     this.legs = [];
@@ -37,8 +38,10 @@ export class Run {
   toLantern() {
     const c = this.checkpoint;
     if (!c) return this.toStart();
+    // Going back costs that crown and every gem picked up before it.
     this.used.add(c.index);
-    this.gemsTaken = new Set(c.gems);
+    this.spent = new Set(c.gems);
+    this.gemsTaken = new Set();
     this.place(c.index);
   }
 
@@ -192,7 +195,7 @@ export class Run {
     }
 
     level.gems.forEach((g, i) => {
-      if (this.gemsTaken.has(i) || Math.abs(g.y - p.y) > 1.6 || !within(g.x - p.x, g.z - p.z, 1.25)) return;
+      if (this.gemsTaken.has(i) || this.spent.has(i) || Math.abs(g.y - p.y) > 1.6 || !within(g.x - p.x, g.z - p.z, 1.25)) return;
       this.gemsTaken.add(i);
       this.fx("gem", g);
     });
@@ -204,7 +207,7 @@ export class Run {
       const across = (p.x - l.x) * dz - (p.z - l.z) * dx;
       if (Math.abs(along) > 0.6 || Math.abs(across) > l.h + EDGE) return;
       this.lit.add(i);
-      this.checkpoint = { index: i, gems: new Set(this.gemsTaken) };
+      this.checkpoint = { index: i, gems: new Set([...this.spent, ...this.gemsTaken]) };
       this.fx("lantern", l, i);
     });
   }
