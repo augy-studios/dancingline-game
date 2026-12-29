@@ -170,6 +170,7 @@ footer p { font-size: 0.85rem; line-height: 1.5; color: var(--muted); }
   color: var(--ink);
   transition: background 0.15s ease, transform 0.15s ease;
 }
+a.btn { text-decoration: none; }
 .btn:hover { transform: translateY(-1px); }
 .btn svg { width: 20px; height: 20px; }
 .btn-primary { background: var(--brand-fill); color: var(--on-brand); }
@@ -419,10 +420,14 @@ body.playing .update-notice { display: none; }
 .account-list li + li { border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
 .account-list li > span { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }
 .account-list small { display: block; font-size: 0.8rem; color: var(--muted-strong); }
-#accountMsg:empty { position: absolute; }
+#accountMsg:empty, #adminMsg:empty { position: absolute; }
+.admin main { display: grid; gap: 14px; margin-top: 14px; }
+.admin #adminBody > form, .admin #adminBody > .mode-toggle { max-width: 420px; }
+.admin .note.left { margin-top: 0; }
+.admin .account h2 { margin: 14px 0 0; }
 
 /* Leaderboard */
-.modal [hidden] { display: none !important; }
+.modal [hidden], .admin [hidden] { display: none !important; }
 .field {
   min-width: 0;
   min-height: 44px;

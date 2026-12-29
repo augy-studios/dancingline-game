@@ -36,11 +36,11 @@ export function rpc(name, args) {
   return rest(`rpc/${name}`, { method: "POST", body: args });
 }
 
-async function storage(path, body, headers) {
+async function storage(path, body, headers, method = "POST") {
   const key = process.env.SUPABASE_SERVICE_KEY;
   try {
     const res = await fetch(`${process.env.SUPABASE_URL}/storage/v1/object/${path}`, {
-      method: "POST",
+      method,
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...headers },
       body: JSON.stringify(body),
@@ -61,6 +61,17 @@ export async function uploadAddress(bucket, name) {
   const { url } = await storage(`upload/sign/${bucket}/${encodeURIComponent(name)}`, {}, { "x-upsert": "true" });
   if (typeof url !== "string" || !url.startsWith("/object/upload/sign/")) throw new UpstreamError("storage gave no address");
   return `${process.env.SUPABASE_URL}/storage/v1${url}`;
+}
+
+// An address that plays one file from a private bucket for a while.
+export async function playAddress(bucket, name, seconds) {
+  const { signedURL } = await storage(`sign/${bucket}/${encodeURIComponent(name)}`, { expiresIn: seconds });
+  if (typeof signedURL !== "string" || !signedURL.startsWith("/object/sign/")) throw new UpstreamError("storage gave no address");
+  return `${process.env.SUPABASE_URL}/storage/v1${signedURL}`;
+}
+
+export function deleteFile(bucket, name) {
+  return storage(bucket, { prefixes: [name] }, undefined, "DELETE");
 }
 
 // One file from a private bucket, or null when it isn't there.

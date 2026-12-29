@@ -200,7 +200,7 @@ test("anti-cheat: edited, sped-up and broken reports are refused", () => {
 test("service worker caches every file it needs, and only takes over when asked", () => {
   const sw = readFileSync(`${site}/sw.js`, "utf8");
   const list = [...sw.match(/ASSETS = \[([\s\S]*?)\]/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-  for (const url of list) assert.ok(existsSync(site + (url === "/" ? "/index.html" : url)), url);
+  for (const url of list) assert.ok(existsSync(site + (url === "/" ? "/index.html" : url === "/admin" ? "/admin.html" : url)), url);
   for (const def of LEVELS) assert.ok(list.includes(`/js/levels/${def.id}.js`), def.id);
   assert.equal(sw.match(/skipWaiting\(\)/g).length, 1);
 });

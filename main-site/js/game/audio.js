@@ -12,7 +12,7 @@ export class AudioEngine {
     this.effects = new Map();
     this.source = null;
     this.startedAt = 0;
-    this.musicVolume = 0.8;
+    this.musicVolume = 1;
     this.sfxVolume = 0.7;
   }
 

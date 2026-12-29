@@ -21,10 +21,11 @@ try {
 } catch {
   // Open, the default.
 }
-setTray(open);
+// The admin page has no tray.
+if (tray) setTray(open);
 requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("tray-start-collapsed")));
 
-tab.addEventListener("click", () => {
+tab?.addEventListener("click", () => {
   const next = tray.classList.contains("collapsed");
   setTray(next);
   try {

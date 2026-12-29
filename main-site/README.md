@@ -6,7 +6,8 @@ The Dancing Line Fan-made PWA.
 |---|---|
 | `index.html`, `style.css`, `script.js` | Home screen, menus and wiring |
 | `css/theme.css`, `js/theme.js` | Theme system from `docs/uwuapps-theme.md` |
-| `js/account.js`, `api/auth/`, `api/admin/` | Accounts for running the site: sound uploads and approvals |
+| `js/account.js`, `js/session.js`, `api/auth/` | Signing in, for people who run the site |
+| `admin.html`, `js/admin.js`, `api/admin/` | The admin page at `/admin`: sound uploads and approvals |
 | `js/tray.js` | The menu tray at the right edge |
 | `js/update-bar.js`, `sw.js` | Offline support and the "new version" bar |
 | `js/store.js` | Settings and records, saved on the device |

@@ -4,7 +4,7 @@ const KEY = "dancingline";
 
 export const DEFAULTS = {
   line: "cube",
-  music: 80,
+  music: 100,
   sfx: 70,
   effects: true,
   offset: 0,
@@ -33,6 +33,9 @@ function write(name, value) {
 
 export const settings = read("settings", DEFAULTS);
 delete settings.autoplay;
+// The music used to start at 80. Anyone who chose their own level keeps it.
+if (!settings.since && settings.music === 80) settings.music = 100;
+settings.since = 2;
 // The boxes used to have their own switch. Now they come with the line.
 if ("boxes" in settings) {
   if (settings.guides) settings.guides = settings.boxes;
