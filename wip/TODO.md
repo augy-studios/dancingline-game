@@ -90,3 +90,4 @@ Answers (picker, 30 December):
 - [x] **The dying sound ignores the sound effects switch**: "Make it so that if the sound effects are turned off, the sound effects like the line dying sound is not turned off. It is the sound that completely ignores the sound effects turned off setting."
 - [x] **Keep the screen on while playing a normal level** (picker: "Yes, while playing (Recommended)"): on during a level, off again on pause, finish or leaving. Races already do it (`js/race/race.js`).
 - **Pop-ins** (picker): "On the other account (Recommended)". Not to be started on the first account.
+- [x] **The crown sound on the results screen ignores the sound effects switch too**: "The crown sound when the in the UI level menu screen, like when it shows how many percent completed with how many crowns collected, it's also ignored when the sound effects is turned off, so it will be turned on along with the line def sound when sound effects is turned off."
