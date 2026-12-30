@@ -22,7 +22,6 @@ To pick a job up: `git worktree add --detach <dir> <base commit>`, then `git app
 
 | Patch | What | Then |
 | --- | --- | --- |
-| `air` | Each tap of a tap map is a turn, a tap in the air, or not used, and the path follows | Ship. It touches the editor as `accounts` does, so merge the two with care |
 | `pop-ice`, `pop-sky`, `pop-road`, `pop-india` | Nothing pops into view: Journey, Piano and First Steps; Dazzling and Skyline; Chaos and Racing; The Indian Journey | Only just begun. Rules and method in `POPS.md`, first lists in `tools/lists/pops-<level index>.txt` |
 
 Measured so far:
@@ -32,6 +31,8 @@ Measured so far:
 - Pop-ins: helpers were stopped early. `progress/pop-*.md` has what was found and what is left. Code so far: The Indian Journey (farm, town, powder) and The Journey (floes, rocks, desert, wall), neither seen in pictures yet.
 
 Live already: music sync by tapping, tap maps, shared songs, path tapping for admins ("Paths" on the admin page; look in `dancingline_paths` for sections with status `new`, build the level around them, then set `done`), the rebuilt Indian Journey, Ultra effects, and full shadows.
+
+Shipping when this was written: air taps (`js/made/air.js` on `main` means it is done). Then only the pop-ins are left of what the owner asked for.
 
 Not checked by anyone yet: a real phone (sync by ear, how smooth Ultra is), Safari and Firefox, sharing on the live site, a race relay on the live site.
 

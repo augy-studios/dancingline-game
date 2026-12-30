@@ -70,7 +70,7 @@ Everything asked for in one message, with the exact words where they matter. Tic
 
 ## Added while the above was being built (30 December, user's words)
 
-- [ ] **Tap maps are a guide, the maker decides what each tap does**: "tab maps are meant to be some sort of perfect guideline to how to tab to complete the level, but not every tab has to have a path. Like sometimes a tab is done mid-air for something else to happen in the level, or the tab can be completely ignored since the line is flying in mid-air and jumping from one platform to another. It is all down to the level creator's volition on whether a tab is used in a level, and if a tab is ignored or if a tab is not used on a flat ground or in the air, then the path should update dynamically."
+- [x] **Tap maps are a guide, the maker decides what each tap does**: "tab maps are meant to be some sort of perfect guideline to how to tab to complete the level, but not every tab has to have a path. Like sometimes a tab is done mid-air for something else to happen in the level, or the tab can be completely ignored since the line is flying in mid-air and jumping from one platform to another. It is all down to the level creator's volition on whether a tab is used in a level, and if a tab is ignored or if a tab is not used on a flat ground or in the air, then the path should update dynamically."
 - [x] **Edit links for custom levels**: "a shareable, editable link. So anyone who can access a special link can edit the original creator's level. So they have to share the link with caution". No unlisted option ("let's scratch the unlisted part", play links already work that way).
 
 Answers (picker, 30 December):
