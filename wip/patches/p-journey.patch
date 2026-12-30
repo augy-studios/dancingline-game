@@ -1383,7 +1383,7 @@ index 0000000..62cf340
 +  return out;
 +}
 diff --git a/main-site/js/game/journey/sky.js b/main-site/js/game/journey/sky.js
-index ca61919..a2f4a87 100644
+index ca61919..241739f 100644
 --- a/main-site/js/game/journey/sky.js
 +++ b/main-site/js/game/journey/sky.js
 @@ -2,8 +2,9 @@
@@ -1661,7 +1661,7 @@ index ca61919..a2f4a87 100644
 +      q.turn = rand() * 6.28;
 +    }
 +    const PETALS = 11, green = new Color("#f2f7d0"), white = new Color("#ffffff"), tone = new Color();
-+    const petalMat = world.haze.add(painted({ emissive: "#000000", side: 2 }));
++    const petalMat = world.haze.add(painted({ emissive: "#33332a", side: 2 }));
 +    owned.push(petalMat);
 +    const petalGeo = petal.geometry(), heartGeo = heart.geometry();
 +    const base = new Matrix4(), m = new Matrix4(), lift = new Matrix4();

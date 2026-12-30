@@ -16,18 +16,9 @@ Audio and video never go into the repo. The songs are in the private Supabase bu
 
 Brief: `INDIAN.md`. What the recording shows, beat by beat: `inventory.md`. Video beats start 2.813 beats after the level's own.
 
-All sections are joined here.
-Left: solid ground (`grounds`), last checks, a real preview picture. Fixes from the phone round are in `patches/p-*.patch`, on top of `main`; their brief is `PHONE.md`.
+All sections are joined here. Left: solid ground (`grounds`, being made in `patches/p-ground.patch`), last checks, a real preview picture, then it can go to `main`.
 
-`patches/i-*.patch` hold each section's latest state. To open one: check out `790c8fa`, apply `patches/ind-base.patch`, then the section's patch. When joining, keep one `marks` list in the level file and only the `flight` rows each section owns:
-
-- farm and town: before 50
-- harbour: 50 to 80
-- caves and station: 80 to 125.25
-- city and stepwell: 125.25 to 186
-- garden: 186 to the end
-
-Left after joining: compare the whole level with the recording, check nothing hides the line, tests, a real preview picture, remake it once in the editor.
+Fixes from the phone round are in `patches/p-*.patch`, on top of `main` (`p-ground` is on top of this branch). Their brief is `PHONE.md`.
 
 ## Feedback from playing on a phone
 
