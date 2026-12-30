@@ -133,6 +133,14 @@ section h2 { margin-bottom: 10px; font-size: 1.15rem; font-weight: 400; }
 footer p { font-size: 0.85rem; line-height: 1.5; color: var(--muted); }
 
 .level-list { display: grid; gap: 14px; }
+#levelsTitle { scroll-margin-top: 14px; }
+.level-search { width: 100%; min-height: 44px; margin-bottom: 14px; }
+.level-none:empty { display: none; }
+.level-none { margin-bottom: 14px; color: var(--muted-strong); }
+.level-pages { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin-top: 14px; }
+.level-pages[hidden] { display: none; }
+.level-pages .btn { min-height: 44px; }
+.level-pages span { color: var(--muted-strong); }
 .level-card {
   display: grid;
   grid-template-columns: 42% 1fr;

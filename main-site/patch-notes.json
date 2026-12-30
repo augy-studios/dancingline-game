@@ -1,6 +1,12 @@
 {
   "smallVersions": [],
   "versions": [
+    { "number": 71, "name": "v71", "changes": [
+      [{"text":"Search","isBold":true},{"text":" the levels on the home page by name or maker. The list now shows 10 levels a page."}],
+      [{"text":"Making a "},{"text":"tap map","isBold":true},{"text":" now looks like the real thing: you see your path grow in 3D as you tap, and follow it when you listen."}],
+      [{"text":"First Steps:","isBold":true},{"text":" the duckling now runs smoothly instead of bouncing about."}],
+      [{"text":"Sharper level pictures, on the home page and the loading screen. (small)"}]
+    ] },
     { "number": 70, "name": "v70", "changes": [
       [{"text":"Patch notes","isBold":true},{"text":" have a page of their own. Its button is under Settings in the edge tray."}],
       [{"text":"When there's a new version, press \"What's new\" beside the Reload button to see what you'll get before you reload."}],

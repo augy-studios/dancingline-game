@@ -44,9 +44,10 @@ export class PathView {
     this.size = "";
   }
 
-  // Builds the level as it is now and gets its song. Call from a tap, so sound is allowed.
-  async load(def) {
-    this.audio.unlock();
+  // Builds the level as it is now and gets its song, unless something else plays that.
+  // Call from a tap, so sound is allowed.
+  async load(def, { silent = false } = {}) {
+    if (!silent) this.audio.unlock();
     this.def = def;
     this.hidden = [];
     const level = (this.level = compileLevel(def));
@@ -54,7 +55,7 @@ export class PathView {
     this.world.setGraphics(settings.graphics, settings.post);
     this.air = [];
     this.show(level, []);
-    this.song = await this.audio.prepare(level);
+    this.song = silent ? null : await this.audio.prepare(level);
   }
 
   fit() {

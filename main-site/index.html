@@ -105,7 +105,14 @@
 
             <section aria-labelledby="levelsTitle">
                 <h2 id="levelsTitle">Levels</h2>
+                <input class="field level-search" id="levelSearch" type="search" placeholder="Search levels" aria-label="Search levels" maxlength="60" autocomplete="off" enterkeyhint="search">
+                <p class="level-none" id="levelNone" role="status"></p>
                 <div class="level-list" id="levelList"></div>
+                <nav class="level-pages" id="levelPages" aria-label="Pages of levels" hidden>
+                    <button class="btn" id="pageBack" type="button">Previous</button>
+                    <span id="pageAt" role="status"></span>
+                    <button class="btn" id="pageNext" type="button">Next</button>
+                </nav>
             </section>
         </main>
 

@@ -335,8 +335,17 @@ function draw(user) {
   }));
   $("adminWho").replaceChildren(el("p", { textContent: `Signed in as ${user.username}` }), out);
   if (!admin) return $("adminBody").replaceChildren(el("p", { className: "note left", textContent: "This page is for admins. Another admin can make your account one." }));
-  const from = location.hash.slice(1);
+  const from = lastTab();
   show(TABS.some(([id]) => id === from) ? from : TABS[0][0]);
+}
+
+// The open tab, so a reload comes back to it. Kept until the browser tab closes.
+const TAB = "dancingline.admin.tab";
+function lastTab() {
+  try { return sessionStorage.getItem(TAB); } catch { return null; }
+}
+function keepTab(id) {
+  try { sessionStorage.setItem(TAB, id); } catch { /* storage is off */ }
 }
 
 async function start() {
@@ -349,10 +358,15 @@ async function start() {
   }
 }
 
+// An old link can still name a tab, but the address stays clean.
+if (location.href.includes("#")) {
+  keepTab(location.hash.slice(1));
+  history.replaceState(null, "", location.pathname + location.search);
+}
 initTheme();
 hydrateIcons();
 $("adminTabs").append(...TABS.map(([id, text]) => {
-  const b = el("button", { type: "button", className: "mode-btn", textContent: text, onclick: () => { history.replaceState(null, "", `#${id}`); show(id); } });
+  const b = el("button", { type: "button", className: "mode-btn", textContent: text, onclick: () => { keepTab(id); show(id); } });
   b.dataset.tab = id;
   return b;
 }));

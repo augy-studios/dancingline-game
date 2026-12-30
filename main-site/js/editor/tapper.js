@@ -5,6 +5,7 @@ import { autoTaps, cleanTaps, LEAST_GAP, overdub } from "../made/taps.js";
 import { settings } from "../store.js";
 import { icon } from "../icons.js";
 import { el } from "../session.js";
+import { TapView } from "./tap-view.js";
 
 const SPAN = 6; // seconds of the song on screen
 const HEAD = 0.35; // where the playhead sits, as a share of the width
@@ -29,11 +30,12 @@ function loudness(buffer) {
 /*
  * mp3      the song, as a Blob
  * info     what prepareSong() found in it
+ * def      the level the taps are for, if there is one
  * taps     a tap map to start from, with its source
  * heading  the screen's title
  * save     the words on the button that keeps it
  */
-export async function openTapper({ mp3, info, taps = [], source = "player", heading = "Tap map", save = "Save tap map" }) {
+export async function openTapper({ mp3, info, def = null, taps = [], source = "player", heading = "Tap map", save = "Save tap map" }) {
   const Context = window.AudioContext ?? window.webkitAudioContext;
   const ctx = new Context();
   ctx.resume().catch(() => {});
@@ -88,6 +90,8 @@ export async function openTapper({ mp3, info, taps = [], source = "player", head
   const time = el("span", {}), count = el("span", {});
   const big = el("strong", {}), small = el("small", {});
   const pad = el("button", { type: "button", className: "tapper-pad" }, big, small);
+  const pause = button("Stop", () => stop());
+  const stage = el("div", { className: "tapper-stage" }, pad, pause);
   const says = el("p", { className: "note", role: "status" });
 
   const tapBtn = button("Tap along", () => (mode === "tapping" ? stop() : play("tapping")), { kind: "btn-primary" });
@@ -114,19 +118,19 @@ export async function openTapper({ mp3, info, taps = [], source = "player", head
   const keep = button(save, () => (list.length ? close({ taps: list, source: from }) : (says.textContent = "Tap at least once first.")), { kind: "btn-primary" });
 
   const card = el("div", { className: "tapper-card" },
-    el("h2", { textContent: heading, id: "tapperTitle" }),
     whole, wave,
     el("p", { className: "tapper-line" }, time, count),
-    pad, says,
+    says,
     el("div", { className: "tapper-row" }, tapBtn, listenBtn, backBtn, firstBtn),
     el("div", { className: "tapper-row" }, earlier, later, remove),
     el("div", { className: "tapper-row" }, auto, clear),
     el("div", { className: "tapper-row end" }, cancel, keep));
-  const screen = el("div", { className: "tapper", role: "dialog" }, card);
+  const screen = el("div", { className: "tapper", role: "dialog" }, el("h2", { textContent: heading, id: "tapperTitle" }), stage, card);
   screen.setAttribute("aria-modal", "true");
   screen.setAttribute("aria-labelledby", "tapperTitle");
   const before = document.activeElement;
   document.body.append(screen);
+  let view = null, closed = false; // the path in 3D, once it is built
 
   /* Playing */
 
@@ -169,7 +173,9 @@ export async function openTapper({ mp3, info, taps = [], source = "player", head
     };
     mode = kind;
     picked = null;
-    says.textContent = kind === "tapping" ? "Tap the pad, or press Space, on each note you want. Old taps in the part you tap over are replaced." : "";
+    says.textContent = "";
+    screen.classList.toggle("tapping", kind === "tapping");
+    lay();
     show();
   }
 
@@ -186,6 +192,8 @@ export async function openTapper({ mp3, info, taps = [], source = "player", head
     if (run) pos = now();
     halt();
     mode = "stopped";
+    screen.classList.remove("tapping");
+    lay();
     show();
   }
 
@@ -204,6 +212,7 @@ export async function openTapper({ mp3, info, taps = [], source = "player", head
     from = by;
     changed = true;
     picked = null;
+    lay();
     show();
   }
 
@@ -240,6 +249,18 @@ export async function openTapper({ mp3, info, taps = [], source = "player", head
   const nudge = (by) => picked != null && moveTo(picked, list[picked] + by);
   const drop = () => picked != null && set(list.filter((_, i) => i !== picked), "player");
 
+  /* The path */
+
+  // While tapping, the line turns only on the taps of this take: older ones ahead are still to be tapped over.
+  function lay() {
+    if (!view) return;
+    if (mode === "tapping") view.lay([...run.base.filter((t) => t < run.from), ...[...run.fresh].sort((a, b) => a - b)], run.from);
+    else view.lay(list);
+  }
+
+  // Where the line is: it runs in during the count
+  const lineAt = () => (run ? Math.min(length, heard(ctx.currentTime)) : pos);
+
   /* The pictures */
 
   const size = (canvas) => {
@@ -255,6 +276,7 @@ export async function openTapper({ mp3, info, taps = [], source = "player", head
   const brand = style.getPropertyValue("--brand-ink").trim() || "#1f6b3d";
   const warm = style.getPropertyValue("--warn").trim() || "#a24b08";
   const left = () => now() - SPAN * HEAD;
+  let stale = true; // the path has to be drawn again, though nothing plays
 
   function draw() {
     const at = now();
@@ -302,7 +324,7 @@ export async function openTapper({ mp3, info, taps = [], source = "player", head
     const counting = run && ctx.currentTime < run.t0;
     const [word, more] = mode === "stopped" ? ["Tap here to start", `from ${clock(pos)}`]
       : counting ? [String(Math.max(1, Math.min(3, Math.ceil((run.t0 - ctx.currentTime) / beat)))), "Get ready"]
-      : mode === "tapping" ? ["Tap", "on each note"] : ["Listening", "a click at each tap"];
+      : mode === "tapping" ? [run.fresh.length ? "" : "Tap!", run.fresh.length ? `${run.fresh.length} ${run.fresh.length === 1 ? "tap" : "taps"}` : "at each turn, or press Space"] : ["", ""];
     if (big.textContent !== word) big.textContent = word;
     if (small.textContent !== more) small.textContent = more;
     label(tapBtn, mode === "tapping" ? "Pause" : "Tap along");
@@ -310,11 +332,16 @@ export async function openTapper({ mp3, info, taps = [], source = "player", head
     count.textContent = `${list.length} ${list.length === 1 ? "tap" : "taps"}`;
     for (const b of [earlier, later, remove]) b.disabled = picked == null;
     draw();
+    stale = true;
   }
 
-  let frame = 0;
-  function tick() {
+  let frame = 0, last = performance.now();
+  function tick(stamp) {
     frame = requestAnimationFrame(tick);
+    const wall = Math.min(0.05, Math.max(0, (stamp - last) / 1000)) || 0;
+    last = stamp;
+    if (view && (run || stale)) view.draw(lineAt(), run ? wall : 0);
+    stale = false;
     if (!run) return;
     if (mode === "listening") {
       // A click at each tap, set a little ahead of time
@@ -394,11 +421,16 @@ export async function openTapper({ mp3, info, taps = [], source = "player", head
   window.addEventListener("keyup", keys, true);
   const away = () => document.hidden && stop();
   document.addEventListener("visibilitychange", away);
-  const turned = () => draw();
+  const turned = () => { draw(); stale = true; };
+  const watching = new ResizeObserver(turned);
+  watching.observe(pad);
   window.addEventListener("resize", turned);
 
   function close(value) {
+    closed = true;
     halt();
+    watching.disconnect();
+    view?.close();
     cancelAnimationFrame(frame);
     window.removeEventListener("keydown", keys, true);
     window.removeEventListener("keyup", keys, true);
@@ -411,7 +443,16 @@ export async function openTapper({ mp3, info, taps = [], source = "player", head
   }
 
   show();
-  tick();
+  tick(performance.now());
   pad.focus({ preventScroll: true });
+  // The song can be tapped at once; the path joins in when it is built.
+  setTimeout(async () => {
+    const built = await TapView.open(pad, { def, bpm: info?.bpm || 120, seconds: length });
+    if (closed) return built?.close();
+    view = built;
+    screen.classList.toggle("flat", !built);
+    lay();
+    stale = true;
+  }, 50);
   return result;
 }

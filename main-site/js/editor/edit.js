@@ -442,7 +442,7 @@ export class Editor {
     this.view.stop();
     let made = auto ? { taps: autoTaps(this.info), source: "auto" } : null;
     try {
-      made ??= await openTapper({ mp3: row.mp3, info: this.info, taps: row.taps, source: row.tapSource });
+      made ??= await openTapper({ mp3: row.mp3, info: this.info, def: toDef(this.data), taps: row.taps, source: row.tapSource });
       if (!made?.taps.length) return auto && this.toast("No clear notes were found in this song");
       Object.assign(row, { taps: made.taps, tapSource: made.source });
       // While only looking, nothing is kept.
