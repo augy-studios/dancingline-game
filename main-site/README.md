@@ -183,6 +183,9 @@ The rest of the file:
 - `crumble`: parts of the path that break away once the line has passed, as `{ from, to, when }`
 - `tint`: `[from beat, colour]`, another path colour from that beat on
 - `shade`: how dark the shadows are, from 0 to 1
+- `walled`: `[from beat, to beat]` where walls stand close, as in a cave. A narrow screen's camera steps back, and here it leaves out what is between it and its usual place.
+- `apron`: `false` when the scenery draws the ground under the pyramid itself.
+- `sun`: `[x, y, z]`, the side the light comes from, or a list of `[beat, [x, y, z]]` when it moves.
 - `slabs`: `[from beat, thickness]` pairs. `null` runs the path down to the floor.
 - `haze`: a glow over low things, by beat: the height where it covers all (`low`), where it starts (`high`), and how far out it fades (`near`, `far`)
 - `ground`: height of a flat floor below everything

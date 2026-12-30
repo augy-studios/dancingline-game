@@ -88,6 +88,7 @@ export default {
   grounds,
   // the garden draws the way into the palace itself, so there is no apron under it
   apron: false,
+  walled: [at(98), at(117.25)], // the red cave
 
   scenes: [
     { beat: 0, look: "farm" },

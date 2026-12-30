@@ -1274,7 +1274,10 @@ export class World {
     const half = (deg) => Math.tan((deg * Math.PI) / 360);
     const dist = r.dist * this.reach * this.zoom * (half(r.fov) / half(fov));
     const lead = r.lead * Math.min(1.3, this.reach);
-    const nearest = r.long ? Math.max(1, dist - 110) : 1;
+    // Between walls, a camera that stepped back sees nothing from before its usual place.
+    const [wallsFrom, wallsTo] = this.level.def.walled ?? [Infinity, -Infinity];
+    const inside = beat < wallsTo ? Math.min(1, Math.max(0, (beat - wallsFrom) / 2)) : 0;
+    const nearest = r.long ? Math.max(1, dist - 110) : 1 + r.dist * (this.reach - 1) * this.zoom * inside;
     if (Math.abs(this.camera.fov - fov) > 0.01 || Math.abs(this.camera.near - nearest) > 0.01) {
       this.camera.fov = fov;
       this.camera.near = nearest;
