@@ -175,12 +175,15 @@ async function openLinked(id) {
   madeNote(problem);
 }
 
-function drawLines() {
-  $("lineList").innerHTML = LINES.map(
-    (l) => `<button class="line-option glass" type="button" data-line="${l.id}" aria-pressed="${l.id === settings.line}">
-      <span data-icon="${l.id}"></span>${l.name}<small>${l.note}</small></button>`
-  ).join("");
-  hydrateIcons($("lineList"));
+function drawSkins() {
+  $("skinList").innerHTML = LINES.map((l) => {
+    const on = l.id === settings.line;
+    return `<li class="skin glass${on ? " on" : ""}">
+      <img src="/images/lines/${l.id}.webp" alt="" width="112" height="112">
+      <strong>${l.name}</strong>
+      <button class="btn${on ? " btn-primary" : ""}" type="button" data-line="${l.id}" aria-pressed="${on}" aria-label="${on ? "Equipped" : "Equip"}: ${l.name}"${on ? " data-autofocus" : ""}>${on ? "Equipped" : "Equip"}</button>
+    </li>`;
+  }).join("");
 }
 
 /* Settings */
@@ -617,7 +620,7 @@ function drawRaceCount() {
 
 function wireRace() {
   race.addEventListener("load", ({ detail }) => {
-    ["chatModal", "raceModal", "settingsModal", "syncModal", "boardModal", "themeModal"].forEach(closeModal);
+    ["chatModal", "raceModal", "settingsModal", "syncModal", "boardModal", "themeModal", "skinsModal"].forEach(closeModal);
     autoplay = false;
     race.run = () => game.position();
     openLevel(LEVELS.findIndex((l) => l.id === detail.level), true, detail.watch);
@@ -788,12 +791,17 @@ function wire() {
     audio.unlock();
     openLevel(Number(card.dataset.level));
   });
-  $("lineList").addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-line]");
-    if (!btn) return;
-    settings.line = btn.dataset.line;
+  $("skinsBtn").addEventListener("click", () => {
+    drawSkins();
+    openModal("skinsModal");
+  });
+  $("skinList").addEventListener("click", (e) => {
+    const line = e.target.closest("[data-line]")?.dataset.line;
+    if (!line) return;
+    settings.line = line;
     saveSettings();
-    $("lineList").querySelectorAll("[data-line]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+    drawSkins();
+    $("skinList").querySelector("[data-autofocus]").focus({ preventScroll: true });
   });
 
   document.querySelectorAll("[data-act]").forEach((btn) => btn.addEventListener("click", () => actions[btn.dataset.act]()));
@@ -874,7 +882,6 @@ buildThemeModal();
 // The last official list this device got, so the page doesn't move when the new one comes.
 shelf.setOfficial(savedOfficialLevels());
 drawLevels();
-drawLines();
 drawSettings();
 wire();
 wireTitle();

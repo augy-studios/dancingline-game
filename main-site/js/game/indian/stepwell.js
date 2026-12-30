@@ -7,7 +7,7 @@ import {
 } from "../../../vendor/three.min.js";
 import { Haze } from "../haze.js";
 import { rgb, Sculpt } from "../sculpt.js";
-import { at, BLOCKS, LEFT, RIGHT, peacocks, road, treads } from "./festival-plan.js";
+import { at, BLOCKS, drift, LEFT, RIGHT, peacocks, road, treads } from "./festival-plan.js";
 import { clamp01, ease, glow } from "./kit.js";
 
 const R = Math.SQRT1_2;
@@ -245,21 +245,24 @@ export function stepwell(kit) {
   }
 
   // The gateway's crossbar, the deck the path crosses, and the stepped bridge under it
+  // the gateway and all on it moved over with the path
+  const over = drift(1195);
   show(163, 193, gorge, (s) => {
+    const to = (a, t, y) => xyz(a + over, t, y);
     const slab = (ring, y, colour) => {
-      const p = ring.map(([a, t]) => xyz(a, t, y));
+      const p = ring.map(([a, t]) => to(a, t, y));
       for (let i = 1; i < p.length - 1; i++) s.plain.tri([p[0], p[i], p[i + 1]], colour);
     };
     for (const [a0, a1] of [[-64, -106], [-149, -192]]) {
       slab([[a0, 1186], [a1, 1186], [a1, 1197], [a0, 1197]], TOP + 0.04, STONE);
       slab([[a0, 1187], [a1, 1187], [a1, 1187.7], [a0, 1187.7]], TOP + 0.06, GOLD);
-      s.plain.quad([xyz(a0, 1186, TOP), xyz(a1, 1186, TOP), xyz(a1, 1186, -5), xyz(a0, 1186, -5)], [RIM, RIM, DARK, DARK]);
+      s.plain.quad([to(a0, 1186, TOP), to(a1, 1186, TOP), to(a1, 1186, -5), to(a0, 1186, -5)], [RIM, RIM, DARK, DARK]);
     }
     const deck = [[-105, 1194], [-149, 1194], [-151, 1199], [-139, 1216], [-117, 1216], [-103, 1199]];
     slab(deck, TOP + 0.06, STONE);
     deck.forEach(([a, t], i) => {
       const [b, u] = deck[(i + 1) % deck.length];
-      s.plain.quad([xyz(a, t, TOP), xyz(b, u, TOP), xyz(b, u, -3.4), xyz(a, t, -3.4)], i ? RIM : DARK);
+      s.plain.quad([to(a, t, TOP), to(b, u, TOP), to(b, u, -3.4), to(a, t, -3.4)], i ? RIM : DARK);
     });
     slab([[-105, 1194], [-149, 1194], [-148, 1195.2], [-106, 1195.2]], TOP + 0.09, GOLD);
     slab([[-105, 1194], [-103, 1199], [-117, 1216], [-117.8, 1215.2], [-104.6, 1199]], TOP + 0.09, GOLD);
@@ -273,7 +276,7 @@ export function stepwell(kit) {
       const ring = [[a - wide / 2, t], [a + wide / 2, t], [a + wide / 2, t + long], [a - wide / 2, t + long]];
       slab(ring, y, STONE);
       for (const [i, j, c] of [[0, 1, RIM], [1, 2, DARK], [3, 0, PALE]]) {
-        s.plain.quad([xyz(...ring[i], y), xyz(...ring[j], y), xyz(...ring[j], y - tall), xyz(...ring[i], y - tall)], c);
+        s.plain.quad([to(...ring[i], y), to(...ring[j], y), to(...ring[j], y - tall), to(...ring[i], y - tall)], c);
       }
     };
     for (const k of [-1, 1]) {
@@ -286,7 +289,7 @@ export function stepwell(kit) {
     block(-127, 1180, 7, 4, -15, 6);
   });
   for (const [a, t] of [[-105.8, 1195], [-148.2, 1195], [-149.8, 1199], [-104.2, 1199], [-118, 1214.8], [-138.5, 1214.8], [-112, 1201], [-141, 1202], [-134, 1211]]) {
-    lamp(...xyz(a, t, 0.55), -1);
+    lamp(...xyz(a + over, t, 0.55), -1);
   }
 
   /* The water, and what floats on it */

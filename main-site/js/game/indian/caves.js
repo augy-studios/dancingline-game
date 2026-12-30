@@ -4,10 +4,12 @@
 
 import { BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Matrix4, Mesh, PlaneGeometry, Quaternion, Vector3 } from "../../../vendor/three.min.js";
 import { mixed, Sculpt } from "../sculpt.js";
+import { drift } from "./festival-plan.js";
 import { clamp01, ease, glow, smooth, FIRST } from "./kit.js";
 
 const R = Math.SQRT1_2;
-const X = (A, U) => (U + A) * R, Z = (A, U) => (U - A) * R;
+// A is measured where the path first ran, and all of the cave moves over with it
+const X = (A, U) => (U + A + drift(U)) * R, Z = (A, U) => (U - A - drift(U)) * R;
 const P = (A, U, y) => [X(A, U), y, Z(A, U)];
 const faceTo = (dA, dU) => Math.atan2(dU + dA, dU - dA);
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -67,7 +69,7 @@ function facing(pos, i) {
   const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
   const len = Math.hypot(...n) || 1;
   const cx = (ax + pos[i + 3] + pos[i + 6]) / 3, cy = (ay + pos[i + 4] + pos[i + 7]) / 3, cz = (az + pos[i + 5] + pos[i + 8]) / 3;
-  const A = (cx - cz) * R, U = (cx + cz) * R;
+  const U = (cx + cz) * R, A = (cx - cz) * R - drift(U);
   let nA = ((n[0] - n[2]) * R) / len, nU = ((n[0] + n[2]) * R) / len, ny = n[1] / len;
   const toA = mid(U) - A, toU = -30, toY = 25 - cy;
   if (nA * toA + nU * toU + ny * toY < 0) [nA, nU, ny] = [-nA, -nU, -ny];
@@ -583,7 +585,7 @@ export function caves(kit) {
     });
     // placed pairs close by the ledge, then a scatter behind
     for (let b = 110.6; b < 118.4; b += 0.62) {
-      const p = spot(b), A = (p.x - p.z) * R, U = (p.x + p.z) * R;
+      const p = spot(b), U = (p.x + p.z) * R, A = (p.x - p.z) * R - drift(U);
       const side = Math.round(b / 0.62) % 2 ? 1 : -1, r = pick(1.8, 3.9);
       cone(A + side * (r + pick(1.4, 2.6)), U + pick(-1, 1), r, r * pick(1.2, 1.7), rand() * 6);
     }

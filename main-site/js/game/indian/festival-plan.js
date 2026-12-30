@@ -5,8 +5,24 @@
 import { mulberry32 } from "../level.js";
 
 const R = Math.SQRT1_2;
+// How far to screen left the path has moved from where the scenery was measured, at places [up the screen, by]
+const DRIFT = [[20, 0], [40, -3], [50, -0.5], [62, -1], [75, -4], [85, -6.2], [105, -5], [125, -4], [140, -3], [155, -1.5],
+  [250, -1], [330, -2.5], [345, -1.5], [590, -1.5], [600, -6], [615, -12.6], [640, -16], [670, -16], [685, -14.6], [755, -14.6],
+  [775, -11], [815, -11], [828, -8.5], [870, -9], [905, -12.5], [965, -12.5], [985, -7], [1000, -11], [1020, -10], [1045, -6],
+  [1055, -5], [1100, -5], [1115, -8.2], [1165, -8.2], [1185, -3], [1200, -1.8], [1300, -2.5], [1330, -3.4], [1400, -1.9]];
+export function drift(u) {
+  const i = DRIFT.findIndex(([x]) => x > u);
+  if (i < 1) return DRIFT.at(i ? -1 : 0)[1];
+  const [x0, y0] = DRIFT[i - 1], [x1, y1] = DRIFT[i];
+  return y0 + ((y1 - y0) * (u - x0)) / (x1 - x0);
+}
+// A world x and z moved over with the path
+export const slide = (x, z) => {
+  const d = drift((x + z) * R) * R;
+  return [x + d, z - d];
+};
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
-export const MID = -126.7; // the way into the palace
+export const MID = -126.7 + drift(1438); // the way into the palace
 export const START = 1196, FRONT = 1408, DOOR = 1438;
 export const at = (a, t) => [(a + t) * R, (t - a) * R];
 // The rim of a long wall at `t`
@@ -18,19 +34,23 @@ function rim(list, t) {
 }
 
 // Blocks beside the gap: [from t, to t, inner a, outer a, top, lean]
-export const BLOCKS = [
+const WALLS_AT = [
   [978, 1000, -68, -35, -3, 8], [1008, 1031, -76, -38, 1.5, 7], [1036, 1066, -91, -52, 5, 6], [1072, 1093, -101, -68, 0.2, 8],
   [1098, 1117, -106, -76, 0.2, 9], [979, 1001, -98, -122, 0.2, 5], [1010, 1027, -103, -130, 0.2, 6], [1036, 1061, -122, -150, 0.2, 7],
   [1065, 1079, -124, -150, -1, 6], [1085, 1107, -148, -176, 0.2, 9],
 ];
+export const BLOCKS = WALLS_AT.map(([t0, t1, inner, outer, ...rest]) => {
+  const d = drift((t0 + t1) / 2);
+  return [t0, t1, inner + d, outer + d, ...rest];
+});
 // The long walls of the last stretch: [t, a at the rim]
-export const LEFT = [[1121, -101], [1140, -102], [1160, -103], [1178, -104], [1194, -106]];
-export const RIGHT = [[1112, -156], [1140, -155], [1160, -153], [1178, -151], [1194, -149]];
+export const LEFT = [[1121, -101], [1140, -102], [1160, -103], [1178, -104], [1194, -106]].map(([t, a]) => [t, a + drift(t)]);
+export const RIGHT = [[1112, -156], [1140, -155], [1160, -153], [1178, -151], [1194, -149]].map(([t, a]) => [t, a + drift(t)]);
 // Lamp towers of the garden: [t, a]
 export const TOWERS = [
   [1205, -117], [1216, -112], [1233, -109], [1260, -114], [1271, -121], [1281, -117], [1295, -124], [1304, -122], [1314, -131],
   [1221, -133], [1233, -134], [1245, -139], [1266, -139], [1282, -141], [1296, -150], [1306, -153], [1318, -154],
-];
+].map(([t, a]) => [t, a + drift(t)]);
 
 // Where the path is by distance along the diagonal, and the beat the line gets there
 export function road(spot) {

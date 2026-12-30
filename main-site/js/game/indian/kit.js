@@ -2,8 +2,41 @@
 
 import { BoxGeometry, CanvasTexture, Color, Matrix4, MeshLambertMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from "../../../vendor/three.min.js";
 import { makeKit } from "../journey/kit.js";
+import { slide } from "./festival-plan.js";
 
 export { clamp01, ease, glow, smooth } from "../journey/kit.js";
+
+// Moves everything drawn over with the path
+export function slideAll(s) {
+  for (let i = 0; i < s.pos.length; i += 3) [s.pos[i], s.pos[i + 2]] = slide(s.pos[i], s.pos[i + 2]);
+  return s;
+}
+// The same kit for a section whose places are written where the path first ran
+export function slid(kit) {
+  return {
+    ...kit,
+    raw: kit,
+    part: (from, to, draw, o) => kit.part(from, to, (s) => {
+      const extra = draw(s);
+      slideAll(s);
+      return extra;
+    }, o),
+    // a mesh at the origin has its places in its shape
+    loose: (s, x, y, z, ry) => {
+      if (x === 0 && z === 0) return kit.loose(slideAll(s), x, y, z, ry);
+      const [a, b] = slide(x, z);
+      return kit.loose(s, a, y, b, ry);
+    },
+    cubes: (from, to, spots) => kit.cubes(from, to, spots.map((c) => {
+      const [x, z] = slide(c.x, c.z);
+      return { ...c, x, z };
+    })),
+    powder: (beat, x, y, z, ...rest) => {
+      const [a, b] = slide(x, z);
+      kit.powder(beat, a, y, b, ...rest);
+    },
+  };
+}
 export const FIRST = 2.813;
 export const PASTELS = ["#e8d070", "#d090c0", "#90b090", "#a0a8b8"];
 export const POWDER = { pink: "#ff3ca8", green: "#8dde5f", yellow: "#ffe030", teal: "#5fe0d0", white: "#ffffff", orange: "#ffb830" };
@@ -62,8 +95,9 @@ function clouds(world, stage, kit) {
         const t = beat - c.beat, left = 1 - Math.max(0, t - 0.25) / FADE;
         mesh.visible = t > 0 && left > 0;
         if (!mesh.visible) continue;
-        const up = Math.min(1, t / 0.25), grow = (0.4 + 0.6 * up) * (1 + 0.3 * (1 - left)), spread = 0.6 + 0.4 * up + 0.15 * t;
-        mesh.material.opacity = 0.55 * Math.min(1, left * 1.3);
+        // it swells out of nothing and thickens as it goes
+        const u = Math.min(1, t / 0.45), up = u * u * (3 - 2 * u), grow = (0.05 + 0.95 * up) * (1 + 0.3 * (1 - left)), spread = 0.6 + 0.4 * up + 0.15 * t;
+        mesh.material.opacity = 0.55 * Math.min(1, left * 1.3) * up;
         bits.forEach((b, i) => {
           at.set(c.x + b.dx * c.size * spread, c.y + (b.dy + 0.06 * t) * c.size, c.z + b.dz * c.size * spread);
           q.copy(world.camera.quaternion).multiply(turn.setFromAxisAngle(forward, b.roll));

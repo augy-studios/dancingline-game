@@ -45,6 +45,7 @@ if ("boxes" in settings) {
 if (settings.shadows === false) settings.graphics = "high";
 delete settings.shadows;
 if (settings.line === "icicle") settings.line = "stalagmite"; // renamed line
+if (settings.line === "beads") settings.line = "slither"; // the line that took its place
 settings.name = typeof settings.name === "string" ? settings.name.trim().slice(0, 20) || null : null;
 // Adding runs automatically needs a name to add them under.
 settings.autoSubmit = Boolean(settings.name) && settings.autoSubmit === true;
@@ -60,7 +61,7 @@ export function setLevelOffset(id, ms) {
 
 let records = provenRecords();
 // Goes up when a level's path is redone and its scores start afresh. What an older path earned is forgotten.
-const ROUNDS = { "the-journey": 1, dazzling: 1, skyline: 1, "the-chaos": 1, "the-racing": 1 };
+const ROUNDS = { "the-journey": 1, dazzling: 1, skyline: 1, "the-chaos": 1, "the-racing": 1, "the-indian-journey": 1 };
 let board = readBoard();
 
 export function saveSettings() {

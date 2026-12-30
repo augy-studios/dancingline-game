@@ -3,9 +3,10 @@
 
 import { Group, Mesh } from "../../../vendor/three.min.js";
 import { mixed, painted, Sculpt } from "../sculpt.js";
+import { STATION } from "../../levels/the-indian-journey-ground.js";
 
 const R = Math.SQRT1_2;
-const X = (A, U) => (U + A) * R, Z = (A, U) => (U - A) * R;
+const X = (A, U) => (U + A + STATION) * R, Z = (A, U) => (U - A - STATION) * R;
 const P = (A, U, y) => [X(A, U), y, Z(A, U)];
 const FROM = 117.25, TO = 125.4995;
 // across: the platform's edges and the middle of each track
@@ -188,7 +189,7 @@ export function station(kit) {
     };
     for (const [A, U] of [[-57.5, 745.3], [-69, 750.5], [-57.6, 756.9], [-55, 759.6], [-70.2, 762.5], [-56, 769]]) put(A, U);
     for (let b = 118.6; b < 128.5; b += 0.2) {
-      const p = spot(b), A = (p.x - p.z) * R, U = (p.x + p.z) * R;
+      const p = spot(b), A = (p.x - p.z) * R - STATION, U = (p.x + p.z) * R;
       for (let i = 0; i < 3; i++) put(A + any([-1, 1]) * pick(2.6, 7.5), U + pick(-1.5, 1.5));
     }
     const mesh = cubes(FROM, TO, spots);

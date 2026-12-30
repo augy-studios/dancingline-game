@@ -78,6 +78,7 @@
             <button id="trayTab" class="tray-tab" type="button" aria-controls="trayButtons" aria-expanded="true" aria-label="Hide menu"><span data-icon="chevron"></span></button>
             <div id="trayButtons" class="tray-buttons">
                 <button class="glass-btn" id="boardBtn" type="button" aria-haspopup="dialog" aria-label="Leaderboard" title="Leaderboard"><span data-icon="trophy"></span></button>
+                <button class="glass-btn" id="skinsBtn" type="button" aria-haspopup="dialog" aria-label="Skins" title="Skins"><span data-icon="cube"></span></button>
                 <a class="glass-btn" id="editorBtn" href="/editor" aria-label="Level editor" title="Level editor"><span data-icon="pencil"></span></a>
                 <button class="glass-btn" id="settingsBtn" type="button" aria-haspopup="dialog" aria-label="Settings" title="Settings"><span data-icon="settings"></span></button>
                 <button class="glass-btn" id="themeBtn" type="button" aria-haspopup="dialog" aria-label="Theme" title="Theme"><span data-icon="sun"></span></button>
@@ -103,11 +104,6 @@
             <section aria-labelledby="levelsTitle">
                 <h2 id="levelsTitle">Levels</h2>
                 <div class="level-list" id="levelList"></div>
-            </section>
-
-            <section aria-labelledby="linesTitle">
-                <h2 id="linesTitle">Your line</h2>
-                <div class="line-list" id="lineList" role="group" aria-labelledby="linesTitle"></div>
             </section>
         </main>
 
@@ -350,6 +346,17 @@
             </form>
             <p id="pendingMsg" class="note" role="status"></p>
             <p class="note">Anyone who picks the same name shares its entry.</p>
+        </div>
+    </div>
+
+    <!-- Skins, a page of its own -->
+    <div class="modal-backdrop skins-page hidden" id="skinsModal">
+        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="skinsTitle">
+            <header class="brand">
+                <button class="icon-btn" type="button" data-close-modal="skinsModal" aria-label="Back" title="Back"><span data-icon="back"></span></button>
+                <h2 id="skinsTitle">Skins</h2>
+            </header>
+            <ul class="skin-list" id="skinList"></ul>
         </div>
     </div>
 
