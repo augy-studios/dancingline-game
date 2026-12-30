@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v49";
+const VERSION = "dancingline-v50";
 const FONTS = "dancingline-fonts";
 const SOUNDS = "dancingline-sounds";
 
@@ -11,12 +11,20 @@ const ASSETS = [
   "/script.js",
   "/css/theme.css",
   "/css/editor.css",
+  "/css/taps.css",
   "/js/theme.js",
   "/js/icons.js",
   "/js/ui.js",
   "/js/store.js",
+  "/js/sync.js",
   "/js/account.js",
   "/js/admin.js",
+  "/js/admin-songs.js",
+  "/js/admin/draft.js",
+  "/js/admin/path-strip.js",
+  "/js/admin/path-tool.js",
+  "/js/admin/path-view.js",
+  "/css/paths.css",
   "/js/session.js",
   "/js/tray.js",
   "/js/update-bar.js",
@@ -42,6 +50,7 @@ const ASSETS = [
   "/js/editor/recorder.js",
   "/js/editor/remake.js",
   "/js/editor/suggest.js",
+  "/js/editor/tapper.js",
   "/js/editor/timeline.js",
   "/js/editor/view.js",
   "/js/game/audio.js",
@@ -100,6 +109,7 @@ const ASSETS = [
   "/js/game/piano.js",
   "/js/game/props.js",
   "/js/game/racing.js",
+  "/js/made/taps.js",
   "/js/made/format.js",
   "/js/made/cloud.js",
   "/js/made/shared.js",

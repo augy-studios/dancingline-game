@@ -115,7 +115,9 @@ export class Game extends Run {
     this.state = "playing";
     this.last = performance.now();
     this.audio.unlock();
-    this.sing(this.time);
+    // With the line set to run behind the song, it waits for it at the very start, so none of the song is lost.
+    if (this.song && this.startTime === this.level.begin) this.carry = Math.min(0, this.options.offset);
+    this.sing(this.time + this.carry);
     this.emit("start", this);
   }
 
@@ -157,9 +159,10 @@ export class Game extends Run {
     return { run: this.tries, t: this.time, x, y, z, d: dir, s: this.state, air: !grounded, best: this.score.best };
   }
 
-  // Plays the song from a time in the level. The song's first sound is the level's first beat.
+  // Plays the song to suit the line at a time in the level. The song's first sound is the level's first beat.
+  // The line runs `offset` seconds ahead of the song, or behind it when below zero.
   sing(time) {
-    this.audio.play(this.song, time - this.level.begin);
+    this.audio.play(this.song, time - this.options.offset - this.level.begin);
   }
 
   /* Time */
@@ -177,7 +180,8 @@ export class Game extends Run {
       const heard = played + this.level.begin;
       const shown = this.time + this.carry + dt;
       const drift = heard + this.options.offset - shown;
-      if (Math.abs(drift) > 0.2) this.sing(shown);
+      // A restarted song is behind by the output delay, so that much more is let pass.
+      if (Math.abs(drift) > 0.2 + (this.audio.delay?.() ?? 0)) this.sing(shown);
       else dt = Math.max(dt * 0.5, dt + Math.max(-0.004, Math.min(0.004, drift * 0.1)));
     }
 
@@ -215,7 +219,7 @@ export class Game extends Run {
 
   draw(wall) {
     // Show the part-tick since the last step, so motion stays even.
-    const extra = this.state === "playing" ? this.carry : 0;
+    const extra = this.state === "playing" ? Math.max(0, this.carry) : 0;
     this.company?.move?.(this.position());
     const ghosts = this.company?.ghosts(this.level.def.speed) ?? [];
     // Once out of a race, watch whoever is furthest ahead.

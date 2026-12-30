@@ -1,0 +1,36 @@
+/* Tap maps: the tapping screen, the song list and the admin's songs */
+
+.tapper { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: center; background: var(--bg); color: var(--ink); }
+.tapper-card { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 640px; min-height: 0; overflow-y: auto; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.tapper-card > * { flex-shrink: 0; }
+.tapper h2 { font-weight: 400; font-size: 1.25rem; color: var(--brand-ink); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tapper canvas { display: block; width: 100%; touch-action: none; border-radius: 10px; background: var(--surface-strong); cursor: pointer; }
+.tapper-whole { height: 30px; }
+.tapper-wave { height: 110px; }
+.tapper-line { display: flex; justify-content: space-between; font-size: 0.9rem; color: var(--muted-strong); }
+.tapper-pad { flex: 1 0 140px; display: grid; place-content: center; gap: 4px; border-radius: 22px; border: 2px solid var(--brand-ink); background: var(--brand-fill); color: var(--on-brand); touch-action: none; }
+.tapper-pad strong { font-weight: 400; font-size: 2rem; }
+.tapper-pad.hit { background: var(--brand-ink); color: var(--bg); }
+.tapper .note { min-height: 2.6em; }
+.tapper-row { display: flex; gap: 6px; }
+.tapper-row .btn { flex: 1 1 0; min-width: 0; padding-inline: 8px; white-space: nowrap; }
+.tapper-row .btn > span:has(svg) { display: inline-flex; }
+.tapper-row .btn[hidden] { display: none; }
+.tapper-row.end .btn:last-child { flex-grow: 2; }
+@media (max-width: 420px) { .tapper-row .btn svg { display: none; } }
+/* A phone lying down */
+@media (max-height: 520px) {
+  .tapper-wave { height: 64px; }
+  .tapper-whole { height: 20px; }
+  .tapper-pad { flex-basis: 76px; }
+}
+
+.song-list { display: grid; gap: 8px; max-height: 52dvh; overflow-y: auto; }
+.song-list .song { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border-radius: 12px; background: var(--surface-strong); }
+.song-list .song > span { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; text-align: left; }
+.song-list small { display: block; font-size: 0.8rem; color: var(--muted-strong); }
+.song-list h3 { font-weight: 400; font-size: 1.05rem; color: var(--brand-ink); }
+
+#adminTabs { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+.admin .tap-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border-radius: 12px; background: var(--surface-strong); }
+.admin .tap-ask p { flex-basis: 100%; }

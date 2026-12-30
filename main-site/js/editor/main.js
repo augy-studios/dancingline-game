@@ -3,7 +3,10 @@
 import { hydrateIcons, closeModal, openModal, topModal } from "../ui.js";
 import { settings } from "../store.js";
 import { clean, tryOut } from "../made/format.js";
-import { isMine, openLevel, report, REASONS, shareLevel, songUrl, takeDown } from "../made/cloud.js";
+import { isMine, openLevel, openSongs, report, REASONS, sendTaps, setOpen, shareLevel, songBlob, songTaps, songUrl, takeDown, trackTaps } from "../made/cloud.js";
+import { autoTaps } from "../made/taps.js";
+import { hasRudeWord } from "../word-filter.js";
+import { openTapper } from "./tapper.js";
 import { allLevels, deleteLevel, getLevel, getSong, newKey, saveLevel, saveSong } from "./library.js";
 import { MAX_FILE, prepareSong } from "./music.js";
 import { btn, el, note, num, row, slide, tick, two, words } from "./parts.js";
@@ -101,6 +104,7 @@ const head = (id, text) => el("div", { className: "modal-head" }, el("h2", { id,
   el("button", { type: "button", className: "icon-btn small", innerHTML: '<span data-icon="close"></span>', ariaLabel: "Close", onclick: closeTop }));
 
 function closeTop() {
+  hush();
   working?.abort();
   working = null;
   const id = topModal();
@@ -117,6 +121,7 @@ function newLevel() {
     drop.addEventListener(name, (e) => { e.preventDefault(); drop.classList.toggle("over", on); if (name === "drop") take(e.dataTransfer.files[0]); });
   }
   $("songBody").replaceChildren(head("songTitle", "New level"), drop, wrong, note("The song stays on this device until you share the level."),
+    btn("Pick a song", pickSong, { kind: "wide" }),
     el("h3", { textContent: "Or remake one of ours" }),
     el("div", { className: "two" }, ...LEVELS.map((def) => btn(def.name, () => startFrom(def)))));
   hydrateIcons($("songBody"));
@@ -136,7 +141,7 @@ async function prepare(file, wrong) {
       meter.firstChild.style.width = `${Math.round(done * 100)}%`;
     } });
     if (signal.aborted) return;
-    settle(song, file.name.replace(/\.[^.]+$/, "").slice(0, 40));
+    askTaps(song, file.name.replace(/\.[^.]+$/, "").slice(0, 40));
   } catch (err) {
     if (signal.aborted) return;
     if (!err.code) console.error(err);
@@ -191,23 +196,167 @@ async function startFrom(def) {
 let maker = "";
 try { maker = localStorage.getItem("dancingline.maker") ?? settings.name ?? ""; } catch { /* none kept */ }
 
+/* Tap maps and songs others let you use */
+
+// The song is ready, and has no tap map yet
+function askTaps(song, name, more = {}) {
+  working = null;
+  const wrong = el("p", { className: "wrong", role: "alert" });
+  const onwards = (made) => settle(song, name, made?.taps.length ? { ...more, taps: made.taps, tapSource: made.source } : more);
+  const now = btn("Tap it now", async () => {
+    now.disabled = true;
+    try {
+      const made = await openTapper({ mp3: song.mp3, info: song });
+      if (made) return onwards(made);
+    } catch (err) {
+      console.error(err);
+      wrong.textContent = err.message || "This didn't work.";
+    }
+    now.disabled = false;
+  }, { ico: "pencil", kind: "btn-primary" });
+  $("songBody").replaceChildren(head("songTitle", "Do you want to add a tap map?"),
+    note("A tap map is your taps to the melody or rhythm of the song. The suggested path turns on them, and you can change it later."),
+    el("div", { className: "stack" }, now,
+      btn("Make it for me", () => onwards({ taps: autoTaps(song), source: "auto" })),
+      btn("Skip", () => onwards(null))),
+    note("An automatic one is only a guess."), wrong);
+  hydrateIcons($("songBody"));
+}
+
+let playing = null; // the short listen in the song list
+function hush() {
+  if (!playing) return;
+  clearTimeout(playing.timer);
+  playing.audio.pause();
+  if (playing.url?.startsWith("blob:")) URL.revokeObjectURL(playing.url);
+  playing.button.lastChild.textContent = "Listen";
+  playing = null;
+}
+
+async function listen(button, source, from = 0) {
+  const again = playing?.button === button;
+  hush();
+  if (again) return;
+  const audio = new Audio(), one = (playing = { audio, button });
+  audio.volume = (settings.music ?? 100) / 100;
+  button.lastChild.textContent = "Stop";
+  try {
+    one.url = await source();
+    if (playing !== one) return;
+    audio.src = from ? `${one.url}#t=${from}` : one.url;
+    await audio.play();
+    one.timer = setTimeout(hush, 15000);
+  } catch (err) {
+    if (playing !== one) return;
+    hush();
+    toast(err.code ? err.message : "That one wouldn't play");
+  }
+}
+
+const trackOf = (def) => def.song.src && new URL(def.song.src, location.href).searchParams.get("file");
+
+async function pickSong() {
+  const list = el("div", { className: "song-list" }, note("Loading"));
+  $("songBody").replaceChildren(head("songTitle", "Pick a song"), list);
+  hydrateIcons($("songBody"));
+  let found = { songs: [], tracks: [] }, wrong = "";
+  try {
+    found = await openSongs();
+  } catch (err) {
+    wrong = err.message;
+  }
+  // Closed or gone elsewhere while it loaded
+  if (!list.isConnected) return;
+  const item = (title, about, source, from, use) => {
+    const play = btn("Listen", () => listen(play, source, from), { kind: "btn-small" });
+    return el("div", { className: "song" }, el("span", {}, title, el("small", { textContent: about })), play, btn("Use", use, { kind: "btn-small btn-primary" }));
+  };
+  const theirs = found.songs.map((s) => {
+    const title = s.title || "Song with no title";
+    const about = [s.artist, s.seconds && clock(s.seconds), s.taps ? "has a tap map" : "no tap map", s.listed === false && "not shared"].filter(Boolean).join(", ");
+    return item(title, about, async () => URL.createObjectURL(await songBlob(s.id)), 0, () => startPicked(s, title));
+  });
+  const ours = LEVELS.filter(trackOf).map((def) => item(def.name, found.tracks.includes(trackOf(def)) ? "has a tap map" : "no tap map",
+    async () => def.song.src, def.song.from, () => startBuiltIn(def)));
+  list.replaceChildren(...[el("h3", { textContent: "From players" }),
+    ...(theirs.length ? theirs : [note(wrong || "No songs have been shared yet.")]),
+    el("h3", { textContent: "Ours" }), ...ours].filter(Boolean));
+}
+
+// A progress view, and the signal that closing it sends
+function getting(title) {
+  hush();
+  working = new AbortController();
+  const meter = el("span", { className: "meter" }, el("span", {})), says = el("p", { className: "note", role: "status", textContent: "Getting the song" });
+  $("songBody").replaceChildren(head("songTitle", title), says, meter, note("Editing opens when this is done."));
+  hydrateIcons($("songBody"));
+  return { signal: working.signal, step(name, done) {
+    says.textContent = STEPS.find(([id]) => id === name)?.[1] ?? "Working";
+    meter.firstChild.style.width = `${Math.round(done * 100)}%`;
+  } };
+}
+
+function failed(err) {
+  if (!err.code) console.error(err);
+  newLevel();
+  $("songBody").querySelector(".wrong").textContent = err.message || "This song couldn't be opened.";
+}
+
+// A new level with a song another player shared, and its tap map. Nothing is uploaded again.
+async function startPicked(found, title) {
+  const { signal, step } = getting(title);
+  try {
+    const blob = await songBlob(found.id);
+    const map = found.taps ? await songTaps(found.id).catch(() => null) : null;
+    const song = await prepareSong(new File([blob], "song.mp3", { type: "audio/mpeg" }), { onStep: step, signal, maxBytes: MAX_FILE });
+    if (signal.aborted) return;
+    const more = { id: found.id, picked: true };
+    if (map?.taps) settle(song, title.slice(0, 40), { ...more, taps: map.taps, tapSource: map.source });
+    else askTaps(song, title.slice(0, 40), more);
+  } catch (err) {
+    if (!signal.aborted) failed(err);
+  }
+}
+
+// A new level with a built-in song, and no scenery
+async function startBuiltIn(def) {
+  const { signal, step } = getting(def.name);
+  try {
+    const [kept, map] = await Promise.all([builtInSong(def, step, signal), trackTaps(trackOf(def)).catch(() => null)]);
+    if (signal.aborted) return;
+    const song = { ...kept.info, mp3: kept.mp3 }, more = { base: def.id, from: def.song.from ?? 0, row: kept };
+    const taps = map?.taps ?? kept.taps;
+    if (taps) settle(song, def.name, { ...more, taps, tapSource: map?.taps ? map.source : kept.tapSource });
+    else askTaps(song, def.name, more);
+  } catch (err) {
+    if (!signal.aborted) failed(err);
+  }
+}
+
 // The song is ready: which part of it, how hard, and whose path
-function settle(song, name) {
-  const plan = { name, difficulty: 3, from: 0, to: Math.min(song.duration, 180), mine: false };
+// more: taps and tapSource, id and picked for a shared song, base, from and row for a built-in one
+function settle(song, name, more = {}) {
+  working = null;
+  const from = Math.min(more.from ?? 0, Math.max(0, song.duration - 8));
+  const plan = { name, difficulty: 3, from, to: Math.min(song.duration, from + 180), mine: false };
   const wrong = el("p", { className: "wrong", role: "alert" });
   const start = btn("Start editing", async () => {
     start.disabled = true;
     try {
-      const path = suggestPath(song, { difficulty: plan.difficulty, from: plan.from, to: plan.to });
+      const path = suggestPath(song, { difficulty: plan.difficulty, from: plan.from, to: plan.to, taps: more.taps });
       const { mp3, ...info } = song;
       const data = clean({
         v: 1, name: plan.name, maker, difficulty: path.difficulty, seed: path.seed,
-        song: { id: null, bpm: path.bpm, from: path.from, length: song.duration },
+        song: { id: more.id ?? null, base: more.base ?? null, bpm: path.bpm, from: path.from, length: song.duration },
         speed: path.speed, width: path.width, dir: 0, thick: 1.2, track: path.track, ground: -7, water: null,
         rise: [], looks: [], cameras: [{ beat: 0, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 42, lead: 7 }], things: [], moves: [],
       });
-      const songKey = newKey(), key = newKey();
-      await saveSong({ key: songKey, name, mp3, info });
+      const songKey = more.row?.key ?? newKey(), key = newKey();
+      await saveSong({
+        ...(more.row ?? { key: songKey, name, mp3, info }),
+        ...(more.taps && { taps: more.taps, tapSource: more.tapSource }),
+        ...(more.picked && { picked: true }),
+      });
       await saveLevel({ key, data, song: songKey, shared: null });
       working = null;
       closeModal("songModal");
@@ -219,13 +368,14 @@ function settle(song, name) {
       start.disabled = false;
     }
   }, { ico: "pencil", kind: "btn-primary" });
-  $("songBody").replaceChildren(head("songTitle", "Your song is ready"),
+  $("songBody").replaceChildren(...[head("songTitle", "Your song is ready"),
     note(`${clock(song.duration)} long, about ${Math.round(song.bpm)} beats a minute.`),
+    more.taps && note(`Tap map: ${more.taps.length} taps. The path turns on them, and difficulty sets how close together they can be.`),
     words("Level name", name, 40, (v) => { plan.name = v; }),
     two(num("From (seconds)", plan.from, (v) => { plan.from = v; }, { low: 0, high: song.duration - 8 }), num("To (seconds)", plan.to, (v) => { plan.to = v; }, { low: 8, high: song.duration })),
     slide("Difficulty of the suggested path", 3, 1, 5, 1, (v) => { plan.difficulty = v; }),
     tick("Make the path by playing", false, (on) => { plan.mine = on; }, "You'll still get a suggested path to play over"),
-    wrong, start);
+    wrong, start].filter(Boolean));
   hydrateIcons($("songBody"));
 }
 
@@ -240,10 +390,17 @@ async function copyText(text) {
   }
 }
 
-function share(ed) {
+// What the server has of a tap map, to tell when it needs sending again
+const signature = (id, taps) => `${id}:${JSON.stringify(taps)}`;
+
+async function share(ed, problem = "") {
   const { entry } = ed;
+  const kept = await getSong(entry.song);
+  // Only the device that uploads a song can share it or send its tap map
+  const uploader = kept && !entry.data.song.base && !kept.picked && !kept.copied && (!kept.sent || !entry.data.song.id || kept.sent === entry.data.song.id);
+  const open = { on: false, title: (kept?.name ?? "").slice(0, 60), artist: "" };
   let agreed = Boolean(entry.data.song.id || entry.data.song.base);
-  const wrong = el("p", { className: "wrong", role: "alert" });
+  const wrong = el("p", { className: "wrong", role: "alert", textContent: problem });
   const meter = el("span", { className: "meter", hidden: true }, el("span", {}));
   const mine = entry.shared && isMine(entry.shared);
   const go = btn(mine ? "Update my link" : "Make a link", async () => {
@@ -255,18 +412,23 @@ function share(ed) {
       return;
     }
     if (!agreed) { wrong.textContent = "Tick the box about the song first."; return; }
+    if (open.on && !open.title.trim()) { wrong.textContent = "Give the song a title, so others can find it."; return; }
+    if (open.on && (hasRudeWord(open.title) || hasRudeWord(open.artist))) { wrong.textContent = "Pick a different title or artist."; return; }
     go.disabled = true;
     meter.hidden = false;
     try {
       await ed.save();
       const song = await getSong(entry.song);
-      const saved = await shareLevel({ id: entry.shared, data: ed.data, mp3: song.mp3, agreed, onProgress: (k) => { meter.firstChild.style.width = `${Math.round(k * 100)}%`; } });
+      // Another player's song is never uploaded again.
+      const saved = await shareLevel({ id: entry.shared, data: ed.data, mp3: song.picked ? null : song.mp3, agreed, onProgress: (k) => { meter.firstChild.style.width = `${Math.round(k * 100)}%`; } })
+        .catch((err) => { throw song.picked && err.code === "song_missing" ? Object.assign(err, { message: "That song isn't open to others any more." }) : err; });
       entry.shared = saved.id;
       // Only the song's id: the level may have been changed since.
       ed.data.song.id = saved.data.song.id;
       ed.past = ed.past.map((text) => { const d = JSON.parse(text); d.song.id = saved.data.song.id; return JSON.stringify(d); });
       await ed.save();
-      share(ed);
+      const missed = uploader ? await sendExtras(song, saved.data, open) : "";
+      await share(ed, missed);
       toast(mine ? "Your link shows the new version" : "Your level is shared");
     } catch (err) {
       if (!err.code) console.error(err);
@@ -291,11 +453,62 @@ function share(ed) {
     mine && el("p", { className: "link", textContent: linkTo(entry.shared) }),
     mine && row(btn("Copy the link", () => copyText(linkTo(entry.shared)), { ico: "copy" }), btn("Play it", () => window.open(`/?made=${entry.shared}`, "_blank", "noopener"), { ico: "play" })),
     !entry.data.song.id && !entry.data.song.base && tick("I may share this song", agreed, (on) => { agreed = on; }, "It is mine, or its owner lets me"),
+    ...(uploader ? songChoices(ed, kept, open) : []),
     wrong, meter, go, down || null,
     note("Anyone with the link can play it and make their own copy. Only this device can change it. Links nobody opens for 90 days are deleted."),
   ].filter(Boolean));
   hydrateIcons($("shareBody"));
   openModal("shareModal");
+}
+
+// The tap map and the box that lets others use the song
+function songChoices(ed, kept, open) {
+  const taps = kept.taps && note(`Your tap map (${kept.taps.length} taps) goes up with the song.`);
+  if (kept.share?.open) {
+    const stop = btn("Stop letting others use it", async () => {
+      stop.disabled = true;
+      try {
+        await setOpen(kept.sent, { open: false });
+        kept.share = { ...kept.share, open: false };
+        await saveSong(kept);
+        await share(ed);
+        toast("Others can no longer pick this song");
+      } catch (err) {
+        stop.disabled = false;
+        await share(ed, err.message);
+      }
+    });
+    return [taps, note(`Others can use this song and tap map as "${kept.share.title}" once an admin approves it.`), stop];
+  }
+  const names = el("div", { className: "stack", hidden: true },
+    words("Song title", open.title, 60, (v) => { open.title = v; }), words("Artist", "", 60, (v) => { open.artist = v; }, "If you know it"));
+  return [taps, tick("Let others use this song and tap map", false, (on) => { open.on = on; names.hidden = !on; },
+    "Only if it is yours, or its owner lets anyone use it. An admin checks it first."), names];
+}
+
+// Sends what goes with an uploaded song. Returns what didn't work, without undoing the share.
+async function sendExtras(song, data, open) {
+  const id = data.song.id, missed = [];
+  song.sent = id;
+  if (song.taps && song.sentTaps !== signature(id, song.taps)) {
+    try {
+      await sendTaps(id, { taps: song.taps, source: song.tapSource === "auto" ? "auto" : "player", name: data.maker });
+      song.sentTaps = signature(id, song.taps);
+    } catch (err) {
+      missed.push(`The tap map didn't go up. ${err.message}`);
+    }
+  }
+  if (open.on) {
+    const title = open.title.trim(), artist = open.artist.trim();
+    try {
+      await setOpen(id, { open: true, title, artist, seconds: song.info.duration, bpm: song.info.bpm });
+      song.share = { open: true, title, artist };
+    } catch (err) {
+      missed.push(`The song isn't shared with others. ${err.message}`);
+    }
+  }
+  await saveSong(song).catch(console.error);
+  return missed.join(" ");
 }
 
 /* Someone's link */
@@ -334,7 +547,7 @@ async function openShared(id) {
       const song = await prepareSong(new File([await res.blob()], "song.mp3", { type: "audio/mpeg" }), { onStep: step });
       const { mp3, ...info } = song;
       const songKey = newKey(), key = newKey();
-      await saveSong({ key: songKey, name: data.name, mp3, info });
+      await saveSong({ key: songKey, name: data.name, mp3, info, ...(!isMine(id) && { copied: true }) });
       await saveLevel({ key, data: clean(data), song: songKey, shared: isMine(id) ? id : null });
       history.replaceState(null, "", "/editor");
       card.remove();

@@ -8,9 +8,12 @@ The Dancing Line Fan-made PWA.
 | `css/theme.css`, `js/theme.js` | Theme system from `docs/uwuapps-theme.md` |
 | `js/account.js`, `js/session.js`, `api/auth/[action].js` | Signing in, for people who run the site |
 | `admin.html`, `js/admin.js`, `api/admin/` | The admin page at `/admin`: sound uploads, shared levels and approvals |
+| `js/admin-songs.js` | On the admin page: tap maps for the tracks, and the songs players let others use |
+| `js/admin/path-tool.js`, `path-view.js`, `path-strip.js`, `draft.js`, `css/paths.css`, `api/_lib/paths.js` | The Paths part of the admin page: tapping a new path for part of a level, see "Tapped paths" below |
 | `js/tray.js` | The menu tray at the right edge |
 | `js/update-bar.js`, `sw.js` | Offline support and the "new version" bar |
 | `js/store.js` | Settings and records, saved on the device |
+| `js/sync.js` | Music sync by tapping: in Settings, and for one level before it starts |
 | `js/game/run.js` | Rules of one game session, on a fixed tick |
 | `js/game/check-run.js` | Anti-cheat: replays a session and scores it |
 | `js/game/game.js` | Song clock, input, sound and drawing |
@@ -45,6 +48,7 @@ The Dancing Line Fan-made PWA.
 | `js/made/picture.js` | Draws the card picture of a made level |
 | `js/made/report.js` | The window for reporting a made level |
 | `api/levels.js`, `api/_lib/made.js` | Shared levels and their songs, see "Shared levels" below |
+| `js/made/taps.js`, `api/_lib/taps.js` | Tap maps: cleaning them, turning them into turns, and keeping them in the database. See "Tap maps" below |
 | `js/made/moves.js` | How things in a player-made level move: the pose at any beat, and ready-made moves |
 | `js/made/solid.js` | What the line stands on or bumps into, carried along when a player's copy moves, turns, sizes, animates or removes the scenery it belongs to |
 | `js/game/pieces.js` | A built-in level's scenery split into pieces, so a player's copy can move, turn, size, colour, animate and remove them |
@@ -68,7 +72,8 @@ The Dancing Line Fan-made PWA.
 | `js/editor/remake.js` | Turns a built-in level into one a player can change |
 | `js/editor/music.js`, `mp3-worker.js` | A player's own song: checks it, makes it an MP3 and gets it ready |
 | `js/editor/beats.js`, `beat-worker.js` | Finds the tempo, beats and notes of a song |
-| `js/editor/suggest.js` | Suggests a path that turns on the song's strong notes |
+| `js/editor/suggest.js` | Suggests a path that turns on the song's strong notes, or on a tap map |
+| `js/editor/tapper.js`, `css/taps.css` | The tapping screen, for the editor and the admin page |
 | `vendor/mp3-encoder/` | The LAME MP3 encoder and its licences, loaded only to convert a song |
 | `js/leaderboard.js`, `js/api.js` | Leaderboard window, names and sending runs |
 | `js/race/` | Races with friends: pairing, lobby, rules and bots |
@@ -114,17 +119,20 @@ A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy
 |---|---|
 | `GET /api/levels?id=` | `{ id, data, maker, official, version, song_url }` |
 | `GET /api/levels?official=1` | `{ levels: [{ id, data, maker, version }] }`, oldest official first |
-| `GET /api/levels?song=` | The MP3, when a level uses it or the key made it |
+| `GET /api/levels?song=` | The MP3, when a level uses it, it is listed or the key made it |
 | `POST /api/levels` `{ action: "song", bytes, agreed: true }` | `{ id, upload_url }`, where the page PUTs the MP3 |
 | `POST /api/levels` `{ action: "save", id?, data }` | `{ id, version, data }` |
 | `POST /api/levels` `{ action: "report", id, reason, note }` | `{ ok }` |
 | `DELETE /api/levels?id=` | `{ ok }` |
 | `GET /api/admin/levels?show=reported`, `official` or `new` | `{ levels }` with their open reports |
 | `POST /api/admin/levels` `{ id, action }` | `{ ok }`; `action` is `official`, `unofficial`, `keep` or `delete` |
+| `GET /api/admin/levels?paths=1` | `{ paths }`, newest first |
+| `POST /api/admin/levels?paths=1` `{ level, from_beat, to_beat, turns, taps, note }` | `{ ok }` |
+| `PATCH /api/admin/levels?paths=1` `{ id, status }` | `{ ok }`; `status` is `new`, `done` or `dropped` |
 
 - Songs are MP3s of up to 4 MB, in the `dancingline-audio` bucket as `made-<song id>.mp3`. The uploader has to say they may share the song.
 - Limits: 6 songs a day for each key and 12 for each address, 30 saves an hour for each key, 10 reports an hour for each address and one report a day on the same level.
-- A level nobody opens for 90 days is deleted, and so is a song over a day old that no level uses. About one save in ten does this.
+- A level nobody opens for 90 days is deleted, and so is a song over a day old that no level uses and nobody shared. About one save in ten does this.
 - While playing, the Settings window and the finish screen offer "Make my own version": `/editor?from=<level id>` for built-in levels, `/l/<id>` for shared ones.
 - `/?made=<id>` plays a shared level. Only official ones have a leaderboard, and races use built-in levels.
 - An admin can make a level official. It is then listed for everyone, credited to its maker, can't be changed or taken down by them, is never cleared out, and its runs count on the leaderboard.
@@ -132,6 +140,27 @@ A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy
 - A level remade from a built-in one plays that level's song, so it has no song of its own and needs no upload.
 
 Sharing needs `migrations/004_dancingline_levels.sql` and `005_dancingline_level_songs.sql`.
+
+## Tap maps
+
+A tap map is the times someone tapped along to a song, in seconds from the start of its file. The suggested path turns on them. It needs `migrations/006_dancingline_tap_maps.sql`. Until that has been run, the calls below answer "Tap maps aren't available yet" and everything else works as before.
+
+A player's song and its tap map go to other players only when the uploader ticks "Let others use this song and tap map" and an admin approves it on the Songs tab. A signed-in admin can use every uploaded song.
+
+| Call | Answer |
+|---|---|
+| `GET /api/levels?songs=1` | `{ songs: [{ id, title, artist, seconds, bpm, taps }], tracks: [name] }`: listed songs, and tracks with a tap map |
+| `GET /api/levels?taps=<song id>` or `?track=<name>` | `{ taps, source }`, or `{ taps: null }` |
+| `POST /api/levels` `{ action: "taps", song, taps, source, name }` | `{ ok }`, for the uploader; `source` is `player` or `auto` |
+| `POST /api/levels` `{ action: "open", song, open, agreed, title, artist, seconds, bpm }` | `{ open, approved }`, for the uploader |
+| `GET /api/admin/sounds?songs=1` | `{ songs }` shared by their uploaders; add `&play=<id>` for `{ url }` |
+| `GET /api/admin/sounds?taps=<song id>` or `?track=<name>` | `{ maps: [{ id, source, by_name, taps, created_at }] }` |
+| `POST /api/admin/sounds` `{ action: "taps", song or track, taps }` | `{ ok }`, saved as the admin's |
+| `POST /api/admin/sounds` `{ action: "approve" or "takeback", id }` | `{ ok }` |
+| `DELETE /api/admin/sounds?song=<id>` | `{ ok }`, when no level uses it |
+
+- Up to 3000 taps, at least 0.08 seconds apart. Limits a day: 12 tap maps for each key and 24 for each address, and 20 and 40 changes to sharing.
+- A song others may use is kept even when no level uses it.
 
 ## Races with friends
 
@@ -151,6 +180,10 @@ Each message uses the monthly quota shared by every app in the Supabase project.
 ## Chat
 
 "Party" reaches the race lobby and "Level" reaches the people you see on the level. Messages are cleaned, cut to 160 characters and censored on the device that shows them, and kept nowhere. Tapping a name mutes it.
+
+## Tapped paths
+
+An admin can tap a new path for part of an official level. Nothing of the level changes; each one is a row of `dancingline_paths` (`migrations/006`) to build the level round: `level` is the level's id, `from_beat` and `to_beat` the section in the level's own beats (beat 0 is `song.from` seconds into its song), `turns` the beats at which the line should turn inside it, taking the place of every turn the level has from `from_beat` to `to_beat`, `taps` the seconds into the song file where the admin tapped, with their sync delay taken off and before any snapping or editing (empty when nothing was tapped, so the section is only flagged), `note` what they want there, `status` `new`, `done` or `dropped`, `by_user` who sent it, and `created_at` and `updated_at` when.
 
 ## Level files
 

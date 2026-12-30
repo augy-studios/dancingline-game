@@ -126,6 +126,7 @@ export class AudioEngine {
     source.start();
   }
 
+  // `offset` is where in the song to begin. Below zero, the song waits that long first.
   play(buffer, offset) {
     this.stop(0);
     if (!this.ctx || !buffer) return;
@@ -134,7 +135,7 @@ export class AudioEngine {
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(gain).connect(this.music);
-    source.start(at, Math.max(0, offset));
+    source.start(at + Math.max(0, -offset), Math.max(0, offset));
     this.source = { source, gain };
     this.startedAt = at - offset;
   }
@@ -149,10 +150,15 @@ export class AudioEngine {
     this.source = null;
   }
 
+  // Seconds from a sound being played to it being heard, as far as the browser knows.
+  delay() {
+    return this.ctx?.outputLatency || this.ctx?.baseLatency || 0;
+  }
+
   // Song position as heard, or null when nothing is audible.
   time() {
     if (!this.source || this.ctx.state !== "running") return null;
-    return this.ctx.currentTime - this.startedAt - (this.ctx.outputLatency || this.ctx.baseLatency || 0);
+    return this.ctx.currentTime - this.startedAt - this.delay();
   }
 
   blip(freq, dur, type = "sine", peak = 0.3, slide = 1, delay = 0) {

@@ -2,6 +2,8 @@
 //
 // levels: { key, data, song, shared, at }   song: key into songs, shared: id of its link or null
 // songs:  { key, name, mp3, info }          info: what prepareSong() found, without the file
+//   and, when there are any: taps and tapSource (its tap map), picked (another player's song),
+//   sent (the server's id once shared), share ({ open, title, artist }), sentTaps
 
 const NAME = "dancingline-levels";
 

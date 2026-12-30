@@ -1,0 +1,59 @@
+/* The admin page's Paths part and the path tool (js/admin/path-tool.js) */
+
+.path-list > li.path-level { display: block; }
+.path-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.path-head > span { min-width: 0; overflow-wrap: anywhere; }
+.path-level .account-list { margin: 6px 0 0 10px; }
+.path-sent > span b { font-size: 0.75rem; text-transform: uppercase; color: var(--brand-ink); }
+.path-sent.dropped, .path-sent.done { opacity: 0.65; }
+.account-list small.path-note { white-space: pre-line; }
+
+body.pathtool-open { overflow: hidden; }
+.pathtool {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column;
+  background: var(--panel); color: var(--ink); user-select: none; -webkit-user-select: none;
+}
+.pathtool[hidden] { display: none; }
+.pt-top { display: flex; align-items: center; gap: 10px; padding: max(6px, env(safe-area-inset-top)) 10px 6px; }
+.pt-top .icon-btn { flex: none; font-size: 1.2rem; }
+.pt-top span { flex: 1; min-width: 0; font-size: 0.85rem; color: var(--muted-strong); }
+.pt-stage { position: relative; flex: 1 1 0; min-height: 30vh; overflow: hidden; touch-action: none; }
+.pt-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pt-count, .pt-say {
+  position: absolute; left: 0; right: 0; margin: 0; text-align: center; pointer-events: none;
+  color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+}
+.pt-count { top: 12%; font: 3.5rem Jua, sans-serif; }
+.pt-say { bottom: calc(10px + env(safe-area-inset-bottom)); font-size: 1rem; padding: 0 12px; }
+.pt-stop { position: absolute; top: 8px; right: 8px; display: none; background: var(--panel); }
+.tapping .pt-stop { display: inline-flex; }
+.tapping .pt-panel, .tapping .pt-top { display: none; }
+.tapping .pt-say { bottom: calc(18px + env(safe-area-inset-bottom)); }
+.pt-panel {
+  flex: 0 1 auto; max-height: 56vh; overflow-y: auto; overscroll-behavior: contain;
+  display: grid; gap: 8px; align-content: start; padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
+}
+.pt-over { width: 100%; height: 48px; display: block; touch-action: none; }
+.pt-time { width: 100%; height: 88px; display: block; touch-action: none; border-radius: 10px; background: var(--surface-strong); }
+.pt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pt-row .btn { flex: 1 0 auto; }
+.pt-row .btn-small { padding-left: 10px; padding-right: 10px; }
+.pt-row .pt-tap { flex: 3 0 160px; }
+.pt-here { display: flex; flex: 1 0 100%; gap: 6px; }
+.pt-tools { flex-wrap: nowrap; }
+.pt-tools .btn-small { flex: 1 1 auto; min-width: 0; padding-left: 6px; padding-right: 6px; }
+.pt-range label { display: flex; align-items: center; gap: 4px; font-size: 0.9rem; }
+.pt-range input { width: 5.2em; padding: 6px 8px; }
+label.pt-row select { flex: 1; }
+.pathtool textarea { width: 100%; font: inherit; resize: vertical; user-select: text; -webkit-user-select: text; }
+.pt-panel .note { margin: 0; }
+
+/* Wide screens: the controls beside the picture */
+@media (min-width: 900px) {
+  .pathtool { display: grid; grid-template: "top top" auto "stage panel" 1fr / minmax(0, 1fr) 440px; }
+  .pathtool[hidden] { display: none; }
+  .pt-top { grid-area: top; }
+  .pt-stage { grid-area: stage; }
+  .pt-panel { grid-area: panel; max-height: none; }
+  .pathtool.tapping { grid-template: "stage" 1fr / minmax(0, 1fr); }
+}

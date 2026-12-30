@@ -5,6 +5,7 @@ import { AudioEngine } from "../game/audio.js";
 import { Game } from "../game/game.js";
 import { compileLevel, pointAt } from "../game/level.js";
 import { toDef } from "../made/format.js";
+import { settings } from "../store.js";
 import { Gizmo } from "./gizmo.js";
 import { Recorder } from "./recorder.js";
 
@@ -355,6 +356,7 @@ export class View {
     this.outline.visible = this.pointer.visible = false;
     this.gizmo.put(null);
     game.graphics ??= "ultra";
+    game.options.offset = settings.offset / 1000;
     game.toStart();
     if (beat > this.level.start) {
       // On a straight, never halfway through a jump

@@ -1,4 +1,4 @@
-// The admin page: the songs and effects, the shared levels and the accounts.
+// The admin page: the songs and effects, the shared levels, the accounts and tapped paths.
 
 import { ApiError } from "./api.js";
 import { initTheme } from "./theme.js";
@@ -6,13 +6,15 @@ import { ask, button, el, explain, signedIn, signInForm, signOut, whoAmI } from 
 import { EFFECT_FILES, SOUND_FILES } from "./sound-files.js";
 import { REASONS } from "./made/shared.js";
 import { hydrateIcons } from "./ui.js";
+import { askToTap, loadSongs, tapFor } from "./admin-songs.js";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const LABELS = {
   crash: "Crash", splash: "Splash",
   "crown-1": "Finished with 1 crown", "crown-2": "Finished with 2 crowns", "crown-3": "Finished with 3 crowns",
 };
-const TABS = [["sounds", "Sounds", loadSounds], ["levels", "Levels", loadLevels], ["accounts", "Accounts", loadUsers]];
+const songsTab = (box) => loadSongs(box, { during, say, asksTwice, listen });
+const TABS = [["sounds", "Sounds", loadSounds], ["levels", "Levels", loadLevels], ["songs", "Songs", songsTab], ["paths", "Paths", loadPaths], ["accounts", "Accounts", loadUsers]];
 const LEVEL_LISTS = [["reported", "Reported", "No level has an open report."], ["official", "Official", "No level is official yet."], ["new", "New", "Nobody has shared a level yet."]];
 
 const $ = (id) => document.getElementById(id);
@@ -80,13 +82,13 @@ function pick(multiple, take) {
   input.click();
 }
 
-function listen(name, btn) {
+function listen(name, btn, address = `/api/admin/sounds?play=${name}`) {
   const again = playing?.btn === btn;
   hush();
   if (again) return;
   // Asked for by address, so tracks no level uses yet can be heard too.
   const audio = new Audio();
-  ask("GET", `/api/admin/sounds?play=${name}`).then(({ url }) => {
+  ask("GET", address).then(({ url }) => {
     if (playing?.audio !== audio) return;
     audio.src = url;
     audio.play().catch(failed);
@@ -108,8 +110,15 @@ function hush() {
   playing = null;
 }
 
-function drawSounds(box, sounds) {
+function drawSounds(box, sounds, tapped = []) {
   hush();
+  const tap = (btn, name) => during(btn, async () => {
+    hush();
+    if (await tapFor({ track: name }, title(name), say)) {
+      await loadSounds(box);
+      say("Tap map saved.");
+    }
+  });
   const send = (btn, jobs, left = "") => during(btn, async () => {
     for (const [i, [name, file]] of jobs.entries()) {
       say(`Uploading ${title(name)}, ${i + 1} of ${jobs.length}`);
@@ -117,6 +126,7 @@ function drawSounds(box, sounds) {
     }
     await loadSounds(box);
     say(`${jobs.length} uploaded.${left}`);
+    askToTap(box, jobs.map(([name]) => name).filter((name) => !EFFECT_FILES.includes(name)), title, tap);
   });
   const all = button("Upload tracks", () => pick(true, (files) => {
     const jobs = files.map((f) => [trackName(f.name), f]);
@@ -133,7 +143,11 @@ function drawSounds(box, sounds) {
     const put = button(s.updated_at ? "Replace" : "Upload", () => pick(false, ([file]) => send(put, [[s.name, file]])));
     const play = button("Play", () => listen(s.name, play));
     play.hidden = !s.updated_at;
-    const item = el("li", {}, el("span", {}, title(s.name), el("small", { textContent: about })), play, put);
+    const item = el("li", {}, el("span", {}, title(s.name), el("small", { textContent: tapped.includes(s.name) ? `${about}, has a tap map` : about })), play, put);
+    if (s.updated_at && !EFFECT_FILES.includes(s.name)) {
+      const taps = button("Tap map", () => tap(taps, s.name));
+      item.append(taps);
+    }
     if (!known(s.name)) item.append(asksTwice("Delete", (b) => during(b, async () => {
       await ask("DELETE", `/api/admin/sounds?name=${s.name}`);
       await forget(s.name);
@@ -154,7 +168,8 @@ function drawSounds(box, sounds) {
 }
 
 async function loadSounds(box) {
-  drawSounds(box, (await ask("GET", "/api/admin/sounds")).sounds);
+  const { sounds, tapped } = await ask("GET", "/api/admin/sounds");
+  drawSounds(box, sounds, tapped);
 }
 
 /* Shared levels */
@@ -221,6 +236,13 @@ async function loadUsers(box) {
       ]));
     }))
   );
+}
+
+/* Paths: the tool is only loaded when it is asked for */
+
+async function loadPaths(box) {
+  const { drawPaths } = await import("./admin/path-tool.js");
+  await drawPaths(box, { during, say, signedOut });
 }
 
 /* The page */
