@@ -186,6 +186,8 @@ Sharing needs `migrations/003_dancingline_accounts.sql` to `010_dancingline_numb
 
 A tap map is the times someone tapped along to a song, in seconds from the start of its file. The suggested path turns on them. It needs `migrations/006_dancingline_tap_maps.sql`. Until that has been run, the calls below answer "Tap maps aren't available yet" and everything else works as before.
 
+`migrations/011_dancingline_level_tap_maps.sql` gives each song with a built-in level a tap map made from that level's corners, unless the song already has one. It isn't kept in step: after changing a level's path, tap its song again on the admin page's Sounds tab.
+
 A player's song and its tap map go to other players only when the uploader ticks "Let others use this song and tap map" and an admin approves it on the Songs tab. A signed-in admin can use every uploaded song.
 
 | Call | Answer |
