@@ -14,7 +14,7 @@ const GOLD = "#ffc648", DOME = ["#d96c6c", "#4f9a9c", "#8a5c9c", "#e89a4f"];
 const KITES = ["#e2453c", "#ffd23a", "#2f9ca8", "#8a4fb0", "#ff8a5c"];
 
 export function above(kit) {
-  const { world, level, rand, pick, any, beside, part, loose, move, many, model, shower, twin, tiles, free, hides, height, spot, flat } = kit;
+  const { world, level, rand, pick, any, beside, part, loose, move, many, model, shower, twin, tiles, free, hides, height, spot, flat, claim, square } = kit;
   const END = level.beats + 30;
   const soft = kit.world.haze.add(painted({ emissive: "#4c3452" }));
   kit.owned.push(soft);
@@ -143,7 +143,7 @@ export function above(kit) {
       for (const side of [-1, 1]) {
         const p = beside(b + (side > 0 ? 2.2 : 0), side * pick(12, 34), pick(-3, 3));
         const w = pick(2.6, 5);
-        if (!free(p.x, p.z, w + 2)) continue;
+        if (!free(p.x, p.z, w + 2) || !claim(square(p.x, p.z, w + 0.6), 2)) continue;
         let top = SEA + pick(3, 13);
         while (top > SEA + 1 && hides(p.x, p.z, w / 2 + 0.5, top + 5, b - 9, b + 9)) top -= 1.5;
         if (top <= SEA + 1) continue;

@@ -50,8 +50,22 @@ function tower(s, x, z, w, d, top, colour, trim, rand) {
 }
 
 export function crane(kit) {
-  const { world, level, rand, pick, any, beside, part, loose, move, many, shower, twin, basic, tiles, free, hides, height, spot, flat } = kit;
+  const { world, level, rand, pick, any, beside, part, loose, move, many, shower, twin, basic, tiles, free, hides, height, spot, flat, square, facing, claim, plots } = kit;
   const show = [126, 214];
+
+  // The railway and the masts take their places first, and the towers go up around them
+  for (const line of railway(kit)) plots.push(line.way[1] > 0 ? facing(line.x, line.z, DECK, line.half * 2) : facing(line.x, line.z, line.half * 2, DECK));
+  { const p = spot(241); plots.push(facing(p.x, p.z, 90, 7.4)); }
+  const GANTRIES = [[166, 1], [174, -1], [186, 1]], SLEWING = [[163, -24, 6, 7, 0.6], [178, 25, 4, 9, 3.6], [196, -26, 8, 6, -0.4], [150, 30, 6, 4, 2.2]], RISING = [[170, -12], [184, 12]];
+  for (const [at] of GANTRIES) {
+    const along = level.segments.findLast((q) => q.beat <= at).dir === 0, p = spot(at);
+    for (const u of [-11, 11]) plots.push(square(p.x + (along ? 0 : u), p.z + (along ? u : 0), 2.6));
+  }
+  for (const [b, a, ahead] of SLEWING) { const p = beside(b, a, ahead); plots.push(square(p.x, p.z, 2)); }
+  const half = RISING.map(([b, a]) => {
+    const p = [0, 2, 4, 6].map((far) => beside(b, a + Math.sign(a) * far, 3)).find((q) => claim(square(q.x, q.z, 5.2), 1.5));
+    return [b, p];
+  }).filter(([, p]) => p);
 
   // The path rides the jib: girders under every stretch of it
   part(show[0], show[1], (s) => {
@@ -133,7 +147,7 @@ export function crane(kit) {
   });
 
   // Under each of their leaps a gantry comes up out of the city and runs its loads through the gap
-  for (const [at, side] of [[166, 1], [174, -1], [186, 1]]) {
+  for (const [at, side] of GANTRIES) {
     const seg = level.segments.findLast((q) => q.beat <= at), p = spot(at), y = height(at - 1) - 6.5;
     // Across the path
     const way = seg.dir === 0 ? [0, side] : [side, 0];
@@ -201,9 +215,10 @@ export function crane(kit) {
   part(146, 206, (s) => {
     for (const [at, side] of [[168, -1], [176, 1], [184, -1]]) {
       let p = null;
-      for (const far of [10, 12, 14]) {
+      for (const far of [10, 12, 14, 16]) {
         const q = beside(at + 6, side * far, 0);
-        if (free(q.x, q.z, 4.2)) { p = q; break; }
+        // Room to turn
+        if (free(q.x, q.z, 4.2) && claim(Array.from({ length: 8 }, (_, i) => [q.x + Math.cos(i * 0.7854) * 3.9, q.z + Math.sin(i * 0.7854) * 3.9]))) { p = q; break; }
       }
       if (!p) continue;
       let top = height(at) + 8;
@@ -226,11 +241,11 @@ export function crane(kit) {
   // Glass towers around, and a building still going up
   const towers = [];
   part(142, 204, (s) => {
-    for (let b = 156; b < 196; b += 4.6) {
+    for (let b = 156; b < 196; b += 2.3) {
       for (const side of [-1, 1]) {
         const p = beside(b + (side > 0 ? 2 : 0), side * pick(16, 23), pick(-2, 2));
         const w = pick(5, 7), d = pick(5, 7), y = height(b);
-        if (!free(p.x, p.z, 6)) continue;
+        if (!free(p.x, p.z, 6) || !claim(square(p.x, p.z, w, d), 2)) continue;
         let top = y + pick(-3, 9);
         while (hides(p.x, p.z, Math.max(w, d) / 2, top + 5, b - 10, b + 10)) top -= 2;
         const colour = any(GLASS);
@@ -239,8 +254,8 @@ export function crane(kit) {
         towers.push({ x: p.x, z: p.z, w, d, top, b, y, at, deep });
       }
     }
-    for (const [b, a] of [[170, -12], [184, 12]]) {
-      const p = beside(b, a, 3), y = height(b);
+    for (const [b, p] of half) {
+      const y = height(b);
       s.live({ arrive: b - 20, deep: y - BASE + 3, hub: [p.x, y, p.z] }, () => {
       for (let f = -5; f < 1; f++) {
         const h = y + f * 3;
@@ -275,7 +290,7 @@ export function crane(kit) {
 
   // More cranes, slewing over the roofs
   const jibs = [];
-  for (const [b, a, ahead, up, turn] of [[163, -24, 6, 7, 0.6], [178, 25, 4, 9, 3.6], [196, -26, 8, 6, -0.4], [150, 30, 6, 4, 2.2]]) {
+  for (const [b, a, ahead, up, turn] of SLEWING) {
     const p = beside(b, a, ahead), y = height(b) + up;
     const at = Math.max(120.2, b - 26), deep = y - BASE + 8;
     part(120, 216, (s) => s.live({ arrive: at, deep, hub: [p.x, y, p.z] }, () => mast(s, p.x, p.z, BASE, y, 0.8, b % 2 ? "#e8604a" : YELLOW)), { shadow: false });
@@ -313,12 +328,12 @@ export function crane(kit) {
 }
 
 export function towers(kit) {
-  const { world, level, rand, pick, any, beside, part, loose, move, many, shower, basic, tiles, free, hides, height, split, flat, solidTop } = kit;
+  const { world, level, rand, pick, any, beside, part, loose, move, many, shower, basic, tiles, free, hides, height, split, flat, solidTop, claim, facing, later } = kit;
   const FROM = 190, TO = 224;
   const show = [156, 244];
 
   const beacons = [];
-  part(show[0], show[1], (s) => {
+  later(() => part(show[0], show[1], (s) => {
     for (const c of split(FROM + 2, TO, { size: 12, reach: 31, gap: 4 })) {
       const near = c.far < 9, y = height(c.beat);
       const wide = Math.sqrt(c.size) / 2;
@@ -346,7 +361,7 @@ export function towers(kit) {
         s.at({ x, y: top, z }, () => s.box(wide * 1.3, 0.35, wide, "#eef4f6", "#d8e2e8", "#d8e2e8", true));
         s.at({ x, y: top + 0.36, z }, () => s.box(wide * 1.05, 0.04, wide * 0.75, "#46d2e0", "#46d2e0", "#46d2e0", true));
       } else if (kind < 1) {
-        for (let i = 0; i < 4; i++) s.at({ x: x + pick(-1.5, 1.5), y: top, z: z + pick(-1.5, 1.5) }, () => s.box(pick(0.8, 1.4), pick(0.5, 1), pick(0.8, 1.4), "#dfe6ee", "#aab8cc", "#8a9ab4", true));
+        for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) s.at({ x: x + i * pick(0.8, 1.1), y: top, z: z + j * pick(0.8, 1.1) }, () => s.box(pick(0.8, 1.4), pick(0.5, 1), pick(0.8, 1.4), "#dfe6ee", "#aab8cc", "#8a9ab4", true));
       }
       });
     }
@@ -359,14 +374,15 @@ export function towers(kit) {
       s.at({ x, z, y: t.top - 26 }, () => s.box(Math.min(w, 2.2), 18, Math.min(d, 2.2), "#3f6390", "#3f6390", "#2e4a70", true));
       });
     }
-  });
+  }));
   // Towers that slide open in two as the line leaps past
   part(172, 236, (s) => {
     for (const [at, side] of [[196.5, 1], [212.5, -1], [204, 1], [219, -1]]) {
       let p = null;
-      for (const far of [9, 11, 13]) {
+      for (const far of [9, 11, 13, 15]) {
         const q = beside(at + 3, side * far, 0);
-        if (free(q.x, q.z, 4)) { p = q; break; }
+        // Room to open
+        if (free(q.x, q.z, 4) && claim(facing(q.x, q.z, 9.4, 4.2), 1)) { p = q; break; }
       }
       if (!p) continue;
       let top = height(at) + 5;
@@ -417,15 +433,33 @@ export function towers(kit) {
     });
   }
 
+  later(() => {
   const lamp = many(show[0], show[1], (s) => s.rock(() => 0, 0.7, 0.7, 0.7, "#ffffff", { detail: 0 }), beacons.length, { mat: kit.basic({ color: "#ff5a3c" }) });
   move(show[0], show[1], (b) => {
     beacons.forEach(([x, y, z, at], i) => set(lamp, i, x, y, z, 0, (0.6 + thump(b + i, 2) * 0.9) * ease(b, at, at + 1)));
     lamp.instanceMatrix.needsUpdate = true;
   });
+  });
+}
+
+// The two railway lines, where they stand and where their piers go
+const DECK = 6.4, TRACK = 1.6;
+function railway(kit) {
+  const a = kit.spot(222), c = kit.spot(262), mid = { x: (a.x + c.x) / 2, z: (a.z + c.z) / 2 };
+  const lines = [
+    { x: mid.x + 13, z: mid.z - 13, way: [R, R], half: 80 },
+    { x: mid.x - 9, z: mid.z - 9, way: [R, -R], half: 60 },
+  ];
+  // Where the lower line passes under the upper one, its piers stand either side of the tracks
+  const under = (lines[1].x - lines[0].x) * R + (lines[1].z - lines[0].z) * R;
+  lines[0].piers = [];
+  for (let u = 4.8; u < 160; u += 9) for (const x of [under - u, under + u]) if (Math.abs(x) < 78) lines[0].piers.push(x);
+  lines[1].piers = Array.from({ length: 13 }, (_, i) => -56 + i * 9);
+  return lines;
 }
 
 export function bridge(kit) {
-  const { world, level, rand, pick, any, beside, part, move, many, shower, twin, living, basic, tiles, free, hides, height, spot, model, flat } = kit;
+  const { world, level, rand, pick, any, beside, part, move, many, shower, twin, living, basic, tiles, free, hides, height, spot, model, flat, facing, claim, plots, square } = kit;
   const show = [196, 280];
   const RAILWAY = 1;
 
@@ -468,31 +502,30 @@ export function bridge(kit) {
     }
   });
 
-  // The railway far below, on its own arches, one line along the way and one across
-  const a = spot(222), c = spot(262), mid = { x: (a.x + c.x) / 2, z: (a.z + c.z) / 2 };
-  const LINES = [
-    { x: mid.x + 13, z: mid.z - 13, way: [R, R], half: 80 },
-    { x: mid.x - 9, z: mid.z - 9, way: [R, -R], half: 60 },
-  ];
+  // The railway far below, on its own arches, one line along the way and one across.
+  // Each has two tracks, one for each way.
+  const LINES = railway(kit);
   part(show[0], show[1], (s) => {
     LINES.forEach((line, n) => {
       const y = RAILWAY - n * 5, ry = -Math.atan2(line.way[1], line.way[0]);
       s.live({ arrive: 196.2 + n, deep: 45, hub: [line.x, y, line.z] }, () => s.at({ x: line.x, y: y - 0.6, z: line.z, ry }, () => {
-        s.box(line.half * 2, 0.6, 3.4, "#d9d2c4", "#b9b0a4", "#9a928a");
-        for (const z of [-0.55, 0.55]) s.at({ y: 0.36, z }, () => s.box(line.half * 2, 0.12, 0.16, "#5a5668"));
-        for (let u = -line.half; u < line.half; u += 1.6) s.at({ x: u, y: 0.3 }, () => s.box(0.4, 0.08, 2, "#8a6a58"));
-        for (let u = -line.half + 4; u < line.half; u += 9) s.at({ x: u, y: BASE - y }, () => s.box(1.4, y - 0.9 - BASE, 2.2, "#c9c2b8", "#b4aca4", "#7f8490", true));
+        s.box(line.half * 2, 0.6, DECK, "#d9d2c4", "#b9b0a4", "#9a928a");
+        for (const way of [-TRACK, TRACK]) {
+          for (const z of [way - 0.55, way + 0.55]) s.at({ y: 0.36, z }, () => s.box(line.half * 2, 0.12, 0.16, "#5a5668"));
+          for (let u = -line.half; u < line.half; u += 1.6) s.at({ x: u, y: 0.3, z: way }, () => s.box(0.4, 0.08, 2, "#8a6a58"));
+        }
+        for (const u of line.piers) s.at({ x: u, y: BASE - y }, () => s.box(1.4, y - 0.9 - BASE, 4.6, "#c9c2b8", "#b4aca4", "#7f8490", true));
       }));
     });
     // Towers either side of the crossing
-    for (let b = 222; b < 262; b += 4.2) {
+    for (let b = 222; b < 262; b += 2.1) {
       for (const side of [-1, 1]) {
         const p = beside(b, side * pick(19, 30), pick(-3, 3));
-        const w = pick(5, 7.5), y = height(b);
-        if (!free(p.x, p.z, 7) || LINES.some((l) => Math.abs((p.x - l.x) * l.way[1] - (p.z - l.z) * l.way[0]) < 5.5)) continue;
+        const w = pick(5, 7.5), d = pick(5, 7.5), y = height(b);
+        if (!free(p.x, p.z, 7) || !claim(square(p.x, p.z, w, d), 2.5)) continue;
         let top = y + pick(-8, 6);
         while (hides(p.x, p.z, w / 2, top + 5, b - 10, b + 10)) top -= 2;
-        s.live({ arrive: Math.max(196.5, b - 24), deep: top - BASE + 6, glide: pick(2, 5) * (rand() < 0.5 ? 1 : -1), hub: [p.x, top, p.z] }, () => tower(s, p.x, p.z, w, pick(5, 7.5), top, any(GLASS), any(TRIM), rand));
+        s.live({ arrive: Math.max(196.5, b - 24), deep: top - BASE + 6, glide: pick(2, 5) * (rand() < 0.5 ? 1 : -1), hub: [p.x, top, p.z] }, () => tower(s, p.x, p.z, w, d, top, any(GLASS), any(TRIM), rand));
       }
     }
   });
@@ -513,7 +546,9 @@ export function bridge(kit) {
         if (u < -line.half) u += span;
         u *= t.dir;
         car.visible = b > t.at;
-        car.position.set(line.x + line.way[0] * u, t.y - sunk(b, t.at, 45), line.z + line.way[1] * u);
+        // Each way has its own track
+        const off = TRACK * t.dir;
+        car.position.set(line.x + line.way[0] * u - line.way[1] * off, t.y - sunk(b, t.at, 45), line.z + line.way[1] * u + line.way[0] * off);
         car.rotation.y = Math.atan2(line.way[0] * t.dir, line.way[1] * t.dir) + (i === 4 ? Math.PI : 0);
       });
     }
@@ -559,7 +594,8 @@ export function bridge(kit) {
     s.live({ arrive: HIT - 15.8, deep: low - BASE + 8, hub: [at.x, low, at.z] }, () => s.at({ x: at.x, y: low - 0.7, z: at.z, ry: Math.PI / 4 }, () => {
       s.box(90, 0.6, 3.4, "#d9d2c4", "#b9b0a4", "#9a928a");
       for (const z of [-0.55, 0.55]) s.at({ y: 0.36, z }, () => s.box(90, 0.12, 0.16, "#5a5668"));
-      for (let u = -40; u < 45; u += 10) s.at({ x: u, y: BASE - low + 0.7 }, () => s.box(1.4, low - 1.6 - BASE, 2.2, "#c9c2b8", "#b4aca4", "#7f8490", true));
+      // Either side of the railway it passes over
+      for (let u = -35.9; u < 45; u += 10) s.at({ x: u, y: BASE - low + 0.7 }, () => s.box(1.4, low - 1.6 - BASE, 2.2, "#c9c2b8", "#b4aca4", "#7f8490", true));
       for (const z of [-3.4, 3.4]) s.at({ x: wallAt, z, y: -2 }, () => s.box(0.5, 7, 0.5, "#e2584a", "#b9483c", "#8a3a3a", true));
       s.at({ x: wallAt, y: 5.2 }, () => s.box(0.5, 0.5, 7.3, "#e2584a", "#b9483c"));
     }));

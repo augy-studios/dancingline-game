@@ -165,6 +165,12 @@ export class Water {
     this.show(false);
   }
 
+  // Drawn before everything else, so what hangs in the sky can come after it and before the scenery
+  first(on) {
+    this.mesh.renderOrder = this.bed.renderOrder = on ? -3 : 0;
+    this.bed.material.depthWrite = !on;
+  }
+
   show(on) {
     this.mesh.visible = on && !this.simple;
     this.plain.visible = this.bed.visible = on && this.simple;

@@ -10,13 +10,13 @@ const WALLS = ["#d98a6c", "#e8b98a", "#c97468", "#efd5ae", "#9db0bb", "#d6a07a"]
 const ROOFS = ["#8fa4ad", "#b9736a", "#c7a37e", "#7f93a6", "#a9b9a5"];
 
 export function roofs(kit) {
-  const { world, level, rand, pick, any, beside, part, loose, move, many, model, shower, twin, tiles, free, hides, height, split, flat, solidTop, square } = kit;
+  const { world, level, rand, pick, any, beside, part, loose, move, many, model, shower, twin, tiles, free, hides, height, split, flat, solidTop, square, facing, claim, plots, later } = kit;
   const FROM = 88, TO = 160;
 
   // Blocks of flats around the path, lower than it
   // Windows are flat on their walls, so they go in a mesh of their own that casts no shadow
-  const lane = (from, to, show) => { const panes = []; part(show[0], show[1], (s) => {
-    for (const c of split(from, to, { size: 9.5, reach: 30, gap: 1.4 })) {
+  const lane = (blocks, show) => { const panes = []; part(show[0], show[1], (s) => {
+    for (const c of blocks) {
       const near = c.far < 8;
       const y = height(c.beat);
       let top = y - (near ? pick(3.9, 5) : pick(3, 9));
@@ -83,7 +83,11 @@ export function roofs(kit) {
   });
   part(show[0], show[1], (s) => panes.forEach((draw) => draw(s)), { shadow: false });
   };
-  for (const [a, b] of [[92, 110], [110, 128], [128, 144], [144, 162]]) lane(a, b, [a - 11.5, b + 12]);
+  // One plan for all of them, streets between, drawn a stretch at a time
+  later(() => {
+    const blocks = split(92, 162, { size: 10.5, reach: 31, gap: 2.8 });
+    for (const [a, b] of [[92, 110], [110, 128], [128, 144], [144, 162]]) lane(blocks.filter((c) => c.beat >= a && c.beat < b), [a - 11.5, b + 12]);
+  });
 
   // The path's own walls
   const skirt = (from, to, show) => part(show[0], show[1], (s) => {
@@ -101,15 +105,66 @@ export function roofs(kit) {
   });
   for (const [a, b] of [[90, 110], [110, 128], [128, 144], [144, 160]]) skirt(a, b, [a - 10, b + 26]);
 
+  // The cranes that swing the wrecking balls stand clear of everything
+  const BALLS = [[140, 1, 1.1], [156.75, -1, 2.3]].map(([at, side, low]) => {
+    const seg = level.segments.findLast((q) => q.beat <= at + 0.75), across = seg.dir === 0 ? [0, 1] : [1, 0], p = kit.spot(at + 0.75);
+    plots.push(square(p.x + across[0] * side * 14, p.z + across[1] * side * 14, 2));
+    return [at, side, low];
+  });
+
+  // Signboards flipping over tile by tile, a new picture each bar. One is pixel art, and says 67.
+  const SHOW = [["#ff6b5e", "#ffd45e"], ["#2fb8b0", "#fff4e0"], ["#8e6cf0", "#ffb0c8"], ["#ff9a3c", "#3f86b8"]];
+  const PIXELS = [["#2a2350", "#ffd45e"], ["#d8433f", "#fff4e0"], ["#1f7f8a", "#fff4e0"], ["#5a3fb8", "#7ff0c8"]];
+  const SIXTY_SEVEN = [".........", ".###.###.", ".#.....#.", ".###...#.", ".#.#...#.", ".###...#.", "........."];
+  const plain = { cols: 5, rows: 3, step: 1.12, tones: SHOW, on: (c, r) => Math.abs(c - 2) + r === 1 || (c === 2 && r === 2) };
+  // Columns count from the right on screen, rows from the bottom
+  const pixels = { cols: 9, rows: 7, step: 0.74, tones: PIXELS, on: (c, r) => SIXTY_SEVEN[6 - r][8 - c] === "#" };
+  const boards = [];
+  part(70, TO + 16, (s) => {
+    for (let b = 102, n = 0; b < 158; b += 8, n++) {
+      const kind = n === 1 ? pixels : plain, wide = kind.cols * kind.step + 0.3, tall = kind.rows * kind.step + 0.6;
+      let p = null, y = 0;
+      for (const [off, down] of [[8, 0], [10, 0], [12, 0], [9, 1.5], [11, 1.5], [14, 0], [13, 1.5], [15, 3]]) {
+        const q = beside(b + 1, (n % 2 ? -1 : 1) * off, 1);
+        y = height(b) - 0.6 - down;
+        if (free(q.x, q.z, 3) && !hides(q.x, q.z, wide / 2, y + tall, b - 8, b + 5) && claim(facing(q.x, q.z, wide, 1.2), 0.8)) { p = q; break; }
+      }
+      if (!p) continue;
+      const at = Math.max(70.2, b - 22), deep = y - BASE + 5, leg = wide * 0.35;
+      s.live({ arrive: at, deep, hub: [p.x, y, p.z] }, () => {
+        for (const u of [-leg, leg]) s.pole([p.x + u * R, BASE, p.z - u * R], [p.x + u * R, y, p.z - u * R], 0.16, "#5a4a5e", 0.16, 5);
+      });
+      boards.push({ ...p, y, b, at, deep, kind });
+    }
+  });
+  const flip = many(70, TO + 16, (s) => s.box(0.946, 0.946, 0.125, "#ffffff"), boards.reduce((n, p) => n + p.kind.cols * p.kind.rows, 0), { mat: flat });
+  move(70, TO + 16, (b) => {
+    let n = 0;
+    for (const p of boards) {
+      const { cols, rows, step, tones, on } = p.kind;
+      for (let c = 0; c < cols; c++) {
+        for (let r = 0; r < rows; r++) {
+          const turn = b / 4 - (c + r) * (0.42 / (cols + rows - 2)), k = world.calm ? 0 : ease(turn - Math.floor(turn), 0, 0.18);
+          const which = (world.calm ? 0 : Math.floor(turn) + (k > 0.5 ? 1 : 0)) & 3;
+          const u = (c - (cols - 1) / 2) * step, size = b > p.at ? step : 0;
+          flip.setColorAt(n, color(tones[which][on(c, r) ? 1 : 0]));
+          set(flip, n++, p.x + u * R, p.y - sunk(b, p.at, p.deep) + r * step + 0.6, p.z - u * R, Math.PI / 4, size, size, size, k * Math.PI);
+        }
+      }
+    }
+    flip.instanceMatrix.needsUpdate = true;
+    if (flip.instanceColor) flip.instanceColor.needsUpdate = true;
+  });
+
   // Pigeons on chimney stacks, up and away as the line comes near
   const flocks = [];
   part(60, TO + 16, (s) => {
     for (let b = 98, n = 0; b < 158; b += 4.3, n++) {
       let p = null;
       const side = n % 2 ? 1 : -1;
-      for (const off of [4.6, 5.6, 6.6]) {
+      for (const off of [4.6, 5.6, 6.6, 7.6]) {
         const q = beside(b, side * off, 0.5);
-        if (free(q.x, q.z, 1.5)) { p = q; break; }
+        if (free(q.x, q.z, 1.7) && claim(square(q.x, q.z, 2.5), 0.8)) { p = q; break; }
       }
       if (!p) continue;
       const y = height(b) - 1.3;
@@ -171,7 +226,7 @@ export function roofs(kit) {
     for (let b = 100; b < 158; b += 6.1) {
       const p = beside(b, (Math.round(b) % 2 ? 1 : -1) * 7, -1.5);
       const y = height(b) - 2.3;
-      if (!free(p.x, p.z, 1.4) || hides(p.x, p.z, 1, y + 1, b - 5, b + 5)) continue;
+      if (!free(p.x, p.z, 1.4) || hides(p.x, p.z, 1, y + 1, b - 5, b + 5) || !claim(square(p.x, p.z, 2), 0.8)) continue;
       const at = Math.max(60.2, b - 22), deep = y - BASE + 2;
       s.live({ arrive: at, deep, hub: [p.x, y, p.z] }, () => {
         s.pole([p.x, y - 8, p.z], [p.x, y, p.z], 0.75, "#9fb0b8", 0.75, 10);
@@ -199,46 +254,8 @@ export function roofs(kit) {
     blades.instanceMatrix.needsUpdate = steam.instanceMatrix.needsUpdate = true;
   });
 
-  // Signboards flipping over tile by tile, a new picture each bar
-  const boards = [];
-  part(70, TO + 16, (s) => {
-    for (let b = 102, n = 0; b < 158; b += 8, n++) {
-      let p = null;
-      for (const off of [8, 10, 12, 14]) {
-        const q = beside(b + 1, (n % 2 ? -1 : 1) * off, 1);
-        if (free(q.x, q.z, 3) && !hides(q.x, q.z, 2.6, height(b) + 3.4, b - 8, b + 5)) { p = q; break; }
-      }
-      if (!p) continue;
-      const y = height(b) - 0.6;
-      const at = Math.max(70.2, b - 22), deep = y - BASE + 5;
-      s.live({ arrive: at, deep, hub: [p.x, y, p.z] }, () => {
-        for (const u of [-2, 2]) s.pole([p.x + u * R, BASE, p.z - u * R], [p.x + u * R, y, p.z - u * R], 0.16, "#5a4a5e", 0.16, 5);
-      });
-      boards.push({ ...p, y, b, at, deep });
-    }
-  });
-  const COLS = 5, ROWS = 3;
-  const flip = many(70, TO + 16, (s) => s.box(1.06, 1.06, 0.14, "#ffffff"), boards.length * COLS * ROWS, { mat: flat });
-  const SHOW = [["#ff6b5e", "#ffd45e"], ["#2fb8b0", "#fff4e0"], ["#8e6cf0", "#ffb0c8"], ["#ff9a3c", "#3f86b8"]];
-  move(70, TO + 16, (b) => {
-    let n = 0;
-    for (const p of boards) {
-      for (let c = 0; c < COLS; c++) {
-        for (let r = 0; r < ROWS; r++) {
-          const turn = b / 4 - (c + r) * 0.07, k = world.calm ? 0 : ease(turn - Math.floor(turn), 0, 0.18);
-          const which = (world.calm ? 0 : Math.floor(turn) + (k > 0.5 ? 1 : 0)) & 3;
-          const u = (c - 2) * 1.12;
-          flip.setColorAt(n, color(SHOW[which][Math.abs(c - 2) + r === 1 || (c === 2 && r === 2) ? 1 : 0]));
-          set(flip, n++, p.x + u * R, p.y - sunk(b, p.at, p.deep) + r * 1.12 + 0.6, p.z - u * R, Math.PI / 4, b > p.at ? 1 : 0, 1, 1, k * Math.PI);
-        }
-      }
-    }
-    flip.instanceMatrix.needsUpdate = true;
-    if (flip.instanceColor) flip.instanceColor.needsUpdate = true;
-  });
-
   // A wrecking ball swings through the gap while the line is in the air over it
-  for (const [at, side, low] of [[140, 1, 1.1], [156.75, -1, 2.3]]) {
+  for (const [at, side, low] of BALLS) {
     const hit = at + 0.75, seg = level.segments.findLast((q) => q.beat <= hit);
     const along = seg.dir === 0 ? [1, 0] : [0, 1], across = [along[1], along[0]];
     const p = kit.spot(hit), LONG = 21, y = height(at - 0.1) - low + LONG;
@@ -293,7 +310,7 @@ export function roofs(kit) {
   // The streets a long way down, with their cars, for everything this high
   const lines = [];
   const END = 280;
-  part(58, END, (s) => {
+  later(() => part(58, END, (s) => {
     const a = kit.spot(80), c = kit.spot(270);
     for (let x = a.x - 110; x < c.x + 120; x += 34) {
       s.at({ x, z: (a.z + c.z) / 2, y: BASE + 0.05 }, () => s.box(5, 0.05, c.z - a.z + 230, "#41586e"));
@@ -306,15 +323,15 @@ export function roofs(kit) {
     // Low roofs and parks between them
     for (let x = a.x - 93; x < c.x + 100; x += 34) {
       for (let z = a.z - 93; z < c.z + 100; z += 34) {
-        for (let i = 0; i < 4; i++) {
-          const gx = x + pick(-10, 10), gz = z + pick(-10, 10), tall = pick(1.5, 8);
-          if (!free(gx, gz, 8)) continue;
-          if (rand() < 0.18) s.at({ x: gx, z: gz, y: BASE }, () => s.box(9, 0.3, 9, "#6fb07e", "#569a70", "#569a70", true));
-          else s.at({ x: gx, z: gz, y: BASE }, () => s.box(pick(4, 9), tall, pick(4, 9), any(["#c9b8b0", "#b9c4cc", "#d9bfa8", "#a9b4c4"]), "#7f8ea4", "#63748c", true));
+        for (let i = 0; i < 9; i++) {
+          const gx = x + pick(-10, 10), gz = z + pick(-10, 10), tall = pick(1.5, 8), park = rand() < 0.18, w = park ? 9 : pick(4, 9), d = park ? 9 : pick(4, 9);
+          if (!free(gx, gz, 8) || !claim(square(gx, gz, w, d), 1.5)) continue;
+          if (park) s.at({ x: gx, z: gz, y: BASE }, () => s.box(9, 0.3, 9, "#6fb07e", "#569a70", "#569a70", true));
+          else s.at({ x: gx, z: gz, y: BASE }, () => s.box(w, tall, d, any(["#c9b8b0", "#b9c4cc", "#d9bfa8", "#a9b4c4"]), "#7f8ea4", "#63748c", true));
         }
       }
     }
-  }, { shadow: false });
+  }, { shadow: false }));
   const CARS = 150;
   const cars = many(58, END, (s) => {
     s.at({ y: 0.5 }, () => s.box(2.6, 0.8, 1.3, "#ffffff", "#dddddd"));

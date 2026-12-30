@@ -2,7 +2,8 @@
 
 import { Color, Euler, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from "../../../vendor/three.min.js";
 import { mulberry32 } from "../level.js";
-import { around, pieces, Sculpt } from "../sculpt.js";
+import { around, pieces, Sculpt, shrink } from "../sculpt.js";
+import { area, clip } from "../ground.js";
 import { liveMaterial, Living, TWIN } from "./live.js";
 import { geometry, loadModels } from "./models.js";
 
@@ -47,6 +48,21 @@ export function color(hex) {
 // What a shower's `put` fills in for each bit
 const bit = { x: 0, y: 0, z: 0, ry: 0, sx: 1, sy: 1, sz: 1, rx: 0, rz: 0 };
 
+// The outward sides of a convex outline, and how far it reaches along a direction
+const edges = (poly) => {
+  const way = Math.sign(area(poly));
+  return poly.map((a, i) => {
+    const b = poly[(i + 1) % poly.length], len = (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1) * way;
+    return [(b[1] - a[1]) / len, (a[0] - b[0]) / len];
+  });
+};
+const reach = (poly, nx, nz) => Math.max(...poly.map(([x, z]) => x * nx + z * nz));
+// The space between two outlines, less than nothing where they overlap
+const apart = (a, b) => {
+  const side = (p, q) => Math.max(...edges(p).map(([nx, nz]) => -reach(q, -nx, -nz) - reach(p, nx, nz)));
+  return Math.max(side(a, b), side(b, a));
+};
+
 export function makeKit(world, stage, salt) {
   const { level } = world;
   const rand = mulberry32(level.def.seed + salt);
@@ -88,6 +104,26 @@ export function makeKit(world, stage, salt) {
   // A flat top that can hold the line, between two beats
   const solidTop = (pts, top, from, to, bottom = -34) => stage.tops.push({ pts, top, from, to, bottom });
   const square = (x, z, w, d = w) => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]];
+  // The ground plan. Everything that stands takes a plot, so nothing is built into anything else.
+  const { plots } = stage;
+  // A block turned to face the line: `wide` across the way ahead, `deep` along it
+  const facing = (x, z, wide, deep) => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => [x + ((a * wide + b * deep) / 2) * R, z + ((-a * wide + b * deep) / 2) * R]);
+  const claim = (poly, gap = 1) => {
+    if (plots.some((q) => apart(q, poly) < gap)) return false;
+    plots.push(poly);
+    return true;
+  };
+  // What is left of an outline once it keeps clear of every plot
+  const carve = (poly, gap) => {
+    for (const q of plots) {
+      if (poly.length < 3) break;
+      if (apart(q, poly) >= gap) continue;
+      const cuts = edges(q).map(([nx, nz]) => clip(poly, -nx, -nz, -(reach(q, nx, nz) + gap)));
+      poly = cuts.reduce((a, b) => (b.length > 2 && (a.length < 3 || Math.abs(area(b)) > Math.abs(area(a))) ? b : a), []);
+    }
+    return poly;
+  };
+  const later = (build) => stage.later.push(build);
   // Bits thrown about by things that happen at a beat. `events` are { at, ... }; each
   // throws `n` bits which `put(event, j, beats since, bit)` places for `life` beats.
   const shower = (from, to, { events, n, life, live = 3, draw, mat = flat, colour, put }) => {
@@ -176,7 +212,15 @@ export function makeKit(world, stage, salt) {
     return seg.heightAt((b - seg.beat) * level.upb);
   };
   const split = (from, to, o) => pieces(level, { first: 0, from, to, rand, size: 9, reach: 30, gap: 1, ...o })
-    .filter((c) => c.beat >= from && c.beat < to);
+    .filter((c) => c.beat >= from && c.beat < to)
+    .flatMap((c) => {
+      const poly = carve(c.poly, o.gap);
+      // Too thin to be a building
+      if (poly.length < 3 || shrink(poly, 1.2).length < 3) return [];
+      plots.push(poly);
+      const mid = [0, 1].map((k) => poly.reduce((t, p) => t + p[k], 0) / poly.length);
+      return [{ ...c, poly, x: mid[0], z: mid[1], size: Math.abs(area(poly)) }];
+    });
 
-  return { world, level, rand, pick, any, spot, centre, beside, group, solid, flat, owned, basic, add, part, move, loose, many, model, shower, twin, living, tiles, free, hides, height, split, solidTop, square };
+  return { world, level, rand, pick, any, spot, centre, beside, group, solid, flat, owned, basic, add, part, move, loose, many, model, shower, twin, living, tiles, free, hides, height, split, solidTop, square, facing, claim, plots, later };
 }

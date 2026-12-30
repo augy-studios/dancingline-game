@@ -14,7 +14,7 @@ const FROM = 30, TO = 92;
 export const streetAt = (b) => (b < 55 ? -1.1 : b < 70.5 ? -0.2 : b < 78.5 ? 0.8 : 1.6);
 
 export function street(kit) {
-  const { world, rand, pick, any, beside, part, loose, move, many, tiles, free, hides, flat, twin, solidTop, square } = kit;
+  const { world, rand, pick, any, beside, part, loose, move, many, tiles, free, hides, flat, twin, solidTop, square, claim } = kit;
   const shown = [20, TO + 16];
 
   // Cobbles, in bands that step up with the town
@@ -128,14 +128,27 @@ export function street(kit) {
     }
   };
 
+  // Two clock towers, one each side of the climb, take their places before the houses do
+  const clocks = [[50, 1], [66, -1]].flatMap(([at, side]) => {
+    for (const far of [8.5, 9.5, 11, 13]) {
+      const p = beside(at + 2, side * far, 0);
+      if (free(p.x, p.z, 2.6) && !hides(p.x, p.z, 1.8, streetAt(at) + 11, at - 8, at + 6) && claim(square(p.x, p.z, 3.5))) return [{ at, p }];
+    }
+    return [];
+  });
+
   // Two rows of houses each side: the near ones as low as the camera needs
   const rows = (from, to, visible) => part(visible[0], visible[1], (s) => {
     for (const [off, gap, most] of [[10.2, 2.7, 8], [17.5, 3.6, 12]]) {
       for (let b = from; b < to; b += gap) {
         for (const side of [-1, 1]) {
           const p = beside(b + (side > 0 ? gap / 2 : 0), side * (off + pick(-0.4, 1.4)), pick(-0.6, 0.6));
-          const w = pick(3.6, 5), d = pick(3.6, 5), low = streetAt(b) - 0.2;
+          let w = pick(3.6, 5), d = pick(3.6, 5);
+          const low = streetAt(b) - 0.2;
           if (!free(p.x, p.z, Math.max(w, d) / 2 + 2)) continue;
+          // Narrower where the neighbours leave less room
+          while (w > 2.9 && d > 2.9 && !claim(square(p.x, p.z, w + 0.6, d + 0.6), 0.8)) [w, d] = [w - 0.3, d - 0.3];
+          if (w <= 2.9 || d <= 2.9) continue;
           let tall = pick(most * 0.6, most);
           while (tall > 2.4 && hides(p.x, p.z, Math.max(w, d) / 2, low + tall + 1.6, b - 9, b + 9)) tall -= 1;
           // The far row goes up first; those the level opens with are standing already
@@ -284,14 +297,8 @@ export function street(kit) {
     panes.instanceMatrix.needsUpdate = true;
   });
 
-  // Two clock towers building themselves, one each side of the climb
-  for (const [at, side] of [[50, 1], [66, -1]]) {
-    let p = null;
-    for (const far of [8.5, 9.5, 11, 13]) {
-      const q = beside(at + 2, side * far, 0);
-      if (free(q.x, q.z, 2.6) && !hides(q.x, q.z, 1.8, streetAt(at) + 11, at - 8, at + 6)) { p = q; break; }
-    }
-    if (!p) continue;
+  // The clock towers build themselves
+  for (const { at, p } of clocks) {
     const low = streetAt(at) - 0.3, { x, z } = p, hub = [x, low, z];
     solidTop(square(x, z, 3.1), low + 10.9, at - 2, at + 20, low);
     part(at - 26, at + 20, (s) => {
