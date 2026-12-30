@@ -1,6 +1,6 @@
 // Turns a short level definition into tiles, items and turn times.
 
-import { solidsOf } from "./ground.js";
+import { groundsOf, solidsOf } from "./ground.js";
 
 export const GRAVITY = 48;
 // Two headings the player switches between, then the slant into the pyramid.
@@ -234,6 +234,9 @@ export function compileLevel(def) {
   out.openAt = (b) => (def.open ?? []).some(([from, to]) => b >= from && b < to);
   let solids = null;
   Object.defineProperty(out, "solids", { get: () => (solids ??= solidsOf(out)) });
+  // Flat tops of scenery that hold the line up: { pts: [[x, z], ...], top, bottom, from, to }, or a function that makes them.
+  let grounds = null;
+  Object.defineProperty(out, "grounds", { get: () => (grounds ??= groundsOf(def, out)) });
   // How low a piece of path reaches, and the beat it is in place by.
   for (const t of out.tiles) {
     const depth = def.slabs?.findLast(([from]) => t.beat >= from)?.[1];

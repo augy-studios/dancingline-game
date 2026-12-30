@@ -59,7 +59,6 @@ export function buildPiano(world) {
   const group = new Group();
   const mat = {
     white: new MeshLambertMaterial({ color: "#ffffff", emissive: "#32363f" }),
-    gap: new MeshLambertMaterial({ color: "#85857e" }),
     black: new MeshLambertMaterial({ color: "#34342f", emissive: "#0c0d0e" }),
     wood: new MeshLambertMaterial({ color: "#fbe3b6" }),
     string: new MeshLambertMaterial({ color: "#63483a" }),
@@ -91,17 +90,6 @@ export function buildPiano(world) {
   const fitted = keys.map((k) => (k.dir === 0
     ? { ...k, x0: k.x0 + GAP, x1: k.x1 - GAP } : { ...k, z0: k.z0 + GAP, z1: k.z1 - GAP }));
   fitted.forEach((k, i) => put(whites, i, k));
-  // What shows between two keys: a dark strip a little below their tops
-  const gaps = world.instanced(box(), mat.gap, Math.max(1, keys.length));
-  keys.forEach((k, i) => {
-    const s = { ...k, top: k.top - 0.5, bottom: k.bottom + 0.1 };
-    const [edge, start] = k.dir === 0 ? ["x", "z"] : ["z", "x"];
-    s[`${edge}0`] = k[`${edge}1`] - GAP * 1.5;
-    s[`${edge}1`] = k[`${edge}1`] + GAP * 1.5;
-    s[`${start}0`] += 0.4;
-    put(gaps, i, s);
-  });
-
   // At each corner the line strikes the key it was heading for.
   const struck = new Map();
   level.turns.forEach((t, i) => {
@@ -165,7 +153,7 @@ export function buildPiano(world) {
       turned ? long : wide, b.top - b.bottom, turned ? wide : long, turned ? Math.PI / 2 : 0);
   });
   for (const m of [whites, black]) m.castShadow = m.receiveShadow = true;
-  group.add(whites, gaps, black);
+  group.add(whites, black);
 
   /* The two wooden beds the keys stand on */
 

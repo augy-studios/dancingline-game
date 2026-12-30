@@ -3,7 +3,7 @@
 export default {
   id: "first-steps",
   name: "First Steps",
-  blurb: "A slow walk to learn the beat.",
+  blurb: "A tutorial level.",
   difficulty: 1,
   seed: 11,
   bpm: 100,
@@ -23,8 +23,8 @@ export default {
   hints: [
     { beat: 0, until: 7, text: "Tap to turn at each corner" },
     { beat: 8, until: 15, text: "Every note of the tune is a turn" },
-    { beat: 24, until: 27, text: "Crowns save your place" },
-    { beat: 32, until: 35, text: "Orange pads jump for you" },
+    { beat: 24, until: 27, text: "Collecting crowns saves your checkpoint" },
+    { beat: 32, until: 35, text: "Orange pads make you jump" },
   ],
 
   scenes: [

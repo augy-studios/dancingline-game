@@ -45,7 +45,8 @@ export function createShelf(builtIn) {
   }
 
   const mark = () => official.map((id) => `${id}:${all[find(id)].version}`).join();
-  const order = () => [...builtIn.keys(), ...official.map(find)];
+  // Easiest first
+  const order = () => [...builtIn.keys(), ...official.map(find)].sort((a, b) => (all[a].difficulty ?? 3) - (all[b].difficulty ?? 3));
 
   // The level after this one on the home page, or null.
   function next(i) {
