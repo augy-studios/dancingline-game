@@ -1,0 +1,11 @@
+const {chromium}=require('playwright');const S='/tmp/claude-0/s/758853651028/scratchpad/';const fs=require('fs');
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
+for(const [w,h,dark] of process.argv[2]?[JSON.parse(process.argv[2])]:[[390,844,0],[640,360,1],[320,568,0]]){const c=await b.newContext({serviceWorkers:'block',viewport:{width:w,height:h},hasTouch:true,isMobile:true,colorScheme:dark?'dark':'light'});const p=await c.newPage();p.on('pageerror',e=>console.log('PAGEERR',e.stack.slice(0,900)));
+await c.route(u=>!u.href.includes('localhost'),r=>r.abort());await c.route('**/api/**',r=>r.fulfill({status:404,json:{error:'x'}}));
+await p.addInitScript(d=>{if(d)localStorage.setItem('uwu.mode','dark')},dark);
+const shot=n=>p.screenshot({path:S+`shots/es-${w}-${n}.png`});
+await p.goto('http://localhost:8124/editor');await p.waitForTimeout(400);if(dark)await p.evaluate(()=>document.documentElement.dataset.mode='dark');await p.tap('#newBtn');await p.waitForTimeout(300);await shot('new');await p.tap('.two >> text=First Steps');await p.waitForFunction(()=>window.levelEditor?.view.level,null,{timeout:60000});await p.waitForTimeout(1200);await shot('path');
+await p.tap('[data-tab=things]');await p.waitForTimeout(500);await p.tap('.kind >> text=Heart');const bx=await (await p.$('#stage')).boundingBox();await p.touchscreen.tap(bx.x+bx.width*.7,bx.y+bx.height*.6);await p.waitForTimeout(500);await p.evaluate(()=>{levelEditor.brush=null;levelEditor.drawPanel()});await p.touchscreen.tap(bx.x+bx.width*.7,bx.y+bx.height*.57);await p.waitForTimeout(500);await shot('thing');
+await p.tap('[data-tab=path]');await p.evaluate(()=>{levelEditor.playing.on=true;levelEditor.record()});await p.waitForTimeout(900);await p.touchscreen.tap(bx.x+bx.width*.5,bx.y+bx.height*.3);await p.waitForTimeout(700);await shot('rec');await p.tap('text=Stop');await p.waitForTimeout(500);
+console.log(w,h,await p.evaluate(()=>[levelEditor.data.things.length,levelEditor.ids.length,document.documentElement.scrollWidth,innerWidth,[...document.querySelectorAll('.ed button')].filter(b=>b.offsetParent&&b.getBoundingClientRect().height<34).length]));await c.close()}
+await b.close()})().catch(e=>{console.log('FAIL',e.message.slice(0,600));process.exit(1)});

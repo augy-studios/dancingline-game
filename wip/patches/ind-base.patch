@@ -1,0 +1,649 @@
+diff --git a/main-site/README.md b/main-site/README.md
+index dd85c38..804a3af 100644
+--- a/main-site/README.md
++++ b/main-site/README.md
+@@ -20,6 +20,7 @@ The Dancing Line Fan-made PWA.
+ | `js/game/decals.js`, `effects.js` | Percentages and crowns on the path, glows, puffs and splashes |
+ | `js/game/piano.js`, `chaos.js`, `journey.js`, `racing.js` | Scenery for The Piano, The Chaos, The Journey and The Racing |
+ | `js/game/journey/` | The Journey's sections, one file each, and `kit.js`, which they all build with |
++| `js/game/indian.js`, `js/game/indian/` | Scenery for The Indian Journey, one file for each section. They build with The Journey's `kit.js` and their own |
+ | `js/game/skyline.js`, `js/game/skyline/` | Scenery for Skyline: its sections, `show.js` for what bursts and flies all the way through, `kit.js`, which they build with, `live.js`, which moves buildings in the vertex shader, and `models.js`, which loads its models |
+ | `models/skyline/kit.bin` | Boats, trains and a plane for Skyline, see "Models" below |
+ | `js/game/dazzling.js` | Scenery for Dazzling |
+diff --git a/main-site/images/levels/the-indian-journey.webp b/main-site/images/levels/the-indian-journey.webp
+new file mode 100644
+index 0000000000000000000000000000000000000000..39f09bdec9bf2213bc31822dff7a15a30e4fd751
+GIT binary patch
+literal 6952
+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
+YIDvs4<b+%D5X`3c%EcVcfIsVh0A$`&cmMzZ
+
+literal 0
+HcmV?d00001
+
+diff --git a/main-site/js/game/indian.js b/main-site/js/game/indian.js
+new file mode 100644
+index 0000000..04236b8
+--- /dev/null
++++ b/main-site/js/game/indian.js
+@@ -0,0 +1,39 @@
++// Scenery for The Indian Journey: a farm, a town, ships, two caves, a station, a city, a stepwell and a palace garden.
++
++import { Group } from "../../vendor/three.min.js";
++import { caves } from "./indian/caves.js";
++import { city } from "./indian/city.js";
++import { farm } from "./indian/farm.js";
++import { garden } from "./indian/garden.js";
++import { harbour } from "./indian/harbour.js";
++import { FIRST, indianKit } from "./indian/kit.js";
++import { station } from "./indian/station.js";
++import { stepwell } from "./indian/stepwell.js";
++import { town } from "./indian/town.js";
++import { painted } from "./sculpt.js";
++
++export function buildIndian(world) {
++  const solid = world.haze.add(painted()), flat = world.haze.add(painted({ emissive: "#000000" }));
++  // Parts are drawn only around their own beats; movers are { from, to, move(beat, seconds) }.
++  const stage = { group: new Group(), solid, flat, owned: [solid, flat], parts: [], movers: [] };
++  const powder = indianKit(world, stage, 0).powder;
++  [farm, town, harbour, caves, station, city, stepwell, garden].forEach((build, i) => build({ ...indianKit(world, stage, (i + 1) * 101), powder: powder.puff }));
++  powder.build();
++
++  let seconds = 0;
++  return {
++    group: stage.group,
++    update(beat, colours, dt = 0) {
++      const b = beat - FIRST;
++      if (!world.calm) seconds += dt;
++      for (const p of stage.parts) {
++        const seen = b > p.from && b < p.to;
++        for (const mesh of p.meshes) mesh.visible = seen;
++      }
++      for (const it of stage.movers) if (b > it.from && b < it.to) it.move(b, seconds);
++    },
++    dispose() {
++      stage.owned.forEach((m) => { m.map?.dispose(); m.dispose(); });
++    },
++  };
++}
+diff --git a/main-site/js/game/indian/caves.js b/main-site/js/game/indian/caves.js
+new file mode 100644
+index 0000000..bbfac05
+--- /dev/null
++++ b/main-site/js/game/indian/caves.js
+@@ -0,0 +1,3 @@
++// The rocks and caves, beats 75 to 117.
++
++export function caves(kit) {}
+diff --git a/main-site/js/game/indian/city.js b/main-site/js/game/indian/city.js
+new file mode 100644
+index 0000000..466f3b5
+--- /dev/null
++++ b/main-site/js/game/indian/city.js
+@@ -0,0 +1,3 @@
++// The city, beats 125 to 150.
++
++export function city(kit) {}
+diff --git a/main-site/js/game/indian/farm.js b/main-site/js/game/indian/farm.js
+new file mode 100644
+index 0000000..ea469b1
+--- /dev/null
++++ b/main-site/js/game/indian/farm.js
+@@ -0,0 +1,3 @@
++// The farm, beats 0 to 17.
++
++export function farm(kit) {}
+diff --git a/main-site/js/game/indian/garden.js b/main-site/js/game/indian/garden.js
+new file mode 100644
+index 0000000..1137b32
+--- /dev/null
++++ b/main-site/js/game/indian/garden.js
+@@ -0,0 +1,3 @@
++// The garden and the palace, beats 186 to the end.
++
++export function garden(kit) {}
+diff --git a/main-site/js/game/indian/harbour.js b/main-site/js/game/indian/harbour.js
+new file mode 100644
+index 0000000..04d965b
+--- /dev/null
++++ b/main-site/js/game/indian/harbour.js
+@@ -0,0 +1,3 @@
++// The harbour, beats 50 to 78.
++
++export function harbour(kit) {}
+diff --git a/main-site/js/game/indian/kit.js b/main-site/js/game/indian/kit.js
+new file mode 100644
+index 0000000..0f7cb30
+--- /dev/null
++++ b/main-site/js/game/indian/kit.js
+@@ -0,0 +1,72 @@
++// What every section of The Indian Journey builds with. Beats count from the first corner.
++
++import { BoxGeometry, Color, Matrix4, MeshLambertMaterial, PlaneGeometry, Quaternion, Vector3 } from "../../../vendor/three.min.js";
++import { glow, makeKit } from "../journey/kit.js";
++
++export { clamp01, ease, glow, smooth } from "../journey/kit.js";
++export const FIRST = 2.813;
++export const PASTELS = ["#e8d070", "#d090c0", "#90b090", "#a0a8b8"];
++export const POWDER = { pink: "#ff3ca8", green: "#8dde5f", yellow: "#ffe030", teal: "#5fe0d0", white: "#ffffff", orange: "#ffb830" };
++
++const R = Math.SQRT1_2, FADE = 1.5, PUFFS = 5;
++
++// Clouds of coloured powder. All of them share one mesh.
++function clouds(world, stage, kit) {
++  const list = [];
++  const puff = (beat, x, y, z, colour, size = 13) => list.push({ beat, x, y, z, colour: POWDER[colour] ?? colour, size });
++  const build = () => {
++    if (!list.length) return;
++    const mat = kit.basic({ map: glow("#ffffff"), transparent: true, depthWrite: false, opacity: 0.55 });
++    const mesh = world.instanced(new PlaneGeometry(1, 1), mat, list.length * PUFFS);
++    mesh.frustumCulled = false;
++    const m = new Matrix4(), at = new Vector3(), size = new Vector3(), none = new Quaternion(), tint = new Color();
++    const bits = list.flatMap((c) => Array.from({ length: PUFFS }, () => ({ c, dx: kit.pick(-0.3, 0.3), dy: kit.pick(0, 0.35), dz: kit.pick(-0.3, 0.3), k: kit.pick(0.55, 0.95) })));
++    bits.forEach((b, i) => mesh.setColorAt(i, tint.set(b.c.colour)));
++    stage.group.add(mesh);
++    kit.move(-Infinity, Infinity, (beat) => {
++      bits.forEach((b, i) => {
++        const t = beat - b.c.beat, up = Math.min(1, Math.max(0, t) / 0.25), left = 1 - Math.max(0, t - 0.25) / FADE;
++        const s = t <= 0 || left <= 0 ? 0 : b.c.size * b.k * (0.4 + 0.6 * up) * (0.75 + 0.25 * left) * Math.min(1, left * 1.6);
++        at.set(b.c.x + b.dx * b.c.size, b.c.y + (b.dy + 0.06 * Math.max(0, t)) * b.c.size, b.c.z + b.dz * b.c.size);
++        mesh.setMatrixAt(i, m.compose(at, s ? world.camera.quaternion : none, size.set(s, s, s)));
++      });
++      mesh.instanceMatrix.needsUpdate = true;
++    });
++  };
++  return { puff, build };
++}
++
++export function indianKit(world, stage, salt) {
++  const kit = makeKit(world, stage, salt, FIRST);
++  // A place measured from where the line is at a beat: `across` to the left on screen, `ahead` up the screen.
++  const place = (beat, across, ahead) => {
++    const p = kit.spot(beat);
++    return { x: p.x + (ahead + across) * R, y: p.y, z: p.z + (ahead - across) * R };
++  };
++  // How far a point is from the path between two beats
++  const offPath = (x, z, from, to) => {
++    let far = Infinity;
++    for (let b = from; b <= to; b += 0.1) {
++      const p = kit.spot(b);
++      far = Math.min(far, Math.hypot(p.x - x, p.z - z));
++    }
++    return far;
++  };
++  // Little pastel cubes lying on the ground. `spots` are { x, y, z, size, ry, colour }.
++  const cubes = (from, to, spots) => {
++    const mat = new MeshLambertMaterial();
++    stage.owned.push(world.haze.add(mat));
++    const mesh = world.instanced(new BoxGeometry(1, 1, 1), mat, spots.length);
++    const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), at = new Vector3(), size = new Vector3(), tint = new Color();
++    spots.forEach((c, i) => {
++      const s = c.size ?? 1.5;
++      mesh.setMatrixAt(i, m.compose(at.set(c.x, c.y + s / 2, c.z), q.setFromAxisAngle(up, c.ry ?? kit.rand() * 6), size.set(s, s, s)));
++      mesh.setColorAt(i, tint.set(c.colour ?? kit.any(PASTELS)));
++    });
++    mesh.castShadow = mesh.receiveShadow = true;
++    kit.group.add(mesh);
++    kit.parts.push({ from, to, meshes: [mesh] });
++    return mesh;
++  };
++  return { ...kit, place, offPath, cubes, powder: clouds(world, stage, kit) };
++}
+diff --git a/main-site/js/game/indian/station.js b/main-site/js/game/indian/station.js
+new file mode 100644
+index 0000000..d52c1a3
+--- /dev/null
++++ b/main-site/js/game/indian/station.js
+@@ -0,0 +1,3 @@
++// The station, beats 117.25 to 125.25.
++
++export function station(kit) {}
+diff --git a/main-site/js/game/indian/stepwell.js b/main-site/js/game/indian/stepwell.js
+new file mode 100644
+index 0000000..32460f7
+--- /dev/null
++++ b/main-site/js/game/indian/stepwell.js
+@@ -0,0 +1,3 @@
++// The stepwell, beats 149 to 188, and the second line that runs beside.
++
++export function stepwell(kit) {}
+diff --git a/main-site/js/game/indian/town.js b/main-site/js/game/indian/town.js
+new file mode 100644
+index 0000000..07a5ca2
+--- /dev/null
++++ b/main-site/js/game/indian/town.js
+@@ -0,0 +1,3 @@
++// The town, beats 17 to 52, and the ground breaking apart.
++
++export function town(kit) {}
+diff --git a/main-site/js/game/journey/kit.js b/main-site/js/game/journey/kit.js
+index 3384e60..9059083 100644
+--- a/main-site/js/game/journey/kit.js
++++ b/main-site/js/game/journey/kit.js
+@@ -1,4 +1,4 @@
+-// What every section of The Journey builds with. Beats count from the first corner.
++// What every section of The Journey and The Indian Journey builds with. Beats count from the first corner.
+ 
+ import { CanvasTexture, Euler, Matrix4, MeshBasicMaterial, Quaternion, SRGBColorSpace, Vector3 } from "../../../vendor/three.min.js";
+ import { mulberry32 } from "../level.js";
+@@ -32,12 +32,12 @@ export const hanging = (b) => {
+ };
+ 
+ // `salt` gives each section its own run of chance, so one never changes another.
+-export function makeKit(world, stage, salt) {
++export function makeKit(world, stage, salt, first = FIRST) {
+   const { level } = world;
+   const rand = mulberry32(level.def.seed + salt);
+   const pick = (a, b) => a + rand() * (b - a);
+   const any = (list) => list[Math.floor(rand() * list.length)];
+-  const { spot, centre, beside } = around(level, FIRST);
++  const { spot, centre, beside } = around(level, first);
+   const { group, solid, flat, owned, parts, movers } = stage;
+   const basic = (o) => {
+     const m = new MeshBasicMaterial(o);
+@@ -54,7 +54,7 @@ export function makeKit(world, stage, salt) {
+     parts.push({ from, to, meshes });
+   };
+   // The end beats also catch everything beyond them, so those pieces are dropped.
+-  const cut = (from, to, o) => pieces(level, { first: FIRST, from, to, size: 9, reach: 26, gap: 0.6, rand, ...o })
++  const cut = (from, to, o) => pieces(level, { first, from, to, size: 9, reach: 26, gap: 0.6, rand, ...o })
+     .filter((c) => c.beat > from && c.beat < to);
+   // The solid shapes the rules know about
+   const of = (kind) => level.solids.filter((s) => s.kind === kind);
+@@ -66,7 +66,7 @@ export function makeKit(world, stage, salt) {
+   // Whether something this wide and tall would stand between the camera and the line
+   const hides = (x, z, wide, tall, from, to) => {
+     for (let b = from; b < to; b += 0.5) {
+-      const p = spot(b), r = world.rig(b + FIRST);
++      const p = spot(b), r = world.rig(b + first);
+       const yaw = (r.yaw * Math.PI) / 180, pitch = (r.pitch * Math.PI) / 180;
+       const cx = -Math.sin(yaw) * Math.cos(pitch) * r.dist, cz = -Math.cos(yaw) * Math.cos(pitch) * r.dist;
+       for (let k = 0.1; k < 1.05; k += 0.1) {
+diff --git a/main-site/js/game/looks.js b/main-site/js/game/looks.js
+index 0f490d5..22d5cfd 100644
+--- a/main-site/js/game/looks.js
++++ b/main-site/js/game/looks.js
+@@ -204,6 +204,48 @@ Object.assign(LOOKS, {
+     sky: "#090a26", ground: "#181a44", path: "#f4ecff", line: "#f0286e", ink: "#f4ecff", guide: "#4a2a80", air: "#dcd6ff", fog: [30, 120],
+     a: "#59d6e6", b: "#ffd27a", c: "#171440", sun: "#d6ccff", light: 1.6, sky2: 1.85, deep: "#04051a", shallow: "#14164a",
+   },
++
++  // The Indian Journey
++  farm: {
++    sky: "#fdf6ee", ground: "#e3b283", path: "#b97f5f", line: "#6a3020", ink: "#3a2a30", air: "#f4e6d0", fog: [30, 150],
++    a: "#6a3020", b: "#ffffff", c: "#7a4a34", sun: "#ffe9cf", light: 2.2, sky2: 1.4,
++  },
++  village: {
++    sky: "#eacfb6", ground: "#dfb88a", path: "#b47d60", line: "#6a3020", ink: "#3a2a30", air: "#eacfb6", fog: [30, 150],
++    a: "#6a3020", b: "#ffffff", c: "#7a4a34", sun: "#ffe6c8", light: 2.2, sky2: 1.4,
++  },
++  harbour: {
++    sky: "#f9f7f2", ground: "#cfc3c8", path: "#4a3850", line: "#c07448", ink: "#3a2a30", air: "#f9f7f2", fog: [30, 150], deep: "#8d7f92", shallow: "#cfc6d0",
++    a: "#c07448", b: "#ffffff", c: "#54405c", sun: "#fff4ea", light: 2.2, sky2: 1.4,
++  },
++  bluecave: {
++    sky: "#08050c", ground: "#2b2e5e", path: "#4a4c78", line: "#c08050", ink: "#e8e0f0", air: "#0a0812", fog: [30, 150],
++    a: "#c08050", b: "#ffffff", c: "#232748", sun: "#9fb4ff", light: 2.2, sky2: 1.4,
++  },
++  redcave: {
++    sky: "#1b070f", ground: "#6f1a16", path: "#4c2634", line: "#e2603a", ink: "#e8e0f0", air: "#2a0a10", fog: [30, 150],
++    a: "#e2603a", b: "#ffffff", c: "#3a1620", sun: "#ff9a70", light: 2.2, sky2: 1.4,
++  },
++  embers: {
++    sky: "#160a0c", ground: "#7a3326", path: "#c07a68", line: "#4a2018", ink: "#e8e0f0", air: "#2c100e", fog: [30, 150],
++    a: "#4a2018", b: "#ffffff", c: "#4a1e18", sun: "#ffb090", light: 2.2, sky2: 1.4,
++  },
++  station: {
++    sky: "#f0ece9", ground: "#dcd4d5", path: "#cfc6c8", line: "#b0764e", ink: "#3a2a30", air: "#f0ece9", fog: [30, 150],
++    a: "#b0764e", b: "#ffffff", c: "#8a7882", sun: "#fff4ee", light: 2.2, sky2: 1.4,
++  },
++  city: {
++    sky: "#f9f9fa", ground: "#d4d3d6", path: "#43373f", line: "#cf9870", ink: "#3a2a30", air: "#f4f3f5", fog: [30, 150],
++    a: "#cf9870", b: "#ffffff", c: "#6a5a66", sun: "#fff6f0", light: 2.2, sky2: 1.4,
++  },
++  stepwell: {
++    sky: "#fafaf8", ground: "#e0d4b8", path: "#8f5a52", line: "#d29a6c", ink: "#3a2a30", air: "#fafaf8", fog: [30, 150], deep: "#9fb4b0", shallow: "#e4e9e5",
++    a: "#d29a6c", b: "#ffffff", c: "#745a52", sun: "#fff2da", light: 2.2, sky2: 1.4,
++  },
++  palace: {
++    sky: "#fafaf8", ground: "#e2dbbd", path: "#9a6a5c", line: "#d29a6c", ink: "#3a2a30", air: "#f8f4e6", fog: [30, 150],
++    a: "#d29a6c", b: "#ffffff", c: "#8a7a60", sun: "#fff4dc", light: 2.2, sky2: 1.4,
++  },
+ });
+ 
+ export const LOOK_COLOURS = ["sky", "ground", "path", "line", "a", "b", "c", "sun"];
+diff --git a/main-site/js/game/world.js b/main-site/js/game/world.js
+index a4d9bc3..97d0e82 100644
+--- a/main-site/js/game/world.js
++++ b/main-site/js/game/world.js
+@@ -17,13 +17,14 @@ import { Haze } from "./haze.js";
+ import { buildJourney } from "./journey.js";
+ import { buildMade } from "./made.js";
+ import { buildRacing } from "./racing.js";
++import { buildIndian } from "./indian.js";
+ import { buildSkyline } from "./skyline.js";
+ import { buildPiano } from "./piano.js";
+ import { Water } from "./water.js";
+ 
+ const FLOOR = -4.5;
+ const DEEP_FLOOR = -46;
+-const STAGES = { piano: buildPiano, chaos: buildChaos, journey: buildJourney, racing: buildRacing, dazzling: buildDazzling, skyline: buildSkyline };
++const STAGES = { piano: buildPiano, chaos: buildChaos, journey: buildJourney, racing: buildRacing, dazzling: buildDazzling, skyline: buildSkyline, indian: buildIndian };
+ const TRAIL_MAX = 320;
+ const STAMP_MAX = 520;
+ const BIT_MAX = 90;
+@@ -467,7 +468,8 @@ export class World {
+     const left = (corner - beat) * this.level.spb;
+     const doors = this.level.def.doors;
+     const k = doors ? (beat - doors[0]) / (doors[1] - doors[0]) : (OPENS - left) / OPENING;
+-    const open = smooth(clamp01(k)) * slit * Math.SQRT1_2;
++    this.open = smooth(clamp01(k)); // for stages that end in something else
++    const open = this.open * slit * Math.SQRT1_2;
+     const away = this.stage?.away?.(beat) ?? 0;
+     for (const { mesh, side } of this.halves) {
+       mesh.position.x = x - side * open + away;
+@@ -499,6 +501,7 @@ export class World {
+       }
+       return;
+     }
++    if (!def.scenery) return;
+ 
+     const peak = level.pyramid;
+     const clear = (x, z, r) =>
+diff --git a/main-site/js/levels/index.js b/main-site/js/levels/index.js
+index 20a1b29..12864a4 100644
+--- a/main-site/js/levels/index.js
++++ b/main-site/js/levels/index.js
+@@ -6,6 +6,7 @@ import theChaos from "./the-chaos.js";
+ import theJourney from "./the-journey.js";
+ import theRacing from "./the-racing.js";
+ import thePiano from "./the-piano.js";
++import theIndianJourney from "./the-indian-journey.js";
+ import skyline from "./skyline.js";
+ 
+-export const LEVELS = [firstSteps, dazzling, thePiano, theChaos, theJourney, theRacing, skyline];
++export const LEVELS = [firstSteps, dazzling, thePiano, theChaos, theJourney, theRacing, skyline, theIndianJourney];
+diff --git a/main-site/js/levels/the-indian-journey.js b/main-site/js/levels/the-indian-journey.js
+new file mode 100644
+index 0000000..74af29c
+--- /dev/null
++++ b/main-site/js/levels/the-indian-journey.js
+@@ -0,0 +1,112 @@
++// The Indian Journey. Corners were timed from a recording of the official level.
++// The first corner is at 2.11 seconds, so every beat below is counted from there.
++
++import { soundUrl } from "../sound-files.js";
++
++const START = 2.813;
++const at = (beat) => beat + START;
++
++const CORNERS = [
++  -0.08, 0.27, 0.56, 1.4, 2, 4.07, 4.32, 4.55, 5, 5.52, 6.47, 7.05, 7.79, 8.14, 8.43, 9.35, 10.03, 13.25, 14.25,
++  15.25, 16.25, 17, 17.75, 18, 19.5, 20, 21, 21.75, 22, 23.5, 24, 24.75, 25.75, 26, 27.5, 28, 29, 29.75, 30, 31.5, 32,
++  33, 33.5, 33.875, 34, 34.5, 35, 35.375, 35.5, 36, 36.5, 36.875, 37, 37.5, 38, 38.375, 38.5, 39, 39.5, 40, 40.5, 41,
++  41.875, 42.25, 43.5, 44, 45, 45.75, 46, 47.5, 48, 49, 49.75, 50, 51.75, 52.25, 53.25, 53.75, 54.25, 54.75, 55.25,
++  55.75, 56.25, 57.25, 57.875, 58, 61.75, 62.25, 62.75, 63.25, 63.75, 64.25, 64.75, 65.25, 66, 66.25, 67.75, 68.25,
++  69.25, 70, 70.25, 71.75, 72.25, 73.25, 74, 74.25, 75.75, 76.25, 77.75, 78.25, 78.75, 79.25, 79.75, 80.25, 80.75,
++  81.25, 83.25, 83.5, 84, 84.5, 85.25, 85.5, 86, 86.5, 87.25, 87.5, 88, 88.5, 89, 91.25, 91.5, 92, 92.5, 93.25, 93.5,
++  94, 94.5, 95.25, 95.5, 96, 96.5, 97.25, 102.75, 103, 103.75, 104, 104.75, 105, 105.5, 108, 108.75, 109.25, 110,
++  110.25, 110.5, 110.75, 111.25, 111.5, 111.75, 112.25, 112.5, 113.25, 114.25, 115.25, 116.25, 117.25, 118, 118.25,
++  119, 119.75, 120.25, 121.25, 122, 122.25, 123.75, 124.25, 125.5, 126, 126.25, 127.75, 128.25, 129.25, 130, 130.25,
++  131.75, 132.25, 133.25, 134.5, 136.25, 136.75, 137.5, 137.75, 138.25, 139.75, 140.25, 140.75, 141.25, 141.75, 142,
++  142.25, 142.75, 143.25, 143.5, 144, 144.5, 144.75, 145.25, 146, 146.5, 146.75, 147.25, 148, 148.5, 148.75, 150.5,
++  151, 151.25, 152.5, 153, 153.25, 153.75, 154, 155, 155.25, 158.5, 158.75, 159.25, 160.75, 161.25, 162, 162.75,
++  163.25, 166.25, 166.75, 168.25, 168.75, 170.25, 171, 171.75, 172.25, 173.25, 174, 174.25, 175.75, 176.25, 177.25,
++  178, 178.25, 179.5, 180, 181, 181.25, 182.25, 182.5, 183, 184.25, 185.5, 186, 186.25, 187.75, 188.25, 189.5, 190,
++  190.5, 190.75, 191.25, 192, 192.5, 192.75, 193.25, 194, 194.25, 195.75, 196.25, 197.25, 198.25, 199, 199.5, 200.5,
++  201.25, 202, 202.25, 203.75, 204.25, 205.25, 205.5, 206, 207.25, 207.5, 208.25, 208.75, 210, 210.25, 210.5, 210.75,
++  212, 212.25, 212.75, 213, 213.5, 214, 215.25, 216.25,
++];
++const END = 219.5;
++
++const GEMS = [10.5, 50.5, 60.4, 74, 128, 149.4, 166, 183, 198.6, 215];
++const CROWNS = [43.25, 127.5, 187];
++
++// Where the line leaves the ground: take off, landing, height gained, height of the leap
++const JUMPS = [
++  [13.35, 13.75, 0.8, 1.6], [14.75, 15.1, 0.8, 1.6], [15.75, 16.15, 0.8, 1.6], [16.6, 16.95, 0.6, 1.3], [20.15, 20.35, -0.5],
++  [50.25, 51.5, -2], [58.65, 61.35, 0, 5], [66.6, 67.5, 0, 3], [74.35, 75.5, 0, 3], [76.6, 77.6, 0, 3],
++  [89.6, 91.1, 0, 3], [117.5, 117.9, 0], [149.45, 150.3, 0],
++];
++
++const within = (list, a, b) => list.filter((v) => v >= a && v < b).map((v) => v - a);
++
++const corners = [-START, ...CORNERS, END];
++const track = corners.slice(0, -1).map((a, i) => {
++  const b = corners[i + 1];
++  const jump = JUMPS.find(([from]) => from >= a && from < b);
++  return {
++    b: b - a,
++    gem: within(GEMS, a, b),
++    lantern: within(CROWNS, a, b)[0],
++    ...(jump && { jump: [jump[0] - a, jump[1] - jump[0], jump[2], jump[3]] }),
++  };
++});
++
++export default {
++  id: "the-indian-journey",
++  name: "The Indian Journey",
++  blurb: "Past farms and ships, through glowing caves and busy streets, to a white palace.",
++  difficulty: 5,
++  seed: 80,
++  bpm: 80,
++  speed: 12,
++  width: 2,
++  dir: 1,
++  track,
++  stage: "indian",
++
++  water: [
++    { y: -2.6, from: at(51), to: at(77.6), swell: 0.2, glint: 0.1 },
++    { y: -2.6, from: at(150.3), to: at(188), swell: 0.1, glint: 0.1 },
++  ],
++
++  scenes: [
++    { beat: 0, look: "farm" },
++    { beat: at(17), look: "village", over: 3 },
++    { beat: at(49.8), look: "harbour", over: 1.5 },
++    { beat: at(78), look: "bluecave", over: 4 },
++    { beat: at(91), look: "redcave", over: 5 },
++    { beat: at(105), look: "embers", over: 6 },
++    { beat: at(116.8), look: "station", over: 0.8 },
++    { beat: at(126), look: "city", over: 1.5 },
++    { beat: at(150), look: "stepwell", over: 1.5 },
++    { beat: at(188), look: "palace", over: 3 },
++  ],
++  // How the camera moves: beat, yaw, pitch, distance and how far it looks ahead.
++  flight: [
++    [-2.82, 50, 28, 26], [0, 50, 29, 26], [2, 50, 29, 26], [4, 50, 29, 26], [6, 50, 31, 27], [8, 50, 32, 28], [10, 48,
++    38, 29], [12, 46, 46, 30], [14, 45, 55, 31], [16, 45, 64, 33], [18, 43, 66, 40], [20, 42, 68, 45], [22, 41, 72,
++    49], [24, 41, 78, 52], [25, 42, 79, 48], [25.5, 43, 79, 33], [26, 43, 79, 32], [28, 45, 78, 30], [30, 43, 73, 28],
++    [32, 40, 68, 27], [34, 41, 52, 27], [34.5, 42, 48, 43], [35.5, 43, 42, 42], [36, 43, 40, 26], [37, 45, 42, 25],
++    [37.5, 46, 43, 39], [38.25, 47, 44, 39], [39, 48, 46, 23], [40, 50, 48, 22], [42, 51, 60, 26], [44, 51, 74, 30],
++    [46, 45, 76, 32], [48, 41, 74, 32], [49.8, 43, 68, 30], [51, 47, 40, 17], [52, 49, 34, 14], [54, 56, 31, 17], [56,
++    66, 30, 21], [58, 85, 30, 27], [60, 112, 33, 34], [62, 142, 39, 37], [64, 165, 46, 37], [66, 159, 43, 35], [68,
++    148, 41, 33, 2], [70, 118, 40, 36, 0], [72, 86, 39, 38, -1], [74, 62, 32, 37], [76, 46, 26, 35], [78, 46, 28, 34],
++    [80, 46, 30, 33], [82, 45, 33, 35], [84, 45, 36, 38], [86, 45, 38, 38], [88, 45, 41, 38], [90, 43, 37, 41], [92,
++    41, 35, 44], [94, 41, 36, 38], [96, 41, 36, 36], [98, 41, 28, 37], [100, 41, 21, 39, -3], [102, 43, 30, 39, -2],
++    [104, 45, 42, 36], [106, 46, 50, 30], [108, 46, 50, 26], [110, 46, 49, 24], [112, 46, 47, 23], [114, 46, 40, 22],
++    [116, 45, 32, 19], [117.25, 44, 32, 18], [117.25, 48, 42, 34], [118, 55, 50, 38], [119, 68, 57, 41], [120, 73, 58,
++    42], [122, 90, 48, 44], [124, 104, 42, 46, 2], [124.875, 104, 42, 46, 2], [124.875, 55, 50, 40], [125.25, 55, 50,
++    40], [125.25, 45, 62, 34], [128, 45, 64, 34], [130, 45, 64, 34], [132, 45, 62, 34], [133.25, 45, 60, 36], [134,
++    45, 60, 48], [134.75, 45, 59, 40], [135.5, 45, 58, 50], [136.25, 45, 60, 39], [137.25, 45, 58, 49], [138.75, 45,
++    60, 34], [140, 45, 63, 32], [142, 46, 63, 32], [144, 46, 62, 31], [146, 45, 56, 26], [148, 42, 50, 21], [150, 41,
++    55, 19], [152, 45, 55, 20], [154, 40, 40, 16], [156, 26, 34, 14], [158, 12, 38, 13], [160, 9, 40, 13], [162, 11,
++    33, 13], [164, 12, 50, 14], [166, 30, 56, 19], [168, 40, 52, 25], [170, 42, 50, 28], [172, 49, 56, 27], [174, 45,
++    62, 24], [176, 45, 62, 24], [178, 45, 63, 26], [180, 45, 65, 28], [182, 45, 62, 28], [184, 45, 60, 28], [186, 43,
++    58, 29], [188, 42, 56, 25], [190, 44, 60, 30], [192, 45, 63, 33], [194, 45, 65, 34], [196, 45, 66, 35], [198, 45,
++    66, 35], [200, 45, 66, 35], [202, 45, 66, 35], [204, 45, 64, 35], [206, 45, 62, 34], [208, 45, 60, 33], [210, 45,
++    58, 33], [212, 45, 55, 32], [214, 45, 52, 31], [216, 45, 46, 30], [219, 45, 36, 30], [222, 45, 26, 32],
++  ].map(([beat, ...view]) => [at(beat), ...view]),
++
++  song: { src: soundUrl("the-indian-journey") },
++};
+diff --git a/main-site/sw.js b/main-site/sw.js
+index 242b931..2a838b1 100644
+--- a/main-site/sw.js
++++ b/main-site/sw.js
+@@ -70,6 +70,16 @@ const ASSETS = [
+   "/js/game/game.js",
+   "/js/game/ground.js",
+   "/js/game/haze.js",
++  "/js/game/indian.js",
++  "/js/game/indian/caves.js",
++  "/js/game/indian/city.js",
++  "/js/game/indian/farm.js",
++  "/js/game/indian/garden.js",
++  "/js/game/indian/harbour.js",
++  "/js/game/indian/kit.js",
++  "/js/game/indian/station.js",
++  "/js/game/indian/stepwell.js",
++  "/js/game/indian/town.js",
+   "/js/game/journey.js",
+   "/js/game/journey/canyon.js",
+   "/js/game/journey/desert.js",
+@@ -132,12 +142,14 @@ const ASSETS = [
+   "/js/levels/skyline.js",
+   "/models/skyline/kit.bin",
+   "/images/levels/skyline.webp",
++  "/js/levels/the-indian-journey.js",
+   "/images/levels/first-steps.webp",
+   "/images/levels/dazzling.webp",
+   "/images/levels/the-piano.webp",
+   "/images/levels/the-chaos.webp",
+   "/images/levels/the-journey.webp",
+   "/images/levels/the-racing.webp",
++  "/images/levels/the-indian-journey.webp",
+   "/vendor/three.min.js",
+   "/vendor/mp3-encoder/WasmMediaEncoder.min.js",
+   "/vendor/mp3-encoder/mp3.wasm",

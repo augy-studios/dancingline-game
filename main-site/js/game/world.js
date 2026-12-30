@@ -17,13 +17,14 @@ import { Haze } from "./haze.js";
 import { buildJourney } from "./journey.js";
 import { buildMade } from "./made.js";
 import { buildRacing } from "./racing.js";
+import { buildIndian } from "./indian.js";
 import { buildSkyline } from "./skyline.js";
 import { buildPiano } from "./piano.js";
 import { Water } from "./water.js";
 
 const FLOOR = -4.5;
 const DEEP_FLOOR = -46;
-const STAGES = { piano: buildPiano, chaos: buildChaos, journey: buildJourney, racing: buildRacing, dazzling: buildDazzling, skyline: buildSkyline };
+const STAGES = { piano: buildPiano, chaos: buildChaos, journey: buildJourney, racing: buildRacing, dazzling: buildDazzling, skyline: buildSkyline, indian: buildIndian };
 const TRAIL_MAX = 320;
 const STAMP_MAX = 520;
 const BIT_MAX = 90;
@@ -467,7 +468,8 @@ export class World {
     const left = (corner - beat) * this.level.spb;
     const doors = this.level.def.doors;
     const k = doors ? (beat - doors[0]) / (doors[1] - doors[0]) : (OPENS - left) / OPENING;
-    const open = smooth(clamp01(k)) * slit * Math.SQRT1_2;
+    this.open = smooth(clamp01(k)); // for stages that end in something else
+    const open = this.open * slit * Math.SQRT1_2;
     const away = this.stage?.away?.(beat) ?? 0;
     for (const { mesh, side } of this.halves) {
       mesh.position.x = x - side * open + away;
@@ -499,6 +501,7 @@ export class World {
       }
       return;
     }
+    if (!def.scenery) return;
 
     const peak = level.pyramid;
     const clear = (x, z, r) =>
@@ -1255,10 +1258,10 @@ export class World {
       const { x, y, z } = this.camera.position;
       this.camera.lookAt(x + fx * Math.cos(tilt), y - Math.sin(tilt), z + fz * Math.cos(tilt));
     }
-    if (this.stage?.after) this.stage.after(state === "done" ? beat : 0, this.camera);
+    const over = this.stage?.after?.(state === "done" ? beat : 0, this.camera);
     // The editor's own view, which says how far away it is.
     const away = this.eye?.(this.camera) ?? dist;
-    const [near, far] = this.colours.fog;
+    const [near, far] = over?.fog ?? this.colours.fog;
     this.scene.fog.near = away + near;
     this.scene.fog.far = away + far;
 
@@ -1270,7 +1273,7 @@ export class World {
     this.sun.target.position.set(this.focus.x + 4, this.focus.y, this.focus.z + 4);
 
     const sea = this.level.waterAt(beat);
-    this.water.show(Boolean(sea));
+    this.water.show(Boolean(sea) && !sea.hidden);
     if (sea) {
       this.water.update(dt, {
         y: sea.y, focus: this.focus, colours: this.colours, fog: this.scene.fog, calm: this.calm, swell: sea.swell, glint: sea.glint,

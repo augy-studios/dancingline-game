@@ -20,6 +20,7 @@ The Dancing Line Fan-made PWA.
 | `js/game/decals.js`, `effects.js` | Percentages and crowns on the path, glows, puffs and splashes |
 | `js/game/piano.js`, `chaos.js`, `journey.js`, `racing.js` | Scenery for The Piano, The Chaos, The Journey and The Racing |
 | `js/game/journey/` | The Journey's sections, one file each, and `kit.js`, which they all build with |
+| `js/game/indian.js`, `js/game/indian/` | Scenery for The Indian Journey, one file for each section. They build with The Journey's `kit.js` and their own |
 | `js/game/skyline.js`, `js/game/skyline/` | Scenery for Skyline: its sections, `show.js` for what bursts and flies all the way through, `kit.js`, which they build with, `live.js`, which moves buildings in the vertex shader, and `models.js`, which loads its models |
 | `models/skyline/kit.bin` | Boats, trains and a plane for Skyline, see "Models" below |
 | `js/game/dazzling.js` | Scenery for Dazzling |

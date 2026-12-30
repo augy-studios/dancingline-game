@@ -1,0 +1,841 @@
+diff --git a/main-site/js/game/indian/farm.js b/main-site/js/game/indian/farm.js
+index ea469b1..fa2f7de 100644
+--- a/main-site/js/game/indian/farm.js
++++ b/main-site/js/game/indian/farm.js
+@@ -1,3 +1,354 @@
+-// The farm, beats 0 to 17.
++// The farm, beats 0 to 17. Places are world x and z, measured from the recording.
+ 
+-export function farm(kit) {}
++import { Sculpt } from "../sculpt.js";
++import { clamp01, ease, FIRST } from "./kit.js";
++
++export const FARM_Y = -0.3, TOWN_Y = 2.2;
++// Where the farm ends and the town's raised ground starts
++export const EDGE = [[10, 200], [64, 150], [90, 103], [98, 90], [97, 84], [106, 79], [111, 74], [124, 68], [139, 60], [156, 45], [210, 0]];
++const SAND = "#f1d0ae", WALL = "#b0827c", CAP = "#d8aca2", BRICK = "#c04a30";
++const POT = "#a96440", RIM = "#cf9268", BLACK = "#2a1512", POLE = "#a8714e";
++const WOOD = "#c98660", WOOD_SIDE = "#8c4c34", SLAT = "#d8905f";
++
++// Sides turned from the sun are painted a deep red-brown
++export function bake(s) {
++  const P = s.pos, C = s.col, floor = [0.048, 0.007, 0.0036];
++  for (let i = 0; i < P.length; i += 9) {
++    const ux = P[i + 3] - P[i], uy = P[i + 4] - P[i + 1], uz = P[i + 5] - P[i + 2], vx = P[i + 6] - P[i], vy = P[i + 7] - P[i + 1], vz = P[i + 8] - P[i + 2];
++    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, long = Math.hypot(nx, ny, nz) || 1;
++    if (ny / long > 0.55) continue;
++    const away = Math.max(0, -nx / long), side = Math.max(0, -nz / long), under = Math.max(0, -ny / long);
++    const k = Math.min(1, away * 1.15 + side * 0.2 + under), cut = [0.52, 0.76, 0.82];
++    for (let j = i; j < i + 9; j++) {
++      const n = (j - i) % 3;
++      // never darker than the deepest shade, nor lighter than it was
++      C[j] = Math.max(C[j] * (1 - cut[n] * k), Math.min(C[j], floor[n]));
++    }
++  }
++  return s;
++}
++// A part with its shade painted on
++export const shaded = (kit) => (from, to, draw, o) => kit.part(from, to, (s) => {
++  const extra = draw(s);
++  bake(s);
++  return extra;
++}, o);
++
++// Ground from the edge out to one side, as strips
++export function apron(s, edge, y, dx, dz, colour) {
++  for (let i = 0; i < edge.length - 1; i++) {
++    const [ax, az] = edge[i], [bx, bz] = edge[i + 1];
++    const a = [ax, y, az], b = [bx, y, bz], c = [bx + dx, y, bz + dz], d = [ax + dx, y, az + dz];
++    const up = (bx - ax) * dz - (bz - az) * dx < 0;
++    if (up) s.quad(a, b, c, d, colour);
++    else s.quad(d, c, b, a, colour);
++  }
++}
++
++// A turned shape: rows of [radius, height, colour]
++export function lathe(s, x, y, z, rows, sides = 9) {
++  const at = ([r, h], i) => {
++    const t = (i / sides) * Math.PI * 2;
++    return [x + Math.cos(t) * r, y + h, z + Math.sin(t) * r];
++  };
++  for (let k = 0; k < rows.length - 1; k++) {
++    for (let i = 0; i < sides; i++) s.quad(at(rows[k], i + 1), at(rows[k], i), at(rows[k + 1], i), at(rows[k + 1], i + 1), rows[k + 1][2] ?? POT);
++  }
++}
++
++export const potRows = (k = 1) => [[0, 0], [0.8, 0], [1.4, 0.6], [1.55, 1.3], [1.25, 2.1], [0.75, 2.5], [0.95, 2.8, RIM], [0.95, 2.95, RIM], [0.62, 2.95, RIM], [0.55, 2.5, "#3a1a10"]]
++  .map(([r, h, c]) => [r * k, h * k, c]);
++
++// A low wall along a line of [x, z] points, with a pale flat cap
++export function wall(s, points, y = FARM_Y, tall = 2.6, side = WALL, cap = CAP) {
++  for (let i = 0; i < points.length - 1; i++) {
++    const [ax, az] = points[i], [bx, bz] = points[i + 1];
++    const long = Math.hypot(bx - ax, bz - az);
++    s.at({ x: (ax + bx) / 2, y, z: (az + bz) / 2, ry: -Math.atan2(bz - az, bx - ax) }, () => s.box(long + 1, tall, 1.1, cap, side, side, true));
++  }
++}
++
++// A block of straw with fine combed stripes, slanting, on its top and sides
++export function straw(s, x0, x1, y0, y1, z0, z1, rand) {
++  const tones = [["#fbdcab", "#d9a569"], ["#e9ba80", "#bc8550"]];
++  const face = (a, b, c, d, pair, long) => {
++    const point = ([u, v]) => a.map((p, i) => (p + (b[i] - p) * u) * (1 - v) + (d[i] + (c[i] - d[i]) * u) * v);
++    // keep the part of a outline where `keep` is not negative
++    const clip = (poly, keep) => poly.flatMap((p, i) => {
++      const q = poly[(i + 1) % poly.length], i0 = keep(p), i1 = keep(q), out = i0 >= 0 ? [p] : [];
++      if (i0 * i1 < 0) out.push([p[0] + (q[0] - p[0]) * (i0 / (i0 - i1)), p[1] + (q[1] - p[1]) * (i0 / (i0 - i1))]);
++      return out;
++    });
++    const n = Math.max(5, Math.round(long * 1.9)), lean = Math.min(0.5, 2 / long);
++    for (let k = 0, at = -lean; at < 1; k++) {
++      const wide = (0.6 + rand() * 0.8) / n, from = at, to = Math.min(1, at + wide);
++      at += wide;
++      let poly = [[0, 0], [1, 0], [1, 1], [0, 1]];
++      poly = clip(poly, (p) => p[0] - lean * p[1] - from);
++      poly = clip(poly, (p) => (to >= 1 ? 1 : to - p[0] + lean * p[1]));
++      const c = pair[rand() < 0.12 ? (k + 1) % 2 : k % 2];
++      for (let i = 1; i < poly.length - 1; i++) s.tri(point(poly[0]), point(poly[i]), point(poly[i + 1]), c);
++    }
++  };
++  face([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], tones[0], x1 - x0);
++  face([x0, y1, z0], [x1, y1, z0], [x1, y0, z0], [x0, y0, z0], tones[1], x1 - x0);
++  face([x1, y1, z1], [x0, y1, z1], [x0, y0, z1], [x1, y0, z1], tones[1], x1 - x0);
++  face([x0, y1, z1], [x0, y1, z0], [x0, y0, z0], [x0, y0, z1], tones[1], z1 - z0);
++  face([x1, y1, z0], [x1, y1, z1], [x1, y0, z1], [x1, y0, z0], tones[1], z1 - z0);
++}
++
++// Bales piled up to a height, each layer a little out of line
++function stack(s, rand, [x0, x1, z0, z1, top], base = FARM_Y) {
++  const layers = Math.max(1, Math.round((top - base) / 2.8)), each = (top - base) / layers;
++  for (let k = 0; k < layers; k++) {
++    const dx = (rand() - 0.5) * 0.7, dz = (rand() - 0.5) * 0.7, y = base + k * each;
++    straw(s, x0 + dx, x1 + dx, y, y + each - 0.12, z0 + dz, z1 + dz, rand);
++    if (k < layers - 1) s.at({ x: (x0 + x1) / 2, y: y + each - 0.07, z: (z0 + z1) / 2 }, () => s.box(x1 - x0 - 0.8, 0.14, z1 - z0 - 0.8, "#7d4a2c"));
++  }
++}
++
++// A domed thatched hut: rows of ragged plates lapping over each other
++function hut(s, rand, x, z, wide, tall) {
++  const profile = [[0.95, 0], [1, 0.22], [0.92, 0.44], [0.75, 0.64], [0.52, 0.81], [0.24, 0.93], [0, 1.02]];
++  const at = (t, r, h) => [x + Math.cos(t) * r * wide, FARM_Y + h * tall, z + Math.sin(t) * r * wide];
++  // a plain dark core behind them
++  for (let k = 0; k < profile.length - 1; k++) {
++    const [r0, h0] = profile[k], [r1, h1] = profile[k + 1];
++    for (let i = 0; i < 12; i++) {
++      const a = (i / 12) * 6.283, b = ((i + 1) / 12) * 6.283;
++      s.quad(at(b, r0 * 0.92, h0), at(a, r0 * 0.92, h0), at(a, r1 * 0.92, h1), at(b, r1 * 0.92, h1), "#8a5638");
++    }
++  }
++  for (let k = 0; k < profile.length - 1; k++) {
++    const [r0, h0] = profile[k], [r1, h1] = profile[k + 1];
++    const n = Math.max(5, Math.round(13 * (r0 + r1) / 2));
++    for (let i = 0; i < n; i++) {
++      const mid = ((i + k * 0.37 + rand() * 0.3) / n) * 6.283, half = (3.6 + rand() * 1.4) / n;
++      const out = 1.05 + rand() * 0.11 + (i % 2) * 0.03, drop = h0 - 0.02 - rand() * 0.07, tip = h1 + 0.02;
++      const shadeOf = rand();
++      for (let j = 0; j < 5; j++) {
++        const low = (q) => mid - half + (2 * half * q) / 5, high = (q) => mid + (low(q) - mid) * 0.75;
++        const c = (j + (shadeOf < 0.5)) % 2 ? "#cf9f72" : "#f3cb98";
++        const hang = drop + (rand() - 0.5) * 0.07;
++        s.quad(at(low(j + 1), r0 * out, hang), at(low(j), r0 * out, hang), at(high(j), r1 * 1.01, tip), at(high(j + 1), r1 * 1.01, tip), c);
++      }
++    }
++  }
++}
++
++// Three small red bricks, stepped
++function bricks(s, x, y, z, ry) {
++  s.at({ x, y, z, ry }, () => {
++    for (let i = 0; i < 4; i++) s.at({ x: i * 0.9 - 1.3, y: i % 2 ? 0.55 : 0.25 }, () => s.box(1.5, 0.5, 0.95, "#d0553a", BRICK, "#8d2f1e"));
++  });
++}
++
++// A sloping slatted roof: slats run along z, low at `low`, high at `high`
++function pergola(s, x0, x1, low, high, yLow, yHigh, step = 2.4) {
++  const run = high - low, rise = yHigh - yLow, long = Math.hypot(run, rise);
++  for (let x = x0; x <= x1; x += step) {
++    s.at({ x, y: (yLow + yHigh) / 2, z: (low + high) / 2, rx: -Math.atan(rise / run) }, () => s.box(1.35, 0.4, long + 1.4, SLAT, WOOD_SIDE, "#6a3526"));
++  }
++  const inner = 0.16;
++  for (const [k, posts] of [[inner, [x0 + 1, (x0 + x1) / 2 + 4.5, x1 - 1]], [1 - inner, [x0 + 1, x1 - 1]]]) {
++    const z = low + run * k, y = yLow + rise * k - 0.6;
++    s.at({ x: (x0 + x1) / 2, y, z }, () => s.box(x1 - x0 + 1, 0.8, 0.8, WOOD, WOOD_SIDE));
++    for (const x of posts) s.at({ x, y: FARM_Y, z }, () => s.box(0.9, y - FARM_Y, 0.9, WOOD, "#a2603f", WOOD_SIDE, true));
++  }
++}
++
++// The second roof, seen end on: its slats run along x, over the bales
++function loft(s) {
++  for (let z = 36; z <= 49.5; z += 2.25) s.at({ x: 55, y: 13.4, z, rz: 0.07 }, () => s.box(17, 0.4, 1.35, SLAT, WOOD_SIDE, "#6a3526"));
++  for (const x of [49.5, 61]) {
++    s.at({ x, y: x > 55 ? 13.3 : 12.5, z: 42.7 }, () => s.box(0.8, 0.8, 16, WOOD, WOOD_SIDE));
++    for (const z of [36.5, 49.6]) s.at({ x: x + (x > 55 ? 0 : 6), y: FARM_Y, z }, () => s.box(0.9, x > 55 ? 13.7 : 13.2, 0.9, WOOD, "#a2603f", WOOD_SIDE, true));
++  }
++}
++
++// A heavy trestle: two posts on splayed feet and a beam between
++function trestle(s, a, b) {
++  for (const [x, z, y] of [a, b]) {
++    s.pole([x, FARM_Y, z], [x, y, z], 0.65, WOOD_SIDE, 0.6, 4);
++    s.pole([x - 4, FARM_Y, z], [x, y - 0.6, z], 0.55, "#a2603f", 0.5, 4);
++  }
++  s.pole([a[0], a[2], a[1]], [b[0], b[2], b[1]], 0.6, "#b06a45", 0.6, 4);
++}
++
++// The rake lies along -x from the tips of its tines, which are the origin
++function rake(s, long) {
++  for (const dz of [-1.15, 0, 1.15]) {
++    s.pole([-2.6, 0.25, dz], [-1.6, 0.25, dz], 0.2, BLACK, 0.18, 4);
++    s.pole([-1.6, 0.25, dz], [0, 0.1, dz * 0.8], 0.18, BLACK, 0.04, 4);
++  }
++  s.pole([-2.6, 0.25, -1.35], [-2.6, 0.25, 1.35], 0.22, BLACK, 0.22, 4);
++  s.pole([-2.6, 0.25, 0], [-long, 0.25, 0], 0.22, POLE, 0.22, 5);
++}
++
++// A black hooded snake, standing from y 0
++function snake(s) {
++  const bend = [[0, 0, 0], [0.25, 0.8, 0.1], [-0.3, 1.7, -0.1], [-0.05, 2.5, 0], [0.1, 3.1, 0]];
++  for (let i = 0; i < bend.length - 1; i++) s.pole(bend[i], bend[i + 1], 0.3, BLACK, 0.27, 5);
++  s.pole([-0.05, 2.3, 0], [0.1, 3.15, 0], 0.34, "#35201c", 0.55, 4);
++  s.pole([0.1, 3.05, 0], [-0.85, 3.25, -0.2], 0.36, BLACK, 0.12, 4);
++}
++
++export function farm(kit) {
++  const { move, loose, rand, world, level } = kit;
++  const part = shaded(kit);
++
++  part(-Infinity, 30, (s) => {
++    apron(s, EDGE, FARM_Y, -320, -320, SAND);
++  });
++
++  // The first yard: huts, walls and the big bales
++  part(-Infinity, 21, (s) => {
++    hut(s, rand, 15.8, 7.5, 9.8, 12.2);
++    wall(s, [[3, 8.6], [4.8, 16], [6, 22.6], [50, 23], [55, 17], [48, -28], [1.5, -28], [1.5, -9], [-2.5, -6.5]]);
++    wall(s, [[-15.5, -5], [-7, -6], [-6.5, 4]]);
++    wall(s, [[-7.8, 15], [-6.3, 34], [-5, 42]]);
++    wall(s, [[-6.8, 33], [-13, 36], [-18, 44]]);
++    bricks(s, 3.6, 2.3, 11.2, -1.33);
++    bricks(s, -6.7, 2.3, -1, -1.55);
++    bricks(s, -7.1, 2.3, 24, -1.5);
++    // The loose plank beside the path
++    s.at({ x: -3.4, y: FARM_Y, z: 15.5, ry: -1.45 }, () => s.box(6.5, 0.8, 0.9, "#a9684a", "#743c2a", "#5a2a1c", true));
++    for (const b of [[-18, -12.5, 4, 11, 13], [-12.5, -8.4, 7.5, 15, 8.5], [-17, -11.5, 14, 21.5, 12], [-12, -8.4, 17, 23.5, 5.5], [-23, -18, 9, 17, 8.5]]) stack(s, rand, b);
++    // Under the first pergola, and ahead on the left
++    for (const b of [[6, 11, 35.5, 42, 3.4], [11, 17, 36.5, 43, 6], [17.5, 23, 37.5, 44, 4.6], [24, 29.5, 38.5, 45, 7.5], [29, 34, 40.5, 45, 4.5],
++      [30, 34.5, 21.5, 29.5, 5], [34.5, 40, 21, 30, 8.5], [40.5, 45.5, 21, 31, 11], [46, 52, 24, 33, 6.5]]) stack(s, rand, b);
++    pergola(s, 5, 28.5, 30.5, 46, 9.8, 15);
++    // The low board the first snake's pot stands on
++    straw(s, 0.3, 5.2, FARM_Y, 1.3, 32.3, 37, rand);
++  });
++
++  // The middle of the farm
++  part(-1, 24, (s) => {
++    for (const b of [[38.5, 44, 30, 37, 9.5], [44.5, 49.5, 35, 44, 5.5], [39.5, 44, 38.5, 44.5, 3.6], [46, 52, 30, 35, 11.5], [33, 38.5, 33, 37.5, 4.5],
++      [50, 55.5, 40, 47.5, 6.5], [56, 62, 44, 51, 4.4]]) stack(s, rand, b);
++    loft(s);
++    hut(s, rand, 42.4, 68, 9.5, 14.5);
++    trestle(s, [26.5, 58.5, 10.6], [23.5, 44, 12.5]);
++    // The crate that holds the pot
++    stack(s, rand, [55.4, 60, 56.6, 60.4, 4.9]);
++  });
++
++  // The far yard, seen as the line climbs out
++  part(2, 26, (s) => {
++    wall(s, [[76.4, 73], [77, 80], [79, 90], [81, 100], [80, 112], [43, 103], [42, 87], [45, 72], [61, 71], [76.4, 73]]);
++    bricks(s, 50.5, 2.3, 71.7, 0.06);
++    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) stack(s, rand, [55 + i * 7, 60.8 + i * 7, 80 + j * 8.5, 87.5 + j * 8.5, 2.4 + ((i + j) % 2) * 1.4]);
++    lathe(s, 72, FARM_Y, 76.5, potRows(1.25));
++    s.at({ x: 72, y: 3, z: 76.5, ry: 0.6, rz: -0.7 }, () => snake(s));
++    s.at({ x: 66.5, y: 0, z: 75.7 }, () => rake(s, 13.5));
++    trestle(s, [81, 47, 11], [83, 33, 12]);
++  });
++
++  // Crates under the line as it climbs, each step's top just under the path
++  // the near bales of the far yard, out of the way before the view swings low over them
++  part(2, 13.5, (s) => {
++    for (const b of [[82, 88, 55, 61, 9], [76, 82, 54.5, 60, 6], [88, 94, 60, 66, 11.5], [83, 89, 62.5, 68, 5], [76, 81, 52, 57, 4]]) stack(s, rand, b);
++  });
++  part(8, 27, (s) => {
++    const climb = (from, to, half) => {
++      for (let b = from; b < to - 0.01; b += 0.5) {
++        const p = kit.spot(b + 0.25), q = kit.spot(Math.min(to, b + 0.5));
++        // never higher than any stretch of path over this step
++        let low = Math.min(kit.spot(b + 0.05).y, q.y);
++        for (let a = 12.5; a < 18; a += 0.1) {
++          const r = kit.spot(a);
++          if (Math.abs(r.x - p.x) < half + 1 && Math.abs(r.z - p.z) < half + 1) low = Math.min(low, r.y);
++        }
++        const top = Math.max(FARM_Y + 0.3, low - 0.35);
++        stack(s, rand, [p.x - half, p.x + half, p.z - half, p.z + half, top]);
++      }
++    };
++    climb(13.5, 14.5, 2.6);
++    climb(14.5, 15.5, 3);
++    climb(15.5, 17, 3.2);
++    // Short timbers lying on the steps
++    for (const b of [14.6, 15.7]) {
++      const p = kit.spot(b);
++      s.at({ x: p.x + 2.8, y: p.y - 0.3, z: p.z - 1.2, ry: 0.1 }, () => s.box(1.1, 0.9, 4, "#a96a46", "#7a3f2a", "#5a2a1c", true));
++    }
++  });
++
++  // The two cobra pots, and the pair further on
++  part(-Infinity, 22, (s) => {
++    lathe(s, 2.7, 1.3, 34.6, potRows(1));
++    lathe(s, 14.8, FARM_Y, 28, potRows(1));
++    lathe(s, 47, FARM_Y, 49, potRows(1));
++    lathe(s, 50.8, FARM_Y, 51, potRows(1));
++    s.at({ x: 47, y: 2.3, z: 49, ry: 0.5 }, () => snake(s));
++    s.at({ x: 50.8, y: 2.3, z: 51, ry: 0.9 }, () => snake(s));
++  });
++  // They come up out of their pots
++  for (const [x, y, z, from, to] of [[2.7, 4, 34.6, -1, -0.3], [14.8, 2.4, 28, 2.3, 3]]) {
++    part(-Infinity, 22, () => {
++      const mesh = loose(bake(new Sculpt().at({}, snake)), x, y, z, 0.5);
++      move(-Infinity, 22, (b, t) => {
++        const k = ease(b, from, to);
++        mesh.visible = k > 0;
++        mesh.position.y = y - 3.3 * (1 - k);
++        mesh.rotation.y = 0.5 + (k === 1 ? Math.sin(t * 1.7) * 0.12 : 0);
++      });
++      return [mesh];
++    });
++  }
++
++  // The line runs into the rake, which flips over the tips of its tines
++  part(-Infinity, 24, () => {
++    const mesh = loose(bake(new Sculpt().at({}, (r) => rake(r, 14.5))), 46.6, 0, 58.6);
++    move(-Infinity, 24, (b) => {
++      const k = clamp01((b - 8.4) / 0.38);
++      // a small bounce as it lands
++      const bounce = b > 8.78 && b < 9.05 ? Math.sin(((b - 8.78) / 0.27) * Math.PI) * 0.07 : 0;
++      mesh.rotation.z = -(150 * Math.PI) / 180 * k * k * (3 - 2 * k) + bounce;
++    });
++    return [mesh];
++  });
++  // The first rake, by the hut
++  part(-Infinity, 18, (s) => {
++    s.at({ x: 3, y: 0.1, z: 5.4, ry: -1.57 }, () => rake(s, 13));
++  });
++
++  // The pot on the crate is knocked off, tumbles and breaks in two
++  part(-1, 24, () => {
++    const pot = loose(new Sculpt().at({}, (p) => lathe(p, 0, -1.5, 0, potRows(1))), 57.6, 6.4, 58.6);
++    const half = (turn) => new Sculpt().at({}, (p) => {
++      // half a pot, lying open
++      const rows = potRows(1.05), sides = 9;
++      const at = ([r, h], i) => [Math.cos((i / sides) * Math.PI * 2) * r, h - 1.5, Math.sin((i / sides) * Math.PI * 2) * r];
++      for (let k = 0; k < 7; k++) {
++        for (let i = turn; i < turn + 4 + (k % 2); i++) {
++          p.quad(at(rows[k], i + 1), at(rows[k], i), at(rows[k + 1], i), at(rows[k + 1], i + 1), rows[k + 1][2] ?? POT);
++          p.quad(at(rows[k], i), at(rows[k], i + 1), at(rows[k + 1], i + 1), at(rows[k + 1], i), "#6e3a24");
++        }
++      }
++    });
++    const shards = [[half(0), 60, 66.4, 2.5, 0.4], [half(4), 57.8, 68.8, -1.9, -0.7]].map(([h, x, z, rz, ry]) => ({ mesh: loose(h, x, 0.4, z), x, z, rz, ry }));
++    move(-1, 24, (b) => {
++      pot.visible = b < 9.4;
++      const u = clamp01((b - 8.8) / 0.6);
++      pot.position.set(57.6 + 1.4 * u, 6.4 + 2.2 * u - 7.5 * u * u, 58.6 + 8.4 * u);
++      pot.rotation.set(u * 4.2, 0, -u * 1.3);
++      const v = clamp01((b - 9.4) / 0.3);
++      for (const d of shards) {
++        d.mesh.visible = b >= 9.4;
++        d.mesh.position.set(59 + (d.x - 59) * v, 0.6 + Math.sin(v * Math.PI) * 1.4, 67 + (d.z - 67) * v);
++        d.mesh.rotation.set(0, d.ry * v, d.rz * v);
++      }
++    });
++    return [pot, ...shards.map((d) => d.mesh)];
++  });
++
++  // The pot hides the gem of beat 10.5 until it has broken
++  const gem = level.gems.findIndex((g) => Math.abs(g.beat - FIRST - 10.5) < 0.05);
++  if (gem >= 0) {
++    const none = new (world.camera.matrixWorld.constructor)().makeScale(0, 0, 0);
++    move(-Infinity, 9.7, () => {
++      world.gems.setMatrixAt(gem, none);
++      world.gems.instanceMatrix.needsUpdate = true;
++    });
++  }
++}
+diff --git a/main-site/js/game/indian/kit.js b/main-site/js/game/indian/kit.js
+index 0f7cb30..d8786c9 100644
+--- a/main-site/js/game/indian/kit.js
++++ b/main-site/js/game/indian/kit.js
+@@ -1,36 +1,77 @@
+ // What every section of The Indian Journey builds with. Beats count from the first corner.
+ 
+-import { BoxGeometry, Color, Matrix4, MeshLambertMaterial, PlaneGeometry, Quaternion, Vector3 } from "../../../vendor/three.min.js";
+-import { glow, makeKit } from "../journey/kit.js";
++import { BoxGeometry, CanvasTexture, Color, Matrix4, MeshLambertMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from "../../../vendor/three.min.js";
++import { makeKit } from "../journey/kit.js";
+ 
+ export { clamp01, ease, glow, smooth } from "../journey/kit.js";
+ export const FIRST = 2.813;
+ export const PASTELS = ["#e8d070", "#d090c0", "#90b090", "#a0a8b8"];
+ export const POWDER = { pink: "#ff3ca8", green: "#8dde5f", yellow: "#ffe030", teal: "#5fe0d0", white: "#ffffff", orange: "#ffb830" };
+ 
+-const R = Math.SQRT1_2, FADE = 1.5, PUFFS = 5;
++const R = Math.SQRT1_2, FADE = 1.5, PUFFS = 8;
+ 
+-// Clouds of coloured powder. All of them share one mesh.
++// A soft white blot with a ragged, mottled edge, tinted by each puff
++function puffTexture(rand) {
++  const size = 128, c = document.createElement("canvas");
++  c.width = c.height = size;
++  const g = c.getContext("2d"), data = g.createImageData(size, size);
++  const grid = Array.from({ length: 33 * 33 }, rand);
++  const noise = (x, y) => {
++    const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, at = (p, q) => grid[(q % 33) * 33 + (p % 33)];
++    const a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
++    return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
++  };
++  for (let y = 0; y < size; y++) {
++    for (let x = 0; x < size; x++) {
++      const r = Math.hypot(x - 64, y - 64) / 64;
++      const n = noise(x / 16, y / 16) * 0.6 + noise(x / 7, y / 7) * 0.3 + noise(x / 3.5, y / 3.5) * 0.1;
++      const a = Math.max(0, Math.min(1, (1 - r - (n - 0.5) * 1.1) * 1.7)) * Math.min(1, (1 - r) * 5);
++      data.data.set([255, 255, 255, Math.round(Math.max(0, a) * 255)], (y * size + x) * 4);
++    }
++  }
++  g.putImageData(data, 0, 0);
++  const t = new CanvasTexture(c);
++  t.colorSpace = SRGBColorSpace;
++  return t;
++}
++
++// Clouds of coloured powder, one mesh each so that it can thin out as a whole.
++// `size` is about how far across one is.
+ function clouds(world, stage, kit) {
+   const list = [];
+   const puff = (beat, x, y, z, colour, size = 13) => list.push({ beat, x, y, z, colour: POWDER[colour] ?? colour, size });
+   const build = () => {
+     if (!list.length) return;
+-    const mat = kit.basic({ map: glow("#ffffff"), transparent: true, depthWrite: false, opacity: 0.55 });
+-    const mesh = world.instanced(new PlaneGeometry(1, 1), mat, list.length * PUFFS);
+-    mesh.frustumCulled = false;
+-    const m = new Matrix4(), at = new Vector3(), size = new Vector3(), none = new Quaternion(), tint = new Color();
+-    const bits = list.flatMap((c) => Array.from({ length: PUFFS }, () => ({ c, dx: kit.pick(-0.3, 0.3), dy: kit.pick(0, 0.35), dz: kit.pick(-0.3, 0.3), k: kit.pick(0.55, 0.95) })));
+-    bits.forEach((b, i) => mesh.setColorAt(i, tint.set(b.c.colour)));
+-    stage.group.add(mesh);
+-    kit.move(-Infinity, Infinity, (beat) => {
+-      bits.forEach((b, i) => {
+-        const t = beat - b.c.beat, up = Math.min(1, Math.max(0, t) / 0.25), left = 1 - Math.max(0, t - 0.25) / FADE;
+-        const s = t <= 0 || left <= 0 ? 0 : b.c.size * b.k * (0.4 + 0.6 * up) * (0.75 + 0.25 * left) * Math.min(1, left * 1.6);
+-        at.set(b.c.x + b.dx * b.c.size, b.c.y + (b.dy + 0.06 * Math.max(0, t)) * b.c.size, b.c.z + b.dz * b.c.size);
+-        mesh.setMatrixAt(i, m.compose(at, s ? world.camera.quaternion : none, size.set(s, s, s)));
++    const map = puffTexture(kit.rand), plane = new PlaneGeometry(1, 1);
++    const all = list.map((c) => {
++      const mat = kit.basic({ map, color: c.colour, transparent: true, depthWrite: false });
++      const mesh = world.instanced(plane, mat, PUFFS);
++      mesh.visible = false;
++      stage.group.add(mesh);
++      // one fat puff in the middle and a ring of smaller ones over its edge
++      const bits = Array.from({ length: PUFFS }, (_, i) => {
++        const t = (i / (PUFFS - 1)) * Math.PI * 2 + kit.pick(-0.3, 0.3), far = i ? kit.pick(0.14, 0.27) : 0;
++        return { dx: Math.cos(t) * far, dy: kit.pick(0.02, 0.2), dz: Math.sin(t) * far, k: i ? kit.pick(0.55, 0.75) : 0.95, roll: kit.pick(0, 6.28) };
+       });
+-      mesh.instanceMatrix.needsUpdate = true;
++      return { c, mesh, bits };
++    });
++    const m = new Matrix4(), at = new Vector3(), size = new Vector3(), turn = new Quaternion(), q = new Quaternion();
++    const forward = new Vector3(0, 0, 1);
++    kit.move(-Infinity, Infinity, (beat) => {
++      for (const { c, mesh, bits } of all) {
++        const t = beat - c.beat, left = 1 - Math.max(0, t - 0.25) / FADE;
++        mesh.visible = t > 0 && left > 0;
++        if (!mesh.visible) continue;
++        const up = Math.min(1, t / 0.25), grow = (0.4 + 0.6 * up) * (1 + 0.3 * (1 - left)), spread = 0.6 + 0.4 * up + 0.15 * t;
++        mesh.material.opacity = 0.55 * Math.min(1, left * 1.3);
++        bits.forEach((b, i) => {
++          at.set(c.x + b.dx * c.size * spread, c.y + (b.dy + 0.06 * t) * c.size, c.z + b.dz * c.size * spread);
++          q.copy(world.camera.quaternion).multiply(turn.setFromAxisAngle(forward, b.roll));
++          const s = c.size * b.k * grow;
++          mesh.setMatrixAt(i, m.compose(at, q, size.set(s, s, s)));
++        });
++        mesh.instanceMatrix.needsUpdate = true;
++      }
+     });
+   };
+   return { puff, build };
+diff --git a/main-site/js/game/indian/town.js b/main-site/js/game/indian/town.js
+index 07a5ca2..1a9fd03 100644
+--- a/main-site/js/game/indian/town.js
++++ b/main-site/js/game/indian/town.js
+@@ -1,3 +1,288 @@
+-// The town, beats 17 to 52, and the ground breaking apart.
++// The town, beats 17 to 52, and the ground breaking apart. Places are world x and z.
+ 
+-export function town(kit) {}
++import { Mesh, PlaneGeometry, Vector3 } from "../../../vendor/three.min.js";
++import { Sculpt, shade } from "../sculpt.js";
++import { apron, bake, EDGE, FARM_Y, lathe, potRows, shaded, TOWN_Y, wall } from "./farm.js";
++import { clamp01, ease, glow } from "./kit.js";
++
++const SAND = "#f1d3b6", CLIFF = "#dca987", DARK = "#3a1c18", WOOD = "#8a4a38";
++const BREAK = 49.9, G = TOWN_Y;
++// Everything built stands this much taller than first measured, to fill the view as it should
++const TALL = 1.4;
++// The middle of the breaking ground: where the line leaps off
++const MID = [247, 236];
++
++// Walls and roofs of the houses
++const MAUVE = ["#c3a0a8", "#c9abb0"], BROWN = ["#b58866", "#c9a080"], GREY = ["#c7aaa0", "#d0b4aa"];
++const RED = ["#c14931", "#c94f36"], MAROON = ["#8c3a2c", "#9a4634"], SAGE = ["#8fa392", "#b59a90"], DEEP = ["#8a5844", "#c6a486"];
++
++// A flat roofed box with a raised rim, and dark openings on the two faces the camera sees
++function house(s, x0, x1, z0, z1, h, [side, roof], rand, { windows = true, base = G } = {}) {
++  h *= TALL;
++  const x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, top = base + h;
++  s.at({ x, y: base, z }, () => s.box(w, h - 0.7, d, shade(roof, 0.88), side, shade(side, 0.82), true));
++  for (const [rx, rz, rw, rd] of [[x0 + 0.35, z, 0.7, d], [x1 - 0.35, z, 0.7, d], [x, z0 + 0.35, w - 1.4, 0.7], [x, z1 - 0.35, w - 1.4, 0.7]]) {
++    s.at({ x: rx, y: top - 0.7, z: rz }, () => s.box(rw, 0.7, rd, roof, side, side, true));
++  }
++  if (!windows) return;
++  for (let y = base; y + 3.6 < top; y += 4.6) {
++    for (let k = 2; k < w - 2; k += 4.6) {
++      const door = y === base && rand() < 0.4;
++      s.at({ x: x0 + k + 0.6, y: y + (door ? 0 : 1.4), z: z0 - 0.06 }, () => s.box(1.6, door ? 3 : 1.7, 0.2, DARK, DARK, DARK, true));
++    }
++    for (let k = 2; k < d - 2; k += 5) {
++      s.at({ x: x0 - 0.06, y: y + 1.4, z: z0 + k + 0.6 }, () => s.box(0.2, 1.7, 1.6, DARK, DARK, DARK, true));
++    }
++  }
++}
++
++// A ribbed tin roof sloping down along x, on posts
++function tin(s, x0, x1, z0, z1, at, posts = true) {
++  const y = G + (at - G) * TALL, rise = 1.8, ribs = Math.round((z1 - z0) / 1.1), dz = (z1 - z0) / ribs;
++  for (let i = 0; i < ribs; i++) {
++    const a = z0 + i * dz, b = a + dz, c = i % 2 ? "#cbb8b8" : "#dccac6", lift = i % 2 ? 0 : 0.18;
++    const jut = i % 5 === 2 ? 0.8 : 0;
++    s.quad([x0 - jut, y + lift, b], [x1, y + rise + lift, b], [x1, y + rise + lift, a], [x0 - jut, y + lift, a], c);
++    s.quad([x0 - jut, y - 0.25, a], [x1, y + rise - 0.25, a], [x1, y + rise - 0.25, b], [x0 - jut, y - 0.25, b], "#8d6a60");
++    s.quad([x0 - jut, y + lift, a], [x0 - jut, y - 0.25, a], [x0 - jut, y - 0.25, b], [x0 - jut, y + lift, b], "#b89488");
++  }
++  if (posts) for (const x of [x0 + 0.8, x1 - 0.8]) for (const z of [z0 + 0.8, z1 - 0.8]) s.pole([x, G, z], [x, y + (x > x0 + 1 ? rise : 0), z], 0.4, "#8c5240", 0.4, 4);
++}
++
++// Steps against a wall, climbing toward +z, with a sloping parapet outside
++function stairs(s, x0, x1, z0, z1, top, side, tread) {
++  const n = Math.round(((top - G) * TALL) / 1.1), run = (z1 - z0) / n, rise = ((top - G) * TALL) / n;
++  for (let i = 0; i < n; i++) {
++    s.at({ x: (x0 + x1) / 2, y: G, z: z0 + run * (i + 0.5) }, () => s.box(x1 - x0, rise * (i + 1), run, tread, shade(side, 0.9), shade(side, 0.75), true));
++  }
++}
++
++// Washing on a line between two leaning pairs of sticks
++function laundry(s, rand, ax, az, bx, bz) {
++  const high = 5.2, dx = bx - ax, dz = bz - az, long = Math.hypot(dx, dz), ux = dx / long, uz = dz / long;
++  for (const [x, z] of [[ax, az], [bx, bz]]) {
++    for (const k of [-1, 1]) s.pole([x - uz * k * 1.2, G, z + ux * k * 1.2], [x + uz * k * 0.4, G + high + 1, z - ux * k * 0.4], 0.2, WOOD, 0.14, 4);
++  }
++  s.pole([ax, G + high, az], [bx, G + high, bz], 0.08, "#5a3428", 0.08, 3);
++  const cloths = ["#2c3a5c", "#c89020", "#8fa392", "#e09080", "#7a2c28", "#d8c8c0"];
++  const n = Math.floor((long - 1.5) / 1.9);
++  for (let i = 0; i < n; i++) {
++    const k = 1.2 + i * 1.9, w = 1.2 + rand() * 0.5, drop = 1.5 + rand() * 1.3, c = cloths[(i + Math.floor(rand() * 2)) % cloths.length];
++    const a = [ax + ux * k, G + high, az + uz * k], b = [ax + ux * (k + w), G + high, az + uz * (k + w)];
++    const sway = (rand() - 0.5) * 0.7, c1 = [b[0] - uz * sway, a[1] - drop, b[2] + ux * sway], d = [a[0] - uz * sway, a[1] - drop, a[2] + ux * sway];
++    s.quad(a, b, c1, d, c);
++    s.quad(b, a, d, c1, c);
++  }
++}
++
++// A water drum lying on a roof, with its pipe
++function drum(s, x, y, z, colour, k = 1) {
++  s.at({ x, y: y + 1.5 * k, z, s: k, ry: 0.5 }, () => {
++    s.pole([-2, 0, 0], [2, 0, 0], 1.5, colour, 1.5, 8);
++    s.pole([2, 0, 0], [-2, 0, 0], 1.5, colour, 1.5, 8);
++    for (const x2 of [-1.2, 1.2]) s.at({ x: x2, y: -1.3 }, () => s.box(0.5, 0.6, 2.6, "#4a2c28"));
++    s.pole([-1.6, -1.5, 1.8], [-1.6, 1.9, 1.8], 0.18, DARK);
++    s.pole([-1.6, 1.9, 1.8], [0.8, 1.9, 0], 0.18, DARK);
++  });
++}
++
++// A rough rack of timbers across the edge of the lane
++function rack(s, x, z, ry, high) {
++  s.at({ x, y: G, z, ry }, () => {
++    for (const [a, b] of [[-3, -1.4], [3, -1.4], [-3, 1.4], [3, 1.4]]) s.pole([a, 0, b], [a * 0.9, high, b], 0.25, WOOD, 0.22, 4);
++    for (const [k, c] of [[-1.5, "#9a5a46"], [-0.5, "#8a4a38"], [0.6, "#a2604a"], [1.5, "#8a4a38"]]) s.at({ y: high + 0.2 + k * 0.1, z: k, ry: k * 0.05 }, () => s.box(8, 0.4, 0.55, c));
++  });
++}
++
++// Pastel cubes on the lane, measured one by one
++const CUBES = [[104.8,85.1],[105.4,83.1],[97.4,95.9],[97.8,97.8],[100.1,105.8],[99.8,108.5],[101,107.4],[121.2,107.6],[109.2,103.3],[105.3,112.8],[103.3,113],
++  [100.9,111.7],[113.4,104.3],[113.2,106.6],[110.5,106.8],[129.6,111.7],[127.8,113.3],[131.4,113.6],[128.6,109.9],[125.5,108.3],[114.9,107.7],[114.2,109],
++  [107.7,113.5],[149.5,145.2],[149.1,147.5],[142.8,143.2],[143.7,145.4],[145.8,144.4],[141.8,152.9],[138.5,153.6],[136.7,153.5],[134.6,148.9],[133.8,146.5],
++  [154.1,154.1],[156.3,153.8],[150.9,147],[151.4,145.2],[198.9,175.4],[194.1,170.8],[185,174.2],[181.2,172.8],[179.1,172.7],[179.4,170.6],[176.6,169.9],
++  [229,225.6],[230.3,203.6],[225,196.3],[178,171.2],[178.6,168.4],[212.3,188],[210.4,187.3],[209.7,185.6],[201.6,189.2],[200.9,187],[199.2,186.7],
++  [214.8,192.4],[213.1,190.1],[212.8,192.1]];
++
++// [beat, x, z, colour] of each burst of coloured powder
++const BURSTS = [[17.5,130,94,"pink"],[19,110,99,"green"],[20.25,99,112,"white"],[20.75,121,111,"pink"],[21.75,106,118,"green"],[22.25,121,109,"pink"],
++  [22.75,122,147,"teal"],[24,143,110,"orange"],[26.25,140,131,"teal"],[26.75,173,123,"pink"],[28,135,151,"yellow"],[28.5,151,146,"pink"],[30,145,154,"green"],
++  [30.5,163,142,"yellow"],[32,173,150,"teal"],[32.5,161,185,"pink"],[33.5,194,160,"yellow"],[35,182,171,"pink"],[36.5,184,203,"teal"],[37,216,202,"yellow"],
++  [37,180,172,"green"],[42.75,214,198,"green"],[44,223,225,"pink"],[46,235,210,"yellow"],[46.75,240,235,"teal"],[48,238,225,"pink"]];
++
++export function town(kit) {
++  const { move, loose, rand, world, cubes, powder, basic, group, parts } = kit;
++  const part = shaded(kit);
++
++  // The raised ground, its broken edge toward the farm
++  kit.part(9, BREAK, (s) => {
++    apron(s, EDGE, G, 320, 320, SAND);
++    for (let i = 0; i < EDGE.length - 1; i++) {
++      const [ax, az] = EDGE[i], [bx, bz] = EDGE[i + 1];
++      s.quad([ax, G, az], [bx, G, bz], [bx - 0.8, FARM_Y, bz - 0.8], [ax - 0.8, FARM_Y, az - 0.8], CLIFF, shade(CLIFF, 0.92));
++      s.quad([bx, G, bz], [ax, G, az], [ax - 0.8, FARM_Y, az - 0.8], [bx - 0.8, FARM_Y, bz - 0.8], CLIFF);
++    }
++  });
++
++  // The groove seems to run on over the sand, until the line leaps off it
++  part(36, BREAK + 0.25, (s) => {
++    for (let b = 50.25; b < 57; b += 0.25) {
++      const p = kit.spot(b), q = kit.spot(b + 0.25);
++      const x0 = Math.min(p.x, q.x), x1 = Math.max(p.x, q.x), z0 = Math.min(p.z, q.z), z1 = Math.max(p.z, q.z);
++      s.at({ x: (x0 + x1) / 2, y: G + 0.02, z: (z0 + z1) / 2 }, () => s.box(x1 - x0 + 2.2, 0.06, z1 - z0 + 2.2, "#d29a76"));
++      s.at({ x: (x0 + x1) / 2, y: G + 0.06, z: (z0 + z1) / 2 }, () => s.box(x1 - x0 + 0.9, 0.06, z1 - z0 + 0.9, "#b87e62"));
++    }
++  }, { shadow: false });
++
++  // The first block: the house with its tank, the tall brown one, a tin roofed yard
++  part(17, 34, (s) => {
++    house(s, 121, 141, 71, 101, 7, MAUVE, rand);
++    s.at({ x: 117, y: G, z: 96 }, () => s.box(8, 4.8, 9, "#c9abb0", "#b4949c", "#8a6a70", true));
++    s.at({ x: 111, y: G, z: 95 }, () => s.box(4, 2.5, 7, "#c9abb0", "#b4949c", "#8a6a70", true));
++    drum(s, 130, 11.1, 75, "#7f9c9c", 1);
++    house(s, 110.5, 128.5, 129, 150, 12.8, BROWN, rand);
++    stairs(s, 105, 110.5, 129, 148, 15, "#b08468", "#c9a8a0");
++    wall(s, [[111, 126], [100.5, 126], [100.5, 153], [110, 153]], G, 3.8, "#b4928c", "#d8b8b0");
++    house(s, 147, 157, 108, 127, 5.6, DEEP, rand);
++    tin(s, 139, 161, 100, 122, 8);
++    wall(s, [[141, 101], [161, 101], [161, 133], [140, 133]], G, 3.5, "#b4928c", "#d8b8b0");
++    rack(s, 108.5, 85, 0.1, 2.4);
++    laundry(s, rand, 107.5, 118.5, 95, 115);
++    laundry(s, rand, 143, 118, 135, 99);
++    // Low walls beside the lane
++    wall(s, [[126, 120], [128, 127], [128, 136]], G, 2.7, "#b4928c", "#d8b8b0");
++    wall(s, [[139, 120], [139, 134], [144, 143], [155, 143]], G, 2.7, "#b4928c", "#d8b8b0");
++    for (const [x, z, ry] of [[128, 131, -1.57], [140, 112, -1.57]]) s.at({ x, y: G + 2.8, z, ry }, () => s.box(3.4, 0.6, 1, "#c65238"));
++  });
++
++  // The middle of the town
++  part(17, 45, (s) => {
++    // the mauve house with the blue drum, and the dark red one
++    house(s, 147.5, 165.3, 156.5, 180, 7.8, GREY, rand);
++    drum(s, 153, 12.4, 172, "#1d62ac", 1.3);
++    house(s, 168, 188, 126, 144.5, 9, MAROON, rand);
++    laundry(s, rand, 163.5, 151, 180, 139.5);
++    // the bright red roof
++    house(s, 172, 188, 145.5, 159.5, 6.8, RED, rand);
++    tin(s, 142, 167, 121, 137, 8, true);
++    house(s, 158, 165, 123, 134, 5, MAUVE, rand, { windows: false });
++    tin(s, 149, 169, 181, 202, 8);
++    house(s, 155, 164, 185, 199, 4.4, DEEP, rand);
++    rack(s, 190, 157, 0.7, 3.6);
++    wall(s, [[127, 150], [127, 166], [141, 166]], G, 3.5, "#b4928c", "#d8b8b0");
++    wall(s, [[189, 160], [196, 166], [196, 173]], G, 3, "#b4928c", "#d8b8b0");
++  });
++
++  // The far end of town: these stay until the ground breaks
++  part(26, BREAK, (s) => {
++    // the sage house with its stair
++    house(s, 173, 191.5, 179, 201, 8.8, SAGE, rand);
++    house(s, 173, 184, 189, 201, 11.6, SAGE, rand);
++    stairs(s, 191.5, 196.5, 178.5, 197, 11, "#696f60", "#b59a90");
++    wall(s, [[206.5, 164], [206.5, 172], [200, 172]], G, 3.2, "#b4928c", "#d8b8b0");
++    s.at({ x: 206.5, y: G + 3.3, z: 168, ry: -1.57 }, () => s.box(3.4, 0.6, 1, "#c65238"));
++    laundry(s, rand, 205, 190.5, 197, 207);
++    house(s, 172, 186, 232, 248, 8, MAUVE, rand);
++  });
++  // The last houses sink with the ground under them
++  const sinking = [];
++  const ride = (from, x, z, draw) => part(from, 52.6, () => {
++    const s = new Sculpt();
++    draw(s);
++    bake(s);
++    for (let i = 0; i < s.pos.length; i += 3) {
++      s.pos[i] -= x;
++      s.pos[i + 2] -= z;
++    }
++    const mesh = loose(s, x, 0, z);
++    sinking.push({ mesh, x, z });
++    return [mesh];
++  });
++  ride(26, 218, 171, (s) => {
++    tin(s, 205, 232, 160, 181, 8);
++    house(s, 219, 229, 165, 178, 5.4, DEEP, rand);
++  });
++  ride(30, 235, 191, (s) => {
++    house(s, 219.5, 250, 180, 201, 14, ["#7a4a38", "#c6a486"], rand);
++    stairs(s, 214.5, 219.5, 181, 200, 15, "#5a3328", "#b59a90");
++    rack(s, 209.5, 212, 0.75, 4);
++  });
++  ride(30, 219, 230, (s) => {
++    house(s, 207, 233, 221.5, 240, 7.8, MAUVE, rand);
++    s.at({ x: 212, y: G, z: 220 }, () => s.box(9, 3.4, 4, "#c3a0a8", "#b4949c", "#8a6a70", true));
++    drum(s, 222, 12.4, 231, "#a8dede", 1.35);
++  });
++
++  // Clay pots beside the lane
++  part(16.5, BREAK, (s) => {
++    for (const [x, z] of [[118, 116], [159, 147.3], [220, 183], [205, 174.5], [206.4, 199.5], [203.6, 177.4], [205.4, 204.8]]) lathe(s, x, G, z, potRows(1.3));
++  });
++  cubes(16, BREAK, CUBES.map(([x, z]) => ({ x, y: G, z, size: 1.65, ry: rand() < 0.7 ? 0 : rand() * 2 })));
++    for (const [beat, x, z, colour] of BURSTS) powder(beat, x, 4.5, z, colour, 16);
++
++  // The sand cracks into slabs that tilt, slide apart and sink into the sea
++  const rings = [0, 22, 50, 90, 145, 215], sides = 9;
++  const points = rings.map((r, k) => Array.from({ length: sides }, (_, i) => {
++    const t = ((i + (k % 2) * 0.4 + (rand() - 0.5) * 0.45) / sides) * Math.PI * 2, far = r * (0.82 + rand() * 0.36);
++    return [MID[0] + Math.cos(t) * far, MID[1] + Math.sin(t) * far];
++  }));
++  for (let k = 0; k < rings.length - 1; k++) {
++    for (let i = 0; i < sides; i++) {
++      const j = (i + 1) % sides;
++      const poly = k ? [points[k][i], points[k][j], points[k + 1][j], points[k + 1][i]] : [MID, points[1][j], points[1][i]];
++      const x = poly.reduce((t, p) => t + p[0], 0) / poly.length, z = poly.reduce((t, p) => t + p[1], 0) / poly.length;
++      const local = poly.map(([a, b]) => [a - x, b - z]);
++      const dx = x - MID[0], dz = z - MID[1], d = Math.hypot(dx, dz) || 1;
++      // Ahead, where the ships lie, goes first; the take-off ground goes last
++      const ahead = dz > -3 && Math.abs(dx) < 45;
++      const start = ahead ? 50.25 + rand() * 0.2 : d < 30 ? 51.45 + rand() * 0.25 : 50.45 + rand() * 0.5;
++      const tilt = (rand() < 0.5 ? -1 : 1) * (0.05 + rand() * (k < 2 ? 0.07 : 0.16));
++      const spin = (rand() - 0.5) * 0.25, away = 5 + rand() * 8 + (ahead ? 14 : 0);
++      part(BREAK, 52.8, () => {
++        const mesh = loose(new Sculpt().prism(local, -1.6, 0, { cap: SAND, high: "#b98564", low: "#8a5a48" }), x, G, z);
++        mesh.receiveShadow = true;
++        move(BREAK, 52.8, (b) => {
++          const gap = ease(b, 50, 50.3), u = clamp01((b - start) / 1.3), slide = gap * 0.9 + away * u * u + (ahead ? u * 12 : u * 3);
++          const side = ahead ? Math.sign(dx || 1) : 0;
++          mesh.position.set(x + (ahead ? side * slide : (dx / d) * slide), G - 0.004 * k - u * u * (ahead ? 13 : 10), z + (ahead ? slide * 0.15 : (dz / d) * slide));
++          mesh.scale.set(1 - 0.012 * gap, 1, 1 - 0.012 * gap);
++          mesh.rotation.set((dz / d) * tilt * u * 2.4, spin * u, -(dx / d) * tilt * u * 2.4);
++          mesh.visible = u < 1;
++        });
++        return [mesh];
++      });
++    }
++  }
++  move(BREAK, 52.6, (b) => {
++    for (const { mesh, x, z } of sinking) {
++      const u = clamp01((b - 50.5 - Math.hypot(x - MID[0], z - MID[1]) * 0.002) / 1.2);
++      mesh.position.y = -u * u * 30;
++      mesh.rotation.set(u * 0.25, 0, -u * 0.2);
++    }
++  });
++
++  // The pale yellow flash over it all
++  if (!world.calm) {
++    const veil = basic({ map: glow("#fff3a8", "#fffbe0"), transparent: true, depthWrite: false, depthTest: false, opacity: 0 });
++    const sheet = new PlaneGeometry(1, 1);
++    const flashes = [[0, 0, 2.6], [-0.2, 0.15, 1.3]].map(([ox, oy, k]) => {
++      const mesh = new Mesh(sheet, veil);
++      mesh.frustumCulled = false;
++      mesh.renderOrder = 40;
++      group.add(mesh);
++      return { mesh, ox, oy, k };
++    });
++    parts.push({ from: BREAK, to: 52, meshes: flashes.map((f) => f.mesh) });
++    const ahead = new Vector3();
++    move(BREAK, 52, (b) => {
++      const c = world.camera;
++      veil.opacity = 0.92 * (b < 50.75 ? ease(b, 49.95, 50.75) : 1 - ease(b, 50.75, 51.75));
++      const tall = 2 * 14 * Math.tan((c.fov * Math.PI) / 360), wide = tall * c.aspect;
++      c.getWorldDirection(ahead);
++      for (const { mesh, ox, oy, k } of flashes) {
++        mesh.quaternion.copy(c.quaternion);
++        mesh.position.copy(c.position).addScaledVector(ahead, 14);
++        mesh.translateX(ox * wide).translateY(oy * tall);
++        mesh.scale.set(wide * k, tall * k * 1.3, 1);
++      }
++    });
++  }
++}
+diff --git a/main-site/js/game/looks.js b/main-site/js/game/looks.js
+index 22d5cfd..e81aa7d 100644
+--- a/main-site/js/game/looks.js
++++ b/main-site/js/game/looks.js
+@@ -207,11 +207,11 @@ Object.assign(LOOKS, {
+ 
+   // The Indian Journey
+   farm: {
+-    sky: "#fdf6ee", ground: "#e3b283", path: "#b97f5f", line: "#6a3020", ink: "#3a2a30", air: "#f4e6d0", fog: [30, 150],
++    sky: "#fdf6ee", ground: "#f2c69c", path: "#b97f5f", line: "#6a3020", ink: "#3a2a30", air: "#f4e6d0", fog: [10, 56],
+     a: "#6a3020", b: "#ffffff", c: "#7a4a34", sun: "#ffe9cf", light: 2.2, sky2: 1.4,
+   },
+   village: {
+-    sky: "#eacfb6", ground: "#dfb88a", path: "#b47d60", line: "#6a3020", ink: "#3a2a30", air: "#eacfb6", fog: [30, 150],
++    sky: "#eacfb6", ground: "#efc8a0", path: "#b47d60", line: "#6a3020", ink: "#3a2a30", air: "#eacfb6", fog: [10, 60],
+     a: "#6a3020", b: "#ffffff", c: "#7a4a34", sun: "#ffe6c8", light: 2.2, sky2: 1.4,
+   },
+   harbour: {
+diff --git a/main-site/js/levels/the-indian-journey.js b/main-site/js/levels/the-indian-journey.js
+index 74af29c..b7880d0 100644
+--- a/main-site/js/levels/the-indian-journey.js
++++ b/main-site/js/levels/the-indian-journey.js
+@@ -64,6 +64,9 @@ export default {
+   dir: 1,
+   track,
+   stage: "indian",
++  sun: [20, 26, -7],
++  // 10% lies on the step of the first house
++  marks: { 1: { at: [116.5, 7.05, 96], turn: -Math.PI * 0.75, size: 4.5 } },
+ 
+   water: [
+     { y: -2.6, from: at(51), to: at(77.6), swell: 0.2, glint: 0.1 },
+@@ -84,28 +87,30 @@ export default {
+   ],
+   // How the camera moves: beat, yaw, pitch, distance and how far it looks ahead.
+   flight: [
+-    [-2.82, 50, 28, 26], [0, 50, 29, 26], [2, 50, 29, 26], [4, 50, 29, 26], [6, 50, 31, 27], [8, 50, 32, 28], [10, 48,
+-    38, 29], [12, 46, 46, 30], [14, 45, 55, 31], [16, 45, 64, 33], [18, 43, 66, 40], [20, 42, 68, 45], [22, 41, 72,
+-    49], [24, 41, 78, 52], [25, 42, 79, 48], [25.5, 43, 79, 33], [26, 43, 79, 32], [28, 45, 78, 30], [30, 43, 73, 28],
+-    [32, 40, 68, 27], [34, 41, 52, 27], [34.5, 42, 48, 43], [35.5, 43, 42, 42], [36, 43, 40, 26], [37, 45, 42, 25],
+-    [37.5, 46, 43, 39], [38.25, 47, 44, 39], [39, 48, 46, 23], [40, 50, 48, 22], [42, 51, 60, 26], [44, 51, 74, 30],
+-    [46, 45, 76, 32], [48, 41, 74, 32], [49.8, 43, 68, 30], [51, 47, 40, 17], [52, 49, 34, 14], [54, 56, 31, 17], [56,
+-    66, 30, 21], [58, 85, 30, 27], [60, 112, 33, 34], [62, 142, 39, 37], [64, 165, 46, 37], [66, 159, 43, 35], [68,
+-    148, 41, 33, 2], [70, 118, 40, 36, 0], [72, 86, 39, 38, -1], [74, 62, 32, 37], [76, 46, 26, 35], [78, 46, 28, 34],
+-    [80, 46, 30, 33], [82, 45, 33, 35], [84, 45, 36, 38], [86, 45, 38, 38], [88, 45, 41, 38], [90, 43, 37, 41], [92,
+-    41, 35, 44], [94, 41, 36, 38], [96, 41, 36, 36], [98, 41, 28, 37], [100, 41, 21, 39, -3], [102, 43, 30, 39, -2],
+-    [104, 45, 42, 36], [106, 46, 50, 30], [108, 46, 50, 26], [110, 46, 49, 24], [112, 46, 47, 23], [114, 46, 40, 22],
+-    [116, 45, 32, 19], [117.25, 44, 32, 18], [117.25, 48, 42, 34], [118, 55, 50, 38], [119, 68, 57, 41], [120, 73, 58,
+-    42], [122, 90, 48, 44], [124, 104, 42, 46, 2], [124.875, 104, 42, 46, 2], [124.875, 55, 50, 40], [125.25, 55, 50,
+-    40], [125.25, 45, 62, 34], [128, 45, 64, 34], [130, 45, 64, 34], [132, 45, 62, 34], [133.25, 45, 60, 36], [134,
+-    45, 60, 48], [134.75, 45, 59, 40], [135.5, 45, 58, 50], [136.25, 45, 60, 39], [137.25, 45, 58, 49], [138.75, 45,
+-    60, 34], [140, 45, 63, 32], [142, 46, 63, 32], [144, 46, 62, 31], [146, 45, 56, 26], [148, 42, 50, 21], [150, 41,
+-    55, 19], [152, 45, 55, 20], [154, 40, 40, 16], [156, 26, 34, 14], [158, 12, 38, 13], [160, 9, 40, 13], [162, 11,
+-    33, 13], [164, 12, 50, 14], [166, 30, 56, 19], [168, 40, 52, 25], [170, 42, 50, 28], [172, 49, 56, 27], [174, 45,
+-    62, 24], [176, 45, 62, 24], [178, 45, 63, 26], [180, 45, 65, 28], [182, 45, 62, 28], [184, 45, 60, 28], [186, 43,
+-    58, 29], [188, 42, 56, 25], [190, 44, 60, 30], [192, 45, 63, 33], [194, 45, 65, 34], [196, 45, 66, 35], [198, 45,
+-    66, 35], [200, 45, 66, 35], [202, 45, 66, 35], [204, 45, 64, 35], [206, 45, 62, 34], [208, 45, 60, 33], [210, 45,
+-    58, 33], [212, 45, 55, 32], [214, 45, 52, 31], [216, 45, 46, 30], [219, 45, 36, 30], [222, 45, 26, 32],
++    [-2.82, 50, 28, 26], [0, 50, 29, 26], [2, 50, 29, 26], [4, 50, 29, 26], [6, 50, 31, 27], [8, 50, 32, 28],
++    [10, 48, 38, 29], [12, 46.5, 48.5, 27.5], [14, 45.5, 53, 30], [16, 45.4, 57, 18.2, -0.5, 54], [17, 45, 57, 20], [18, 45.5, 61, 54],
++    [20, 46, 66, 55], [22, 44.5, 71, 49], [24, 43.7, 72.7, 55.4], [25, 42, 79, 48], [25.5, 43, 79, 33],
++    [26, 43, 79, 32], [28, 46, 74, 31], [30, 43, 73, 28], [32, 40, 68, 27], [34, 41, 52, 27], [34.5, 42, 48, 43],
++    [35.5, 43, 42, 42], [36, 46.4, 46.6, 35.7], [37, 45, 42, 25], [37.5, 46, 43, 39], [38.25, 47, 44, 39],
++    [39, 48, 46, 23], [40, 50, 48, 22], [42, 51, 60, 26], [44, 46.5, 75, 32.5], [46, 45, 76, 32], [48, 46, 79, 36], [49, 42.11111, 70.66667, 30.88889],
++    [49.8, 43, 68, 30], [51, 47, 40, 17], [52, 49, 34, 14], [54, 56, 31, 17], [56, 66, 30, 21], [58, 85, 30, 27],
++    [60, 112, 33, 34], [62, 142, 39, 37], [64, 165, 46, 37], [66, 159, 43, 35], [68, 148, 41, 33, 2],
++    [70, 118, 40, 36, 0], [72, 86, 39, 38, -1], [74, 62, 32, 37], [76, 46, 26, 35], [78, 46, 28, 34],
++    [80, 46, 30, 33], [82, 45, 33, 35], [84, 45, 36, 38], [86, 45, 38, 38], [88, 45, 41, 38], [90, 43, 37, 41],
++    [92, 41, 35, 44], [94, 41, 36, 38], [96, 41, 36, 36], [98, 41, 28, 37], [100, 41, 21, 39, -3],
++    [102, 43, 30, 39, -2], [104, 45, 42, 36], [106, 46, 50, 30], [108, 46, 50, 26], [110, 46, 49, 24],
++    [112, 46, 47, 23], [114, 46, 40, 22], [116, 45, 32, 19], [117.25, 44, 32, 18], [117.25, 48, 42, 34],
++    [118, 55, 50, 38], [119, 68, 57, 41], [120, 73, 58, 42], [122, 90, 48, 44], [124, 104, 42, 46, 2],
++    [124.875, 104, 42, 46, 2], [124.875, 55, 50, 40], [125.25, 55, 50, 40], [125.25, 45, 62, 34], [128, 45, 64, 34],
++    [130, 45, 64, 34], [132, 45, 62, 34], [133.25, 45, 60, 36], [134, 45, 60, 48], [134.75, 45, 59, 40],
++    [135.5, 45, 58, 50], [136.25, 45, 60, 39], [137.25, 45, 58, 49], [138.75, 45, 60, 34], [140, 45, 63, 32],
++    [142, 46, 63, 32], [144, 46, 62, 31], [146, 45, 56, 26], [148, 42, 50, 21], [150, 41, 55, 19], [152, 45, 55, 20],
++    [154, 40, 40, 16], [156, 26, 34, 14], [158, 12, 38, 13], [160, 9, 40, 13], [162, 11, 33, 13], [164, 12, 50, 14],
++    [166, 30, 56, 19], [168, 40, 52, 25], [170, 42, 50, 28], [172, 49, 56, 27], [174, 45, 62, 24], [176, 45, 62, 24],
++    [178, 45, 63, 26], [180, 45, 65, 28], [182, 45, 62, 28], [184, 45, 60, 28], [186, 43, 58, 29], [188, 42, 56, 25],
++    [190, 44, 60, 30], [192, 45, 63, 33], [194, 45, 65, 34], [196, 45, 66, 35], [198, 45, 66, 35], [200, 45, 66, 35],
++    [202, 45, 66, 35], [204, 45, 64, 35], [206, 45, 62, 34], [208, 45, 60, 33], [210, 45, 58, 33], [212, 45, 55, 32],
++    [214, 45, 52, 31], [216, 45, 46, 30], [219, 45, 36, 30], [222, 45, 26, 32],
+   ].map(([beat, ...view]) => [at(beat), ...view]),
+ 
+   song: { src: soundUrl("the-indian-journey") },
