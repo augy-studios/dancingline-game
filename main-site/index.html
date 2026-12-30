@@ -140,7 +140,18 @@
         <ol class="race-order gone" id="raceOrder" aria-label="Players"></ol>
         <div class="chat-news" id="chatNews" role="log" aria-label="New messages"></div>
         <p class="hint" id="hint" role="status"></p>
+        <p class="fps" id="fps" aria-hidden="true" hidden></p>
         <div class="count hidden" id="count" aria-hidden="true"></div>
+        <section class="loading hidden" id="loading" aria-labelledby="loadingName">
+            <img id="loadingPicture" alt="">
+            <div class="loading-words">
+                <h2 id="loadingName" tabindex="-1"></h2>
+                <p id="loadingBlurb"></p>
+                <div class="loading-bar" id="loadingBar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+                <p id="loadingStep" role="status"></p>
+                <button class="btn" id="loadingBack" type="button">Back</button>
+            </div>
+        </section>
     </div>
 
     <!-- Pause -->
@@ -294,6 +305,8 @@
                 <button class="mode-btn" type="button" data-graphics="low" aria-pressed="false">Low</button>
             </div>
             <p class="note left" id="graphicsNote"></p>
+            <label class="switch"><span>Post-processing<small>Glow, sunbeams, soft shade in corners and richer colours. Works with any graphics setting, and turns itself off if your device can't keep up.</small></span><input type="checkbox" data-setting="post"></label>
+            <label class="switch"><span>Frame rate<small>Shows the frames per second (FPS) next to the back button.</small></span><input type="checkbox" data-setting="fps"></label>
             <button class="btn btn-small" id="clearBtn" type="button">Clear records</button>
         </div>
     </div>

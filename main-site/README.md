@@ -15,6 +15,7 @@ The Dancing Line Fan-made PWA.
 | `js/tray.js` | The menu tray at the right edge |
 | `js/update-bar.js`, `sw.js` | Offline support and the "new version" bar |
 | `js/store.js` | Settings and records, saved on the device |
+| `js/loading.js` | The loading screen shown until a level is ready to play |
 | `js/sync.js` | Music sync by tapping: in Settings, and for one level before it starts |
 | `js/game/run.js` | Rules of one game session, on a fixed tick |
 | `js/game/check-run.js` | Anti-cheat: replays a session and scores it |
@@ -57,7 +58,7 @@ The Dancing Line Fan-made PWA.
 | `js/made/air.js` | Air taps: taps made while the line is off the ground, each setting something off |
 | `js/made/solid.js` | What the line stands on or bumps into, carried along when a player's copy moves, turns, sizes, animates or removes the scenery it belongs to |
 | `js/game/pieces.js` | A built-in level's scenery split into pieces, so a player's copy can move, turn, size, colour, animate and remove them |
-| `js/game/post.js` | Ultra graphics only: bloom, shade in corners, sunbeams and a light grade over the drawn scene |
+| `js/game/post.js` | The post-processing setting: bloom, shade in corners, sunbeams and a light grade over the drawn scene |
 | `js/game/made.js`, `things.js` | Scenery for player-made levels, and the library of things a player can put in one |
 | `js/game/light.js` | The Light line: a ball of rainbow light and its fading trail |
 | `js/game/slither.js` | The Slither line: a snake of a fixed length, and how it dies |

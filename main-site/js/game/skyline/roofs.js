@@ -1,7 +1,8 @@
 // The rooftops: water tanks, gardens, washing and pigeons, with the city far below.
 
+import { mulberry32 } from "../level.js";
 import { block, glaze, within } from "./blocks.js";
-import { back, clamp01, color, ease, heading, R, set, thump } from "./kit.js";
+import { back, clamp01, color, ease, heading, R, set, sunk, thump } from "./kit.js";
 import { DROP, GROW } from "./live.js";
 
 const BASE = -34;
@@ -13,7 +14,8 @@ export function roofs(kit) {
   const FROM = 88, TO = 160;
 
   // Blocks of flats around the path, lower than it
-  const lane = (from, to, show) => part(show[0], show[1], (s) => {
+  // Windows are flat on their walls, so they go in a mesh of their own that casts no shadow
+  const lane = (from, to, show) => { const panes = []; part(show[0], show[1], (s) => {
     for (const c of split(from, to, { size: 9.5, reach: 30, gap: 1.4 })) {
       const near = c.far < 8;
       const y = height(c.beat);
@@ -23,12 +25,14 @@ export function roofs(kit) {
       while (top > y - 4 && hides(c.x, c.z, wide, top + 1.5, c.beat - 10, c.beat + 10)) top -= 1.5;
       const wall = any(WALLS), roof = any(ROOFS);
       // It rises out of the city just ahead, then glides gently up and down
-      const rise = { kind: DROP, when: Math.floor((c.beat - 10 + (c.x > c.z ? 0.5 : 0)) * 2) / 2, over: 2.2, amt: -16, hub: [c.x, top, c.z], glide: (near ? 1 : pick(1.6, 2.8)) * (rand() < 0.5 ? 1 : -1) };
+      // Once well behind the line it sinks back into the city
+      const rise = { arrive: Math.floor((c.beat - 11 + (c.x > c.z ? 0.5 : 0)) * 2) / 2, deep: top - BASE + 6, leave: c.beat + 9, sink: top - BASE + 6, hub: [c.x, top, c.z], glide: (near ? 1 : pick(1.6, 2.8)) * (rand() < 0.5 ? 1 : -1) };
       // Halfway down its glide
-      solidTop(c.poly, top + 0.05 - Math.min(Math.abs(rise.glide) * 0.35, 1) / 2, rise.when + rise.over, show[1]);
+      solidTop(c.poly, top + 0.05 - Math.min(Math.abs(rise.glide) * 0.35, 1) / 2, rise.arrive + 3, rise.leave);
       s.live(rise, () => {
       block(s, c.poly, BASE, top, wall, roof);
-      glaze(s, c.poly, top, near ? 5 : 4, "#5d7590", { lit: "#ffe9b0", rand });
+      const light = mulberry32(Math.floor(rand() * 1e9));
+      panes.push((w) => w.live(rise, () => glaze(w, c.poly, top, near ? 5 : 4, "#5d7590", { lit: "#ffe9b0", rand: light })));
       // Something on the roof
       const inside = (x, z, r) => [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => within(c.poly, x + a, z + b));
       const x = c.x, z = c.z, room = top < y - 2.6;
@@ -38,7 +42,7 @@ export function roofs(kit) {
         // A water tank on legs
         const tall = hides(x, z, 1.3, top + 3.6, c.beat - 8, c.beat + 8) ? 0.45 : 1.1;
         if (top + tall + 2.3 < y - 0.3 || (c.far > 9 && !hides(x, z, 1.3, top + tall + 2.4, c.beat - 8, c.beat + 8))) {
-          solidTop(square(x, z, 2.2), top + tall + 1.6, rise.when + rise.over, show[1], top + tall);
+          solidTop(square(x, z, 2.2), top + tall + 1.6, rise.arrive + 3, rise.leave, top + tall);
           s.live(rise, () => {
           for (const [a, b] of [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]]) s.pole([x + a, top, z + b], [x + a * 0.8, top + tall, z + b * 0.8], 0.09, "#5a4a52", 0.09, 4);
           s.pole([x, top + tall, z], [x, top + tall + 1.6, z], 1.15, "#b98258", 1.1, 10);
@@ -77,7 +81,9 @@ export function roofs(kit) {
       });
     }
   });
-  for (const [a, b] of [[92, 110], [110, 128], [128, 144], [144, 162]]) lane(a, b, [a - 22, b + 9]);
+  part(show[0], show[1], (s) => panes.forEach((draw) => draw(s)), { shadow: false });
+  };
+  for (const [a, b] of [[92, 110], [110, 128], [128, 144], [144, 162]]) lane(a, b, [a - 11.5, b + 12]);
 
   // The path's own walls
   const skirt = (from, to, show) => part(show[0], show[1], (s) => {
@@ -85,14 +91,15 @@ export function roofs(kit) {
       const w = t.x1 - t.x0, d = t.z1 - t.z0, x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2;
       const low = t.top - 7;
       // The wall comes up first, and the path rolls over onto it
-      s.live({ kind: DROP, when: t.beat - 7, over: 1.6, amt: -9, hub: [x, low, z] }, () => {
+      const up = { arrive: t.beat - 8, deep: t.top - BASE + 2, hub: [x, low, z] };
+      s.live(up, () => {
         s.at({ x, z, y: low }, () => s.box(w - 0.1, 6.5, d - 0.1, "#efd5ae", "#c9705a", "#8f4f4c", true));
         s.at({ x, z, y: low - 12 }, () => s.box(Math.min(w, 2), 12, Math.min(d, 2), "#8f4f4c", "#8f4f4c", "#6c4650", true));
       });
-      if (t.beat < 97) s.live(twin(t), () => s.at({ x, z, y: t.top - 0.78 }, () => s.box(w + 0.14, 0.26, d + 0.14, "#fff0d6", "#f2d9b8", "#f2d9b8", true)));
+      if (t.beat < 97) s.live(up, () => s.at({ x, z, y: t.top - 0.78 }, () => s.box(w + 0.14, 0.26, d + 0.14, "#fff0d6", "#f2d9b8", "#f2d9b8", true)));
     }
   });
-  for (const [a, b] of [[90, 110], [110, 128], [128, 144], [144, 160]]) skirt(a, b, [a - 22, b + 9]);
+  for (const [a, b] of [[90, 110], [110, 128], [128, 144], [144, 160]]) skirt(a, b, [a - 10, b + 26]);
 
   // Pigeons on chimney stacks, up and away as the line comes near
   const flocks = [];
@@ -107,10 +114,14 @@ export function roofs(kit) {
       if (!p) continue;
       const y = height(b) - 1.3;
       if (hides(p.x, p.z, 1.2, y + 0.7, b - 6, b + 4)) continue;
-      s.at({ x: p.x, z: p.z, y: y - 7 }, () => s.box(2.2, 6.8, 2.2, "#c9705a", "#b05e54", "#7d4650", true));
-      s.at({ x: p.x, z: p.z, y: y - 0.2 }, () => s.box(2.5, 0.2, 2.5, "#e8c9a8", "#d9b496", "#d9b496", true));
-      solidTop(square(p.x, p.z, 2.5), y, -99, TO + 16);
-      flocks.push({ x: p.x, y, z: p.z, b, side });
+      const at = Math.max(60.2, b - 22), deep = y - BASE + 2;
+      s.live({ arrive: at, deep, hub: [p.x, y, p.z] }, () => {
+        s.at({ x: p.x, z: p.z, y: y - 7 }, () => s.box(2.2, 6.8, 2.2, "#c9705a", "#b05e54", "#7d4650", true));
+        s.at({ x: p.x, z: p.z, y: BASE }, () => s.box(1, y - 7 - BASE, 1, "#7d4650", "#7d4650", "#6c4650", true));
+        s.at({ x: p.x, z: p.z, y: y - 0.2 }, () => s.box(2.5, 0.2, 2.5, "#e8c9a8", "#d9b496", "#d9b496", true));
+      });
+      solidTop(square(p.x, p.z, 2.5), y, at + 3, TO + 16);
+      flocks.push({ x: p.x, y, z: p.z, b, side, at, deep });
     }
   });
   const birds = flocks.flatMap((f) => Array.from({ length: 8 }, (_, i) => ({
@@ -133,7 +144,7 @@ export function roofs(kit) {
       // Beats since the line startled it
       const t = Math.max(0, b - (d.f.b - 4 + d.k * 0.8));
       const sec = t * level.spb;
-      if (t > 14) {
+      if (t > 14 || b <= d.f.at) {
         set(body, i, 0, -99, 0, 0, 0);
         set(wings, i * 2, 0, -99, 0, 0, 0);
         set(wings, i * 2 + 1, 0, -99, 0, 0, 0);
@@ -143,7 +154,7 @@ export function roofs(kit) {
       const out = sec * d.speed;
       const dx = (d.on + d.f.side * d.away) * R, dz = (d.on - d.f.side * d.away) * R;
       const x = d.f.x + d.x + dx * out, z = d.f.z + d.z + dz * out;
-      const y = d.f.y + (t ? Math.min(1, sec * 3) * d.up * Math.min(sec, 1.4) : Math.max(0, thump(b + d.k * 2, 2) - 0.7) * 0.5);
+      const y = d.f.y - sunk(b, d.f.at, d.f.deep) + (t ? Math.min(1, sec * 3) * d.up * Math.min(sec, 1.4) : Math.max(0, thump(b + d.k * 2, 2) - 0.7) * 0.5);
       const ry = t ? -Math.atan2(dz, dx) : d.turn + Math.floor((b + d.k * 4) / 4) * 1.3;
       set(body, i, x, y, z, ry, 1);
       const flap = t ? Math.sin(sec * 24 + d.k * 6) * 0.9 : 1.45;
@@ -161,9 +172,12 @@ export function roofs(kit) {
       const p = beside(b, (Math.round(b) % 2 ? 1 : -1) * 7, -1.5);
       const y = height(b) - 2.3;
       if (!free(p.x, p.z, 1.4) || hides(p.x, p.z, 1, y + 1, b - 5, b + 5)) continue;
-      s.pole([p.x, y - 8, p.z], [p.x, y, p.z], 0.75, "#9fb0b8", 0.75, 10);
-      s.pole([p.x, y, p.z], [p.x, y + 0.25, p.z], 0.95, "#c9d6da", 0.95, 10);
-      fans.push({ x: p.x, y: y + 0.45, z: p.z, b });
+      const at = Math.max(60.2, b - 22), deep = y - BASE + 2;
+      s.live({ arrive: at, deep, hub: [p.x, y, p.z] }, () => {
+        s.pole([p.x, y - 8, p.z], [p.x, y, p.z], 0.75, "#9fb0b8", 0.75, 10);
+        s.pole([p.x, y, p.z], [p.x, y + 0.25, p.z], 0.95, "#c9d6da", 0.95, 10);
+      });
+      fans.push({ x: p.x, y: y + 0.45, z: p.z, b, at, deep });
     }
   });
   const blades = many(60, TO + 16, (s) => {
@@ -175,10 +189,11 @@ export function roofs(kit) {
   });
   move(60, TO + 16, (b, t) => {
     fans.forEach((f, i) => {
-      set(blades, i, f.x, f.y, f.z, t * 5 + i);
+      const low = sunk(b, f.at, f.deep), size = b > f.at ? 1 : 0;
+      set(blades, i, f.x, f.y - low, f.z, t * 5 + i, size);
       for (let k = 0; k < 3; k++) {
         const u = ((((b + i) / 4 + k / 3) % 1) + 1) % 1;
-        set(steam, i * 3 + k, f.x - u * 0.8, f.y + 0.3 + u * 2.6, f.z + u * 0.8, k, clamp01(u * 5) * (1 - u) * 1.5 + 0.01);
+        set(steam, i * 3 + k, f.x - u * 0.8, f.y - low + 0.3 + u * 2.6, f.z + u * 0.8, k, (clamp01(u * 5) * (1 - u) * 1.5 + 0.01) * size);
       }
     });
     blades.instanceMatrix.needsUpdate = steam.instanceMatrix.needsUpdate = true;
@@ -195,8 +210,11 @@ export function roofs(kit) {
       }
       if (!p) continue;
       const y = height(b) - 0.6;
-      for (const u of [-2, 2]) s.pole([p.x + u * R, BASE, p.z - u * R], [p.x + u * R, y, p.z - u * R], 0.16, "#5a4a5e", 0.16, 5);
-      boards.push({ ...p, y, b });
+      const at = Math.max(70.2, b - 22), deep = y - BASE + 5;
+      s.live({ arrive: at, deep, hub: [p.x, y, p.z] }, () => {
+        for (const u of [-2, 2]) s.pole([p.x + u * R, BASE, p.z - u * R], [p.x + u * R, y, p.z - u * R], 0.16, "#5a4a5e", 0.16, 5);
+      });
+      boards.push({ ...p, y, b, at, deep });
     }
   });
   const COLS = 5, ROWS = 3;
@@ -211,7 +229,7 @@ export function roofs(kit) {
           const which = (world.calm ? 0 : Math.floor(turn) + (k > 0.5 ? 1 : 0)) & 3;
           const u = (c - 2) * 1.12;
           flip.setColorAt(n, color(SHOW[which][Math.abs(c - 2) + r === 1 || (c === 2 && r === 2) ? 1 : 0]));
-          set(flip, n++, p.x + u * R, p.y + r * 1.12 + 0.6, p.z - u * R, Math.PI / 4, 1, 1, 1, k * Math.PI);
+          set(flip, n++, p.x + u * R, p.y - sunk(b, p.at, p.deep) + r * 1.12 + 0.6, p.z - u * R, Math.PI / 4, b > p.at ? 1 : 0, 1, 1, k * Math.PI);
         }
       }
     }
@@ -224,22 +242,27 @@ export function roofs(kit) {
     const hit = at + 0.75, seg = level.segments.findLast((q) => q.beat <= hit);
     const along = seg.dir === 0 ? [1, 0] : [0, 1], across = [along[1], along[0]];
     const p = kit.spot(hit), LONG = 21, y = height(at - 0.1) - low + LONG;
-    const swing = loose(at - 16, at + 3.5, p.x, y, p.z, (s) => {
+    // Let down from the sky well ahead, and lifted away again once the ball has gone
+    const deep = -90;
+    const swing = loose(at - 16, at + 6, p.x, y, p.z, (s) => {
       s.pole([0, 0, 0], [0, -LONG, 0], 0.07, "#2e2a3a", 0.07, 4);
       s.at({ y: -LONG }, () => s.rock(() => 0.1, 3, 3, 3, "#4a4560", { low: "#25222f" }));
     }, { mat: kit.solid });
     // The crane holding it
     const ox = across[0] * side * 14, oz = across[1] * side * 14;
-    part(at - 16, at + 3.5, (s) => {
+    part(at - 16, at + 6, (s) => {
+      s.live({ arrive: at - 15.8, deep, leave: at + 2, sink: -90, hub: [p.x + ox, y, p.z + oz] }, () => {
       for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) s.pole([p.x + ox + a * 0.7, BASE, p.z + oz + c * 0.7], [p.x + ox, y + 1.6, p.z + oz], 0.2, "#ffb81f", 0.14, 4);
       s.pole([p.x + ox * 1.3, y + 1, p.z + oz * 1.3], [p.x, y + 0.3, p.z], 0.28, "#ffb81f", 0.2, 4);
+      });
     });
-    move(at - 16, at + 3.5, (b) => {
+    move(at - 16, at + 6, (b) => {
       // Lowest, and in the gap, on the beat in the middle of the jump
       const a = world.calm ? side * 0.5 : side * -0.5 * Math.sin(((clamp01((b - hit + 4) / 8) - 0.5) * Math.PI));
       swing.rotation.set(across[1] * -a, 0, across[0] * a);
       // Then the cable pays out and it drops away
-      swing.position.y = y - (world.calm ? 0 : Math.max(0, b - hit - 0.1) ** 2 * 12);
+      swing.position.y = y - sunk(b, at - 15.8, deep) - (world.calm ? 0 : Math.max(0, b - hit - 0.1) ** 2 * 12);
+      swing.visible = b > at - 15.8;
     });
   }
 
@@ -269,7 +292,7 @@ export function roofs(kit) {
 
   // The streets a long way down, with their cars, for everything this high
   const lines = [];
-  const END = 268;
+  const END = 280;
   part(58, END, (s) => {
     const a = kit.spot(80), c = kit.spot(270);
     for (let x = a.x - 110; x < c.x + 120; x += 34) {

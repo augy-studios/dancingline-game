@@ -187,7 +187,7 @@ export function makeKit(world, stage) {
 
   // Copies of a borrowed model. `set` places them once it has arrived.
   const borrow = (name, from, to, count, set, mat = solid) => {
-    model(name).then((geo) => {
+    world.late.push(model(name).then((geo) => {
       if (!geo) return;
       if (stage.gone) return geo.dispose();
       const mesh = world.instanced(geo, mat, count);
@@ -197,7 +197,7 @@ export function makeKit(world, stage) {
       set(mesh);
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    });
+    }));
   };
 
   // Little lamps. Each wakes when the line reaches its `beat`, then runs a chase.

@@ -97,7 +97,7 @@ export default {
   faces: { first: "#ffe6ae", second: "#e98f6b", foot: "#fff3da" },
   slabs: [[0, 0.5]],
   ground: -34,
-  water: { y: -1.5, from: -99, to: 34, swell: 0.6, glint: 0.5 },
+  water: { y: -1.5, from: -99, to: 46, swell: 0.6, glint: 0.5 },
   // Falling off above the street ends on its cobbles and steps
   bed: [{ y: -1.1, from: 31, to: 55 }, { y: -0.2, from: 55, to: 70.5 }, { y: 0.8, from: 70.5, to: 78.5 }, { y: 1.6, from: 78.5, to: 90 }],
   veil: [[0, "#ffffff", 0], [282.6, "#fff4f0", 0], [284, "#fff4f0", 0.7], [286.4, "#fff4f0", 0]],

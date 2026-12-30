@@ -4,7 +4,7 @@ import {
   BoxGeometry, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DodecahedronGeometry,
   DynamicDrawUsage, Euler, Float32BufferAttribute, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera,
-  PlaneGeometry, Quaternion, Scene, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
+  PlaneGeometry, Quaternion, Scene, ShaderChunk, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
 } from "../../vendor/three.min.js";
 import { crossing, DIRS, EXIT, mulberry32, pointAt } from "./level.js";
 import { CROWN_COLOUR, GEM_COLOUR, LOOKS, LOOK_COLOURS } from "./looks.js";
@@ -37,6 +37,8 @@ const DEEP_FLOOR = -46;
 const STAGES = { first: buildFirst, piano: buildPiano, chaos: buildChaos, journey: buildJourney, racing: buildRacing, dazzling: buildDazzling, skyline: buildSkyline, indian: buildIndian };
 const TRAIL_MAX = 320;
 const STAMP_MAX = 520;
+const LATE_MS = 12000; // how long a level waits for its models
+const RUN_BEATS = 2; // how far apart the looks at a level are while it gets ready
 const OWN = { light: Light, snake: Slither }; // lines that draw themselves
 const BIT_MAX = 90;
 const GHOST_TRAIL = 36;
@@ -59,8 +61,12 @@ const FAINT = 2.5, CLEAR = 5; // how tall they must be in pixels to start to sho
 const BOX = 0.62; // half the width of the box at each corner
 const TOUCH = BOX + 0.45; // how near the line's middle is when its side touches the box
 // `sharp` caps the pixels drawn per screen pixel.
+// Where edges are smoothed, a shape's colours are read a little past its edge and can come out below zero.
+// The finish keeps such numbers, so they showed as black dots round lights and wakes.
+ShaderChunk.colorspace_fragment = "gl_FragColor = linearToOutputTexel(vec4(max(gl_FragColor.rgb, 0.0), clamp(gl_FragColor.a, 0.0, 1.0)));";
+
 const GRAPHICS = {
-  ultra: { shadows: true, water: true, sharp: 2, post: true },
+  ultra: { shadows: true, water: true, sharp: 2 },
   high: { shadows: false, water: true, sharp: 2 },
   low: { shadows: false, water: false, sharp: 1 },
 };
@@ -261,9 +267,9 @@ export class World {
     return mesh;
   }
 
-  // "ultra", "high" or "low"
-  setGraphics(level) {
-    const { shadows, water, sharp, post } = GRAPHICS[level] ?? GRAPHICS.ultra;
+  // "ultra", "high" or "low", with or without the finish
+  setGraphics(level, post = false) {
+    const { shadows, water, sharp } = GRAPHICS[level] ?? GRAPHICS.ultra;
     if (post) this.post ??= new Post(this);
     else {
       this.post?.drop();
@@ -407,6 +413,46 @@ export class World {
     post?.warm();
   }
 
+  // Gets the whole level onto the graphics card before play, then runs through it once with everything on,
+  // so nothing is left to load while the line is moving. `told` hears how far along it is, from 0 to 1.
+  // It stops early when the level is no longer `wanted`.
+  async prepare(showGuides, told, wanted) {
+    const { level } = this, { spb } = level, none = new Set();
+    const breathe = () => new Promise((resolve) => setTimeout(resolve));
+    await Promise.race([Promise.allSettled([...this.late, document.fonts?.ready]), new Promise((resolve) => setTimeout(resolve, LATE_MS))]);
+    const from = level.begin / spb, runs = Math.ceil((level.beats - from) / RUN_BEATS);
+    const visit = (beat) => {
+      const p = { up: 1, ...pointAt(level, beat), grounded: true, crashed: false };
+      this.snapCamera(p);
+      this.update(1 / 60, { player: p, beat, state: "loading", ghosts: [], gemsTaken: none, gemsSpent: none, lit: none, used: none, showGuides });
+      return p;
+    };
+    if (!wanted()) return;
+    // What only shows once something happens
+    const { x, y, z } = visit(from);
+    this.effects.puff(x, y, z);
+    this.effects.gem(x, y, z);
+    this.splash(x, y, z);
+    visit(from);
+    this.warmWait = 0;
+    for (let all = 0; ; ) {
+      await breathe();
+      if (!wanted()) return;
+      this.warm(24);
+      all = Math.max(all, this.cold.length);
+      if (!this.cold.length) break;
+      told(0.6 * (1 - this.cold.length / all));
+    }
+    for (let i = 1; i <= runs; i++) {
+      await breathe();
+      if (!wanted()) return;
+      visit(Math.min(level.beats, from + i * RUN_BEATS));
+      told(0.6 + (0.4 * i) / runs);
+    }
+    this.effects.clear();
+    this.bitState.length = 0;
+  }
+
   // Frees what the line has left behind, once it is further off than the camera can see.
   // The level keeps its shapes, so a restart or a revive can send them again before play goes on.
   release(beat, playing) {
@@ -495,6 +541,7 @@ export class World {
   build(level, lineId) {
     if (this.root) this.disposeRoot();
     this.level = level;
+    this.late = []; // models still on their way
     this.freed.clear();
     this.air = level.airShown;
     this.root = new Group();

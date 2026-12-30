@@ -21,6 +21,10 @@ export const back = (t) => { const c = clamp01(t) - 1; return 1 + 2.7 * c * c * 
 // 1 on the beat, gone before the next
 export const thump = (b, every = 1) => calm ? 0 : Math.pow(1 - ((((b / every) % 1) + 1) % 1), 3);
 export const R = Math.SQRT1_2;
+// How far below its place a mover still is, coming up over three beats from `at`
+export const sunk = (b, at, deep, over = 3) => deep * (1 - ease(b, at, at + over));
+// Beats from a fly-past, in units flown: far out of view until it is nearly due
+export const flown = (d, pace) => d * pace + Math.sign(d) * Math.max(0, Math.abs(d) - 6) ** 2 * 4;
 
 const m4 = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, "YXZ"), at = new Vector3(), size = new Vector3();
 
@@ -135,12 +139,12 @@ export function makeKit(world, stage, salt) {
     holder.rotation.y = ry;
     holder.scale.setScalar(s);
     add(from, to, holder);
-    loadModels().then((models) => {
+    world.late.push(loadModels().then((models) => {
       if (stage.gone || !models.has(name)) return;
       const mesh = new Mesh(geometry(models.get(name)), solid);
       mesh.castShadow = mesh.receiveShadow = shadow;
       holder.add(mesh);
-    });
+    }));
     return holder;
   };
 
