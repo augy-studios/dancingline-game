@@ -97,7 +97,7 @@ export async function changesSheet(id, name) {
     ].filter(Boolean));
   });
   sheet(title,
-    found.official && note("This level is official now, so it can't be changed."),
+    found.official && note("This level is published now, so it can't be changed."),
     ...(cards.length ? cards : [note("Nothing is waiting.")]));
 }
 

@@ -20,19 +20,23 @@ test("levels go from easy to hard, and built-in ones keep their index", () => {
   const shelf = createShelf(LEVELS);
   const n = LEVELS.length;
   assert.equal(shelf.setOfficial([row("aaaaaaa"), row("bbbbbbb")]), true);
-  assert.deepEqual(shelf.order(), easiestFirst(shelf, [...LEVELS.keys(), n, n + 1]));
-  assert.equal(shelf.order().find((i) => i < n), 0);
+  assert.deepEqual(shelf.order(), easiestFirst(shelf, [...LEVELS.keys()]));
+  assert.deepEqual(shelf.order("community"), easiestFirst(shelf, [n, n + 1]));
+  assert.deepEqual([shelf.tabOf(0), shelf.tabOf(n)], ["site", "community"]);
+  assert.equal(shelf.order()[0], 0);
   assert.equal(shelf.all[n].id, "aaaaaaa");
   assert.equal(shelf.all[n].song.src, "/api/levels?song=abcdefghij");
   assert.equal(shelf.all[n].blurb, "by Someone");
   const list = shelf.order();
   assert.equal(shelf.next(list[0]), list[1]);
-  assert.equal(shelf.next(list.at(-1)), null);
+  assert.equal(shelf.next(list.at(-1)), null, "the next level never crosses to the other tab");
+  const theirs = shelf.order("community");
+  assert.deepEqual(theirs.map(shelf.next), [theirs[1], null]);
   assert.equal(shelf.setOfficial([row("aaaaaaa"), row("bbbbbbb")]), false);
 
   // One leaves the list: the other keeps its index
   assert.equal(shelf.setOfficial([row("bbbbbbb")]), true);
-  assert.deepEqual(shelf.order(), easiestFirst(shelf, [...LEVELS.keys(), n + 1]));
+  assert.deepEqual(shelf.order("community"), [n + 1]);
   assert.equal(onBoard(shelf.all[n]), false);
   assert.equal(onBoard(shelf.all[n + 1]), true);
   assert.equal(onBoard(LEVELS[0]), true);
@@ -44,10 +48,10 @@ test("made levels take their place by their taps a second, whatever an old one s
   const paced = (turns) => ({ ...data(), difficulty: 1, track: Array(turns + 1).fill(60 / (turns + 1)) });
   // 30 seconds each: the busiest comes last although it was saved as the easiest
   shelf.setOfficial([row("aaaaaaa", { data: paced(100) }), row("bbbbbbb", { data: paced(8) }), row("ccccccc", { data: paced(45) })]);
-  const rates = shelf.order().map((i) => tapsPerSecond(shelf.all[i]));
+  const rates = shelf.order("community").map((i) => tapsPerSecond(shelf.all[i]));
   assert.deepEqual(rates, rates.toSorted((a, b) => a - b));
-  assert.equal(shelf.order().at(-1), n);
-  assert.ok(shelf.order().indexOf(n + 1) < shelf.order().indexOf(n + 2));
+  assert.equal(shelf.order("community").at(-1), n);
+  assert.ok(shelf.order("community").indexOf(n + 1) < shelf.order("community").indexOf(n + 2));
 });
 
 test("a level opened by link stays off the home page and the board", () => {
@@ -57,6 +61,7 @@ test("a level opened by link stays off the home page and the board", () => {
   assert.equal(onBoard(shelf.all[i]), false);
   assert.equal(shelf.next(i), null);
   assert.equal(shelf.order().length, LEVELS.length);
+  assert.equal(shelf.order("community").length, 0);
   // The list arriving later doesn't take a new official one off the board
   const j = shelf.put(row("ddddddd", { official: true }));
   shelf.setOfficial([]);

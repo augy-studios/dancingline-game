@@ -1,6 +1,11 @@
 {
   "smallVersions": [],
   "versions": [
+    { "number": 72, "name": "v72", "changes": [
+      [{"text":"Community levels","isBold":true},{"text":" have a tab of their own on the home page, next to the ones by UwU Apps."}],
+      [{"text":"You can now "},{"text":"publish","isBold":true},{"text":" a level you made. Press Share in the editor, then Publish. An admin looks at it first, and you can take it back while it waits."}],
+      [{"text":"Until you publish it, a level stays private. Only people you give the link to can play it and add a copy to their device."}]
+    ] },
     { "number": 71, "name": "v71", "changes": [
       [{"text":"Search","isBold":true},{"text":" the levels on the home page by name or maker. The list now shows 10 levels a page."}],
       [{"text":"Making a "},{"text":"tap map","isBold":true},{"text":" now looks like the real thing: you see your path grow in 3D as you tap, and follow it when you listen."}],

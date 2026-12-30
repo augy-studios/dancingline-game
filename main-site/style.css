@@ -134,6 +134,7 @@ footer p { font-size: 0.85rem; line-height: 1.5; color: var(--muted); }
 
 .level-list { display: grid; gap: 14px; }
 #levelsTitle { scroll-margin-top: 14px; }
+.level-tabs { margin-bottom: 14px; }
 .level-search { width: 100%; min-height: 44px; margin-bottom: 14px; }
 .level-none:empty { display: none; }
 .level-none { margin-bottom: 14px; color: var(--muted-strong); }
@@ -531,7 +532,7 @@ body.playing .update-notice { display: none; }
 .admin #adminBody > form, .admin #adminBody > .mode-toggle { max-width: 420px; }
 .admin .note.left { margin-top: 0; }
 .admin .account h2 { margin: 14px 0 0; }
-.admin .account .mode-toggle { grid-template-columns: repeat(3, 1fr); }
+.admin .account .mode-toggle { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
 .admin .level-list li > span { flex-basis: 100%; }
 
 /* Leaderboard */

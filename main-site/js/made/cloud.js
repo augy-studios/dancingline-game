@@ -187,6 +187,9 @@ export async function takeDown(id) {
   forget(id);
 }
 
+// Sends a level in for an admin to check, or takes it back.
+export const publish = (id, on) => send("POST", "/api/levels", { action: "publish", id, on });
+
 export async function report(id, reason, note = "") {
   await send("POST", "/api/levels", { action: "report", id, reason, note });
 }

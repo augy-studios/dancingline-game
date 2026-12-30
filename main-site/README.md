@@ -51,7 +51,7 @@ The Dancing Line Fan-made PWA.
 | `js/game/dazzling/models.js`, `models/dazzling/funfair.json` | Borrowed models, see "Models" below |
 | `js/made/format.js` | The saved form of a player-made level: checks it, tries it out and turns it into a level file. The server uses it too. |
 | `js/made/cloud.js`, `shared.js` | Sharing levels from the pages: open, save, take down and report. `shared.js` has what the server needs too. |
-| `js/made/shelf.js` | The home page's levels: built-in ones, then official made ones, and one opened by link |
+| `js/made/shelf.js` | The home page's levels: built-in ones, then published ones in a tab of their own, and one opened by link |
 | `js/made/picture.js` | Draws the card picture of a made level |
 | `js/made/report.js` | The window for reporting a made level |
 | `api/levels.js`, `api/_lib/made.js` | Shared levels and their songs, see "Shared levels" below |
@@ -148,24 +148,25 @@ The maker can make an edit link, `/editor?edit=<id>#<secret>`. The server stores
 | `GET /api/levels?changes=<id>` and `?change=<n>&level=<id>` | The waiting changes, and one whole, for the maker |
 | `POST /api/levels` `{ action: "accept", id, change, version, at }` | `{ version, data, previous }` |
 | `POST /api/levels` `{ action: "decline", id, change }` | `{ ok }` |
+| `POST /api/levels` `{ action: "publish", id, on }` | `{ review }`: `waiting`, or `null` when taken back, for the maker |
 | `POST /api/levels` `{ action: "report", id, reason, note }` | `{ ok }` |
 | `DELETE /api/levels?id=` | `{ ok }` |
-| `GET /api/admin/levels?show=reported`, `official` or `new` | `{ levels }` with their open reports |
-| `POST /api/admin/levels` `{ id, action }` | `{ ok }`; `action` is `official`, `unofficial`, `keep` or `delete` |
+| `GET /api/admin/levels?show=review`, `reported`, `official` or `new` | `{ levels }` with their open reports |
+| `POST /api/admin/levels` `{ id, action }` | `{ ok }`; `action` is `approve` (with `version`), `decline` (with `note`), `unofficial`, `keep` or `delete` |
 | `GET /api/admin/levels?paths=1` | `{ paths }`, newest first |
 | `POST /api/admin/levels?paths=1` `{ level, from_beat, to_beat, turns, taps, note }` | `{ ok }` |
 | `PATCH /api/admin/levels?paths=1` `{ id, status }` | `{ ok }`; `status` is `new`, `done` or `dropped` |
 
 - Songs are MP3s of up to 5 MB (admins can upload tracks of up to 10 MB on the admin page), in the `dancingline-audio` bucket as `made-<song id>.mp3`. The uploader has to say they may share the song.
-- Limits: 6 songs a day for each account and 12 for each address, 30 saves an hour for each account, 20 sent changes an hour for each account, 8 new accounts a day for each address, 10 reports an hour for each address and one report a day on the same level.
+- Limits: 6 songs a day for each account and 12 for each address, 30 saves an hour for each account, 20 sent changes an hour for each account, 20 publishings a day for each account, 8 new accounts a day for each address, 10 reports an hour for each address and one report a day on the same level.
 - A level nobody opens for 90 days is deleted, and so is a song over a day old that no level uses and nobody shared. About one save in ten does this.
 - While playing, the Settings window and the finish screen offer "Make my own version": `/editor?from=<level id>` for built-in levels, `/l/<id>` for shared ones.
 - `/?made=<id>` plays a shared level. Only official ones have a leaderboard, and races use built-in levels.
-- An admin can make a level official. It is then listed for everyone, credited to its maker, can't be changed or taken down by them, is never cleared out, and its runs count on the leaderboard.
+- A shared level is private: only people with its link find it. Its maker can publish it, which puts it in the review queue ("To review" on the admin page's Levels tab). An admin approves the version they looked at, or declines it with a reason the maker sees. An approved (`official`) level is listed for everyone in the home page's community tab, credited to its maker, can't be changed or taken down by them, is never cleared out, and its runs count on the leaderboard.
 
 - A level remade from a built-in one plays that level's song, so it has no song of its own and needs no upload.
 
-Sharing needs `migrations/003_dancingline_accounts.sql` to `008_dancingline_bigger_songs.sql`.
+Sharing needs `migrations/003_dancingline_accounts.sql` to `009_dancingline_publishing.sql`.
 
 ## Tap maps
 

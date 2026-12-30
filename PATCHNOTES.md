@@ -3,6 +3,12 @@ Everything that's changed in Dancing Line Fan-made, newest first.
 
 ## 30 December 2026
 
+### v72
+- **Community levels** have a tab of their own on the home page, next to the ones by UwU Apps.
+- You can now **publish** a level you made. Press Share in the editor, then Publish. An admin looks at it first, and you can take it back while it waits.
+- Until you publish it, a level stays private. Only people you give the link to can play it and add a copy to their device.
+- Admin: levels waiting for approval are under To review on the Levels tab. Approve one, or decline it with a reason its maker sees.
+
 ### v71
 - **Search** the levels on the home page by name or maker. The list now shows 10 levels a page.
 - Making a **tap map** now looks like the real thing: you see your path grow in 3D as you tap, and follow it when you listen.

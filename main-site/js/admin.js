@@ -22,7 +22,7 @@ const SOUND_LISTS = [
   ["effects", "Effects", isEffect],
   ["unused", "Unused songs", (s) => !known(s.name)],
 ];
-const LEVEL_LISTS = [["reported", "Reported", "No level has an open report."], ["official", "Official", "No level is official yet."], ["new", "New", "Nobody has shared a level yet."]];
+const LEVEL_LISTS = [["review", "To review", "No level is waiting."], ["reported", "Reported", "No level has an open report."], ["official", "Community", "No level is published yet."], ["new", "New", "Nobody has shared a level yet."]];
 
 const $ = (id) => document.getElementById(id);
 const title = (name) => LABELS[name] ?? name.replace(/(^|-)(\w)/g, (_, dash, c) => (dash ? " " : "") + c.toUpperCase());
@@ -247,22 +247,32 @@ async function loadLevels(box, show = levelList) {
     return b;
   }));
   const row = (level) => {
-    const send = (btn, action) => during(btn, async () => {
-      await ask("POST", "/api/admin/levels", { id: level.id, action });
+    const send = (btn, action, more) => during(btn, async () => {
+      await ask("POST", "/api/admin/levels", { id: level.id, action, ...more });
       await loadLevels(box);
+      if (action === "approve") say("Published. It shows on the site within about 5 minutes.");
     });
     const about = [
       `${level.maker ? `by ${level.maker}` : "No maker name"}, ${level.id}, opened ${level.opens} ${level.opens === 1 ? "time" : "times"}`,
-      `Shared ${day(level.created_at)}, changed ${day(level.updated_at)}, last opened ${day(level.opened_at)}${level.official ? `, official since ${day(level.official_at)}` : ""}`,
+      `Shared ${day(level.created_at)}, changed ${day(level.updated_at)}, last opened ${day(level.opened_at)}${level.official ? `, published ${day(level.official_at)}` : ""}`,
       ...level.reports.map((r) => `Report, ${day(r.created_at)}: ${reasonText(r.reason)}${r.note ? `. "${r.note}"` : ""}`),
     ];
-    const tryIt = el("a", { className: "btn btn-small", href: `/l/${level.id}`, target: "_blank", rel: "noopener", textContent: "Try" });
-    const official = level.official
-      ? button("Make unofficial", () => send(official, "unofficial"))
-      : asksTwice("Make official", (b) => send(b, "official"));
+    const tryIt = el("a", { className: "btn btn-small", href: `/l/${level.id}`, target: "_blank", rel: "noopener", textContent: "Open in editor" });
+    const play = el("a", { className: "btn btn-small", href: `/?made=${level.id}`, target: "_blank", rel: "noopener", textContent: "Play" });
+    const waits = level.review === "waiting";
+    if (waits) about.push(`Sent in ${day(level.review_at)}, version ${level.version}`);
+    // Declining asks for a reason, which the maker sees.
+    const why = el("input", { className: "field", maxLength: 300, placeholder: "Why? The maker sees this", ariaLabel: "Why it is declined" });
+    const no = button("Decline", () => {
+      if (why.isConnected) return send(no, "decline", { note: why.value });
+      no.before(why);
+      why.focus();
+    });
+    const off = level.official && asksTwice("Take off the site", (b) => send(b, "unofficial"));
     const keep = button("Keep", () => send(keep, "keep"));
     return el("li", {}, el("span", {}, level.name, ...about.map((textContent) => el("small", { textContent }))),
-      tryIt, ...(level.reports.length ? [keep] : []), official, asksTwice("Delete", (b) => send(b, "delete")));
+      play, tryIt, ...(level.reports.length ? [keep] : []),
+      ...(waits ? [asksTwice("Approve", (b) => send(b, "approve", { version: level.version })), no] : []), ...(off ? [off] : []), asksTwice("Delete", (b) => send(b, "delete")));
   };
   box.replaceChildren(picks, levels.length
     ? el("ul", { className: "account-list level-list" }, ...levels.map(row))

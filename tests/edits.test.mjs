@@ -64,7 +64,7 @@ test.beforeEach((t) => {
     }
     const rows = filtered(db[table], url.searchParams);
     if (init.method === "POST") {
-      const extra = table === "levels" ? { version: 1, official: false, edit_hash: null, owner_id: null, key_hash: null }
+      const extra = table === "levels" ? { version: 1, official: false, review: null, edit_hash: null, owner_id: null, key_hash: null }
         : table === "edits" ? { id: next++, closed_at: null } : table === "songs" ? { ready: false, owner_id: null } : {};
       db[table].push({ ...extra, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...body });
       return send(undefined, 201);
@@ -226,7 +226,8 @@ test("a change made from an older version says so, and can be declined", async (
 test("an official level has no edit link and takes no changes", async () => {
   const { id, secret } = await linked();
   await send(id, secret, { name: "Better" });
-  await call(adminLevels, "POST", { id, action: "official" }, { as: BOSS });
+  await post({ action: "publish", id, on: true }, MAKER);
+  await call(adminLevels, "POST", { id, action: "approve", version: 1 }, { as: BOSS });
   assert.equal((await post({ action: "link", id, on: true }, MAKER)).body.error, "official");
   assert.equal((await get({ edit: id }, HELPER, secret)).body.error, "official");
   assert.equal((await send(id, secret, { name: "New" })).body.error, "official");
