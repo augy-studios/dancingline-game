@@ -99,6 +99,72 @@ export function crane(kit) {
     }
   }, { shadow: false });
 
+  // The three long straights: lamps running ahead of the line on every half beat
+  const marks = [];
+  for (const [from, to] of [[162, 167.75], [171.75, 175.5], [183, 187.75]]) {
+    for (const t of tiles(159, 192)) {
+      const along = t.dir === 0, len = along ? t.x1 - t.x0 : t.z1 - t.z0;
+      const r = level.def.rise.find((q) => t.beat >= q.from && t.beat < q.to);
+      for (let u = 0.6; u < len; u += level.upb / 2) {
+        const b = t.beat + u / level.upb;
+        if (b < from || b > to) continue;
+        for (const k of [0, 1]) {
+          const x = along ? t.x0 + u : k ? t.x1 + 0.5 : t.x0 - 0.5;
+          const z = along ? (k ? t.z1 + 0.5 : t.z0 - 0.5) : t.z0 + u;
+          marks.push({ x, y: t.top - 0.3, z, b, t, r });
+        }
+      }
+    }
+  }
+  const lamps = many(show[0], show[1], (s) => s.rock(() => 0, 0.9, 1, 0.9, "#ffffff", { detail: 0 }), marks.length, { mat: basic({ color: "#ffffff" }) });
+  move(show[0], show[1], (b) => {
+    marks.forEach((m, i) => {
+      // Each rides down with its piece of path
+      const down = world.calm || !m.r ? 0 : m.r.depth * (1 - clamp01((b - (m.t.beat - m.r.ahead)) / m.r.over)) ** 3;
+      const on = world.calm ? 1 : clamp01((b - m.b + 2) * 2);
+      const jump = world.calm ? 0 : Math.sin(clamp01((b - m.b + 0.5) / 1) * Math.PI);
+      lamps.setColorAt(i, color(on > 0.5 ? "#ff6a2c" : "#c8d4f0"));
+      set(lamps, i, m.x - down * 0.5, m.y - down + jump * 0.6, m.z - down * 0.5, 0, 0.8 + jump * 0.6);
+    });
+    lamps.instanceMatrix.needsUpdate = true;
+    if (lamps.instanceColor) lamps.instanceColor.needsUpdate = true;
+  });
+
+  // Under each of their leaps a gantry comes up out of the city and runs its loads through the gap
+  for (const [at, side] of [[166, 1], [174, -1], [186, 1]]) {
+    const seg = level.segments.findLast((q) => q.beat <= at), p = spot(at), y = height(at - 1) - 6.5;
+    // Across the path
+    const way = seg.dir === 0 ? [0, side] : [side, 0];
+    const gantry = loose(at - 14, at + 10, p.x, y, p.z, (s) => {
+      s.at({ ry: -Math.atan2(way[1], way[0]) }, () => {
+        for (const z of [-1, 1]) girder(s, [-15, 0, z], [15, 0, z], 1.4, 0.13, YELLOW, 2.4);
+        for (const x of [-11, 11]) {
+          mast(s, x, 0, -45, -1.4, 0.8, YELLOW);
+          s.at({ x, y: -1.9 }, () => s.box(2.4, 0.5, 2.8, DARK, DARK, DARK));
+        }
+      });
+    });
+    const loads = [["#e2584a", "#b9483c"], ["#2fb8b0", "#24807c"], ["#8e6cf0", "#6a4cc0"]].map(([top, low]) => (
+      loose(at - 14, at + 10, p.x, y, p.z, (s) => {
+        s.at({ ry: -Math.atan2(way[1], way[0]) }, () => {
+          s.at({ y: 0.2 }, () => s.box(4.2, 2.1, 2.1, top, low));
+          for (let x = -1.6; x < 2; x += 0.8) s.at({ x, y: 0.2 }, () => s.box(0.14, 2.14, 2.16, low, low));
+        });
+      })
+    ));
+    move(at - 14, at + 10, (b) => {
+      // Deep under the streets until it is wanted
+      const down = world.calm ? 0 : 70 * (1 - ease(b, at - 10, at - 5));
+      gantry.position.y = y - down;
+      // One load through the gap on the beat, the others a beat either side, stepping along
+      const step = world.calm ? 0 : Math.floor(b) + ease(b - Math.floor(b), 0, 0.6);
+      loads.forEach((load, i) => {
+        const u = (Math.max(-1.5, Math.min(1.5, step - at - 0.6)) + 1 - i) * 5;
+        load.position.set(p.x + way[0] * u, y - down, p.z + way[1] * u);
+      });
+    });
+  }
+
   // Cables and hooks letting each piece of path down into its place
   const lifted = tiles(160, 191).map((t) => ({ t, r: level.def.rise.find((q) => t.beat >= q.from && t.beat < q.to) })).filter((l) => l.r);
   const cables = many(150, 200, (s) => s.pole([0, 0, 0], [0, 1, 0], 0.045, DARK, 0.045, 3), lifted.length * 2, { mat: flat });

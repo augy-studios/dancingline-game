@@ -220,7 +220,7 @@ export function roofs(kit) {
   });
 
   // A wrecking ball swings through the gap while the line is in the air over it
-  for (const [at, side, low] of [[140, 1, 1.1], [156, -1, 2.3]]) {
+  for (const [at, side, low] of [[140, 1, 1.1], [156.75, -1, 2.3]]) {
     const hit = at + 0.75, seg = level.segments.findLast((q) => q.beat <= hit);
     const along = seg.dir === 0 ? [1, 0] : [0, 1], across = [along[1], along[0]];
     const p = kit.spot(hit), LONG = 21, y = height(at - 0.1) - low + LONG;
