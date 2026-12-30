@@ -34,7 +34,8 @@ export function plan(level) {
   const line = lineTo(level, 30);
   const head = line.at(-1);
   // The start sits low in the picture, so the path leads up and away.
-  const from = flat(0, 0, 0), to = flat(...head);
+  const { x, y, z } = level.segments[0];
+  const from = flat(x, y, z), to = flat(...head);
   const cx = WIDTH / 2 - (from[0] + to[0]) / 2;
   const cy = HEIGHT * 0.66 - (from[1] + to[1]) / 2;
   const at = (x, y, z) => {

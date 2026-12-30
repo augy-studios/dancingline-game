@@ -176,6 +176,10 @@ Object.assign(LOOKS, {
   },
 
   // Dazzling: from the last of the sun to the fireworks
+  fairroad: {
+    sky: "#ffcf92", ground: "#a4ae58", path: "#fff4dd", line: "#e01f5f", ink: "#fff4dd", guide: "#8a2f5c", fog: [26, 105],
+    a: "#ff5d73", b: "#ffd27a", c: "#6d4038", sun: "#ffdca0", light: 2.4, sky2: 1.55, air: "#ffe6c0",
+  },
   fairsun: {
     sky: "#ff8f86", ground: "#9a5f86", path: "#fff2dc", line: "#e01f5f", ink: "#fff2dc", guide: "#8a2f5c", fog: [22, 95],
     a: "#ff5d73", b: "#ffd27a", c: "#5a3566", sun: "#ffc79a", light: 2.3, sky2: 1.5, air: "#ffd9d0",
@@ -201,6 +205,10 @@ Object.assign(LOOKS, {
     a: "#59d6e6", b: "#ffd27a", c: "#1a2050", sun: "#c9d2ff", light: 1.7, sky2: 1.75,
   },
   fairshow: {
+    sky: "#090a26", ground: "#181a44", path: "#f4ecff", line: "#f0286e", ink: "#f4ecff", guide: "#4a2a80", air: "#dcd6ff", fog: [30, 120],
+    a: "#59d6e6", b: "#ffd27a", c: "#171440", sun: "#d6ccff", light: 1.6, sky2: 1.85, deep: "#04051a", shallow: "#14164a",
+  },
+  fairquiet: {
     sky: "#090a26", ground: "#181a44", path: "#f4ecff", line: "#f0286e", ink: "#f4ecff", guide: "#4a2a80", air: "#dcd6ff", fog: [30, 120],
     a: "#59d6e6", b: "#ffd27a", c: "#171440", sun: "#d6ccff", light: 1.6, sky2: 1.85, deep: "#04051a", shallow: "#14164a",
   },

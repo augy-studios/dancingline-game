@@ -64,7 +64,7 @@ export function makeKit(world, stage) {
   const rand = mulberry32(level.def.seed);
   const pick = (a, b) => a + rand() * (b - a);
   const any = (list) => list[Math.floor(rand() * list.length)];
-  const { centre, beside } = around(level, 0);
+  const { centre, beside } = around(level, 0, -Infinity);
   const { group, owned, parts, movers } = stage;
   const own = (m) => {
     owned.push(m);
@@ -101,7 +101,7 @@ export function makeKit(world, stage) {
   };
   // Whether something this wide and tall would stand between the camera and the line
   const hides = (x, z, wide, tall, beat) => {
-    for (let b = Math.max(0, beat - 7); b < beat + 7; b += 0.5) {
+    for (let b = Math.max(level.start, beat - 7); b < beat + 7; b += 0.5) {
       const p = line(b), r = world.rig(b);
       const yaw = (r.yaw * Math.PI) / 180, pitch = (r.pitch * Math.PI) / 180;
       const cx = -Math.sin(yaw) * Math.cos(pitch) * r.dist, cz = -Math.cos(yaw) * Math.cos(pitch) * r.dist;
@@ -198,6 +198,7 @@ export function makeKit(world, stage) {
   };
 
   const plane = () => new PlaneGeometry(2, 2);
+  const bead = () => new OctahedronGeometry(1);
   const matrix = (mesh, i, p, turn, k) => mesh.setMatrixAt(i, m4.compose(at.set(p.x, p.y, p.z), turn, size.set(k, k, k)));
 
   // Lights mirrored in the water: a streak from below each one towards the camera.
@@ -266,7 +267,7 @@ export function makeKit(world, stage) {
       }
     }
     const warm = ["#ffd27a", "#ff7aa8", "#7fe6ff"];
-    for (let from = 0; from < level.beats; from += 24) {
+    for (let from = level.start; from < level.beats; from += 24) {
       const list = spots.filter((p) => p.beat >= from && p.beat < from + 24);
       if (list.length) strobes(from - 14, from + 36, list, list.map((p) => (p.beat < 205 ? "#ffd58a" : warm[p.n % 3])));
     }
@@ -294,6 +295,6 @@ export function makeKit(world, stage) {
 
   return {
     world, level, rand, pick, any, centre, beside, line, clear, hides, room, part, draw, move, borrow, bulbs, halos, shine,
-    lamp, light, string, finish, plane, matrix, own, group, colour: new Color(), ...mats,
+    lamp, light, string, finish, plane, bead, matrix, own, group, colour: new Color(), ...mats,
   };
 }

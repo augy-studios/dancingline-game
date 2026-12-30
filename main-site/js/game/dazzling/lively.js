@@ -63,7 +63,7 @@ function takeoff(kit, flights, from, to) {
 }
 
 // Paper lanterns that float on the water until a wave of letting go passes over them.
-function release(kit, count, start, sweep, from, to, at, spread = [9, 34]) {
+export function release(kit, count, start, sweep, from, to, at, spread = [9, 34]) {
   const { world, part, move, pick, rand, level, bulbMat, clear } = kit;
   const bits = [];
   for (let n = 0; bits.length < count && n < count * 4; n++) {

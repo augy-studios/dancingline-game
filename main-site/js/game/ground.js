@@ -44,8 +44,12 @@ export function shrink(poly, by) {
 }
 
 // Places beside the path. `first` is the beat of the first corner.
-export function around(level, first) {
-  const spot = (beat) => pointAt(level, Math.max(0, beat + first));
+// `low` is the first beat it goes back to. Before the level's start it carries on straight back.
+export function around(level, first, low = 0) {
+  const spot = (beat) => {
+    const b = Math.max(low, beat + first), p = pointAt(level, Math.max(level.start, b)), back = Math.max(0, level.start - b) * level.upb * 0.5;
+    return back ? { ...p, x: p.x - back, z: p.z - back } : p;
+  };
   // The middle of the zigzag, so things keep clear of all of it.
   const centre = (beat) => {
     const p = [-2, -1, 0, 1, 2].map((o) => spot(beat + o));

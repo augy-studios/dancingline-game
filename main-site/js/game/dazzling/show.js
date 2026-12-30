@@ -9,7 +9,7 @@ import { festoon } from "./gear.js";
 
 const BURSTS = 14, SPARKS = 56;
 // [beat, shape, across]
-const SHAPES = [[224, "heart", -10], [240, "star", 10], [256, "crown", -9], [272, "crown", 0], [276, "heart", -15], [278, "star", 15], [288, "heart", 0], [296, "star", -12], [304, "crown", 12]];
+const SHAPES = [[224, "heart", -10], [240, "star", 10], [256, "crown", -9], [272, "crown", 0], [276, "heart", -15], [278, "star", 15], [308, "heart", 0], [316, "star", -12], [324, "crown", 12]];
 
 // Points spaced round a closed outline
 function along(corners) {
@@ -53,7 +53,8 @@ function programme() {
   for (const beat of [210, 211, 213, 227, 228.5, 241, 242, 243, 257, 258, 259, 269, 270.5]) add(beat, 5.5, 4.5);
   // the finish
   for (let beat = 272; beat < 281; beat += 0.75) add(beat, 9.5, 8);
-  for (let beat = 282; beat < 330; beat += 2) add(beat, 8, 7);
+  // once the line is in, a few last ones
+  for (let beat = 304; beat < 350; beat += 2) add(beat, 8, 7);
   // pictures in the sky on the last chorus
   for (const [beat, shape, across] of SHAPES) list.push([beat, across, 24, 8, 7, shape]);
   return list.sort((a, b) => a[0] - b[0]);
@@ -64,7 +65,7 @@ export function fireworks(kit) {
   const shells = programme().map(([beat, across, ahead, height, size, shape], i) => {
     const p = line(Math.min(beat + 2, level.beats));
     // Once the line is in, they go up wide of the pyramid and high.
-    if (beat >= 280) {
+    if (beat >= 300) {
       const side = i % 2 ? 1 : -1;
       [across, ahead, height] = [side * (23 + (i % 3) * 5), 18, 13 + (i % 3) * 4];
       size *= 1.4;
@@ -162,8 +163,8 @@ export function show(kit) {
   }, cloth);
   kit.bulbs(206, 290, strings);
   kit.shine(206, 290, under);
-  draw(206, 290, (s) => shore(kit, s, 212, 300, far), cloth, false);
-  kit.bulbs(206, 290, far);
+  draw(206, 345, (s) => shore(kit, s, 212, 316, far), cloth, false);
+  kit.bulbs(206, 345, far);
   swans(kit, [[218, -17], [231, 17], [240, -18], [254, 16], [266, -16]], 208, 290);
   floating(kit, 208, 272, 44);
   const spots = [[220, 19], [228, -20], [238, 24], [246, -18], [256, 21], [262, -23], [272, 17], [276, -16]]
@@ -178,12 +179,12 @@ export function show(kit) {
     const k = i - 3;
     return { x: mid.x + 14 * R + k * 5 * R, z: mid.z + 14 * R - k * 5 * R, colour: COLOURS[(i + 7) % 5] };
   });
-  beams(kit, fan, 244, 320, 0.3);
-  kit.halos(244, 320, [
+  beams(kit, fan, 244, 345, 0.3);
+  kit.halos(244, 345, [
     { x: mid.x, y: y + tall * 0.45, z: mid.z, colour: "#ff9ac0", size: 30, strength: 0.28 },
     { x: mid.x, y: y + tall + 1, z: mid.z, colour: "#fff0c0", size: 7, strength: 0.9 },
   ]);
-  kit.shine(244, 320, [{ x: x + 2, z: z + 2, colour: "#ffc860", long: 22, wide: 14, strength: 0.5 }]);
+  kit.shine(244, 345, [{ x: x + 2, z: z + 2, colour: "#ffc860", long: 22, wide: 14, strength: 0.5 }]);
 
   // Lamps running up the pyramid's near edge and round its foot
   const edge = [];
@@ -193,5 +194,5 @@ export function show(kit) {
       edge.push({ x: x + fx + (size / 2 - fx) * k - 0.25, y: y + tall * k, z: z + fz + (size / 2 - fz) * k - 0.25, colour: COLOURS[i % 3], size: 0.3, n: -i });
     }
   }
-  kit.bulbs(236, 320, edge);
+  kit.bulbs(236, 345, edge);
 }

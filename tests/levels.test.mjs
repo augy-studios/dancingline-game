@@ -56,7 +56,7 @@ function playByEye(game, slack, rand, until = () => false) {
   return game;
 }
 
-const perfect = (level, from = -1) => level.turns.filter((t) => t.beat > from).map((t) => t.beat * level.spb);
+const perfect = (level, from = -Infinity) => level.turns.filter((t) => t.beat > from).map((t) => t.beat * level.spb);
 
 for (const def of LEVELS) {
   test(`${def.id}: autoplay finishes with everything`, () => {

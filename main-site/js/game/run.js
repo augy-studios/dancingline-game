@@ -48,10 +48,10 @@ export class Run {
   }
 
   place(from) {
-    const l = this.level.lanterns[from];
+    const l = this.level.lanterns[from], first = this.level.segments[0];
     const at = l
       ? { x: l.x, y: l.y, z: l.z, up: l.up, dir: l.dir, turn: l.segment }
-      : { x: 0, y: 0, z: 0, up: 1, dir: this.level.segments[0].dir, turn: 0 };
+      : { x: first.x, y: first.y, z: first.z, up: 1, dir: first.dir, turn: 0 };
     this.player = { ...at, vy: 0, grounded: true, crashed: false };
     this.startTime = l ? l.beat * this.level.spb : this.level.begin;
     this.time = this.startTime;
