@@ -186,44 +186,6 @@ function statue(s, rand) {
   s.at({ y: 9.7 }, () => s.shard(0.8, 2.4, c, c, 6));
 }
 
-// A white wire cube with a red heart, spinning above (x, y, z). The stepwell and garden use it too.
-export function heartCube(kit, from, to, x, y, z) {
-  const { basic, group, parts, move } = kit;
-  const edges = new Sculpt(), h = 0.85, t = 0.07;
-  for (const a of [-h, h]) {
-    for (const b of [-h, h]) {
-      edges.at({ y: a, z: b }, () => edges.box(2 * h + 2 * t, 2 * t, 2 * t, "#ffffff", "#e8e4e4", "#d8d0d4"));
-      edges.at({ x: a, z: b }, () => edges.box(2 * t, 2 * h, 2 * t, "#ffffff", "#e8e4e4", "#d8d0d4"));
-      edges.at({ x: a, y: b }, () => edges.box(2 * t, 2 * t, 2 * h, "#ffffff", "#e8e4e4", "#d8d0d4"));
-    }
-  }
-  const heart = new Sculpt();
-  const rim = [[0, 0.22], [0.2, 0.46], [0.45, 0.46], [0.62, 0.2], [0.52, -0.08], [0, -0.58], [-0.52, -0.08], [-0.62, 0.2], [-0.45, 0.46], [-0.2, 0.46]];
-  rim.forEach((a, i) => {
-    const b = rim[(i + 1) % rim.length];
-    heart.tri([0, 0, 0.28], [a[0], a[1], 0], [b[0], b[1], 0], i % 2 ? "#e0202c" : "#f0343c");
-    heart.tri([0, 0, -0.28], [b[0], b[1], 0], [a[0], a[1], 0], i % 2 ? "#a80c1c" : "#c41424");
-  });
-  const mat = basic({ vertexColors: true, side: 2 });
-  const cube = new Mesh(edges.geometry(), mat), core = new Mesh(heart.geometry(), mat);
-  const shadow = new Mesh(new PlaneGeometry(2.2, 2.2), basic({ color: "#140818", transparent: true, opacity: 0.35, depthWrite: false }));
-  shadow.rotation.set(-Math.PI / 2, 0, 0.6);
-  shadow.position.set(x + 0.7, y + 0.06, z - 0.2);
-  cube.position.set(x, y + 1.7, z);
-  core.position.copy(cube.position);
-  group.add(cube, core, shadow);
-  parts.push({ from, to, meshes: [cube, core, shadow] });
-  move(from, to, (beat) => {
-    // it swells into being and dwindles away
-    const size = ease(beat, from, from + 1) * (1 - ease(beat, to - 0.8, to));
-    cube.rotation.set(0, beat * 1.3, 0);
-    cube.scale.setScalar(size);
-    core.rotation.y = beat * -1.9;
-    core.scale.setScalar(size * (1 + 0.12 * Math.max(0, Math.cos(beat * Math.PI * 2))));
-    shadow.scale.setScalar(size);
-  });
-}
-
 export function caves(kit) {
   const { rand, pick, part, move, parts, group, basic, offPath, world, spot, place } = kit;
   const flat = basic({ vertexColors: true, side: 2, fog: false }), bright = basic({ vertexColors: true, side: 2 });
@@ -265,8 +227,6 @@ export function caves(kit) {
     veil.redLit.value = lerp(0.12, 1, ease(beat, 91, 98));
     veil.veilSpan.value.set(lerp(536, head + along(AHEAD, beat, 1), inside), lerp(566, head + along(AHEAD, beat, 2), inside), 0);
   });
-  const h = place(80, -2.6, -12.5);
-  heartCube(kit, 66, 84.8, h.x, 0.2, h.z);
 
   // The pale mass and the tall mouth, seen from the harbour. They darken as the cave takes them.
   function greyRocks() {

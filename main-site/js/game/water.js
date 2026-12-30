@@ -1,10 +1,21 @@
 // The sea, from Augy Studios' Stack: Gerstner waves with ripples on top, sky
 // mirrored towards the horizon, sun glint and foam.
 
-import { Color, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Vector3, Vector4 } from "../../vendor/three.min.js";
+import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Vector3, Vector4 } from "../../vendor/three.min.js";
 
 const RINGS = 4;
 const WIDE = 300;
+const ROUND = WIDE * 0.72; // how far the round sheets of low graphics reach
+
+// A flat round sheet
+function disc(radius, sides = 72) {
+  const at = [];
+  for (let i = 0; i < sides; i++) {
+    const [a, b] = [i, i + 1].map((n) => (n / sides) * Math.PI * 2);
+    at.push(0, 0, 0, Math.sin(a) * radius, 0, Math.cos(a) * radius, Math.sin(b) * radius, 0, Math.cos(b) * radius);
+  }
+  return new BufferGeometry().setAttribute("position", new Float32BufferAttribute(at, 3));
+}
 
 // Each wave moves the surface in circles, so crests are sharp and troughs broad.
 const WAVES = `
@@ -53,6 +64,7 @@ const FRAGMENT = `
   uniform float uTime, uScale, uSwell, uGlint, uNear, uFar;
   uniform vec3 uDeep, uShallow, uHorizon, uTop, uFoam, uSun;
   uniform vec4 uRings[${RINGS}];
+  uniform vec3 uFlood; // where it comes in from, and how far it has come; below zero once it is all there
   varying vec3 vWorld;
   varying vec2 vFlat;
   varying float vHeight;
@@ -73,6 +85,12 @@ const FRAGMENT = `
   }
   void main() {
     vec2 p = vFlat;
+    // Coming in, its edge runs ahead in tongues with foam on them.
+    float inside = 9.0;
+    if (uFlood.z >= 0.0) {
+      inside = uFlood.z - length(vWorld.xz - uFlood.xy) - noise(vWorld.xz * 0.35) * 3.0 - noise(vWorld.xz * 1.3) * 0.8;
+      if (inside < 0.0) discard;
+    }
     float dist = length(cameraPosition - vWorld);
     vec3 n;
     swell(p, uTime, n);
@@ -113,6 +131,7 @@ const FRAGMENT = `
 
     float foam = smoothstep(0.045, 0.07, vHeight) * smoothstep(0.62, 0.8, grain) * 0.8;
     foam = clamp(max(foam, clamp(churn, 0.0, 1.0) * smoothstep(0.2, 0.5, grain)), 0.0, 1.0);
+    foam = max(foam, (1.0 - smoothstep(0.25, 2.6, inside)) * smoothstep(0.15, 0.5, grain + 0.35 * (1.0 - smoothstep(0.0, 0.9, inside))));
     c = mix(c, uFoam, foam * 0.75);
     c = mix(c, uHorizon, smoothstep(uNear, uFar, dist));
     gl_FragColor = vec4(c, 1.0);
@@ -128,6 +147,7 @@ export class Water {
       uDeep: { value: new Color() }, uShallow: { value: new Color() }, uHorizon: { value: new Color() },
       uTop: { value: new Color() }, uFoam: { value: new Color("#ffffff") }, uSun: { value: new Vector3(0, 1, 0) },
       uRings: { value: Array.from({ length: RINGS }, () => new Vector4(0, 0, -1, 0)) },
+      uFlood: { value: new Vector3(0, 0, -1) },
     };
     this.mesh = new Mesh(
       new PlaneGeometry(WIDE, WIDE, 150, 150).rotateX(-Math.PI / 2),
@@ -136,7 +156,7 @@ export class Water {
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     // For low graphics: a see-through sheet over a dark bed
-    const sheet = (o) => new Mesh(new PlaneGeometry(WIDE, WIDE).rotateX(-Math.PI / 2), new MeshBasicMaterial(o));
+    const sheet = (o) => new Mesh(disc(ROUND), new MeshBasicMaterial(o));
     this.plain = sheet({ transparent: true, opacity: 0.6, depthWrite: false });
     this.bed = sheet({});
     this.simple = false;
@@ -160,10 +180,13 @@ export class Water {
     this.uniforms.uRings.value[this.next++ % RINGS].set(x / k, z / k, 0, force);
   }
 
-  update(dt, { y, focus, colours, sun, fog, calm, swell = 1.6, glint = 1 }) {
+  // `flood` is `{ x, z, reach }` while it is still coming in.
+  update(dt, { y, flood, focus, colours, sun, fog, calm, swell = 1.6, glint = 1 }) {
     if (this.simple) {
-      this.plain.position.set(focus.x, y, focus.z);
-      this.bed.position.set(focus.x, y - 2.6, focus.z);
+      const from = flood ?? focus, size = flood ? Math.max(0.001, flood.reach / ROUND) : 1;
+      this.plain.position.set(from.x, y, from.z);
+      this.bed.position.set(from.x, y - 2.6, from.z);
+      for (const sheet of [this.plain, this.bed]) sheet.scale.set(size, 1, size);
       this.plain.material.color.copy(colours.shallow);
       this.bed.material.color.copy(colours.deep);
       return;
@@ -171,6 +194,8 @@ export class Water {
     const u = this.uniforms;
     u.uSwell.value = swell;
     u.uGlint.value = glint;
+    if (flood) u.uFlood.value.set(flood.x, flood.z, flood.reach);
+    else u.uFlood.value.z = -1;
     u.uTime.value += calm ? dt * 0.3 : dt;
     for (const r of u.uRings.value) if (r.z >= 0) r.z = r.z > 6 ? -1 : r.z + dt;
     // Whole steps, so the mesh never slides under the waves.

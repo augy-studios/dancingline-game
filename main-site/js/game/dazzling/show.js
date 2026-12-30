@@ -103,7 +103,7 @@ export function fireworks(kit) {
   const spb = level.spb;
   move(-99, level.beats + 99, (beat) => {
     const yaw = (world.rig(beat).yaw * Math.PI) / 180, sx = Math.sin(yaw), sz = Math.cos(yaw);
-    const sea = level.waterAt(beat);
+    const sea = level.waterAt(beat), there = kit.mirrors(beat);
     for (let n = 0; n < shells.length; n++) {
       const s = shells[n], slot = n % BURSTS;
       const age = (beat - s.beat) * spb;
@@ -139,7 +139,7 @@ export function fireworks(kit) {
       const bright = age >= 0 && !world.calm ? clamp01(1 - age / 0.9) ** 2 : 0;
       flash.setColorAt(slot, colour.set(f.colour).multiplyScalar(bright * 0.55));
       kit.matrix(flash, slot, f, c, f.size);
-      wet.setColorAt(slot, colour.set(f.colour).multiplyScalar(sea && !world.water.simple ? bright * 0.9 : 0));
+      wet.setColorAt(slot, colour.set(f.colour).multiplyScalar(world.water.simple ? 0 : bright * 0.9 * there));
       const long = 16;
       put(wet, slot, s.x - (sx * long) / 2, (sea?.y ?? 0) + 0.21, s.z - (sz * long) / 2, s.size * 0.7, 1, long, yaw);
     }

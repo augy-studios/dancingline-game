@@ -3,6 +3,12 @@ Everything that's changed in Dancing Line Fan-made, newest first.
 
 ## 30 December 2026
 
+### v75
+- **The Indian Journey:** the rake now waits until the line touches it before it flips, and its pole is what knocks the pot off the crate.
+- **The Indian Journey:** every snake at the farm hides in its vase and comes up out of it as the line gets near.
+- **The Indian Journey:** the heart in the box is gone.
+- **Dazzling:** the lake runs in across the ground from under the line, in place of being there all at once. Reflections come and go with the water.
+
 ### v74
 - New, sharper screenshots of Skyline and Dazzling for when you install the app. (small)
 

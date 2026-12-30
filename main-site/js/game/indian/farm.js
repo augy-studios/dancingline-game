@@ -1,7 +1,9 @@
 // The farm, beats 0 to 17. Places are world x and z, measured from the recording.
 
 import { Sculpt } from "../sculpt.js";
-import { clamp01, ease, FIRST } from "./kit.js";
+import { pointAt } from "../level.js";
+import { slide } from "./festival-plan.js";
+import { clamp01, ease, FIRST, smooth } from "./kit.js";
 import { LANE, LANE_BALES, LANE_HALF, lane } from "../../levels/the-indian-journey-ground.js";
 
 export const FARM_Y = -0.3, TOWN_Y = 2.2;
@@ -9,6 +11,7 @@ export const FARM_Y = -0.3, TOWN_Y = 2.2;
 export const EDGE = [[10, 200], [64, 150], [90, 103], [98, 90], [97, 84], [106, 79], [111, 74], [124, 68], [139, 60], [156, 45], [210, 0]];
 const SAND = "#f1d0ae", WALL = "#b0827c", CAP = "#d8aca2", BRICK = "#c04a30";
 const POT = "#a96440", RIM = "#cf9268", BLACK = "#2a1512", POLE = "#a8714e";
+const LINE = 0.5; // half the width of the line
 const WOOD = "#c98660", WOOD_SIDE = "#8c4c34", SLAT = "#d8905f";
 
 // Sides turned from the sun are painted a deep red-brown
@@ -194,6 +197,23 @@ function snake(s) {
   s.pole([0.1, 3.05, 0], [-0.85, 3.25, -0.2], 0.36, BLACK, 0.12, 4);
 }
 
+// The beat at which the line first comes this near to a place
+function nears(level, x, z, near) {
+  for (let b = -3; b < 24; b += 0.02) {
+    const p = pointAt(level, b + FIRST);
+    if (Math.hypot(p.x - x, p.z - z) < near) return b;
+  }
+  return 0;
+}
+// The beat at which the front of the line first meets a box on the ground
+function touches(level, x0, x1, z0, z1) {
+  for (let b = 0; b < 24; b += 0.01) {
+    const p = pointAt(level, b + FIRST);
+    if (p.x + LINE > x0 && p.x - LINE < x1 && p.z + LINE > z0 && p.z - LINE < z1) return b;
+  }
+  return 8.67;
+}
+
 export function farm(kit) {
   const { move, loose, rand, world, level } = kit;
   const part = shaded(kit);
@@ -240,7 +260,6 @@ export function farm(kit) {
     bricks(s, 50.5, 2.3, 71.7, 0.06);
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) stack(s, rand, [55 + i * 7, 60.8 + i * 7, 80 + j * 8.5, 87.5 + j * 8.5, 2.4 + ((i + j) % 2) * 1.4]);
     lathe(s, 72, FARM_Y, 76.5, potRows(1.25));
-    s.at({ x: 72, y: 3, z: 76.5, ry: 0.6, rz: -0.7 }, () => snake(s));
     s.at({ x: 66.5, y: 0, z: 75.7 }, () => rake(s, 13.5));
     trestle(s, [81, 47, 11], [83, 33, 12]);
   });
@@ -273,40 +292,44 @@ export function farm(kit) {
     });
   });
 
-  // The two cobra pots, and the pair further on
+  // The cobra pots: two on their own, and the pair further on
   part(-Infinity, 22, (s) => {
     lathe(s, 2.7, 1.3, 34.6, potRows(1));
     lathe(s, 14.8, FARM_Y, 28, potRows(1));
     lathe(s, 47, FARM_Y, 49, potRows(1));
     lathe(s, 50.8, FARM_Y, 51, potRows(1));
-    s.at({ x: 47, y: 2.3, z: 49, ry: 0.5 }, () => snake(s));
-    s.at({ x: 50.8, y: 2.3, z: 51, ry: 0.9 }, () => snake(s));
   });
-  // They come up out of their pots
-  for (const [x, y, z, from, to] of [[2.7, 4, 34.6, -1, -0.3], [14.8, 2.4, 28, 2.3, 3]]) {
-    part(-Infinity, 22, () => {
-      const mesh = loose(bake(new Sculpt().at({}, snake)), x, y, z, 0.5);
-      move(-Infinity, 22, (b, t) => {
-        const k = ease(b, from, to);
+  // Each snake waits down in its pot, comes up out of it as the line gets near, and sways: [x, y, z, turn, lean, near, until]
+  for (const [x, y, z, ry, lean, near, until] of [
+    [2.7, 4, 34.6, 0.5, 0, 13, 22], [14.8, 2.4, 28, 0.5, 0, 13, 22], [47, 2.3, 49, 0.5, 0, 14, 22], [50.8, 2.3, 51, 0.9, 0, 11, 22],
+    [72, 3, 76.5, 0.6, -0.7, 16, 26],
+  ]) {
+    const [cx, cz] = slide(x, z), from = nears(level, cx, cz, near);
+    part(-Infinity, until, () => {
+      const mesh = loose(bake(new Sculpt().at({}, snake)), x, y, z, ry);
+      move(-Infinity, until, (b, t) => {
+        const k = ease(b, from, from + 0.8);
         mesh.visible = k > 0;
-        mesh.position.y = y - 3.3 * (1 - k);
-        mesh.rotation.y = 0.5 + (k === 1 ? Math.sin(t * 1.7) * 0.12 : 0);
+        mesh.position.y = y - 3.4 * (1 - k);
+        // upright through the neck of the pot, and only then leaning
+        mesh.rotation.set(0, ry + k * (world.calm ? 0 : Math.sin(t * 1.7 + x) * 0.14), lean * ease(b, from + 0.6, from + 1.2));
       });
       return [mesh];
     });
   }
 
-  // The line runs into the rake, which flips over the tips of its tines
+  // The line runs into the rake, which flips over the tips of its tines. Its pole comes down on the pot
+  // on the crate, glances off and lands flat, clear of the path.
+  const [rakeX, rakeZ] = slide(46.6, 58.6);
+  const TOUCH = touches(level, rakeX - 2.6, rakeX, rakeZ - 1.1, rakeZ + 1.1), HIT = TOUCH + 0.31, FLAT = HIT + 0.24;
   part(-Infinity, 24, () => {
-    const mesh = loose(bake(new Sculpt().at({}, (r) => rake(r, 14.5))), 46.6, 0, 58.6), z0 = mesh.position.z;
+    const mesh = loose(bake(new Sculpt().at({}, (r) => rake(r, 14.5))), 46.6, 0, 58.6);
     move(-Infinity, 24, (b) => {
-      const k = clamp01((b - 7.95) / 0.4);
+      const up = smooth(clamp01((b - TOUCH) / (HIT - TOUCH))), down = ease(b, HIT, FLAT);
       // a small bounce as it lands
-      const bounce = b > 8.35 && b < 8.62 ? Math.sin(((b - 8.35) / 0.27) * Math.PI) * 0.07 : 0;
-      const turn = k * k * (3 - 2 * k);
-      // it lands flat, clear of the path
-      mesh.rotation.z = -Math.PI * turn + bounce;
-      mesh.position.z = z0 - 4.8 * turn;
+      const bounce = b > FLAT && b < FLAT + 0.27 ? Math.sin(((b - FLAT) / 0.27) * Math.PI) * 0.07 : 0;
+      mesh.rotation.set(0, -0.32 * up * (1 - down), -Math.PI * (0.9 * up + 0.1 * down) + bounce);
+      mesh.position.z = rakeZ - 3 * up - 1.8 * down;
     });
     return [mesh];
   });
@@ -337,13 +360,13 @@ export function farm(kit) {
       return { mesh, x, z, rest: mesh.quaternion.clone() };
     });
     move(-Infinity, 24, (b) => {
-      pot.visible = b < 9.4;
-      const u = clamp01((b - 8.8) / 0.6);
+      pot.visible = b < HIT + 0.6;
+      const u = clamp01((b - HIT) / 0.6);
       pot.position.set(57.6 + dx + 1.4 * u, 2.1 + 2.2 * u - 3.2 * u * u, 58.6 + dz + 8.4 * u);
       pot.rotation.set(u * 4.2, 0, -u * 1.3);
-      const v = clamp01((b - 9.4) / 0.3);
+      const v = clamp01((b - HIT - 0.6) / 0.3);
       for (const d of shards) {
-        d.mesh.visible = b >= 9.4;
+        d.mesh.visible = b >= HIT + 0.6;
         // the halves set out exactly where the pot was, turned and sized as it was
         d.mesh.position.set(59 + dx + (d.x - 59) * v, 1.1 - 0.5 * v + Math.sin(v * Math.PI) * 1.4, 67 + dz + (d.z - 67) * v);
         d.mesh.quaternion.copy(pot.quaternion).slerp(d.rest, v);
@@ -357,7 +380,7 @@ export function farm(kit) {
   const gem = level.gems.findIndex((g) => Math.abs(g.beat - FIRST - 10.5) < 0.05);
   if (gem >= 0) {
     const none = new (world.camera.matrixWorld.constructor)().makeScale(0, 0, 0);
-    move(-Infinity, 9.7, () => {
+    move(-Infinity, HIT + 0.9, () => {
       world.gems.setMatrixAt(gem, none);
       world.gems.instanceMatrix.needsUpdate = true;
     });

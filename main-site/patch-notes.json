@@ -1,6 +1,12 @@
 {
   "smallVersions": [],
   "versions": [
+    { "number": 75, "name": "v75", "changes": [
+      [{"text":"The Indian Journey:","isBold":true},{"text":" the rake now waits until the line touches it before it flips, and its pole is what knocks the pot off the crate."}],
+      [{"text":"The Indian Journey:","isBold":true},{"text":" every snake at the farm hides in its vase and comes up out of it as the line gets near."}],
+      [{"text":"The Indian Journey:","isBold":true},{"text":" the heart in the box is gone."}],
+      [{"text":"Dazzling:","isBold":true},{"text":" the lake runs in across the ground from under the line, in place of being there all at once. Reflections come and go with the water."}]
+    ] },
     { "number": 74, "name": "v74", "changes": [
       [{"text":"New, sharper screenshots of Skyline and Dazzling for when you install the app. (small)"}]
     ] },

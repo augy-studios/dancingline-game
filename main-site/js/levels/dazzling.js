@@ -121,8 +121,8 @@ export default {
   faces: { first: "#ffcf5a", second: "#ff5fa8", foot: "#fff4cf" },
   slabs: [[0, 0.65], [48, 0.4], [144, 0.65], [208, 0.4]],
   water: [
-    { y: -0.55, from: 48, to: 144, ebb: 4, swell: 0.8, glint: 0.35 },
-    { y: -0.55, from: 208, swell: 0.8, glint: 0.35 },
+    { y: -0.55, from: 48, to: 144, flood: 3, ebb: 4, swell: 0.8, glint: 0.35 },
+    { y: -0.55, from: 208, flood: 3, swell: 0.8, glint: 0.35 },
   ],
   // The paving of the two dry stretches, which ends a fall with a crash.
   bed: [{ y: -0.65, from: 0, to: 48 }, { y: -0.65, from: 144, to: 208 }],
