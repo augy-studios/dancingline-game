@@ -19,16 +19,19 @@ The Dancing Line Fan-made PWA.
 | `js/game/looks.js`, `js/game/lines.js` | Scene palettes and line styles |
 | `js/game/decals.js`, `effects.js` | Percentages and crowns on the path, glows, puffs and splashes |
 | `js/game/piano.js`, `chaos.js`, `journey.js`, `racing.js` | Scenery for The Piano, The Chaos, The Journey and The Racing |
-| `js/game/journey/` | The Journey's sections, one file each, and `kit.js`, which they all build with |
+| `js/game/journey/` | The Journey's sections, one file each, `kit.js`, which they all build with, and `shapes-ice.js` and `shapes.js`, the ice, sand, rock and grass that hold the line up |
 | `js/game/skyline.js`, `js/game/skyline/` | Scenery for Skyline: its sections, `show.js` for what bursts and flies all the way through, `kit.js`, which they build with, `live.js`, which moves buildings in the vertex shader, and `models.js`, which loads its models |
 | `js/levels/skyline-ground.js` | The flat tops of Skyline's scenery that hold the line up beside the path |
 | `models/skyline/kit.bin` | Boats, trains and a plane for Skyline, see "Models" below |
 | `js/game/dazzling.js` | Scenery for Dazzling |
+| `js/game/first.js` | Scenery for First Steps: a meadow at dawn and the duckling that walks with the line |
+| `js/levels/first-steps-ground.js` | First Steps' meadow, streams, trees and mushrooms, for both the rules and the drawing |
 | `js/game/dazzling/gate.js`, `lake.js` | Dazzling's gate and midway, then the lake |
 | `js/game/dazzling/coaster.js`, `tunnel.js` | The coaster tracks and trains, then the lantern tunnel |
 | `js/game/dazzling/wheels.js`, `show.js` | The great wheels, hoops and searchlights, then the fireworks show |
 | `js/game/dazzling/fair.js`, `lively.js` | Gates, confetti, bells, teacups, the loose horse and cannons, then fountains, swans and lanterns |
 | `js/game/dazzling/react.js`, `anim.js` | Sparks and splashes where the line goes, and the movement every set piece is timed with |
+| `js/game/dazzling/horse.js` | The runaway horse's gallop: legs, neck and tail |
 | `js/game/dazzling/balloon.js` | The red balloon that leads the way through the night |
 | `js/game/dazzling/sky.js` | Sunset, horizon glow, moon and stars |
 | `js/game/dazzling/kit.js`, `gear.js` | Lamps, glows, reflections, tents, decks and boats they all build with |
@@ -191,9 +194,9 @@ The rest of the file:
 - `railGap`: how far the `rails` stand from the path
 - `bed`: solid ground under the path, `{ y, from, to }`. Falling onto it crashes the line.
 - `veil`: `[beat, colour, 0 to 1]` over the whole screen, for lightning or a fade
-- `water`: `{ y, from, to }`, the height of the water. Falling in ends the run with a splash.
+- `water`: `{ y, from, to }`, the height of the water, or a function of the level that returns it. Falling in ends the run with a splash.
 - `fog`: where the haze starts and ends, counted from the camera's distance
-- `stage`: scenery with its own file, `piano`, `chaos`, `journey`, `racing`, `dazzling`, `skyline` or `made`. Leave out `scenery` then.
+- `stage`: scenery with its own file, `first`, `piano`, `chaos`, `journey`, `racing`, `dazzling`, `skyline` or `made`. Leave out `scenery` then.
 - `teaches`: `true` turns Guidance on until the player chooses otherwise
 - `pyramid`: palette colour of the pyramid, `path` if left out
 - `scenes`: palette changes, by name from `js/game/looks.js`

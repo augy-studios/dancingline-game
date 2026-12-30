@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { LEVELS } from "../main-site/js/levels/index.js";
-import { blocked } from "../main-site/js/game/ground.js";
+import { blocked, covers } from "../main-site/js/game/ground.js";
 import { compileLevel, DIRS, mulberry32, pointAt } from "../main-site/js/game/level.js";
 import { Run, TICK } from "../main-site/js/game/run.js";
 import { checkRun } from "../main-site/js/game/check-run.js";
@@ -295,7 +295,8 @@ test("on open ground only solid things stop the line, and it may take its own wa
       if (run.state !== "dead" || !map.openAt(run.beat)) continue;
       const { x, z } = run.player;
       assert.equal(run.cause, "crash");
-      assert.ok(blocked(map, run.beat, x, z) || run.atPyramid(), `${def.id} ${seed}`);
+      const seen = map.grounds.some((g) => run.beat >= g.from && run.beat < g.to && covers(g, x, z));
+      assert.ok(blocked(map, run.beat, x, z) || seen || run.atPyramid(), `${def.id} ${seed}`);
     }
   }
 });

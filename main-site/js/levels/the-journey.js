@@ -1,6 +1,8 @@
 // The Journey. Corners were timed from a recording of the official level.
 // The first corner is at 5.17 seconds, so every beat below is counted from there.
 
+import { journeyGrounds } from "../game/journey/shapes.js";
+import { iceGrounds } from "../game/journey/shapes-ice.js";
 import { soundUrl } from "../sound-files.js";
 
 const START = 11.6325;
@@ -8,7 +10,7 @@ const at = (beat) => beat + START;
 
 const CORNERS = [
   0, 2, 4, 6, 8, 16, 18, 20, 22, 24, 32, 34, 36, 38, 40, 43, 43.5, 44, 47, 48, 51, 51.5, 52, 55, 56,
-  58, 60, 62, 64, 66, 68, 72, 73, 80, 82, 84, 87, 87.5, 88, 96,
+  58, 60, 62, 64, 66, 68, 71, 72, 80, 82, 84, 87, 87.5, 88, 96,
   98, 100, 101, 102, 103, 104, 106, 108, 110, 112, 114, 118,
   128, 130, 132, 135, 136.5, 137, 137.5, 138, 138.5, 139, 140.5, 141, 141.5, 142, 142.5, 143, 144, 146, 148,
   151, 152, 153, 153.5, 154, 154.5, 155, 156.5, 157, 157.5, 158, 158.5, 159, 160, 162, 164, 166, 168,
@@ -47,7 +49,9 @@ export default {
   leave: 2.1,
   doors: [at(267.5), at(274)],
   // The line runs on the water itself, then along a bridge.
-  bare: [[0, at(126)], [at(160), at(169)], [at(202.5), at(217.4)]],
+  bare: [[0, at(126)], [at(160), at(169)], [at(202.5), at(217.4)], [at(233.7), at(256)]],
+  // Ice, sand, rock, grass and lawn beside the path hold the line up.
+  grounds: (level) => [...iceGrounds(level), ...journeyGrounds(level)],
   // On the water it can go anywhere until it hits ice or rock.
   open: [[0, at(126)]],
   slabs: [[0, 0.5], [at(126), 1.2], [at(163), 1.6], [at(217), 1]],
@@ -55,7 +59,7 @@ export default {
     { y: -0.35, from: -99, to: at(110), swell: 0.7, glint: 0.15 },
     { y: -0.35, from: at(110), to: at(124), swell: 1.7, glint: 0.15 },
   ],
-  bed: [{ y: -1, from: at(124), to: at(163) }],
+  bed: [{ y: -1, from: at(124), to: at(160) }],
   haze: [
     { beat: at(124), low: -90, high: -60, near: 60, far: 120 },
     { beat: at(163), low: -34, high: -7, near: 40, far: 120 },

@@ -11,9 +11,9 @@ const gauss = (random) => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * 
 export function botRun(level, random = Math.random) {
   const run = new Run(level);
   const { speed } = level.def;
-  // Some bots nearly always finish, others slip early.
+  // Some bots nearly always finish, others miss a corner early. A miss is long enough to leave any path.
   const slip = (0.2 + random() * 3) / level.segments.length;
-  const aim = () => (random() < slip ? -0.4 : gauss(random) * 0.022) * speed;
+  const aim = () => (random() < slip ? -0.9 : gauss(random) * 0.022) * speed;
   const at = () => {
     const { x, y, z, dir, grounded } = run.player;
     return { t: run.time, x, y, z, d: dir, s: run.state, air: !grounded, best: run.score.best };

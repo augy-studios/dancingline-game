@@ -1,6 +1,7 @@
 // The ground beside a path, and everything solid that stands on it. No drawing here:
 // the rules use this to see what the line hits, and the scenery draws the same shapes.
 
+import { bearSheet, BEARS, BEAR_TOP, separate } from "./journey/shapes-ice.js";
 import { DIRS, EXIT, mulberry32, pointAt } from "./level.js";
 
 const R = Math.SQRT1_2;
@@ -266,6 +267,7 @@ function journey(level) {
   };
   const tall = mulberry32(level.def.seed + 1);
   const out = [
+    ...BEARS.flatMap((bear) => place("floe", bearSheet(bear), BEAR_TOP, -99, 64, { bear: true })),
     ...FLOES.flatMap((p) => place("floe", p, 0.75 + tall() * 0.3)),
     ...SHORES.flatMap(([side, edge]) => edge.slice(1).flatMap(([h, a], i) => {
       const [g, b] = edge[i], far = side > 0 ? 60 : -100;
@@ -299,7 +301,7 @@ function journey(level) {
     add("rock", { beat: 98, crown: true }, [[-3.4, -7], [0.8, -5.4], [3.4, 1], [1.8, 7.4], [-2.4, 8], [-4, 0.6]]
       .map(([a, d]) => { const p = beside(98, 9 + a, 0.5 + d); return [p.x, p.z]; }), 2.2, 80, 126),
   ];
-  return out;
+  return separate(out);
 }
 
 /* The Racing: kerbs, banks, cubes and cars */

@@ -2,8 +2,9 @@
 
 import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Matrix4, Mesh, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from "../../../vendor/three.min.js";
 import * as props from "../props.js";
-import { mixed, rgb, Sculpt } from "../sculpt.js";
+import { mixed, painted, rgb, Sculpt } from "../sculpt.js";
 import { clamp01, ease, FIRST, hanging } from "./kit.js";
+import { LAWN, skyShapes, slatFlat } from "./shapes.js";
 
 const GRASS = "#c9ea74", ROCK = "#a7b0ae";
 const TOP = "#c8e86f", LIT = "#8e9392", SHADE = "#6c7372", MIST = "#dff5f3";
@@ -62,7 +63,8 @@ function paint(size, draw) {
 }
 
 export function sky(kit) {
-  const { world, level, rand, pick, any, centre, beside, group, solid, flat, basic, part, parts, move, loose, cloud } = kit;
+  const { world, level, rand, pick, any, spot: along, beside, group, solid, flat, owned, basic, part, parts, move, loose, cloud } = kit;
+  const shapes = skyShapes(level);
 
   // World [x, z] of a place given from beat `b`
   const xz = (b, across, ahead) => { const p = beside(b, across, ahead); return [p.x, p.z]; };
@@ -71,6 +73,23 @@ export function sky(kit) {
   const addPart = (from, to, meshes) => {
     meshes.forEach((m) => group.add(m));
     parts.push({ from, to, meshes });
+  };
+
+  // Far things come out of the haze instead of popping up: faint first, then solid.
+  const hazed = (o) => {
+    const m = world.haze.add(painted({ transparent: true, opacity: 0, ...o }));
+    owned.push(m);
+    return m;
+  };
+  const faint = basic({ vertexColors: true, transparent: true, opacity: 0 });
+  const veiled = hazed(), veiledShip = hazed();
+  const emerge = (meshes, from, to, thin, full = solid) => {
+    for (const m of meshes) m.renderOrder = -1;
+    move(from - 100, 400, (b) => {
+      const k = ease(b, from, to);
+      thin.opacity = k;
+      for (const m of meshes) m.material = k < 1 ? thin : full;
+    });
   };
 
   // A flat floor on any outline, facing up
@@ -96,12 +115,15 @@ export function sky(kit) {
   {
     const s = new Sculpt();
     for (const [top, ring] of [...LEFT, ...RIGHT]) cliff(s, ring.map(([a, h]) => xz(236, a, h)), top);
-    addPart(203, 400, [s.mesh(unlit, false)]);
+    const mesh = s.mesh(unlit, false);
+    addPart(203, 400, [mesh]);
+    emerge([mesh], 203, 209.5, faint, unlit);
   }
 
   /* The rope bridge */
 
-  part(206.5, 228, (s) => {
+  {
+    const s = new Sculpt();
     const g = level.segments.find((q) => Math.abs(q.beat - FIRST - 209.5) < 0.01);
     const along = g.dir === 0;
     s.at({ x: g.x, y: -0.02, z: g.z, ry: along ? 0 : -Math.PI / 2 }, () => props.ladder(s, g.len, 3.3));
@@ -115,26 +137,32 @@ export function sky(kit) {
       const [x, z] = xz(213.5, -1.7, h), [x2, z2] = xz(213.5, a2, h2);
       s.pole([x, -0.35, z], [x2, 3.4, z2], 0.06, "#bdb4a8", 0.06, 3);
     }
-  });
+    const mesh = s.mesh(solid);
+    addPart(204.5, 228, [mesh]);
+    emerge([mesh], 204.5, 209.3, veiled);
+  }
   {
     const s = new Sculpt();
     props.airship(s, rand);
     const [x, z] = xz(213.5, -17.5, 8);
     const mesh = loose(s, x, 2.5, z);
-    addPart(196, 232, [mesh]);
+    addPart(199, 232, [mesh]);
+    emerge([mesh], 199, 205, veiledShip);
     move(196, 232, (b, t) => {
-      mesh.position.y = 2.5 + Math.sin(t * 0.7) * 0.3;
+      // It settles lower and drifts in a little as the camera draws level.
+      const low = ease(b, 206, 213), near = ease(b, 211, 216) * (1 - ease(b, 219, 224));
+      mesh.position.set(x + near * 1.6 * R, 2.5 - low * 2.2 + Math.sin(t * 0.7) * 0.3, z - near * 1.6 * R);
       mesh.rotation.z = Math.sin(t * 0.5) * 0.012;
     });
   }
 
   /* Rock beside the path */
 
-  // An irregular faceted rock under a flat outline, narrowing to a point below
-  const chunk = (s, ring, top, deep) => {
+  // An irregular faceted rock under an uneven top, narrowing to a point below
+  const chunk = (s, { ring, top, deep }) => {
     const out = ears(ring).ring;
     const cx = out.reduce((t, p) => t + p[0], 0) / out.length, cz = out.reduce((t, p) => t + p[1], 0) / out.length;
-    const up = out.map(([x, z]) => [x, top - rand() * 0.5, z]);
+    const up = out.map(([x, z, y]) => [x, y, z]);
     const mid = out.map(([x, z]) => {
       const k = pick(0.95, 1.15);
       return [cx + (x - cx) * k, top - deep * pick(0.2, 0.45), cz + (z - cz) * k];
@@ -150,50 +178,17 @@ export function sky(kit) {
       s.tri(mid[i], end, mid[j], ROCK);
     });
   };
-  const traced = (s, b, y, deep, ring) => chunk(s, ring.map(([a, h]) => xz(b, a, h)), y, deep);
-  // Rough lumps down both sides, for stretches without a traced outline
-  const lumps = (s, from, to) => {
-    for (let b = from; b < to; b += 1.3) {
-      const c = centre(b);
-      const around = (x, z, r, y, deep) => chunk(s, Array.from({ length: 5 }, (_, i) => {
-        const t = (i / 5) * 6.283 + x, k = r * pick(0.6, 1.3);
-        return [x + Math.cos(t) * k, z + Math.sin(t) * k];
-      }), y, deep);
-      around(c.x + pick(-0.8, 0.8), c.z + pick(-0.8, 0.8), 2.4, -0.62, pick(6, 12));
-      for (const side of [-1, 1]) {
-        if (rand() < 0.4) continue;
-        const off = side * pick(3.6, 5);
-        const x = c.x + off * R, z = c.z - off * R;
-        if (free(x, z, 1.4)) around(x, z, pick(1.3, 2.2), pick(-1, -0.2), pick(4, 8));
-      }
-    }
-  };
-  part(204, 248, (s) => {
-    traced(s, 222, -0.5, 11, [[10.9, -9], [10, -5.7], [10.2, -1.4], [5.7, -3.4], [0.5, -4.6], [0.7, -6.1], [4.1, -7.3], [6.5, -9.1], [6.2, -9.8], [5.3, -10.5], [5.7, -11.8], [6.1, -13.8], [9, -12.4]]);
-    traced(s, 222, -0.4, 9, [[11.2, 3.7], [3.8, 6.1], [0.9, 4.8], [5.6, 0], [8.9, -2]]);
-    traced(s, 222, -0.15, 9, [[1.5, 0.4], [-2.1, 4.1], [-5.9, -2.8], [-6.2, -4.5], [-4, -5.3], [-0.1, -1.3]]);
-    traced(s, 222, -0.5, 8, [[1.3, -11.4], [-3, -10.5], [-2.9, -13.9], [-0.9, -13.9]]);
-    floor(s, [[3.6, -14], [5.6, -11.4], [5.1, -10.7], [2.8, -8.5], [0.3, -6.5], [5, -2.9], [5.6, -0.6], [1.6, 2.3], [-0.4, 4.1], [-1.7, 0.8], [-4.7, -5.4], [-3.4, -9.4], [-2.1, -10.7], [1.2, -11.6], [-0.8, -14]].map(([a, h]) => xz(222, a, h)), -0.09, GRASS);
-    traced(s, 226, -0.4, 10, [[16, -10.7], [8.2, -6.9], [5, -7.4], [8.3, -10.8], [9.4, -13.1], [13.3, -13.1]]);
-    traced(s, 226, -0.3, 9, [[5.7, -11.4], [1.4, -7.4], [-0.9, -8.8], [-1.6, -12.4], [-1.6, -13.2], [3, -13.2]]);
-    floor(s, [[9.3, -13.2], [9.7, -11.9], [6.1, -9.2], [3.9, -3.9], [0.6, -2.5], [-2, -3.7], [-1.3, -6.5], [1.4, -7.6], [5.3, -11.4], [5.2, -13.2]].map(([a, h]) => xz(226, a, h)), -0.07, GRASS);
-    lumps(s, 219, 234);
-  });
-  part(244, 300, (s) => {
-    lumps(s, 256.5, 262);
-    traced(s, 272, -0.5, 10, [[25.8, 0.4], [25.7, 5], [18.3, 2.8], [13, -4.4], [11.7, -7.8], [13.5, -10.6], [19.3, -6.4]]);
-    traced(s, 272, -0.5, 9, [[11, -13.8], [12, -7.8], [-2.7, -13.9], [1.2, -18.1], [4.3, -18.5], [7.4, -17.3]]);
-    traced(s, 272, -0.5, 8, [[5.8, -22.7], [4.8, -19.8], [-0.7, -21.7], [1.6, -23.9], [5.4, -23.5]]);
-    traced(s, 272, -0.5, 7, [[2.2, -28.2], [1.7, -25.8], [-1.1, -27], [1, -29.1]]);
-    traced(s, 272, -0.3, 9, [[-1.5, -3.9], [-3.6, -2.9], [-8.5, -5.4], [-8, -7.6], [-3.9, -11.5], [-2.7, -10]]);
-    traced(s, 272, -0.3, 8, [[-2.2, -19.1], [-6.1, -16], [-8.4, -15.2], [-8.1, -20.6], [-4.7, -19.8]]);
-    traced(s, 272, -0.3, 7, [[-2.3, -24.5], [-7.5, -22.8], [-6.9, -25], [-4.8, -27]]);
-    floor(s, [[1.5, -29.9], [1.4, -26.9], [5.4, -23.3], [3.8, -19.2], [10.7, -9.9], [12.5, -6], [5.5, -2.9], [-4.3, -2.9], [-7.4, -12], [-6.6, -15.6], [-2.2, -19.2], [-4.6, -20.3], [-7.4, -23.1], [-3.1, -25.6], [-4.5, -27.1], [-2.6, -29.9]].map(([a, h]) => xz(272, a, h)), -0.09, GRASS);
-  });
+  for (const [from, to, { chunks, floors }] of [[204, 248, shapes.near], [244, 300, shapes.far]]) {
+    const s = new Sculpt();
+    for (const c of chunks) chunk(s, c);
+    for (const f of floors) floor(s, f.ring, f.y, GRASS);
+    const mesh = s.mesh(solid);
+    addPart(from, to, [mesh]);
+    if (from < 210) emerge([mesh], from, 209.3, hazed());
+  }
   // The lawn, once the slats have made it
   part(233.2, 300, (s) => {
-    const lawn = [[-3.9, -6], [4.5, -6], [4.5, 64], [-3.9, 64]].map(([a, h]) => xz(236, a, h));
-    s.prism(lawn, -1.5, -0.02, { cap: "#d0ef76", high: "#8fae55", low: "#77855f" });
+    s.prism(shapes.lawn, -1.5, LAWN.top, { cap: "#d0ef76", high: "#8fae55", low: "#77855f" });
   });
 
   /* Yellow slats that untwist into the lawn */
@@ -201,23 +196,23 @@ export function sky(kit) {
   {
     const bar = new Sculpt();
     bar.box(8.4, 0.95, 1.2, "#ffffff", "#d3b450", "#ad9136", true);
-    const COUNT = 40;
+    const COUNT = LAWN.slats;
     const slats = world.instanced(bar.geometry(), basic({ vertexColors: true }), COUNT);
     const yellow = new Color("#f8dc52"), green = new Color("#cbec76"), tint = new Color();
-    const where = Array.from({ length: COUNT }, (_, i) => beside(236, 0.3, -5.6 + i * 1.75));
+    const where = Array.from({ length: COUNT }, (_, i) => beside(236, 0, LAWN.from + (i + 0.5) * LAWN.slat));
     const yaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 4), roll = new Quaternion();
     const axis = new Vector3(R, 0, R), at = new Vector3(), size = new Vector3(), m = new Matrix4();
     addPart(222.5, 233.2, [slats]);
     move(222.5, 233.2, (b) => {
       for (let i = 0; i < COUNT; i++) {
-        const flatten = ease(b, 225.6 + i * 0.12, 228.2 + i * 0.12);
+        const flatten = ease(b, ...slatFlat(i));
         // Each a little further round than the last, so together they make a twist
         const turn = (1 - flatten) * (((0.5 + i * 0.44 + b * 0.35) % Math.PI) - Math.PI / 2);
         const grow = ease(b, 222.5 + i * 0.045, 223.3 + i * 0.045);
         roll.setFromAxisAngle(axis, turn).multiply(yaw);
-        at.set(where[i].x, -0.19, where[i].z);
-        const narrow = grow * (0.65 + 0.35 * flatten);
-        m.compose(at, roll, size.set(narrow, grow, grow * (0.6 + 0.5 * flatten)));
+        at.set(where[i].x, LAWN.top - 0.475, where[i].z);
+        const narrow = grow * (0.68 + 0.82 * flatten); // as wide as the lawn once flat
+        m.compose(at, roll, size.set(narrow, grow, grow * (0.6 + 0.86 * flatten)));
         slats.setMatrixAt(i, m);
         slats.setColorAt(i, tint.copy(yellow).lerp(green, ease(b, 229 + i * 0.05, 233)));
       }
@@ -253,24 +248,26 @@ export function sky(kit) {
     };
     span([3, -55], -3, [-40, 40], -54.5, 19);
     span([-35, 78], -54.5, [66, 168], -44, 12);
-    addPart(207, 300, [s.mesh(unlit, false)]);
+    const mesh = s.mesh(unlit, false);
+    addPart(205, 300, [mesh]);
+    emerge([mesh], 205, 210, basic({ vertexColors: true, transparent: true, opacity: 0 }), unlit);
   }
   // Small hanging islands ahead, pink in the sun
-  part(204, 236, (s) => {
+  {
+    const s = new Sculpt();
     for (const [a, y, h, w, deep] of [[6.7, -24, 110, 17, 30], [-1.4, -11, 170, 18, 30], [-25, -32, 90, 7, 15], [42, -27, 130, 13, 13], [5.9, -5, 190, 12, 14]]) {
       const [x, z] = xz(236, a, h);
       s.at({ x, y, z, ry: rand() * 6 }, () => props.island(s, rand, w, deep, "#dbe680", "#d3a48c", "#e88a66"));
     }
-  }, { shadow: false });
+    const mesh = s.mesh(solid, false);
+    addPart(204, 236, [mesh]);
+    emerge([mesh], 204, 210, hazed());
+  }
 
   // The pyramid's island: gold under its left side, red-brown under its right
   const { x: px, z: pz, size } = level.pyramid, mx = px + size / 2, mz = pz + size / 2;
   {
-    const N = 13;
-    const rim = Array.from({ length: N }, (_, i) => {
-      const t = (i / N) * 6.283 + 0.2, k = pick(27, 31);
-      return [mx + Math.cos(t) * k, mz + Math.sin(t) * k];
-    });
+    const rim = shapes.disc, N = rim.length;
     const s = new Sculpt(), glow = new Sculpt();
     floor(s, rim, -0.13, GRASS);
     const at = (p, k, y) => [mx + (p[0] - mx) * k, y, mz + (p[1] - mz) * k];
@@ -311,11 +308,18 @@ export function sky(kit) {
     addPart(236, 400, [s.mesh(unlit, false)]);
   }
 
-  /* Daisies, never on the path */
+  /* Daisies, never on the path. Each is a bud until the line comes by. */
 
   {
-    const s = new Sculpt();
-    props.daisy(s);
+    const petal = new Sculpt();
+    const p = (r, o, y) => [Math.cos(o) * r, y, Math.sin(o) * r];
+    petal.quad(p(0.2, -0.2, 0.1), p(0.2, 0.2, 0.1), p(0.86, 0.2, 0.16), p(0.86, -0.2, 0.16), "#f4f4ee", "#ffffff");
+    petal.tri(p(0.86, -0.2, 0.16), p(0.86, 0.2, 0.16), p(1.05, 0, 0.12), "#ffffff");
+    const heart = new Sculpt();
+    for (let i = 0; i < 8; i++) {
+      const at = (k) => [Math.cos((k / 8) * 6.2832) * 0.3, 0.2, Math.sin((k / 8) * 6.2832) * 0.3];
+      heart.tri(at(i + 1), at(i), [0, 0.34, 0], "#f2a63c", "#f2a63c", "#f8c05c");
+    }
     const spots = [];
     let fixed = 0; // how many are on the path's side, and not on the island
     const clear = (x, z, gap) => free(x, z, 0.55) && spots.every((q) => Math.hypot(q.x - x, q.z - z) > gap);
@@ -325,7 +329,7 @@ export function sky(kit) {
         if (clear(x, z, gap)) { spots.push({ x, y, z }); n++; }
       }
     };
-    scatter(58, 1.9, -0.11, () => xz(236, pick(-3.4, 4), pick(-4, 62)));
+    scatter(80, 1.9, LAWN.top, () => xz(236, pick(1 - LAWN.wide, LAWN.wide - 1), pick(-4, 62)));
     scatter(16, 2, -0.2, () => xz(272, pick(-6, 9), pick(-26, -4)));
     fixed = spots.length;
     scatter(60, 2.4, -0.14, () => {
@@ -334,19 +338,61 @@ export function sky(kit) {
       const x = mx + Math.cos(t) * k, z = mz + Math.sin(t) * k;
       return x > px - 1 && x < px + size + 1 && z > pz - 1 && z < pz + size + 1 ? [px, pz] : [x, z];
     });
+    // The beat the line draws near each one, going up the screen
+    const way = [];
+    for (let b = 225; b <= 274; b += 0.1) {
+      const q = along(b);
+      way.push([b, (q.x + q.z) * R]);
+    }
+    for (const q of spots) {
+      const reach = (q.x + q.z) * R - 2.5;
+      q.opens = (way.find(([, far]) => far >= reach)?.[0] ?? 274) + rand() * 0.3;
+      q.k = pick(0.85, 1.3);
+      q.turn = rand() * 6.28;
+    }
+    const PETALS = 11, green = new Color("#a6d455"), white = new Color("#ffffff"), tone = new Color();
+    const petalMat = world.haze.add(painted({ emissive: "#33332a", side: 2 }));
+    owned.push(petalMat);
+    const petalGeo = petal.geometry(), heartGeo = heart.geometry();
+    const base = new Matrix4(), m = new Matrix4(), lift = new Matrix4();
+    const hinge = new Matrix4().makeTranslation(0.2, 0.1, 0), unhinge = new Matrix4().makeTranslation(-0.2, -0.1, 0);
+    const round = Array.from({ length: PETALS }, (_, i) => new Matrix4().makeRotationY((i / PETALS) * 6.2832));
+    const up = new Vector3(0, 1, 0), turned = new Quaternion(), at = new Vector3(), wide = new Vector3();
     const lay = (list) => {
-      const mesh = world.instanced(s.geometry(), flat, list.length);
-      list.forEach((p, i) => {
-        const k = pick(0.85, 1.3);
-        world.place(mesh, i, p.x, p.y, p.z, k, 1, k, rand() * 6.28);
-      });
-      mesh.castShadow = true;
-      return mesh;
+      const petals = world.instanced(petalGeo, petalMat, list.length * PETALS), hearts = world.instanced(heartGeo, petalMat, list.length);
+      petals.castShadow = hearts.castShadow = true;
+      const was = list.map(() => -1);
+      const show = (b) => {
+        let changed = false;
+        list.forEach((q, n) => {
+          const open = ease(b, q.opens, q.opens + 1.5);
+          if (open === was[n]) return;
+          was[n] = open;
+          changed = true;
+          const k = q.k * (0.85 + 0.15 * open);
+          base.compose(at.set(q.x, q.y, q.z), turned.setFromAxisAngle(up, q.turn + open * 0.8), wide.set(k, k, k));
+          // Closed, the petals stand up and meet over the middle.
+          lift.multiplyMatrices(hinge, m.makeRotationZ((1 - open) * 1.35)).multiply(unhinge);
+          tone.copy(green).lerp(white, Math.min(1, open * 1.6));
+          for (let i = 0; i < PETALS; i++) {
+            petals.setMatrixAt(n * PETALS + i, m.copy(base).multiply(round[i]).multiply(lift));
+            petals.setColorAt(n * PETALS + i, tone);
+          }
+          hearts.setMatrixAt(n, m.copy(base).scale(wide.set(0.4 + 0.6 * open, 1, 0.4 + 0.6 * open)));
+        });
+        if (changed) petals.instanceMatrix.needsUpdate = hearts.instanceMatrix.needsUpdate = petals.instanceColor.needsUpdate = true;
+      };
+      show(0);
+      return { meshes: [petals, hearts], show };
     };
-    addPart(231.5, 400, [lay(spots.slice(0, fixed))]);
-    const above = lay(spots.slice(fixed));
-    addPart(246, 400, [above]);
-    move(246, 400, (b) => { above.position.y = hanging(b); });
+    const lawn = lay(spots.slice(0, fixed)), island = lay(spots.slice(fixed));
+    addPart(231.5, 400, lawn.meshes);
+    addPart(246, 400, island.meshes);
+    move(231.5, 400, (b) => lawn.show(b));
+    move(246, 400, (b) => {
+      island.show(b);
+      for (const mesh of island.meshes) mesh.position.y = hanging(b);
+    });
   }
 
   /* The sun: a bloom with rays, and lens rings across the screen. Drawn straight onto the screen. */
@@ -393,12 +439,12 @@ export function sky(kit) {
       g.fillStyle = fill;
       g.fillRect(0, 0, 256, 256);
     };
-    disc(128, [[0, "rgba(255,160,100,0.95)"], [0.35, "rgba(255,128,88,0.68)"], [0.7, "rgba(255,148,104,0.28)"], [1, "rgba(255,170,130,0)"]]);
+    disc(128, [[0, "rgba(255,226,170,0.95)"], [0.35, "rgba(255,196,140,0.62)"], [0.7, "rgba(255,180,134,0.24)"], [1, "rgba(255,190,150,0)"]]);
     g.translate(128, 128);
     for (let i = 0; i < 26; i++) {
       const long = 60 + ((i * 37) % 50);
       g.rotate(6.2832 / 26);
-      g.fillStyle = "rgba(255,238,140,0.42)";
+      g.fillStyle = "rgba(255,246,185,0.18)";
       g.beginPath();
       g.moveTo(0, -3);
       g.lineTo(long, 0);
@@ -406,7 +452,7 @@ export function sky(kit) {
       g.fill();
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
-    disc(48, [[0, "#fffef2"], [0.35, "rgba(255,250,205,0.95)"], [0.62, "rgba(255,218,140,0.55)"], [1, "rgba(255,200,130,0)"]]);
+    disc(72, [[0, "#fffff6"], [0.45, "rgba(255,253,228,0.95)"], [0.72, "rgba(255,240,188,0.55)"], [1, "rgba(255,224,160,0)"]]);
   });
   // A soft disc, a hexagon and a thin ring side by side
   const lens = paint(384, (g) => {
