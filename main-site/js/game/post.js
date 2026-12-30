@@ -156,7 +156,8 @@ const FINISH = `
   uniform float bloom, shading, beams, grade, aspect, veil;
   uniform vec2 head;
   void main() {
-    vec3 c = clamp(texture2D(source, vUv).rgb, 0.0, 1.0);
+    vec4 drawn = clamp(texture2D(source, vUv), 0.0, 1.0);
+    vec3 c = drawn.rgb;
     // Less of everything added right where the line is
     float clear = smoothstep(0.04, 0.2, length((vUv - head) * vec2(aspect, 1.0)));
     float open = 1.0 - veil;
@@ -179,9 +180,13 @@ const FINISH = `
       float edge = smoothstep(0.45, 0.85, length(vUv - 0.5));
       c *= 1.0 - edge * 0.11 * grade * (1.0 - 0.65 * smoothstep(0.55, 1.0, luma(c)));
     }
-    gl_FragColor = vec4(c, 1.0);
+    // The ink of the percentages leaves a hole in the alpha, and stays as it was drawn.
+    gl_FragColor = vec4(mix(drawn.rgb, c, drawn.a), 1.0);
   }
 `;
+
+// Blends as usual, but takes what it covers out of the alpha. The numbers are three.js's own.
+const CUT = { blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 205 };
 
 const pass = (fragment, uniforms) => new ShaderMaterial({
   uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, v]) => [k, { value: v }])),
@@ -365,8 +370,12 @@ export class Post {
       if (fresh) this.make(w, h);
       else if (w !== this.width || h !== this.height) this.size(w, h);
       const t = this.targets;
+      // Only here: on the canvas itself such a hole would show the page.
+      const inks = this.world.marks?.map((m) => m.mesh.material) ?? [];
+      for (const ink of inks) Object.assign(ink, CUT);
       renderer.setRenderTarget(t.main);
       renderer.render(scene, camera);
+      for (const ink of inks) ink.blending = 1;
 
       const texel = (target) => [1 / target.width, 1 / target.height];
       const bloom = this.has("bloom") && this.strength.bloom > 0;
