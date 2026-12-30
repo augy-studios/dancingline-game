@@ -4,7 +4,7 @@ import { LEVELS } from "../main-site/js/levels/index.js";
 import { clean } from "../main-site/js/made/format.js";
 import { HEIGHT, plan, WIDTH } from "../main-site/js/made/picture.js";
 import { createShelf, onBoard } from "../main-site/js/made/shelf.js";
-import { tapsPerSecond } from "../main-site/js/game/points.js";
+import { easierFirst, tapsPerSecond } from "../main-site/js/game/points.js";
 import { checkRun } from "../main-site/js/game/check-run.js";
 import { Run } from "../main-site/js/game/run.js";
 
@@ -14,7 +14,7 @@ const data = (name = "Test") => clean({
 });
 const row = (id, extra = {}) => ({ id, data: data(), maker: "Someone", version: 1, ...extra });
 
-const easiestFirst = (shelf, ids) => ids.toSorted((a, b) => tapsPerSecond(shelf.all[a]) - tapsPerSecond(shelf.all[b]));
+const easiestFirst = (shelf, ids) => ids.toSorted((a, b) => easierFirst(shelf.all[a], shelf.all[b]));
 
 test("levels go from easy to hard, and built-in ones keep their index", () => {
   const shelf = createShelf(LEVELS);
@@ -42,7 +42,7 @@ test("levels go from easy to hard, and built-in ones keep their index", () => {
   assert.equal(onBoard(LEVELS[0]), true);
 });
 
-test("made levels take their place by their taps a second, whatever an old one said", () => {
+test("made levels take their place by their rating, whatever an old one said", () => {
   const shelf = createShelf(LEVELS);
   const n = LEVELS.length;
   const paced = (turns) => ({ ...data(), difficulty: 1, track: Array(turns + 1).fill(60 / (turns + 1)) });

@@ -275,7 +275,7 @@ export function buildPiano(world) {
   };
   group.add(...pieces);
 
-  /* Splinters of each gem taken stay on the path */
+  /* Splinters of each gem taken stay on the path, or drop away from one taken in the air */
 
   mat.fleck = new MeshLambertMaterial({ color: "#f4ee52", emissive: "#55521a" });
   const { gems } = level;
@@ -292,8 +292,15 @@ export function buildPiano(world) {
     bits.forEach((b, i) => {
       const gem = Math.floor(i / FLECKS);
       const t = !taken || taken.has(gem) ? (beat - b.g.beat) / b.air : -1;
-      if (still[i] && t >= 1) return;
+      if (still[i] && t >= (b.g.flying ? 3 : 1)) return;
       still[i] = t >= 1;
+      if (b.g.flying) {
+        const fall = clamp01(t / 3) * 3, size = t < 0 ? 0 : b.size * (1 - fall / 3);
+        still[i] = t >= 3;
+        world.place(flecks, i, b.g.x + (b.x - b.g.x) * fall, b.y + 0.85 + 2 * fall - 2.4 * fall * fall, b.g.z + (b.z - b.g.z) * fall, size, size * 0.3, size * 1.6, b.turn + fall * 5);
+        moved = true;
+        return;
+      }
       const k = clamp01(t), size = t < 0 ? 0 : b.size;
       world.place(flecks, i, b.g.x + (b.x - b.g.x) * k, b.y + (1 - k) * (0.85 + 5 * k), b.g.z + (b.z - b.g.z) * k,
         size, size * 0.3, size * 1.6, b.turn + (1 - k) * 9);

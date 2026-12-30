@@ -17,8 +17,8 @@ const tenSteps = (five) => Array.from({ length: 10 }, (_, i) => {
   return Math.round((five[low] + (five[Math.ceil(at)] - five[low]) * (at - low)) * 1000) / 1000;
 });
 
-// By difficulty 1 to 10. PACE aims at the taps a second that show as that difficulty.
-const PACE = [0.7, 0.9, 1.25, 1.5, 1.8, 2.05, 2.35, 2.75, 3.1, 3.5];
+// By difficulty 1 to 10. PACE aims at the taps a second that show as that difficulty at its WIDTH.
+const PACE = [0.75, 0.95, 1.28, 1.5, 1.76, 1.96, 2.22, 2.56, 2.85, 3.2];
 const HEARD = tenSteps([0.35, 0.25, 0.15, 0.08, 0.03]); // quietest note that gets a turn
 const HALVES = [0, 6], FOURTHS = [0, 3, 6, 9], ALL = [0, 3, 4, 6, 8, 9];
 const PLACES = [[0], HALVES, HALVES, FOURTHS, FOURTHS, ALL, ALL, ALL, ALL, ALL];

@@ -14,7 +14,7 @@ const COMMON = ["password", "1234567890", "qwertyuiop", "iloveyou", "letmein", "
 
 const hashToken = (token) => createHash("sha256").update(token).digest("hex");
 
-export const publicUser = ({ username, is_approved, is_admin }) => ({ username, is_approved, is_admin });
+export const publicUser = ({ username, number, is_approved, is_admin }) => ({ username, number, is_approved, is_admin });
 
 /* Passwords */
 
@@ -67,7 +67,7 @@ export async function sessionUser(req) {
   const now = encodeURIComponent(new Date().toISOString());
   const rows = await rest(
     `dancingline_sessions?token_hash=eq.${hashToken(token)}&expires_at=gt.${now}` +
-      "&select=user:dancingline_users(id,username,is_approved,is_admin)&limit=1"
+      "&select=user:dancingline_users(id,username,number,is_approved,is_admin)&limit=1"
   );
   return rows?.[0]?.user ?? null;
 }

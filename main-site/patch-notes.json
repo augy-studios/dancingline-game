@@ -1,6 +1,12 @@
 {
   "smallVersions": [],
   "versions": [
+    { "number": 79, "name": "v79", "changes": [
+      [{"text":"Gems in mid-jump:","isBold":true},{"text":" the longest jumps in The Piano, Skyline and The Chaos now have a gem to catch in the middle of the flight."}],
+      [{"text":"Difficulty:","isBold":true},{"text":" ratings now count the width of the path as well as how often you tap. The Piano is easier than The Journey, and The Indian Journey and The Racing are harder than before. Scores on the leaderboard are counted again with the new ratings."}],
+      [{"text":"Level list:","isBold":true},{"text":" levels go from the lowest rating to the highest, with the wider path first when two are the same."}],
+      [{"text":"Your number:","isBold":true},{"text":" every account has a number, shown before your username at the bottom right of a level."}]
+    ] },
     { "number": 78, "name": "v78", "changes": [
       [{"text":"Skyline:","isBold":true},{"text":" the clouds beside the line are pink wherever the sea of cloud is, with no white ones among them. The puffs and plane trails there are pink too."}]
     ] },

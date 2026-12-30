@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { LEVELS } from "../main-site/js/levels/index.js";
 import { compileLevel, mulberry32 } from "../main-site/js/game/level.js";
 import { Run, TICK } from "../main-site/js/game/run.js";
-import { difficultyFor, difficultyOf, multiplier, pointsFor, tapsPerSecond } from "../main-site/js/game/points.js";
+import { difficultyFor, difficultyOf, easierFirst, multiplier, pathWidth, pointsFor, tapsPerSecond } from "../main-site/js/game/points.js";
 import { cleanName } from "../main-site/api/_lib/names.js";
 import submit from "../main-site/api/leaderboard/submit.js";
 import nameCheck from "../main-site/api/leaderboard/name.js";
@@ -278,6 +278,15 @@ test("the quick count of taps agrees with every compiled level", () => {
     const level = compileLevel(def);
     const taps = level.turns.length + level.airTaps.length;
     assert.ok(Math.abs(tapsPerSecond(def) - taps / level.length) < 1e-6, def.id);
-    assert.equal(difficultyOf(def), difficultyFor(taps / level.length));
+    if (!def.difficulty) assert.equal(difficultyOf(def), difficultyFor(taps / level.length, pathWidth(def)));
   }
+});
+
+test("a narrower path is harder, and the levels are rated and listed in this order", () => {
+  assert.ok(difficultyFor(2, 2) > difficultyFor(2, 3) && difficultyFor(2, 3) > difficultyFor(2, 4.5));
+  assert.equal(pathWidth({ width: 2, track: [3, { b: 1, w: 6 }] }), 3);
+  assert.deepEqual(LEVELS.toSorted(easierFirst).map((def) => [def.id, difficultyOf(def)]), [
+    ["first-steps", 1], ["the-piano", 2], ["the-journey", 3], ["the-indian-journey", 7], ["the-racing", 9],
+    ["skyline", 10], ["dazzling", 10], ["the-chaos", 10],
+  ]);
 });

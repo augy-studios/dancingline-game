@@ -2,7 +2,7 @@
 
 import { GROUPS, THINGS } from "../game/things.js";
 import { PRESET_GROUPS, PRESETS } from "../made/moves.js";
-import { difficultyOf, tapsPerSecond } from "../game/points.js";
+import { difficultyOf, pathWidth, tapsPerSecond } from "../game/points.js";
 import { MOST, toDef } from "../made/format.js";
 import { PALETTES } from "./palettes.js";
 import { btn, colour, el, note, num, pick, picture, row, set, slide, three, tick, two, words, xyz } from "./parts.js";
@@ -396,7 +396,7 @@ function whole(ed) {
   const difficulty = note("");
   const rate = () => {
     const def = toDef(ed.data);
-    difficulty.textContent = `Difficulty ${difficultyOf(def)} of 10 (${tapsPerSecond(def).toFixed(1)} taps a second)`;
+    difficulty.textContent = `Difficulty ${difficultyOf(def)} of 10 (${tapsPerSecond(def).toFixed(1)} taps a second, path ${pathWidth(def).toFixed(1)} wide)`;
   };
   rate();
   ed.panelLevel = rate;

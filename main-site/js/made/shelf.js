@@ -2,7 +2,7 @@
 // Built-in levels keep their index. Made ones are added after them and never move.
 
 import { compileLevel } from "../game/level.js";
-import { tapsPerSecond } from "../game/points.js";
+import { easierFirst } from "../game/points.js";
 import { songUrl } from "./cloud.js";
 import { clean, toDef } from "./format.js";
 
@@ -48,7 +48,7 @@ export function createShelf(builtIn) {
   const mark = () => official.map((id) => `${id}:${all[find(id)].version}`).join();
   const tabOf = (i) => (i < builtIn.length ? "site" : "community");
   // A tab's levels, easiest first
-  const order = (tab = "site") => (tab === "site" ? [...builtIn.keys()] : official.map(find)).sort((a, b) => tapsPerSecond(all[a]) - tapsPerSecond(all[b]));
+  const order = (tab = "site") => (tab === "site" ? [...builtIn.keys()] : official.map(find)).sort((a, b) => easierFirst(all[a], all[b]));
 
   // The level after this one on its tab, or null.
   function next(i) {

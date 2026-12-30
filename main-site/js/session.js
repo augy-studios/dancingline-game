@@ -2,7 +2,7 @@
 
 import { ApiError, call } from "./api.js";
 
-const KEY = "dancingline.session", NAME = "dancingline.username";
+const KEY = "dancingline.session", NAME = "dancingline.username"; // as shown, with its number
 const TEXTS = {
   offline: "You're offline. Try again when you're connected.",
   timeout: "That took too long. Try again.",
@@ -43,17 +43,20 @@ export const authHeader = () => (token ? { Authorization: `Bearer ${token}` } : 
 export const ask = (method, path, body) => call(method, path, body, token);
 export const whoAmI = async () => remember((await ask("GET", "/api/auth/me")).user);
 
-// Keeps the username, so it can be shown before the server has answered.
+// "#12  someone", or the username alone when the account has no number
+const label = ({ number, username }) => (number ? `#${number}\u2002${username}` : username);
+
+// Keeps the name, so it can be shown before the server has answered.
 function remember(user) {
   try {
-    localStorage.setItem(NAME, user.username);
+    localStorage.setItem(NAME, label(user));
   } catch {
     // It's asked for again next time.
   }
   return user;
 }
 
-// Shows who is signed in: the username last known at once, then what the server says. Empty when nobody is.
+// Shows who is signed in: the number and username last known at once, then what the server says. Empty when nobody is.
 export async function showName(show) {
   if (!token) return show("");
   try {
@@ -62,7 +65,7 @@ export async function showName(show) {
     // Storage is blocked.
   }
   try {
-    show((await whoAmI()).username);
+    show(label(await whoAmI()));
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
       keep(null);
