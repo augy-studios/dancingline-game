@@ -17,9 +17,9 @@ const root=process.env.ROOT||'/home/user/dancingline-game/main-site';const T={'.
   const g=Object.create(Game.prototype);Object.assign(g,{world,level,audio:a,options:{guides:guides==='1'},emit(){},events:{}});
   world.build(level,line);world.resize?.(innerWidth,innerHeight);
   const run=new Run(level);run.setAutoplay(true);run.fx=(n,p,d)=>{try{g.fx.call(Object.assign(g,{player:run.player}),n,p,d)}catch(e){console.error(n+' '+e.stack)}};run.state='playing';
-  world.trailStart?.(run.player.x,run.player.y,run.player.z);
+  world.snapCamera(run.player);world.trailStart?.(run.player.x,run.player.y,run.player.z);
   const R=world.renderer,real=R.render.bind(R);R.render=()=>{};
-  let t=0;const now=performance.now.bind(performance);performance.now=()=>t*1000;
+  let t=level.begin||0;const now=performance.now.bind(performance);performance.now=()=>t*1000;
   window.go=(beat)=>{const s=beat*level.spb;while(t<s){t+=1/60;while(run.state==='playing'&&run.time<t)run.step();
     world.update(1/60,{player:run.player,beat:run.time/level.spb,state:run.state,gemsTaken:run.gemsTaken,gemsSpent:new Set(),used:new Set(),lit:run.lit,showGuides:guides==="1",showBoxes:guides==="1",ghosts:[],others:[],company:[]});}
     real(world.scene,world.camera);return [run.state,run.gemsTaken.size,run.lit.size,R.info.render.triangles,R.info.render.calls,document.getElementById('c').toDataURL('image/jpeg',.9)]};
