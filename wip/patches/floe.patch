@@ -1,0 +1,13 @@
+diff --git a/main-site/js/levels/the-journey.js b/main-site/js/levels/the-journey.js
+index 70b1ab9..305f37c 100644
+--- a/main-site/js/levels/the-journey.js
++++ b/main-site/js/levels/the-journey.js
+@@ -69,7 +69,7 @@ export default {
+   // Marks painted on the ice and rock beside the path: where, which way the surface faces, and the turn
+   marks: {
+     1: { at: [64.43, 0.95, 93.7], turn: -2.36, size: 1.6 },
+-    2: { at: [102, 0.99, 167.31], turn: -2.356, size: 1.6 },
++    2: { at: [103.41, 0.99, 165.9], turn: -2.356, size: 1.6 },
+     3: { at: [196.08, 1.3, 211.27], turn: -2.75, size: 1.3 },
+     4: { at: [254.51, 1.14, 250.94], turn: -2.55, size: 1.7 },
+     5: { at: [311.27, 4.64, 324.75], on: [-1, 0, 0], turn: -1.571, size: 1.5 },
