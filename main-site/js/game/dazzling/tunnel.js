@@ -16,6 +16,8 @@ const gone = (beat) => beat + 7;
 export function tunnel(kit) {
   const { world, centre, part, move, cloth, bulbMat } = kit;
   const hung = [], glows = [], under = [], panes = [];
+  // Up out of the water a little ahead of the line, and back under once it is past.
+  const stands = (b, beat) => ease(b, Math.max(FROM - 4 + (beat - 114) * 0.15, beat - 13), 2.5) * (1 - ease(b, beat + 8, 2.5));
 
   // A rib, built from its foot: x is out from the path. It rises from the water and curls in,
   // open along the top so the line stays in sight.
@@ -31,7 +33,7 @@ export function tunnel(kit) {
     const p = centre(beat);
     for (const side of [-1, 1]) {
       const colour = TONES[n % 4];
-      const rib = { beat, side, p, rz: 0, x: p.x + side * FOOT * R, z: p.z - side * FOOT * R };
+      const rib = { beat, side, p, rz: 0, y: -2, x: p.x + side * FOOT * R, z: p.z - side * FOOT * R };
       ribs.push(rib);
       for (const [x, y, dx, drop] of DROPS) hung.push({ x: 0, y: 0, z: 0, rib, at: [x + dx, y - drop - 0.35], colour, beat, side });
       under.push({ x: p.x + side * 6.6 * R, z: p.z - side * 6.6 * R, colour, long: 7, wide: 1.6, wake: beat, off: gone(beat), slow: true });
@@ -44,7 +46,8 @@ export function tunnel(kit) {
     ribs.forEach((r, i) => {
       const k = world.calm ? 1 : ease(b, r.beat - 11, 3.5);
       r.rz = -(1 - k) * 1.5 - (world.calm ? 0 : Math.sin((Math.PI * (b + r.beat / 2)) / 4) * 0.012);
-      put(frames, i, r.x, -2, r.z, 1, 1, 1, Math.PI / 4 + (r.side < 0 ? Math.PI : 0), 0, r.rz);
+      r.y = -2 - (1 - stands(b, r.beat)) * 11;
+      put(frames, i, r.x, r.y, r.z, 1, 1, 1, Math.PI / 4 + (r.side < 0 ? Math.PI : 0), 0, r.rz);
     });
     frames.instanceMatrix.needsUpdate = true;
   });
@@ -56,7 +59,7 @@ export function tunnel(kit) {
       const swing = world.calm ? 0 : Math.sin((Math.PI * (b - h.beat / 2)) / 4) * 0.16;
       const out = h.side * (x * c - y * s + swing) * R;
       h.x = h.rib.x + out;
-      h.y = -2 + x * s + y * c;
+      h.y = h.rib.y + x * s + y * c;
       h.z = h.rib.z - out;
     }
   };
@@ -78,7 +81,7 @@ export function tunnel(kit) {
   // Each rises from the water, and a wave of them flips over every two bars.
   move(FROM - 4, LAST, (b) => {
     panes.forEach((m, i) => {
-      const up = world.calm ? 1 : ease(b, m.beat - 11, 2.5);
+      const up = stands(b, m.beat);
       const wave = 120 + (m.beat - 115) / 8;
       const flips = world.calm || b < wave ? 0 : Math.floor((b - wave) / 8) + ease(b - wave - Math.floor((b - wave) / 8) * 8, 0, 1.5);
       m.turn = m.ry + flips * Math.PI;
@@ -119,8 +122,9 @@ export function tunnel(kit) {
   move(FROM - 4, LAST, (b) => {
     hang(b);
     hung.forEach((h, i) => {
-      put(bodies, i, h.x, h.y, h.z, 1);
-      put(caps, i, h.x, h.y - 0.45, h.z, 1);
+      const size = Math.min(1, stands(b, h.beat) * 3);
+      put(bodies, i, h.x, h.y, h.z, size);
+      put(caps, i, h.x, h.y - 0.45, h.z, size);
       // A soft wave of light down the tunnel
       const on = world.calm ? Number(b >= h.beat - 7) : ease(b, h.beat - 8, 2);
       const wave = world.calm ? 0 : Math.max(0, Math.cos((Math.PI * (h.beat / 2 - b)) / 2)) ** 2;

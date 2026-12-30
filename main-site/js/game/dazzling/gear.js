@@ -2,7 +2,7 @@
 
 import { Sculpt } from "../sculpt.js";
 import { COLOURS, FACING, put, R } from "./kit.js";
-import { pop, ramp, thump } from "./anim.js";
+import { ease, pop, ramp, thump } from "./anim.js";
 
 const CLOTHS = [["#ff4f6d", "#fff0dc"], ["#2fb6c8", "#fff0dc"], ["#8a5ad8", "#ffd27a"], ["#ff8a3d", "#fff0dc"]];
 
@@ -73,7 +73,7 @@ export function swan(s) {
 }
 
 // Posts with strings of lamps and flags between them, along one side of the way.
-export function festoon(kit, s, from, to, across, { every = 4, tall = 3.4, foot = -0.65, flags = null, sea = false } = {}) {
+export function festoon(kit, s, from, to, across, { every = 4, tall = 3.4, foot = -0.65, flags = null, sea = false, up } = {}) {
   const list = [], under = [];
   let last = null;
   for (let b = from; b <= to; b += every) {
@@ -82,13 +82,18 @@ export function festoon(kit, s, from, to, across, { every = 4, tall = 3.4, foot 
       last = null;
       continue;
     }
-    s.pole([p.x, foot - 1.4, p.z], [p.x, tall, p.z], 0.1, "#3f2a55", 0.07, 4);
+    const r = up?.(b, across > 0 ? 0 : 0.6);
+    kit.up(s, r, () => s.pole([p.x, foot - 1.4, p.z], [p.x, tall, p.z], 0.1, "#3f2a55", 0.07, 4));
     const top = [p.x, tall, p.z];
     if (last) {
-      kit.string(list, last, top, 0.8, 9, "#ffd58a", b - every);
-      if (flags) bunting(s, last, top, 1.5, 9, flags, b - every);
+      // The cord runs out from the post before, once this one is up.
+      const run = r && { from: last, on: (r.on ?? -1e9) + 1, off: (r.off ?? 1e9) - 1, over: r.over };
+      kit.string(list, last, top, 0.8, 9, "#ffd58a", b - every, run);
+      const n = flags?.length;
+      if (flags) kit.up(s, run, () => bunting(s, last, top, 1.5, 9, flags, b - every));
+      if (run) flags?.slice(n).forEach((f) => (f.off = run.off - 0.5));
     }
-    if (sea) under.push({ x: p.x, z: p.z, colour: "#ffb45e", long: 6, wide: 1.4, wake: b });
+    if (sea) under.push({ x: p.x, z: p.z, colour: "#ffb45e", long: 6, wide: 1.4, wake: b, r });
     last = top;
   }
   return { list, under };
@@ -108,8 +113,8 @@ export function pitch(kit, list, from, to) {
     move(from, to, (beat) => {
       mine.forEach((t, i) => {
         // diving away, it shoots up a touch first
-        const out = t.off === undefined ? 0 : world.calm ? Number(beat > t.off) : ramp(beat, t.off, 1.6);
-        const k = (world.calm ? 1 : pop(beat, t.up, 1.5)) * (1 - out * out);
+        const out = t.off === undefined ? 0 : ramp(beat, t.off, 1.6);
+        const k = (world.calm ? ease(beat, t.up, 1.5) : pop(beat, t.up, 1.5)) * (1 - out * out);
         const knock = world.calm ? 0 : thump((beat + (i % 2)) / 2) * 0.03 * (i % 3 ? 1 : 1.6);
         const wide = t.r * k * (1 - knock * 0.5);
         const hop = Math.sin(Math.min(1, out * 2) * Math.PI) * 1.5 - out * out * 3;
@@ -132,7 +137,7 @@ export function unroll(kit, flags, from, to) {
   part(from, to, [mesh]);
   move(from, to, (beat) => {
     flags.forEach((f, i) => {
-      const k = world.calm ? 1 : pop(beat, f.beat - 8 + (i % 9) * 0.12, 0.8);
+      const k = (world.calm ? 1 : pop(beat, f.beat - 8 + (i % 9) * 0.12, 0.8)) * (f.off === undefined ? 1 : 1 - ease(beat, f.off + (i % 9) * 0.06, 0.8));
       const wave = world.calm ? 0 : Math.sin(Math.PI * beat - i * 0.7) * 0.45;
       put(mesh, i, f.x, f.y, f.z, 1, k, 1, f.ry, wave);
     });

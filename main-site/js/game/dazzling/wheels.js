@@ -2,7 +2,7 @@
 
 import { CanvasTexture, CylinderGeometry, Group, MeshBasicMaterial, OctahedronGeometry } from "../../../vendor/three.min.js";
 import { Sculpt } from "../sculpt.js";
-import { COLOURS, put, R } from "./kit.js";
+import { COLOURS, come, put, R, risen } from "./kit.js";
 import { trestle } from "./coaster.js";
 import { ease, pop, spray, thump } from "./anim.js";
 import { eaves, festoon, pitch, unroll } from "./gear.js";
@@ -11,7 +11,8 @@ import { carousel } from "./gate.js";
 const CARS = 12;
 
 // Faces back down the way, its middle `high` above the ground. `from` and `to` are the beats it is shown.
-export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity, power = -Infinity) {
+// It is put up on `rise.on`, the legs first and then the wheel, and goes down again on `rise.off`.
+export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity, power = -Infinity, rise = {}) {
   const { world, own, part, move, cloth, lit, bulbMat, rand } = kit;
   const foot = -3;
   const still = new Sculpt();
@@ -50,13 +51,19 @@ export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity, pow
   car.at({ y: -0.75 }, () => car.box(2.1, 0.22, 1.6, "#ff5f8f", "#d8437a"));
   car.at({ y: -1.35, z: -0.68 }, () => car.box(1.2, 0.5, 0.06, "#ffd27a"));
   const cars = world.instanced(car.geometry(), cloth, CARS);
-  part(from, to, [still.mesh(cloth, false), frame, cars]);
+  const legs = still.mesh(cloth, false);
+  part(from, to, [legs, frame, cars]);
+  const { on, off: down, over = 3 } = rise;
+  const stand = { on, off: down === undefined ? undefined : down + 0.5, over, depth: high + 4 };
+  const hoist = { on: on === undefined ? undefined : on + 0.8, off: down, over, depth: high + radius + 4 };
 
   const colour = kit.colour, size = radius > 12 ? 0.3 : 0.24;
   let shown = NaN;
   move(from, to, (b) => {
     // Once it is off: a hop, a half turn to face its way, then away down the fair.
     const off = world.calm ? 0 : Math.max(0, b - roll);
+    legs.position.y = -(1 - risen(b, stand)) * stand.depth;
+    const lift = -(1 - risen(b, hoist)) * hoist.depth;
     const gone = off < 2 ? off * off * 1.4 : (off - 2) * 5.6 + 5.6;
     const ry = (Math.PI / 4) * (1 - ease(off, 0, 1.5));
     // faster than the line, and a little out from it
@@ -64,7 +71,7 @@ export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity, pow
     const hop = Math.sin(Math.min(1, off) * Math.PI) * 3 + (off > 1 ? Math.abs(Math.sin((off - 1) * Math.PI)) * 0.8 : 0);
     const turn = (world.calm ? 0 : b * 0.055) - gone / radius;
     rim.rotation.z = turn;
-    const x0 = at.x + ax, z0 = at.z + az, y0 = high + hop, cos = Math.cos(ry), sin = Math.sin(ry);
+    const x0 = at.x + ax, z0 = at.z + az, y0 = high + hop + lift, cos = Math.cos(ry), sin = Math.sin(ry);
     frame.position.set(x0, y0, z0);
     frame.rotation.y = ry;
     for (let i = 0; i < CARS; i++) {
@@ -85,12 +92,12 @@ export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity, pow
     lamps.instanceMatrix.needsUpdate = lamps.instanceColor.needsUpdate = true;
   });
 
-  kit.halos(from, to, [{ x: at.x - R, y: high, z: at.z - R, colour: "#b98cff", size: radius * 0.75, strength: 0.22 }]);
+  kit.halos(from, to, [{ x: at.x - R, y: high, z: at.z - R, colour: "#b98cff", size: radius * 0.75, strength: 0.22, r: hoist }]);
   if (sea) {
     const under = [];
     for (let i = -3; i <= 3; i++) {
       const x = (i / 3) * radius * 0.85;
-      under.push({ x: at.x + x * R, z: at.z - x * R, colour: COLOURS[(i + 8) % 4], long: radius * 1.6 * (1 - Math.abs(i) / 7), wide: 2.2, strength: 0.4 });
+      under.push({ x: at.x + x * R, z: at.z - x * R, colour: COLOURS[(i + 8) % 4], long: radius * 1.6 * (1 - Math.abs(i) / 7), wide: 2.2, strength: 0.4, r: hoist });
     }
     kit.shine(from, to, under);
   }
@@ -106,6 +113,7 @@ function lean(figure, b, i, count, out) {
 }
 
 // Searchlights standing by the fair, moving in formation.
+// They grow from their lamps one after another, and draw back in before `to`.
 export function beams(kit, spots, from, to, strength = 0.2) {
   const { world, own, part, move } = kit;
   const mat = own(new MeshBasicMaterial({ transparent: true, blending: 2, depthWrite: false, fog: false, map: fade() }));
@@ -122,7 +130,8 @@ export function beams(kit, spots, from, to, strength = 0.2) {
       const a = lean(n - 1, b, i, spots.length, was), z = lean(n, b, i, spots.length, now);
       const rx = world.calm ? 0.12 : a[0] + (z[0] - a[0]) * blend;
       const rz = world.calm ? (i - spots.length / 2) * 0.12 : a[1] + (z[1] - a[1]) * blend;
-      put(mesh, i, p.x, -0.6, p.z, 1, 1, 1, 0, rx, rz);
+      const k = risen(b, { on: from + i * 0.4, off: to - 3 - (spots.length - i) * 0.2, over: 2.5 });
+      put(mesh, i, p.x, -0.6, p.z, Math.min(1, k * 3), k, Math.min(1, k * 3), 0, rx, rz);
     });
     mesh.instanceMatrix.needsUpdate = true;
   });
@@ -161,9 +170,9 @@ function hoops(kit, beats) {
     }
     const hoop = ring.mesh(cloth, false);
     hoop.add(lamps.mesh(lit, false));
-    part(beat - 14, Math.min(beat + 6, 208.3), [hoop]);
-    move(beat - 14, Math.min(beat + 6, 208.3), (b) => {
-      const k = world.calm ? 1 : pop(b, beat - 9, 1.8);
+    part(beat - 14, Math.min(beat + 6, 208.4), [hoop]);
+    move(beat - 14, Math.min(beat + 6, 208.4), (b) => {
+      const k = (world.calm ? ease(b, beat - 9, 1.8) : pop(b, beat - 9, 1.8)) * (1 - ease(b, Math.min(beat + 4, 206.8), 1.5));
       const knock = world.calm ? 0 : thump(b / 2) * 0.02;
       hoop.position.set(p.x, p.y + 2 - (1 - k) * 11, p.z);
       hoop.scale.setScalar(Math.max(0.01, k + knock));
@@ -174,10 +183,10 @@ function hoops(kit, beats) {
 export function wheels(kit) {
   // Far off across the lake as the drop lands, and again for the show
   const first = kit.beside(78, 24, 22);
-  wheel(kit, first, 13, 13, 44, 84, true);
+  wheel(kit, first, 13, 13, 44, 86, true, Infinity, -Infinity, { on: 48, off: 82 });
   // The great wheel itself, which the climb goes up beside
   const great = kit.beside(194, 26, 10);
-  wheel(kit, great, 17, 17, 122, 208.3, false, 196, 152);
+  wheel(kit, great, 17, 17, 122, 211, false, 196, 152, { off: 207.6 });
   spray(kit, Array.from({ length: 12 }, (_, i) => {
     const gone = i < 2 ? i * i * 1.4 : (i - 2) * 5.6 + 5.6;
     return { beat: 196 + i, x: great.x + gone * 0.79, y: -0.4, z: great.z + gone * 0.61, colour: ["#ffd27a", "#ffffff", "#b98cff"], speed: 7, up: 7, fall: 14, size: 0.36 };
@@ -185,53 +194,57 @@ export function wheels(kit) {
   hoops(kit, [182, 190, 198, 206]);
   const { draw, cloth, pick, rand } = kit;
   const near = [], stand = [], flags = [];
-  draw(122, 208.3, (s) => trestle(kit, s, 176, 207, -0.7), cloth, false);
-  draw(122, 208.3, (s) => {
+  // What is still up at the drop goes down behind the line, one thing after another.
+  const down = (beat) => ({ off: Math.min(beat + 9, 207 + (((beat * 7) % 5) + 5) % 5 * 0.3), over: 2.2 });
+  draw(122, 212, (s) => trestle(kit, s, 176, 207, -0.7, (b) => ({ off: b + 4, over: 2 })), cloth, false);
+  draw(122, 212, (s) => {
     for (const [beat, across, r, style] of [
       [150, 11, 3.2, 0], [153, -12, 3, 1], [160, 14, 4, 2], [164, -10, 2.8, 3], [172, -14, 3.8, 0], [176, 13, 3, 1],
       [184, -12, 3, 2], [194, -15, 4, 3], [202, -11, 3, 0], [206, 15, 3.6, 2],
     ]) {
       const p = kit.room(beat, across, r * 1.25, r * 2);
       if (!p) continue;
-      stand.push({ x: p.x, z: p.z, r, cloth: style, up: beat - 9 });
+      const off = down(beat).off;
+      stand.push({ x: p.x, z: p.z, r, cloth: style, up: beat - 9, off });
       const from = near.length;
       eaves(near, p.x, p.z, r, -0.65, beat - 4);
-      for (let n = from; n < near.length; n++) near[n].up = beat - 9;
+      for (let n = from; n < near.length; n++) Object.assign(near[n], { up: beat - 9, off });
     }
     for (let i = 0; i < 70; i++) {
       const p = kit.beside(pick(146, 212), (rand() > 0.5 ? 1 : -1) * pick(27, 55), pick(-6, 8)), r = pick(1.8, 4);
       if (!kit.clear(p.x, p.z, r) || Math.hypot(p.x - great.x, p.z - great.z) < 14) continue;
       // Ones in the way of the rolling wheel duck out of it just before it arrives.
       const dx = p.x - great.x, dz = p.z - great.z, along = dx * 0.79 + dz * 0.61;
-      const off = along > -4 && Math.abs(dx * 0.61 - dz * 0.79) < 10 ? 195.5 + Math.max(0, along - 5.6) / 5.6 : undefined;
+      const off = along > -4 && Math.abs(dx * 0.61 - dz * 0.79) < 10 ? 195.5 + Math.max(0, along - 5.6) / 5.6 : 206.8 + (i % 7) * 0.3;
       stand.push({ x: p.x, z: p.z, r, cloth: i, off, up: 146 + Math.max(0, (p.x + p.z) * R - (kit.centre(146).x + kit.centre(146).z) * R) * 0.04 + (i % 5) * 0.4 });
-      if (off === undefined) near.push({ x: p.x - r, y: r * 0.6, z: p.z - r, colour: COLOURS[i % 2], size: 0.24 });
+      near.push({ x: p.x - r, y: r * 0.6, z: p.z - r, colour: COLOURS[i % 2], size: 0.24, off });
     }
     for (const across of [7, -7]) {
-      const got = festoon(kit, s, 146, 172, across, { every: 4, tall: 2.6, flags });
+      const got = festoon(kit, s, 146, 172, across, { every: 4, tall: 2.6, flags, up: down });
       near.push(...got.list);
     }
     // Paving, and lamp posts down both sides
     for (let i = 0; i < 620; i++) {
       const p = kit.beside(pick(142, 212), pick(-24, 24), pick(-3, 3)), w = pick(0.5, 1.6);
-      s.quad([p.x - w, -0.64, p.z], [p.x, -0.64, p.z + w], [p.x + w, -0.64, p.z], [p.x, -0.64, p.z - w], ["#3a3f80", "#444a92", "#303670"][i % 3]);
+      // the last of the stones go under with everything else
+      kit.up(s, { off: 207.6 + (i % 7) * 0.3, over: 2 }, () => s.quad([p.x - w, -0.64, p.z], [p.x, -0.64, p.z + w], [p.x + w, -0.64, p.z], [p.x, -0.64, p.z - w], ["#3a3f80", "#444a92", "#303670"][i % 3]));
     }
     for (let beat = 146, n = 0; beat < 206; beat += 4, n++) {
       for (const across of [10, -10]) {
         const p = kit.room(beat + (across > 0 ? 0 : 2), across, 1, 4);
-        if (p) kit.lamp(s, p.x, p.z, { y: -0.6, tall: 3.4, colour: COLOURS[(n + (across > 0 ? 0 : 1)) % 4], wake: beat - 3 });
+        if (p) kit.lamp(s, p.x, p.z, { y: -0.6, tall: 3.4, colour: COLOURS[(n + (across > 0 ? 0 : 1)) % 4], wake: beat - 3, r: down(beat) });
       }
     }
   }, cloth, false);
-  pitch(kit, stand, 122, 208.3);
-  unroll(kit, flags, 122, 180);
-  kit.light(122, 208.3);
-  kit.bulbs(122, 208.3, near);
-  beams(kit, [[176, 26], [184, -20], [196, -24], [204, 30], [212, -22]].map(([b, across], i) => ({ ...kit.beside(b, across, 10), colour: COLOURS[i % 4] })), 168, 208.3);
+  pitch(kit, stand, 122, 212);
+  unroll(kit, flags, 122, 212);
+  kit.light(122, 212);
+  kit.bulbs(122, 212, near);
+  beams(kit, [[176, 26], [184, -20], [196, -24], [204, 30], [212, -22]].map(([b, across], i) => ({ ...kit.beside(b, across, 10), colour: COLOURS[i % 4] })), 168, 209.5);
 
   carousel(kit, 166, -12, 122, 192, 160);
-  carousel(kit, 199, -13, 172, 208.3, 193);
+  carousel(kit, 199, -13, 172, 210, 193);
 
   const last = kit.beside(248, 26, 20);
-  wheel(kit, last, 13, 13, 214, 262, true);
+  wheel(kit, last, 13, 13, 214, 264, true, Infinity, -Infinity, { on: 214, off: 260 });
 }

@@ -60,6 +60,9 @@ The Dancing Line Fan-made PWA.
 | `js/game/post.js` | Ultra graphics only: bloom, shade in corners, sunbeams and a light grade over the drawn scene |
 | `js/game/made.js`, `things.js` | Scenery for player-made levels, and the library of things a player can put in one |
 | `js/game/light.js` | The Light line: a ball of rainbow light and its fading trail |
+| `js/game/slither.js` | The Slither line: a snake of a fixed length, and how it dies |
+| `js/game/dots.js` | Round glowing lights that face the camera, for Light and Slither |
+| `js/game/shapes.js` | Joins shapes into one, each in its own colour |
 | `js/game/airfx.js` | The sparks, ring and flash an air tap can set off |
 | `js/game/sculpt.js` | Low-poly modelling: blocks, rocks and crystals |
 | `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |

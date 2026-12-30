@@ -3,6 +3,7 @@
 import { BoxGeometry, Color, CylinderGeometry } from "../../../vendor/three.min.js";
 import { Sculpt } from "../sculpt.js";
 import { put, R } from "./kit.js";
+import { ease } from "./anim.js";
 import { spray } from "./anim.js";
 import { swan } from "./gear.js";
 
@@ -45,13 +46,14 @@ function takeoff(kit, flights, from, to) {
   move(from, to, (b) => {
     birds.forEach((s, n) => {
       const t = world.calm ? 0 : Math.max(0, b - s.hit);
-      const gone = t > 9 || b < s.hit - 12;
+      // up out of the water, and dwindling once well away
+      const up = ease(b, s.hit - 12 + s.i * 0.2, 2), size = 1.2 * Math.min(1, up * 3) * (1 - ease(t, 8, 2));
       // forwards and outwards, climbing
       const x = s.x + t * t * 0.14 + t * 1.6 + s.side * t * 0.7 * R;
       const z = s.z + t * t * 0.14 + t * 1.6 - s.side * t * 0.7 * R;
-      const y = -0.45 + t * t * 0.17;
+      const y = -0.45 + t * t * 0.17 - (1 - up) * 3.5;
       const flap = t > 0 ? Math.sin(t * Math.PI * 1.6 + s.i) * 0.85 : -1.2;
-      const k = gone ? 0 : 1.2;
+      const k = size;
       put(bodies, n, x, y, z, k, k, k, -Math.PI / 4, 0, Math.min(0.35, t * 0.12));
       for (let w = 0; w < 2; w++) {
         put(wings, n * 2 + w, x, y + 0.75, z, k, k, k * (w ? -1 : 1) * (t > 0 ? 1 : 0.3), -Math.PI / 4, -flap * (w ? -1 : 1));
@@ -84,11 +86,12 @@ export function release(kit, count, start, sweep, from, to, at, spread = [9, 34]
     const t = world.calm ? 0 : b;
     bits.forEach((p, i) => {
       const age = world.calm ? 0 : Math.max(0, b - p.up) * level.spb;
-      // a little hop as it is let go, then steadily up
-      const y = sea + 0.4 + Math.min(age, 1) * 0.5 + age * p.v + Math.sin(t * 1.3 + p.sway) * 0.08;
+      // they surface first, a little hop as each is let go, then steadily up
+      const on = ease(b, from + (i % 17) * 0.15, 2), size = p.size * Math.min(1, on * 3) * (1 - ease(b, to - 4, 4));
+      const y = sea + 0.4 + Math.min(age, 1) * 0.5 + age * p.v + Math.sin(t * 1.3 + p.sway) * 0.08 - (1 - on) * 2.4;
       const x = p.x + Math.sin(t * 0.2 + p.sway) * (0.4 + age * 0.15), z = p.z + Math.cos(t * 0.17 + p.sway) * (0.4 + age * 0.15);
-      put(mesh, i, x, y, z, p.size);
-      put(flame, i, x, y - 0.42 * p.size, z, p.size);
+      put(mesh, i, x, y, z, size);
+      put(flame, i, x, y - 0.42 * p.size, z, size);
     });
     mesh.instanceMatrix.needsUpdate = flame.instanceMatrix.needsUpdate = true;
   });

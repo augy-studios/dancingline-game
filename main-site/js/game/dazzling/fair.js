@@ -2,7 +2,7 @@
 
 import { Color, Group } from "../../../vendor/three.min.js";
 import { Sculpt } from "../sculpt.js";
-import { COLOURS, put, R } from "./kit.js";
+import { COLOURS, put, R, risen } from "./kit.js";
 import { ease, pop, ramp, spray, thump } from "./anim.js";
 import { rig } from "./horse.js";
 
@@ -55,13 +55,15 @@ function confetti(kit) {
 function strongmen(kit, spots) {
   const { world, part, move, draw, cloth, lit, bulbMat, room } = kit;
   const at = spots.map(([hit, across]) => ({ hit, p: room(hit + 5, across, 1.6, 0) })).filter((q) => q.p);
+  // Each tower comes up out of the ground well ahead and goes back down behind the line.
+  for (const a of at) a.r = { on: a.hit - 14, off: a.hit + 7.5, over: 2.5, depth: 14 };
   draw(spots[0][0] - 16, spots.at(-1)[0] + 10, (s) => {
-    for (const { p } of at) {
-      s.at({ x: p.x, y: -0.65, z: p.z, ry: Math.PI / 4 }, () => {
+    for (const { p, r } of at) {
+      kit.up(s, r, () => s.at({ x: p.x, y: -0.65, z: p.z, ry: Math.PI / 4 }, () => {
         s.box(3, 0.6, 2.2, "#8a3f8f", "#5a2a68", "#4a2058", true);
         for (let i = 0; i < 10; i++) s.at({ y: 1.1 + i * 0.95 }, () => s.box(1 - i * 0.04, 0.95, 0.35, ["#ff4f6d", "#fff0dc", "#ffd27a"][i % 3]));
         for (const x of [-0.75, 0.75]) s.pole([x, 0.5, 0.25], [x, 10.6, 0.25], 0.09, "#f4d58a", 0.09, 4);
-      });
+      }));
     }
   }, cloth, false);
   const weight = new Sculpt();
@@ -81,16 +83,16 @@ function strongmen(kit, spots) {
   const mauls = world.instanced(hammer.geometry(), cloth, at.length);
   part(spots[0][0] - 16, spots.at(-1)[0] + 10, [pucks, bells, mauls]);
   move(spots[0][0] - 16, spots.at(-1)[0] + 10, (b) => {
-    at.forEach(({ p, hit }, i) => {
-      const t = world.calm ? -9 : b - hit;
+    at.forEach(({ p, hit, r }, i) => {
+      const t = world.calm ? -9 : b - hit, low = -(1 - risen(b, r)) * r.depth;
       // up in a third of a beat or so, then sliding back down
       const high = t < 0 ? 0 : t < 0.8 ? 1 - (1 - t / 0.8) ** 2 : Math.max(0, 1 - (t - 1.6) / 3);
       const rung = t > 0.8 ? Math.sin((t - 0.8) * 3) * 0.5 * Math.max(0, 1 - (t - 0.8) / 4) : 0;
-      put(pucks, i, p.x - 0.35, 0.2 + high * 9.4, p.z - 0.35, 1 + rung * 0.2, 1, 1, Math.PI / 4);
-      put(bells, i, p.x, 11.2, p.z, 1 + Math.abs(rung) * 0.25, undefined, undefined, Math.PI / 4, 0, rung * 0.7);
+      put(pucks, i, p.x - 0.35, 0.2 + high * 9.4 + low, p.z - 0.35, 1 + rung * 0.2, 1, 1, Math.PI / 4);
+      put(bells, i, p.x, 11.2 + low, p.z, 1 + Math.abs(rung) * 0.25, undefined, undefined, Math.PI / 4, 0, rung * 0.7);
       // lifted over the beat before, then down hard
       const swing = t < -1 ? 0.6 : t < -0.15 ? 0.6 - (t + 1) * 1.1 : t < 0 ? -0.34 + (t + 0.15) * 12 : 1.45;
-      put(mauls, i, p.x - 2.4 * R - 0.6, -0.1, p.z + 2.4 * R - 0.6, 1, 1, 1, Math.PI / 4, 0, -swing);
+      put(mauls, i, p.x - 2.4 * R - 0.6, -0.1 + low, p.z + 2.4 * R - 0.6, 1, 1, 1, Math.PI / 4, 0, -swing);
     });
     pucks.instanceMatrix.needsUpdate = bells.instanceMatrix.needsUpdate = mauls.instanceMatrix.needsUpdate = true;
   });
@@ -130,8 +132,8 @@ function teacups(kit, beat, across, from, to) {
   part(from, to, [disc, cups]);
   move(from, to, (b) => {
     // the ones by the lake spin away at the drop
-    const out = beat > 48 ? 0 : world.calm ? Number(b > 48) : ease(b, 47, 1.5);
-    const k = (world.calm ? 1 : pop(b, beat - 9, 1.6)) * (1 - out);
+    const out = ease(b, beat > 48 ? to - 2 : Math.min(47, to - 2), 1.5);
+    const k = (world.calm ? ease(b, beat - 9, 1.6) : pop(b, beat - 9, 1.6)) * (1 - out);
     const step = world.calm ? 0 : b;
     disc.rotation.y = step * 0.5 + out * 9;
     disc.scale.setScalar(k);
@@ -220,6 +222,7 @@ function cannon(kit, beat, across, from, to) {
   barrel.rotation.y = ry;
   part(from, to, [cart, barrel, flier]);
   const FLY = 3.5, HIGH = 11;
+  const rise = { on: from, off: to - 2.5, over: 2, depth: 7 };
   const where = (k, out) => {
     out.x = at.x + (end.x - at.x) * k;
     out.z = at.z + (end.z - at.z) * k;
@@ -230,6 +233,9 @@ function cannon(kit, beat, across, from, to) {
   move(from, to, (b) => {
     const k = (b - beat) / FLY;
     const kick = b >= beat ? Math.max(0, 1 - (b - beat) * 2) : 0;
+    const low = -(1 - risen(b, rise)) * rise.depth;
+    cart.position.y = -0.1 + low;
+    barrel.position.y = 0.2 + low;
     barrel.rotation.z = -0.7 + (world.calm ? 0 : kick * 0.35);
     barrel.scale.set(1 + kick * 0.35, 1 - kick * 0.2 + ease(b, beat - 1, 1) * (b < beat ? -0.15 : 0), 1 + kick * 0.35);
     flier.visible = !world.calm && k > 0 && k < 1;

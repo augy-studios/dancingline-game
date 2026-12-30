@@ -2,7 +2,7 @@
 
 import { Color, CylinderGeometry, Group, IcosahedronGeometry } from "../../../vendor/three.min.js";
 import { Sculpt } from "../sculpt.js";
-import { COLOURS, FACING, put, R } from "./kit.js";
+import { COLOURS, FACING, put, R, risen } from "./kit.js";
 import { eaves, festoon, pitch, unroll } from "./gear.js";
 import { ease, pop, spray, thump } from "./anim.js";
 
@@ -45,6 +45,10 @@ export function carousel(kit, beat, across, from, to, fly = Infinity) {
     turning.quad(ring(i + 1, R0 * 1.12, 5.6), ring(i, R0 * 1.12, 5.6), ring(i, R0 * 1.12, 5.1), ring(i + 1, R0 * 1.12, 5.1), i % 2 ? "#f4d58a" : "#8a3f8f");
   }
   turning.pole([0, 7.9, 0], [0, 9.3, 0], 0.1, "#f4d58a", 0.05, 4);
+  // Up out of the ground, horses and all, and down again before it is done with.
+  const rise = { on: from, off: to - 1, over: 2.5, depth: 10 };
+  // (one that flies has left already)
+  if (fly < Infinity) rise.off = undefined;
   const spin = new Group();
   spin.add(turning.mesh(cloth, true));
   // One that flies off takes its lamps with it.
@@ -76,7 +80,7 @@ export function carousel(kit, beat, across, from, to, fly = Infinity) {
     // winding up, then away, faster and faster
     const wound = world.calm ? 0 : Math.max(0, b - fly + 4);
     const off = world.calm ? 0 : Math.max(0, b - fly);
-    const lift = off * off * 0.55 + off * 0.8;
+    const lift = off * off * 0.55 + off * 0.8 - (1 - risen(b, rise)) * rise.depth;
     const turn = world.calm ? 0 : b * 0.16 + wound * wound * 0.09;
     spin.rotation.set(off ? Math.sin(off * 2) * 0.08 : 0, -turn, off ? Math.cos(off * 2) * 0.08 : 0);
     spin.position.y = y + lift;
@@ -96,9 +100,9 @@ export function carousel(kit, beat, across, from, to, fly = Infinity) {
   const lamps = [], glows = [];
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
-    lamps.push({ x: at.x + Math.cos(a) * R0 * 1.14, y: y + 5.35, z: at.z + Math.sin(a) * R0 * 1.14, colour: COLOURS[i % 3], wake: beat - 8, size: 0.2 });
+    lamps.push({ x: at.x + Math.cos(a) * R0 * 1.14, y: y + 5.35, z: at.z + Math.sin(a) * R0 * 1.14, colour: COLOURS[i % 3], wake: beat - 8, size: 0.2, r: rise });
   }
-  glows.push({ x: at.x, y: y + 3.2, z: at.z, colour: "#ffb45e", size: 6, strength: 0.35, wake: beat - 8 });
+  glows.push({ x: at.x, y: y + 3.2, z: at.z, colour: "#ffb45e", size: 6, strength: 0.35, wake: beat - 8, r: rise });
   if (!flies) {
     kit.bulbs(from, to, lamps);
     kit.halos(from, to, glows);
@@ -125,6 +129,8 @@ function balloons(kit, spots, from, to) {
   part(from, to, [mesh, strings]);
   move(from, to, (b, t) => {
     spots.forEach((p, n) => {
+      // blown up from their ties well ahead, and gone small before they are done with
+      const grown = ease(b, Math.max(from, p.beat - 13), 2.5) * (1 - ease(b, to - 4, 3.5));
       for (let k = 0; k < each; k++) {
         const i = n * each + k, a = k * 2.3;
         const nod = world.calm ? 0 : Math.sin(Math.PI * b + n) * 0.09;
@@ -134,9 +140,9 @@ function balloons(kit, spots, from, to) {
         const wide = p.side * gone * gone * 0.45 * R;
         const x = p.x + wide + Math.cos(a) * 0.7 + Math.sin(t * 1.3 + i) * 0.18;
         const z = p.z - wide + Math.sin(a) * 0.7 + Math.cos(t * 1.1 + i) * 0.18;
-        const y = 2.6 + (k % 3) * 0.6 + nod + gone * gone * 0.35 + gone;
-        put(mesh, i, x + gone * Math.cos(a) * 0.3, y, z + gone * Math.sin(a) * 0.3, 0.48, 0.6, 0.48);
-        put(strings, i, (x + p.x) / 2, (y - 0.6 - 0.65) / 2, (z + p.z) / 2, 1, gone ? 0 : y - 0.6 + 0.65, 1);
+        const y = 2.6 + (k % 3) * 0.6 + nod + gone * gone * 0.35 + gone - (1 - grown) * 3;
+        put(mesh, i, x + gone * Math.cos(a) * 0.3, y, z + gone * Math.sin(a) * 0.3, 0.48 * grown, 0.6 * grown, 0.48 * grown);
+        put(strings, i, (x + p.x) / 2, (y - 0.6 - 0.65) / 2, (z + p.z) / 2, 1, gone ? 0 : (y - 0.6 + 0.65) * Math.min(1, grown * 3), 1);
       }
     });
     mesh.instanceMatrix.needsUpdate = strings.instanceMatrix.needsUpdate = true;
@@ -168,13 +174,15 @@ export function gate(kit) {
 
   // Fences of posts and strings from the car park to the midway
   const flags = [];
-  draw(-20, 52, (s) => {
+  // They stand from the start and sink behind the line.
+  const sinks = (beat) => ({ off: beat + 10, over: 2.5 });
+  draw(-20, 58, (s) => {
     for (const across of [6.4, -6.4]) {
-      const { list } = festoon(kit, s, across > 0 ? -5 : -4, 44, across, { every: 4, tall: 2.4, flags });
-      kit.bulbs(-20, 52, list);
+      const { list } = festoon(kit, s, across > 0 ? -5 : -4, 44, across, { every: 4, tall: 2.4, flags, up: sinks });
+      kit.bulbs(-20, 58, list);
     }
   });
-  unroll(kit, flags, -20, 52);
+  unroll(kit, flags, -20, 58);
   // Booths by the gate, stalls down the midway
   const stalls = { booth: [[2, 10], [2, -10], [12, -9.5]], food: [[20, 9.5], [34, -9], [45, 9]], drinks: [[23, -9], [37, 9.5], [48, -9.5]] };
   for (const [name, list] of Object.entries(stalls)) {
@@ -185,10 +193,10 @@ export function gate(kit) {
       if (!shops) return;
       // They spin open, their fronts ending up back towards the camera and in to the path.
       spots.forEach(({ p, b }, i) => {
-        const k = world.calm ? 1 : pop(beat, b - 8, 1.6);
+        const k = world.calm ? ease(beat, b - 8, 1.6) : pop(beat, b - 8, 1.6);
         const knock = world.calm ? 0 : thump(beat / 2) * 0.02;
         // At the drop they spin down into the lake.
-        const out = world.calm ? Number(beat > 48) : ease(beat, 47 + (i % 3) * 0.4, 1.5);
+        const out = ease(beat, 47 + (i % 3) * 0.4, 1.5);
         const w = 2.7 * k * (1 - out);
         put(shops, i, p.x, -0.65 - out * 2, p.z, w, w * (1 + knock), w, Math.PI + FACING + (1 - k) * 5 + out * 8);
       });
@@ -197,7 +205,7 @@ export function gate(kit) {
     kit.halos(-20, 58, spots.map(({ p, b }) => ({ x: p.x - R, y: 2.2, z: p.z - R, colour: "#ffcf80", size: 2, strength: 0.2, wake: b - 4 })));
   }
 
-  carousel(kit, 27, 12, 6, 46);
+  carousel(kit, 27, 12, 6, 48.5);
   carousel(kit, 41, -12.5, 20, 58, 36);
 
   // Tents near and far
