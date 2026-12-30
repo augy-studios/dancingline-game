@@ -91,3 +91,10 @@ Live. When remaking a level, the player picks "Keep it as it is", "Edit its piec
 
 `tools/` holds the scripts used to check levels (side by side pictures, covered line, smooth camera, pop-ins, hitches, browser tests). They expect a scratch directory, `S` at the top, with `shots/` in it, so those paths need changing. `ship-main.sh` tests, commits and pushes `main`; `save-wip.sh` saves unfinished work here. Helpers are always Sonnet at medium effort (the owner's rule), and get `JOBS.md` to read first.
 
+
+## v77 to v79
+
+- v77: renamed to UwU Line. Live.
+- v78: Skyline's clouds beside the line turn pink before the sea of cloud comes up; puffs, dust and plane trails there are pink. Live.
+- v79 (patches/v79.patch): a gem in the middle of every jump of 2.8 beats or longer (moved, each level keeps its 10), difficulty counts path width (half as strong as taps), The Piano set to 2 by hand, home page listed by rating then wider path, "#12  username" at the bottom right. Migration 010 has been run.
+- After v79 is live: the points in `dancingline_runs` are counted again: round(base * (1 + (difficulty - 1) / 9)), base = progress*10 + gems*50 + lanterns*100 + 500 at 100%. Ratings: first-steps 1, the-piano 2, the-journey 3, the-indian-journey 7, the-racing 9, skyline, dazzling and the-chaos 10.
