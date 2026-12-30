@@ -371,7 +371,7 @@ export class Post {
       else if (w !== this.width || h !== this.height) this.size(w, h);
       const t = this.targets;
       // Only here: on the canvas itself such a hole would show the page.
-      const inks = this.world.marks?.map((m) => m.mesh.material) ?? [];
+      const inks = [...(this.world.marks ?? []), ...(this.world.words ?? [])].map((m) => m.mesh.material);
       for (const ink of inks) Object.assign(ink, CUT);
       renderer.setRenderTarget(t.main);
       renderer.render(scene, camera);
