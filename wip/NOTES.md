@@ -20,9 +20,11 @@ Live on `main` (up to a6f2ad0): tapped paths of The Journey, Dazzling, Skyline, 
 
 Live after that: The Indian Journey's tapped path, the Skins page, Slither (fixed length, own death), Dazzling's pop-ins.
 
-Live as v69: loading screen, FPS counter, post-processing switch, black outline fix and Skyline's pop-ins. Being shipped as v70: The Indian Journey's pop-ins (`patches/indian-new.patch`) and the patch notes (`patches/notes-new.patch`).
+Live as v69: loading screen, FPS counter, post-processing switch, black outline fix and Skyline's pop-ins. Live as v70: The Indian Journey's pop-ins (`patches/indian-new.patch`) and the patch notes (`patches/notes-new.patch`).
 
-Still to do: pop-ins in `journey` (helper), bigger level pictures (they fill the loading screen now; 640x480 looks soft), then the screenshots, last. What is asked: the end of `TODO.md`.
+Being shipped as v71 (`patches/v71.patch`): level search and pages, the path in 3D while making a Tap Map, the smooth duckling, no tab in the admin address, bigger level pictures.
+
+Still to do: pop-ins in `journey` (helper), The Journey's bigger picture (after its pop-ins), then the screenshots, last. What is asked: the end of `TODO.md`.
 
 Measured so far:
 

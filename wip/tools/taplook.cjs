@@ -1,0 +1,14 @@
+// node taplook.cjs <w> <h> <tag> <song file> [level index]: opens the tapping screen on the admin page, taps along and draws what it shows
+const {chromium}=require('playwright');const fs=require('fs'),http=require('http'),path=require('path');const root=process.env.ROOT;const T={'.js':'text/javascript','.html':'text/html','.css':'text/css','.png':'image/png','.mp3':'audio/mpeg'};
+(async()=>{const [,,w,h,tag,song,lvl='']=process.argv;const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];if(u==='/song'){r.writeHead(200,{'content-type':'audio/mpeg'});return r.end(fs.readFileSync(song))}let f=path.join(root,u);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end('{}')}r.writeHead(200,{'content-type':T[path.extname(f)]||'x/y'});r.end(fs.readFileSync(f))}).listen(0);
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});const p=await b.newPage({viewport:{width:+w,height:+h}});p.on('pageerror',e=>console.log('ERR',e.stack));p.on('console',m=>m.type()==='error'&&!/404|ERR_|Failed to load/.test(m.text())&&console.log(m.text().slice(0,400)));
+await p.addInitScript(()=>{localStorage['dancingline.settings']=JSON.stringify({graphics:'low',post:false,since:2,line:'cube'})});
+await p.goto('http://localhost:'+srv.address().port+'/admin.html');await p.waitForTimeout(500);
+await p.evaluate(async(lvl)=>{const {openTapper}=await import('/js/editor/tapper.js');const {LEVELS}=await import('/js/levels/index.js');const mp3=await(await fetch('/song')).blob();const def=lvl===''?null:LEVELS[+lvl];window.done=openTapper({mp3,info:{bpm:def?.bpm??120,onsets:[],duration:60},def,heading:'Tap map: '+(def?.name??'My song')}).then(r=>window.made=r)},lvl);
+const shot=n=>p.screenshot({path:`shots/tl-${tag}-${n}.png`});
+await p.waitForFunction(()=>document.querySelector('.tapper-pad canvas'),null,{timeout:60000});await p.waitForTimeout(2500);await shot('open');
+await p.keyboard.press('Space');await p.waitForTimeout(1000);await shot('count');
+const t0=Date.now();let i=0;while(Date.now()-t0<9000){await p.waitForTimeout(i++%3?430:850);await p.keyboard.press('Space')}await shot('tapping');
+await p.click('.tapper-stage .btn');await p.waitForTimeout(1500);await shot('after');console.log(await p.evaluate(()=>[document.querySelector('.tapper-line').textContent,document.querySelector('.tapper').className,document.documentElement.scrollWidth]));
+await p.getByRole('button',{name:'Listen'}).click();await p.waitForTimeout(2500);await shot('listen');await p.getByRole('button',{name:'Save tap map'}).click();await p.waitForTimeout(400);console.log(await p.evaluate(()=>[window.made?.taps.length,!!document.querySelector('.tapper')]));
+await b.close();srv.close()})().catch(e=>{console.log('FAIL',e.message.slice(0,600));process.exit(1)});

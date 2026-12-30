@@ -1,0 +1,14 @@
+// node levellist.cjs <w> <h>: the home page with 23 made levels added: pages, search and going back to a level
+const {chromium}=require('playwright');const fs=require('fs'),http=require('http'),path=require('path');const root=process.env.ROOT;const T={'.js':'text/javascript','.html':'text/html','.css':'text/css','.webp':'image/webp','.png':'image/png'};
+(async()=>{const [,,w,h]=process.argv;const mod=await import(root+'/js/made/format.js');
+const mk=i=>({id:`00000000-0000-4000-8000-0000000000${String(i).padStart(2,'0')}`,maker:'Tester',official:true,version:1,data:mod.clean({v:1,name:i===7?'Café Lights':`Made level ${i}`,maker:'Tester',seed:i,song:{id:null,base:'first-steps',bpm:120,from:0,length:60},speed:10,width:3,dir:0,thick:1.2,ground:-7,track:Array(20).fill(1+i/10),rise:[],looks:[],cameras:[],things:[],moves:[]})});
+const rows=Array.from({length:23},(_,i)=>mk(i+1));
+const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];if(u==='/api/levels'){r.writeHead(200,{'content-type':'application/json'});return r.end(JSON.stringify({levels:rows}))}let f=path.join(root,u==='/'?'index.html':u);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end('{}')}r.writeHead(200,{'content-type':T[path.extname(f)]||'x/y'});r.end(fs.readFileSync(f))}).listen(0);
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:+w,height:+h}});p.on('pageerror',e=>console.log('ERR',e.stack));
+await p.goto('http://localhost:'+srv.address().port+'/');await p.waitForTimeout(2500);
+const st=()=>p.evaluate(()=>({n:document.querySelectorAll('.level-card').length,first:document.querySelector('.level-card strong')?.textContent,pages:document.querySelector('#levelPages').hidden?'hidden':document.querySelector('#pageAt').textContent,none:document.querySelector('#levelNone').textContent,focus:document.activeElement.querySelector?.('strong')?.textContent??document.activeElement.id,y:Math.round(document.querySelector('#levelsTitle').getBoundingClientRect().top),over:document.documentElement.scrollWidth}));
+console.log(await st());await p.screenshot({path:`shots/ll-${w}-top.png`});
+await p.locator('#pageNext').scrollIntoViewIfNeeded();await p.waitForTimeout(500);await p.screenshot({path:`shots/ll-${w}-end.png`});await p.click('#pageNext');console.log(await st());await p.waitForTimeout(700);await p.screenshot({path:`shots/ll-${w}-two.png`});
+await p.click('#pageNext');await p.click('#pageNext');console.log(await st(),await p.isDisabled('#pageNext'));
+for(const q of ['cafe','skyline','zzz','']){await p.fill('#levelSearch',q);console.log(q,JSON.stringify(await st()));if(q)await p.screenshot({path:`shots/ll-${w}-${q}.png`})}
+await b.close();srv.close()})().catch(e=>{console.log('FAIL',e.message.slice(0,600));process.exit(1)});
