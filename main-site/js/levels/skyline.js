@@ -98,5 +98,5 @@ export default {
   ],
 
   // `from` is where in the recording the level starts.
-  song: { src: soundUrl("skyline"), from: 11.53, fade: 5 },
+  song: { src: soundUrl("kei-morimoto-skyline"), from: 11.53, fade: 5 },
 };

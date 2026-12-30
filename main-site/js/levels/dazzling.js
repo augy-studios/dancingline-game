@@ -140,5 +140,5 @@ export default {
     [272, 45, 34, 26, 6], [278, 45, 28, 30, 6], [284, 45, 22, 33, 6], [300, 45, 20, 34, 6],
   ],
 
-  song: { src: soundUrl("dazzling"), from: 6.977, fade: 4 },
+  song: { src: soundUrl("kei-morimoto-dazzling"), from: 6.977, fade: 4 },
 };
