@@ -24,9 +24,11 @@ Live as v69: loading screen, FPS counter, post-processing switch, black outline 
 
 Live as v71: level search and pages, the path in 3D while making a Tap Map, the smooth duckling, no tab in the admin address, bigger level pictures.
 
-Being shipped as v72 (`patches/community.patch`): publishing, the review queue and the community tab.
+Live as v72: publishing, the review queue and the community tab.
 
-Still to do: pop-ins in `journey` (helper), The Journey's bigger picture (after its pop-ins), then the screenshots, last. What is asked: the end of `TODO.md`.
+Being shipped as v73 (`patches/journey-pops.patch`): The Journey's pop-ins, the last level, and its bigger picture.
+
+Still to do: the screenshots. What is asked: the end of `TODO.md`.
 
 Measured so far:
 
