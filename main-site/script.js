@@ -89,7 +89,7 @@ function card(i) {
       <span class="level-body">
         <strong>${escape(def.name)}</strong>
         <small>${escape(def.blurb)}</small>
-        <small>Difficulty ${def.difficulty} of 5, ${Math.round(def.bpm)} BPM, ${clock(l.duration)}</small>
+        <small>Difficulty ${def.difficulty} of 5, ${Math.round(def.bpm)} BPM, ${clock(l.length)}</small>
         <span class="level-stats">
           <span>Best ${r.best}%</span>
           <span><i data-icon="gem"></i>${r.gems}/${l.gems.length}</span>
