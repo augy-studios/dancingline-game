@@ -69,6 +69,7 @@ export default {
   // Percentages set on scenery instead of beside the path
   marks: {
     1: { at: [116.5, 7.05, 96], turn: -Math.PI * 0.75, size: 5.5 }, // the step of the first house
+    4: { at: [347.4, 0.42, 413], turn: -Math.PI * 0.75, size: 2.4 }, // the pale rock at the cave mouth
     5: { at: [443.36, 1.64, 543.2], turn: -2.6, size: 1.3 }, // the big statue's plinth
     6: { at: [545.4, 0.3, 642.2], turn: -1.57, size: 2.4, beat: at(130) }, // the city pavement
     7: { at: [621.8, 0.3, 746], turn: -3.15, size: 3, beat: at(149) },
