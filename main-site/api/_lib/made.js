@@ -1,6 +1,7 @@
 // Shared levels and their songs: what api/levels.js and api/admin/levels.js both use.
 
-import { deleteFile, rest } from "./supabase.js";
+import { deleteFile, listFiles, rest } from "./supabase.js";
+import { isTrackName } from "../../js/sound-files.js";
 
 export const BUCKET = "dancingline-audio";
 export const songFile = (songId) => `made-${songId}.mp3`;
@@ -26,6 +27,11 @@ export const isListed = (songId) => marked(songId, "open=is.true&approved_at=not
 export async function songInUse(songId) {
   const rows = await rest(`dancingline_levels?song_id=eq.${songId}&select=id&limit=1`);
   return Boolean(rows?.length);
+}
+
+// The names of the tracks in the bucket, without what players uploaded.
+export async function trackNames() {
+  return (await listFiles(BUCKET)).map((f) => f.name).filter((n) => n.endsWith(".mp3")).map((n) => n.slice(0, -4)).filter(isTrackName);
 }
 
 // The levels with a waiting change that plays this song.

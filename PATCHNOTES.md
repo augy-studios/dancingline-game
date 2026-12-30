@@ -3,6 +3,10 @@ Everything that's changed in UwU Line, newest first.
 
 ## 30 December 2026
 
+### v82
+- **Level editor:** "Pick a song" now also lists the songs that aren't in a level yet, so you can make the first level for them.
+- Admin: a track can't be deleted while a shared level plays it.
+
 ### v81
 - **Links you share** now show a preview of their own in chats: the level's name, its maker, its difficulty and length, a picture, and the level's own colour. This works for level links, edit links, race links and shared runs.
 - Sharing a run sends a link that opens that level straight away, and its preview says how far you got.

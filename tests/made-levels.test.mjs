@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import levels from "../main-site/api/levels.js";
+import audio from "../main-site/api/audio.js";
 import adminLevels from "../main-site/api/admin/levels.js";
 import sounds from "../main-site/api/admin/sounds.js";
 import submit from "../main-site/api/leaderboard/submit.js";
@@ -28,13 +29,14 @@ const level = (songId, changes = {}) => ({
   speed: 11, width: 2.7, thick: 1, track: [4, 2, 4, 2, 4, 2, 4], ...changes,
 });
 
-const TABLES = { dancingline_songs: "songs", dancingline_levels: "levels", dancingline_reports: "reports", dancingline_sessions: "sessions", dancingline_edits: "edits" };
+const TABLES = { dancingline_songs: "songs", dancingline_levels: "levels", dancingline_reports: "reports", dancingline_sessions: "sessions", dancingline_edits: "edits", dancingline_tap_maps: "maps" };
 
 function filtered(rows, params) {
   return rows.filter((row) => [...params].every(([key, value]) => {
-    if (["select", "order", "limit", "open_reports.closed_at"].includes(key)) return true;
+    if (["select", "order", "limit", "open_reports.closed_at"].includes(key) || value.startsWith("not.")) return true;
     const [op, ...rest] = value.split(".");
     const want = rest.join(".");
+    if (key === "data->song->>track") return row.data.song.track === want;
     if (op === "eq") return String(row[key]) === want;
     if (op === "neq") return String(row[key]) !== want;
     if (op === "in") return want.slice(1, -1).split(",").includes(String(row[key]));
@@ -49,7 +51,7 @@ const count = () => db.levels.forEach((l) => { l.reports = db.reports.filter((r)
 test.beforeEach((t) => {
   process.env.SUPABASE_URL = "http://db.invalid";
   process.env.SUPABASE_SERVICE_KEY = "test-key";
-  db = { songs: [], levels: [], reports: [], sessions: [], edits: [] };
+  db = { songs: [], levels: [], reports: [], sessions: [], edits: [], maps: [] };
   files = new Map();
   limits = new Map();
   submitted = [];
@@ -476,4 +478,37 @@ test("a difficulty saved before is dropped, and it is worked out from the path",
   const compiled = compileLevel(def);
   assert.equal(tapsPerSecond(def), compiled.turns.length / compiled.length);
   assert.equal(difficultyOf(def), difficultyOf(toDef(clean(level("abcdefghij", { difficulty: 1 })))));
+});
+
+test("a level made from a track no built-in level plays needs no upload, and keeps that track from being deleted", async () => {
+  files.set("dl-the-alley.mp3", MP3);
+  files.set("the-piano.mp3", MP3);
+  files.set("crash.mp3", MP3);
+  const own = await addSong();
+  assert.deepEqual((await get({ songs: "1" })).body.unused, ["dl-the-alley"], "not a level's song, an effect or a player's");
+
+  const song = { id: own, track: "dl-the-alley", bpm: 120, from: 0, length: 60 };
+  const saved = await save(level(null, { song }), { key: OTHER });
+  assert.equal(saved.status, 200);
+  assert.deepEqual([saved.body.data.song.id, saved.body.data.song.track, db.levels[0].song_id], [null, "dl-the-alley", null]);
+  assert.equal((await get({ id: saved.body.id })).body.song_url, "/api/audio?file=dl-the-alley");
+  assert.equal(toDef(clean(saved.body.data)).song.src, "/api/audio?file=dl-the-alley");
+
+  const drop = () => call(sounds, "DELETE", undefined, { admin: true, query: { name: "dl-the-alley" } });
+  assert.equal((await drop()).status, 409);
+  assert.ok(files.has("dl-the-alley.mp3"));
+  await remove(saved.body.id, OTHER);
+  assert.equal((await drop()).status, 200);
+  assert.equal((await save(level(null, { song }))).body.error, "song_missing");
+  // Neither a player's upload nor an effect is a track.
+  for (const track of [`made-${own}`, "crash", "../x", 5]) assert.equal((await save(level(null, { song: { ...song, id: null, track } }))).body.error, "song_missing");
+});
+
+test("the site's tracks are sent by name, and never a player's upload", async () => {
+  files.set("dl-the-alley.mp3", MP3);
+  const own = await addSong();
+  const ask = (file) => call(audio, "GET", undefined, { query: { file } });
+  assert.equal((await ask("dl-the-alley")).status, 200);
+  assert.equal((await ask("dl-gone")).status, 404);
+  for (const file of [`made-${own}`, `Made-${own}`, `x/../made-${own}`, `./made-${own}`, `made-${own}.mp3`, ["dl-the-alley"], undefined]) assert.equal((await ask(file)).status, 404);
 });

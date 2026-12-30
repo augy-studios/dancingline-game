@@ -2,7 +2,7 @@
 
 import { hydrateIcons, closeModal, openModal, topModal } from "../ui.js";
 import { settings } from "../store.js";
-import { clean, tryOut } from "../made/format.js";
+import { clean, onSite, tryOut } from "../made/format.js";
 import { isMine, openLevel, openSongs, publish, report, REASONS, sendTaps, setOpen, shareLevel, songBlob, songTaps, takeDown, trackTaps } from "../made/cloud.js";
 import { autoTaps } from "../made/taps.js";
 import { hasRudeWord } from "../word-filter.js";
@@ -17,6 +17,7 @@ import { cameBack, sheet, signInBox } from "./sheet.js";
 import { explain, signedIn, signOut } from "../session.js";
 import { suggestPath } from "./suggest.js";
 import { LEVELS } from "../levels/index.js";
+import { soundUrl, trackTitle } from "../sound-files.js";
 
 const $ = (id) => document.getElementById(id);
 hydrateIcons();
@@ -143,7 +144,7 @@ function home() {
 }
 
 const parts = {
-  toast, edit, openEditor, drawMine, builtInSong, changes: changesSheet, leave: () => editor.leave(),
+  toast, edit, openEditor, drawMine, builtInSong, trackSong, changes: changesSheet, leave: () => editor.leave(),
   editorNow: () => ($("game").classList.contains("hidden") ? null : editor),
 };
 setOnline(parts);
@@ -218,6 +219,15 @@ async function builtInSong(def, onStep, signal) {
   const song = { key, name: def.name, mp3, info: onBeat(info, def) };
   await saveSong(song);
   return song;
+}
+
+// A track no built-in level plays, as a row of the songs store. It is kept once a level is made from it.
+async function trackSong(name, onStep, signal) {
+  const key = `track-${name}`;
+  const kept = await getSong(key);
+  if (kept) return kept;
+  const { mp3, ...info } = await prepareSong(await songOf({ song: { src: soundUrl(name) } }), { onStep, signal, maxBytes: MAX_FILE });
+  return { key, name: trackTitle(name), mp3, info };
 }
 
 // A level of the player's own, made from a built-in one
@@ -313,7 +323,7 @@ async function pickSong() {
   const list = el("div", { className: "song-list" }, note("Loading"));
   $("songBody").replaceChildren(head("songTitle", "Pick a song"), list);
   hydrateIcons($("songBody"));
-  let found = { songs: [], tracks: [] }, wrong = "";
+  let found = { songs: [], tracks: [], unused: [] }, wrong = "";
   try {
     found = await openSongs();
   } catch (err) {
@@ -330,11 +340,15 @@ async function pickSong() {
     const about = [s.artist, s.seconds && clock(s.seconds), s.taps ? "has a tap map" : "no tap map", s.listed === false && "not shared"].filter(Boolean).join(", ");
     return item(title, about, async () => URL.createObjectURL(await songBlob(s.id)), 0, () => startPicked(s, title));
   });
-  const ours = LEVELS.filter(trackOf).map((def) => item(def.name, found.tracks.includes(trackOf(def)) ? "has a tap map" : "no tap map",
-    async () => def.song.src, def.song.from, () => startBuiltIn(def)));
+  const tapped = (track) => (found.tracks.includes(track) ? "has a tap map" : "no tap map");
+  const ours = LEVELS.filter(trackOf).map((def) => item(def.name, tapped(trackOf(def)),
+    async () => def.song.src, def.song.from, () => startOurs(def.name, (...how) => builtInSong(def, ...how), trackOf(def), { base: def.id, from: def.song.from ?? 0 })));
+  const unused = (found.unused ?? []).map((track) => [trackTitle(track), track]).sort(([a], [b]) => a.localeCompare(b))
+    .map(([title, track]) => item(title, tapped(track), async () => soundUrl(track), 0, () => startOurs(title, (...how) => trackSong(track, ...how), track, { track })));
   list.replaceChildren(...[el("h3", { textContent: "From players" }),
     ...(theirs.length ? theirs : [note(wrong || "No songs have been shared yet.")]),
-    el("h3", { textContent: "Ours" }), ...ours].filter(Boolean));
+    el("h3", { textContent: "From our levels" }), ...ours,
+    ...(unused.length ? [el("h3", { textContent: "Not in a level yet" }), ...unused] : [])]);
 }
 
 // A progress view, and the signal that closing it sends
@@ -372,23 +386,23 @@ async function startPicked(found, title) {
   }
 }
 
-// A new level with a built-in song, and no scenery
-async function startBuiltIn(def) {
-  const { signal, step } = getting(def.name);
+// A new level with one of the site's songs, and no scenery. `load` gets the song, `more` says whose it is.
+async function startOurs(title, load, track, more) {
+  const { signal, step } = getting(title);
   try {
-    const [kept, map] = await Promise.all([builtInSong(def, step, signal), trackTaps(trackOf(def)).catch(() => null)]);
+    const [kept, map] = await Promise.all([load(step, signal), trackTaps(track).catch(() => null)]);
     if (signal.aborted) return;
-    const song = { ...kept.info, mp3: kept.mp3 }, more = { base: def.id, from: def.song.from ?? 0, row: kept };
-    const taps = map?.taps ?? kept.taps;
-    if (taps) settle(song, def.name, { ...more, taps, tapSource: map?.taps ? map.source : kept.tapSource });
-    else askTaps(song, def.name, more);
+    const song = { ...kept.info, mp3: kept.mp3 }, taps = map?.taps ?? kept.taps;
+    more = { ...more, row: kept };
+    if (taps) settle(song, title, { ...more, taps, tapSource: map?.taps ? map.source : kept.tapSource });
+    else askTaps(song, title, more);
   } catch (err) {
     if (!signal.aborted) failed(err);
   }
 }
 
 // The song is ready: which part of it, how hard, and whose path
-// more: taps and tapSource, id and picked for a shared song, base, from and row for a built-in one
+// more: taps and tapSource, id and picked for a shared song, base or track, from and row for one of the site's
 function settle(song, name, more = {}) {
   working = null;
   const from = Math.min(more.from ?? 0, Math.max(0, song.duration - 8));
@@ -401,7 +415,7 @@ function settle(song, name, more = {}) {
       const { mp3, ...info } = song;
       const data = clean({
         v: 1, name: plan.name, maker, seed: path.seed,
-        song: { id: more.id ?? null, base: more.base ?? null, bpm: path.bpm, from: path.from, length: song.duration },
+        song: { id: more.id ?? null, base: more.base ?? null, track: more.track, bpm: path.bpm, from: path.from, length: song.duration },
         speed: path.speed, width: path.width, dir: 0, thick: 1.2, track: path.track, ground: -7, water: null,
         rise: [], looks: [], cameras: [{ beat: 0, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 42, lead: 7 }], things: [], moves: [],
       });
@@ -472,9 +486,9 @@ async function share(ed, problem = "") {
   if (!account) return askSignIn(ed);
   const kept = await getSong(entry.song);
   // Only the device that uploads a song can share it or send its tap map
-  const uploader = kept && !entry.data.song.base && !kept.picked && !kept.copied && (!kept.sent || !entry.data.song.id || kept.sent === entry.data.song.id);
+  const uploader = kept && !onSite(entry.data.song) && !kept.picked && !kept.copied && (!kept.sent || !entry.data.song.id || kept.sent === entry.data.song.id);
   const open = { on: false, title: (kept?.name ?? "").slice(0, 60), artist: "" };
-  let agreed = Boolean(entry.data.song.id || entry.data.song.base);
+  let agreed = Boolean(entry.data.song.id) || onSite(entry.data.song);
   const wrong = el("p", { className: "wrong", role: "alert", textContent: problem });
   const meter = el("span", { className: "meter", hidden: true }, el("span", {}));
   const level = entry.shared ? mineRow(entry.shared) : null;
@@ -547,7 +561,7 @@ async function share(ed, problem = "") {
     behind && el("p", { className: "note left warn", textContent: "The shared level has changed since this copy was made. Updating replaces it with this one." }),
     behind && btn("Get the newer version", () => openMine(level, (text) => { wrong.textContent = text; })),
     ...(level?.official ? [wrong] : [
-      !entry.data.song.id && !entry.data.song.base && tick("I may share this song", agreed, (on) => { agreed = on; }, "It is mine, or its owner lets me"),
+      !entry.data.song.id && !onSite(entry.data.song) && tick("I may share this song", agreed, (on) => { agreed = on; }, "It is mine, or its owner lets me"),
       ...(uploader ? songChoices(ed, kept, open) : []),
       wrong, meter, go,
     ]),

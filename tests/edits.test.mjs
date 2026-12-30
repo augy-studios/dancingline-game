@@ -47,6 +47,7 @@ test.beforeEach((t) => {
     if (path.includes("/storage/")) {
       const name = decodeURIComponent(path.split("/").at(-1));
       if (path.includes("/upload/sign/")) return send({ url: `/object/upload/sign/dancingline-audio/${name}?token=t` });
+      if (path.includes("/list/")) return send([...files.keys()].map((n) => ({ name: n })));
       return files.has(name) ? new Response(files.get(name)) : send({}, 400);
     }
     if (path.includes("/rpc/")) {
@@ -252,4 +253,19 @@ test("the summary names what differs, whatever order the database gives the keys
     "Path turns: 1 changed, 1 added", "On the path: gems changed", "Things: 1 changed, 1 added, 1 removed", "Animations: 1 added",
     "Colours changed", "The song changed", "Other settings changed",
   ]);
+});
+
+test("a change to another track of the site is accepted only while that track is there", async () => {
+  const { id, secret } = await linked();
+  const song = { id: null, track: "dl-the-alley", bpm: 120, from: 0, length: 60 };
+  assert.equal((await send(id, secret, { song })).body.error, "song_missing");
+  files.set("dl-the-alley.mp3", MP3);
+  assert.equal((await send(id, secret, { song })).status, 200);
+  assert.ok(summary(db.levels[0].data, db.edits[0].data).includes("The song changed"));
+  const accept = () => post({ action: "accept", id, change: db.edits[0].id, version: 1, at: db.edits[0].created_at }, MAKER);
+  files.delete("dl-the-alley.mp3");
+  assert.equal((await accept()).body.error, "song_missing");
+  files.set("dl-the-alley.mp3", MP3);
+  assert.equal((await accept()).status, 200);
+  assert.deepEqual([db.levels[0].song_id, db.levels[0].data.song.track], [null, "dl-the-alley"]);
 });

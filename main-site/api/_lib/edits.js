@@ -3,13 +3,13 @@
 
 import { randomInt, timingSafeEqual } from "node:crypto";
 import { requireUser, sessionUser } from "./auth.js";
-import { checkedLevel, checkSong, noSong } from "./checked.js";
+import { checkedLevel, checkOurs, checkSong, noSong } from "./checked.js";
 import { stable, summary } from "./diff.js";
 import { HttpError, limit } from "./http.js";
 import { isSongId } from "./made.js";
 import { claim, keyOf, sha256 } from "./owner.js";
 import { rest } from "./supabase.js";
-import { clean, toDef } from "../../js/made/format.js";
+import { clean, onSite, toDef } from "../../js/made/format.js";
 import { isLevelId, MOST_NOTE } from "../../js/made/shared.js";
 import { censorText } from "../../js/word-filter.js";
 
@@ -152,7 +152,7 @@ export async function sendChange(req, body) {
   // The maker's name stays.
   const data = checkedLevel({ ...body.data, maker: level.data.maker });
   await claim(req, user);
-  if (!data.song.base) await checkSong(req, data.song.id, user);
+  await checkSong(req, data.song, user);
   if (stable(data) === stable(clean(level.data))) throw new HttpError(400, "no_change", "Nothing is different from the shared level yet.");
 
   const words = String(body.note ?? "").slice(0, 2000).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\p{Cs}]+/gu, " ").trim();
@@ -220,7 +220,8 @@ export async function acceptChange(req, body) {
   const moved = () => new HttpError(409, "changed", "The level changed in the meantime. Look at the change again.");
   if (level.version !== body.version) throw moved();
   const data = checkedLevel({ ...change.data, maker: level.data.maker });
-  if (!data.song.base) {
+  if (onSite(data.song)) await checkOurs(data.song);
+  else {
     // Checked when it was sent: it only has to be there still.
     const rows = isSongId(data.song.id) ? await rest(`dancingline_songs?id=eq.${data.song.id}&ready=is.true&select=id&limit=1`) : [];
     if (!rows.length) throw noSong();

@@ -60,7 +60,7 @@ export function summary(old, next) {
   lines.push(paired("Animations", ...unmatched((old.moves ?? []).map(stable), (next.moves ?? []).map(stable))));
   if (differs(old, next, "looks")) lines.push("Colours changed");
   if (differs(old, next, "cameras")) lines.push("Camera changed");
-  if (differs(old.song, next.song, "id", "base")) lines.push("The song changed");
+  if (differs(old.song, next.song, "id", "base", "track")) lines.push("The song changed");
   else if (differs(old.song, next.song, "bpm", "from", "length")) lines.push("The song's tempo or start changed");
   if (differs(old, next, "speed", "width", "thick", "dir", "start")) lines.push("Speed, path size or opening changed");
   if (differs(old, next, "ground", "water")) lines.push("Ground or water changed");

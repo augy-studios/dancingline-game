@@ -2,7 +2,7 @@
 // GET         -> { sounds: [{ name, bytes, updated_at }] }: every file there, and null for one the game wants
 // GET ?play=  -> { url } that plays one file for ten minutes
 // POST { name } -> { upload_url }, where the page then PUTs the MP3.
-// DELETE ?name= -> { ok }, for tracks the game doesn't use
+// DELETE ?name= -> { ok }, for tracks that neither the game nor a shared level uses
 // Songs players let others use, and tap maps:
 // GET ?songs=1            -> { songs: [{ id, title, artist, seconds, bytes, created_at, approved_at, levels, maps }] }
 // GET ?songs=1&play=<id>  -> { url }
@@ -14,7 +14,7 @@
 
 import { endpoint, HttpError } from "../_lib/http.js";
 import { requireAdmin } from "../_lib/auth.js";
-import { dropSong, isSongId, songFile } from "../_lib/made.js";
+import { dropSong, isSongId, notYet, songFile } from "../_lib/made.js";
 import { checkedTaps, isTrack, mapsFor, needsTaps, replaceMap, songFilter, trackFilter } from "../_lib/taps.js";
 import { deleteFile, listFiles, playAddress, rest, uploadAddress } from "../_lib/supabase.js";
 import { SOUND_FILES } from "../../js/sound-files.js";
@@ -76,12 +76,23 @@ async function act(body) {
   return { ok: true };
 }
 
+// Players' levels may play any track.
+async function unplayed(track) {
+  let used;
+  try {
+    used = await rest(`dancingline_levels?data->song->>track=eq.${track}&select=id&limit=50`);
+  } catch (err) {
+    if (!notYet(err)) throw err;
+  }
+  if (used?.length) throw stillPlayed(used.length, "Delete them first.");
+}
+
+const stillPlayed = (n, then) => new HttpError(409, "in_use", `${n} shared ${n === 1 ? "level uses" : "levels use"} that song. ${then}`);
+
 async function deleteSong(id) {
   await songRow(id);
   const used = await rest(`dancingline_levels?song_id=eq.${id}&select=id&limit=50`);
-  if (used?.length) {
-    throw new HttpError(409, "in_use", `${used.length} shared ${used.length === 1 ? "level uses" : "levels use"} that song. Delete them first, or take the song back.`);
-  }
+  if (used?.length) throw stillPlayed(used.length, "Delete them first, or take the song back.");
   await dropSong(id, { always: true });
   return { ok: true };
 }
@@ -123,6 +134,7 @@ export default endpoint({
     if (req.query?.song !== undefined) return deleteSong(req.query.song);
     const name = checked(req.query?.name);
     if (SOUND_FILES.includes(name)) throw new HttpError(400, "in_use", "The game uses that one. Replace it instead.");
+    await unplayed(name);
     await deleteFile(BUCKET, `${name}.mp3`);
     try {
       await rest(`dancingline_tap_maps?${trackFilter(name)}`, { method: "DELETE" });

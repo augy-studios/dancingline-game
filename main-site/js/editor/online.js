@@ -11,7 +11,7 @@ import { builtIn } from "./remake.js";
 import { sheet, signInBox } from "./sheet.js";
 
 export const named = (name, ending) => `${name.slice(0, 40 - ending.length)}${ending}`;
-export const sameSong = (a, b) => a.id === b.id && a.base === b.base;
+export const sameSong = (a, b) => a.id === b.id && a.base === b.base && a.track === b.track;
 
 // What the server last said: { user, levels, sent }, or null when signed out or not reached.
 export let mine = null;
@@ -33,7 +33,7 @@ export async function refresh() {
 // Where a level is on its way to the site, or ""
 export const standing = (level) => (level.official ? "published" : { waiting: "waiting for an admin", declined: "not published" }[level.review] ?? "");
 
-/* Copies. `builtInSong` comes from the page, which keeps those songs. */
+/* Copies. `builtInSong` and `trackSong` come from the page, which keeps those songs. */
 
 let page = null;
 export const setPage = (parts) => { page = parts; };
@@ -42,6 +42,7 @@ export const setPage = (parts) => { page = parts; };
 export async function songRow(data, { copied = false, step } = {}) {
   const from = builtIn(data.song.base);
   if (from) return page.builtInSong(from, step);
+  if (data.song.track) return page.trackSong(data.song.track, step);
   const blob = await songBlob(data.song.id);
   const { mp3, ...info } = await prepareSong(new File([blob], "song.mp3", { type: "audio/mpeg" }), { onStep: step, maxBytes: MAX_FILE });
   // Only the account that uploaded a song is offered its sharing choices.

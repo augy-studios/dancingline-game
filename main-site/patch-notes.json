@@ -1,6 +1,9 @@
 {
   "smallVersions": [],
   "versions": [
+    { "number": 82, "name": "v82", "changes": [
+      [{"text":"Level editor:","isBold":true},{"text":" \"Pick a song\" now also lists the songs that aren't in a level yet, so you can make the first level for them."}]
+    ] },
     { "number": 81, "name": "v81", "changes": [
       [{"text":"Links you share","isBold":true},{"text":" now show a preview of their own in chats: the level's name, its maker, its difficulty and length, a picture, and the level's own colour. This works for level links, edit links, race links and shared runs."}],
       [{"text":"Sharing a run sends a link that opens that level straight away, and its preview says how far you got."}]

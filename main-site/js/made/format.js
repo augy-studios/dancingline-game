@@ -5,6 +5,7 @@
 //   v: 1, name, maker, seed, start: the beat it begins on, 0 or before,
 //   song: { id, base, bpm, from, length },  id of the shared song, or null while it is only on the device;
 //                                        base: id of the built-in level whose song it is, or null
+//                                        track: left out, or the name of another of the site's tracks
 //   speed, width, dir, thick,            thick: how deep the path is, or null for down to the floor
 //   track: [...],                        straights, as in a level file
 //   rise: [{ from, to, way }],           parts of the path that come in ahead of the line, "up" or "down"
@@ -25,6 +26,7 @@ import { compileLevel } from "../game/level.js";
 import { FX } from "./air.js";
 import { Run } from "../game/run.js";
 import { LEVELS } from "../levels/index.js";
+import { isTrackName, soundUrl } from "../sound-files.js";
 
 export const MOST = { bytes: 200_000, track: 900, things: 500, moves: 400, looks: 40, cameras: 80, rise: 40, seconds: 600, pieces: 400, holds: 300, air: 300 };
 export const VIEWS = ["3d", "2d", "iso"];
@@ -125,6 +127,7 @@ export function clean(data) {
   })));
   // Without its own, a level made from a built-in one keeps that one's colours and camera.
   const base = builtIn(data.base)?.id ?? null, songBase = builtIn(data.song?.base)?.id ?? null;
+  const songTrack = !songBase && isTrackName(data.song?.track) ? data.song.track : null;
   if (!looks.length && !base) looks.push({ beat: start, over: 0, ...PLAIN_LOOK });
   const cameras = inOrder(list(data.cameras, MOST.cameras, "camera points").map((c) => ({
     beat: number(c?.beat, start, 5000, start), over: number(c?.over, 0, 64, 0), kind: oneOf(c?.kind, VIEWS),
@@ -150,8 +153,8 @@ export function clean(data) {
     maker: text(data.maker, 20),
     seed: Math.round(number(data.seed, 0, 2 ** 31, 1)), start,
     song: {
-      id: !songBase && typeof data.song?.id === "string" && /^[a-z0-9]{6,20}$/.test(data.song.id) ? data.song.id : null,
-      base: songBase,
+      id: !songBase && !songTrack && typeof data.song?.id === "string" && /^[a-z0-9]{6,20}$/.test(data.song.id) ? data.song.id : null,
+      base: songBase, ...(songTrack && { track: songTrack }),
       bpm: number(data.song?.bpm, 30, 320), from: number(data.song?.from, 0, 600, 0), length: number(data.song?.length, 0, 3600, 0),
     },
     speed: number(data.speed, 5, 22, 12), width: number(data.width, 1.2, 9, 2.7), dir: data.dir ? 1 : 0, thick: maybe(data.thick, 0.3, 30),
@@ -172,6 +175,9 @@ export function clean(data) {
   return out;
 }
 
+// A song that is on the site already: a built-in level's, or another track. It needs no upload.
+export const onSite = (song) => Boolean(song.base || song.track);
+
 const LOW = -4.5;
 
 // A level file, from a cleaned level. `src` is the address of its song.
@@ -182,7 +188,7 @@ export function toDef(data, { id = "made", src = null } = {}) {
     id, name: data.name, maker: data.maker,
     blurb: data.maker ? `by ${data.maker}` : "A level made by a player.",
     bpm: song.bpm, speed: data.speed, width: data.width, seed: data.seed, start: data.start ?? 0, dir: data.dir, made: data, hints: [],
-    song: tune ? { ...tune, from: song.from, fade: tune.fade ?? 3 } : { src, from: song.from, fade: 3 },
+    song: tune ? { ...tune, from: song.from, fade: tune.fade ?? 3 } : { src: song.track ? soundUrl(song.track) : src, from: song.from, fade: 3 },
     track: data.track,
   };
   const colours = looks.length && {

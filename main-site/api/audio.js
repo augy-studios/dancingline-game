@@ -1,10 +1,11 @@
 // Sends one song or sound effect from the private Supabase bucket.
-// GET /api/audio?file=<name>, where <name> is listed in js/sound-files.js.
+// GET /api/audio?file=<name>, where <name> is listed in js/sound-files.js or is another
+// track of the bucket. Players' uploaded songs (made-<id>) are never sent from here.
 //
 // 404 while a file hasn't been uploaded. The game is then silent for it.
 // Browsers and the CDN check back every hour, so a replaced file reaches everyone.
 
-import { SOUND_FILES } from "../js/sound-files.js";
+import { isTrackName, SOUND_FILES } from "../js/sound-files.js";
 import { configured, readFile, sendFile } from "./_lib/supabase.js";
 
 const BUCKET = "dancingline-audio";
@@ -14,7 +15,7 @@ export default async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "method" });
 
   const { file } = req.query;
-  if (!SOUND_FILES.includes(file)) return res.status(404).json({ error: "unknown" });
+  if (!SOUND_FILES.includes(file) && !isTrackName(file)) return res.status(404).json({ error: "unknown" });
   if (!configured()) return res.status(503).json({ error: "unavailable" });
 
   try {

@@ -6,7 +6,8 @@
 // GET    ?id=          -> { id, data, maker, official, version, song_url }
 // GET    ?official=1   -> { levels: [{ id, data, maker, version }] }, oldest first: the published ones
 // GET    ?song=<id>    -> the MP3, when a level uses it, it is listed or it is yours
-// GET    ?songs=1      -> { songs: [{ id, title, artist, seconds, bpm, taps }], tracks: [name] with a tap map }
+// GET    ?songs=1      -> { songs: [{ id, title, artist, seconds, bpm, taps }], tracks: [name], unused: [name] }:
+//                         tracks are those with a tap map, unused those no built-in level plays
 // GET    ?taps=<id>    -> { taps, source } for a listed song, or one of yours
 // GET    ?track=<name> -> { taps, source } for one of the site's tracks
 // GET    ?mine=1       -> { user, levels, sent }: your levels and the changes you sent
@@ -29,7 +30,7 @@
 import { randomInt } from "node:crypto";
 import { endpoint, HttpError, limit } from "./_lib/http.js";
 import { cleanName } from "./_lib/names.js";
-import { BUCKET, dropSong, isListed, isSongId, songFile, songInUse } from "./_lib/made.js";
+import { BUCKET, dropSong, isListed, isSongId, songFile, songInUse, trackNames } from "./_lib/made.js";
 import { checkedTaps, isTrack, mapsFor, needsTaps, replaceMap, songFilter, trackFilter } from "./_lib/taps.js";
 import { requireUser } from "./_lib/auth.js";
 import { claim, isAdmin, ownSong } from "./_lib/owner.js";
@@ -40,6 +41,7 @@ import {
 import { readFile, rest, rpc, sendFile, uploadAddress } from "./_lib/supabase.js";
 import { MAX_MP3 } from "../js/editor/music.js";
 import { clean, toDef } from "../js/made/format.js";
+import { isUnused } from "../js/sound-files.js";
 import { ID_ALPHABET, ID_LENGTH, isLevelId, MOST_NOTE, REASONS } from "../js/made/shared.js";
 import { hasRudeWord } from "../js/word-filter.js";
 
@@ -122,8 +124,19 @@ async function addSong(req, body) {
   return { id, upload_url: await uploadAddress(BUCKET, songFile(id), false) };
 }
 
+// The site's tracks that no built-in level plays. None while the bucket can't say.
+async function unusedTracks() {
+  try {
+    return (await trackNames()).filter(isUnused);
+  } catch (err) {
+    console.error(err.message);
+    return [];
+  }
+}
+
 // The songs a new level can be made from.
 async function songList(req) {
+  const unused = await unusedTracks();
   return needsTaps(async () => {
     const all = await isAdmin(req);
     const which = all ? "ready=is.true&order=created_at.desc" : "open=is.true&ready=is.true&approved_at=not.is.null&order=approved_at.desc";
@@ -133,7 +146,7 @@ async function songList(req) {
       songs: (rows ?? []).map(({ id, title, artist, seconds, bpm, open, approved_at, maps }) => ({
         id, title, artist, seconds, bpm, taps: Boolean(maps?.length), ...(all && { listed: Boolean(open && approved_at) }),
       })),
-      tracks: [...new Set((tracks ?? []).map((r) => r.track))],
+      tracks: [...new Set((tracks ?? []).map((r) => r.track))], unused,
     };
   });
 }
@@ -230,8 +243,7 @@ async function save(req, body) {
   }
 
   const data = checkedLevel(body.data);
-  // A built-in level's song needs no upload.
-  if (!data.song.base) await checkSong(req, data.song.id, user);
+  await checkSong(req, data.song, user);
 
   const now = new Date().toISOString();
   const row = { data, name: data.name, maker: data.maker, song_id: data.song.id };

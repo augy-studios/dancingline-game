@@ -2,6 +2,7 @@
 
 import { ApiError, call } from "../api.js";
 import { authHeader } from "../session.js";
+import { onSite } from "./format.js";
 import { isLevelId, REASONS } from "./shared.js";
 
 export { REASONS };
@@ -114,7 +115,7 @@ async function upload(mp3, agreed, onProgress) {
 
 /*
  * id          the account's earlier link for the level, to update it
- * data        the level. The song is uploaded first when data.song.id is null.
+ * data        the level. The song is uploaded first when it has no id and is not one of the site's.
  * mp3         a Blob, needed for that upload
  * agreed      true when the box saying the song may be shared is ticked
  * onProgress  from 0 to 1
@@ -131,8 +132,8 @@ export async function shareLevel({ id, data, mp3, agreed, onProgress = () => {} 
     sent = true;
   };
   onProgress(0);
-  // A built-in level's song is on the site already.
-  if (!songId && !data.song.base) await sendSong();
+  const ours = onSite(data.song);
+  if (!songId && !ours) await sendSong();
 
   for (;;) {
     onProgress(0.85);
@@ -146,7 +147,7 @@ export async function shareLevel({ id, data, mp3, agreed, onProgress = () => {} 
         // The old link ran out, or is another account's: make a new one.
         forget(target);
         target = undefined;
-      } else if (err.code === "song_missing" && mp3 && !sent) {
+      } else if (err.code === "song_missing" && mp3 && !sent && !ours) {
         uploaded.delete(mp3);
         await sendSong();
       } else {

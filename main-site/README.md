@@ -76,7 +76,7 @@ The UwU Line PWA.
 | `js/game/haze.js` | A glow that low things sink into |
 | `js/game/water.js` | The sea |
 | `js/game/song.js`, `song-worker.js`, `audio.js` | Music and sound |
-| `js/sound-files.js`, `api/audio.js` | Recorded songs and effects from the private bucket |
+| `js/sound-files.js`, `api/audio.js` | Recorded songs and effects from the private bucket. Every track in it can be fetched by name, except players' uploads (`made-<song id>`) |
 | `js/game/points.js` | Difficulty from taps a second, and points for a run |
 | `js/levels/` | One file per level, see "Level files" below |
 | `editor.html`, `css/editor.css`, `js/editor/main.js` | The level editor at `/editor`: your own levels, new ones, sharing, and shared links at `/l/<id>` |
@@ -179,8 +179,9 @@ The maker can make an edit link, `/edit/<id>#<secret>` (older ones are `/editor?
 - A shared level is private: only people with its link find it. Its maker can publish it, which puts it in the review queue ("To review" on the admin page's Levels tab). An admin approves the version they looked at, or declines it with a reason the maker sees. An approved (`official`) level is listed for everyone in the home page's community tab, credited to its maker, can't be changed or taken down by them, is never cleared out, and its runs count on the leaderboard.
 
 - A level remade from a built-in one plays that level's song, so it has no song of its own and needs no upload.
+- "Pick a song" also offers every other track in the bucket (the ones under "Unused songs" on the admin page), to everyone. A level made from one names it in `song.track` and needs no upload either. A track can't be deleted while a shared level plays it. Sharing such a level needs `migrations/012_dancingline_track_songs.sql`.
 
-Sharing needs `migrations/003_dancingline_accounts.sql` to `010_dancingline_numbers.sql`.
+Sharing needs `migrations/003_dancingline_accounts.sql` to `010_dancingline_numbers.sql`, and `012_dancingline_track_songs.sql`.
 
 ## Tap maps
 
@@ -192,7 +193,7 @@ A player's song and its tap map go to other players only when the uploader ticks
 
 | Call | Answer |
 |---|---|
-| `GET /api/levels?songs=1` | `{ songs: [{ id, title, artist, seconds, bpm, taps }], tracks: [name] }`: listed songs, and tracks with a tap map |
+| `GET /api/levels?songs=1` | `{ songs: [{ id, title, artist, seconds, bpm, taps }], tracks: [name], unused: [name] }`: listed songs, tracks with a tap map, and tracks no built-in level plays |
 | `GET /api/levels?taps=<song id>` or `?track=<name>` | `{ taps, source }`, or `{ taps: null }` |
 | `POST /api/levels` `{ action: "taps", song, taps, source, name }` | `{ ok }`, for the uploader; `source` is `player` or `auto` |
 | `POST /api/levels` `{ action: "open", song, open, agreed, title, artist, seconds, bpm }` | `{ open, approved }`, for the uploader |

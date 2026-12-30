@@ -15,7 +15,7 @@ let db, allowed, storage, asked;
 test.beforeEach(() => {
   process.env.SUPABASE_URL = "http://db.invalid";
   process.env.SUPABASE_SERVICE_KEY = "test-key";
-  db = { users: [], sessions: [], edits: [] };
+  db = { users: [], sessions: [], edits: [], levels: [] };
   allowed = true;
   storage = [];
   asked = [];
