@@ -86,18 +86,13 @@ export function signInForm(body, { during, say, onUser, reopen, tab = "signin" }
     el("label", { className: "stack" }, el("span", { textContent: "Username" }), name),
     el("label", { className: "stack" }, el("span", { textContent: "Password" }), pass));
   if (isNew) form.append(el("p", { className: "note left", textContent: "At least 10 characters. There's no way to reset it yourself, so keep it somewhere safe." }));
-  else form.append(el("label", { className: "switch" }, el("span", { textContent: "Stay signed in for 30 days" }), stay));
+  form.append(el("label", { className: "switch" }, el("span", { textContent: "Stay signed in for 30 days" }), stay));
   form.append(go);
   form.onsubmit = (e) => {
     e.preventDefault();
     during(go, async () => {
-      if (isNew) {
-        await call("POST", "/api/auth/register", { username: name.value, password: pass.value });
-        redraw("signin");
-        say("Account created. An admin needs to approve it before you can sign in.");
-        return;
-      }
-      const got = await call("POST", "/api/auth/login", { username: name.value, password: pass.value, remember: stay.checked });
+      // A new account works at once, and is signed in.
+      const got = await call("POST", `/api/auth/${isNew ? "register" : "login"}`, { username: name.value, password: pass.value, remember: stay.checked });
       keep(got.token);
       // Safari and Firefox offer to save a password when a page load follows its form.
       if ((await offerToSave(got.user.username, pass.value)) && localStorage.getItem(KEY)) {

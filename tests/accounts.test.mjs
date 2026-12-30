@@ -15,7 +15,7 @@ let db, allowed, storage, asked;
 test.beforeEach(() => {
   process.env.SUPABASE_URL = "http://db.invalid";
   process.env.SUPABASE_SERVICE_KEY = "test-key";
-  db = { users: [], sessions: [] };
+  db = { users: [], sessions: [], edits: [] };
   allowed = true;
   storage = [];
   asked = [];
@@ -25,7 +25,7 @@ test.beforeEach(() => {
     const body = init.body && JSON.parse(init.body);
     const send = (data, status = 200) => new Response(data === undefined ? null : JSON.stringify(data), { status });
     const eq = (k) => url.searchParams.get(k)?.replace(/^eq\./, "");
-    if (url.pathname.endsWith("/rpc/dancingline_hit")) return send(allowed);
+    if (url.pathname.endsWith("/rpc/dancingline_hit")) return send(typeof allowed === "function" ? allowed(body) : allowed);
     if (url.pathname.includes("/storage/")) {
       storage.push({ path: url.pathname, body, upsert: init.headers["x-upsert"] });
       if (url.pathname.includes("/list/")) return send([{ name: "crash.mp3", updated_at: "2026-01-01T00:00:00Z", metadata: { size: 900 } }, { name: "my-song.mp3", metadata: { size: 5 } }]);
@@ -33,13 +33,14 @@ test.beforeEach(() => {
       if (url.pathname.includes("/object/sign/")) return send({ signedURL: "/object/sign/dancingline-audio/my-song.mp3?token=t" });
       return send({ url: "/object/upload/sign/dancingline-audio/crash.mp3?token=t" });
     }
-    const table = url.pathname.endsWith("dancingline_users") ? "users" : "sessions";
-    const key = ["id", "username", "token_hash"].find((k) => eq(k));
-    const rows = key ? db[table].filter((r) => r[key] === eq(key)) : db[table];
+    const table = url.pathname.split("/").at(-1).replace("dancingline_", "");
+    const keys = ["id", "username", "token_hash", "user_id", "status"].filter((k) => eq(k));
+    const rows = db[table].filter((r) => keys.every((k) => r[k] === eq(k)));
     if (init.method === "POST") {
       if (table === "users" && db.users.some((u) => u.username === body.username)) return send({ code: "23505" }, 409);
-      db[table].push(table === "users" ? { id: `00000000-0000-4000-8000-00000000000${db.users.length}`, is_approved: false, is_admin: false, ...body } : body);
-      return send(undefined, 201);
+      const row = table === "users" ? { id: `00000000-0000-4000-8000-00000000000${db.users.length}`, is_approved: false, is_admin: false, ...body } : body;
+      db[table].push(row);
+      return send(init.headers.Prefer ? [row] : undefined, 201);
     }
     if (init.method === "PATCH") return rows.forEach((r) => Object.assign(r, body)), new Response(null, { status: 204 });
     if (init.method === "DELETE") return (db[table] = db[table].filter((r) => !rows.includes(r))), new Response(null, { status: 204 });
@@ -60,37 +61,61 @@ async function call(handler, method, body, token, query = {}) {
   return out;
 }
 
-async function signedIn(username, rights) {
+async function signedIn(username, rights = {}) {
   await call(register, "POST", { username, password: PASS });
   Object.assign(db.users.find((u) => u.username === username), rights);
   return (await call(login, "POST", { username, password: PASS })).body.token;
 }
 
-test("a new account waits for approval, then signs in, and signs out", async () => {
-  assert.deepEqual((await call(register, "POST", { username: " Augy_1 ", password: PASS })).body, { status: "pending" });
+test("a new account works at once, is signed in, and signs out", async () => {
+  const made = await call(register, "POST", { username: " Augy_1 ", password: PASS });
+  assert.equal(made.status, 200);
+  assert.deepEqual(made.body.user, { username: "augy_1", is_approved: true, is_admin: false });
   const [user] = db.users;
-  assert.equal(user.username, "augy_1");
   assert.match(user.password_hash, /^scrypt\$/);
-  assert.equal(user.is_admin, false);
-  assert.equal((await call(login, "POST", { username: "augy_1", password: PASS })).body.error, "pending");
-  user.is_approved = true;
+  assert.equal(JSON.stringify(db.sessions).includes(made.body.token), false, "only a hash is kept");
+  assert.equal((await call(me, "GET", undefined, made.body.token)).status, 200);
+  await call(logout, "POST", {}, made.body.token);
+  assert.equal((await call(me, "GET", undefined, made.body.token)).status, 401);
   const { body } = await call(login, "POST", { username: "augy_1", password: PASS });
-  assert.deepEqual(Object.keys(body.user).sort(), ["is_admin", "is_approved", "username"]);
-  assert.equal(JSON.stringify(db.sessions).includes(body.token), false, "only a hash is kept");
   assert.equal((await call(me, "GET", undefined, body.token)).status, 200);
-  await call(logout, "POST", {}, body.token);
-  assert.equal((await call(me, "GET", undefined, body.token)).status, 401);
 });
 
-test("registering can't grant rights, reuse a name or take a weak password", async () => {
-  await call(register, "POST", { username: "someone", password: PASS, is_admin: true, is_approved: true });
+test("registering can't grant rights, reuse a name, be rude or take a weak password", async () => {
+  await call(register, "POST", { username: "someone", password: PASS, is_admin: true, is_approved: false });
   assert.equal(db.users[0].is_admin, false);
-  assert.equal(db.users[0].is_approved, false);
+  assert.equal(db.users[0].is_approved, true);
   assert.equal((await call(register, "POST", { username: "someone", password: PASS })).body.error, "taken");
   for (const password of ["short", "password123", "aaaaaaaaaaaaaa", undefined]) {
     assert.equal((await call(register, "POST", { username: "other", password })).body.error, "weak_password");
   }
   assert.equal((await call(register, "POST", { username: "a&b=c", password: PASS })).body.error, "bad_username");
+  for (const username of ["fuck_you", "sh1tty", "f_u_c_k"]) assert.equal((await call(register, "POST", { username, password: PASS })).body.error, "rude_name");
+  assert.equal(db.users.length, 1);
+});
+
+test("new accounts are limited by address", async () => {
+  const hits = new Map();
+  allowed = ({ p_bucket, p_max }) => (hits.set(p_bucket, (hits.get(p_bucket) ?? 0) + 1), hits.get(p_bucket) <= p_max);
+  for (let i = 0; i < 8; i++) assert.equal((await call(register, "POST", { username: `player_${i}`, password: PASS })).status, 200);
+  assert.equal((await call(register, "POST", { username: "one_more", password: PASS })).status, 429);
+});
+
+test("an admin blocks an account, which ends its sessions, and unblocks it", async () => {
+  const boss = await signedIn("boss", { is_admin: true });
+  const helper = await signedIn("helper");
+  const id = db.users[1].id;
+  db.edits.push({ user_id: id, status: "waiting" });
+  assert.equal((await call(users, "PATCH", { id, action: "block" }, boss)).status, 200);
+  assert.equal(db.users[1].is_approved, false);
+  assert.equal(db.sessions.filter((s) => s.user_id === id).length, 0);
+  assert.equal(db.edits[0].status, "declined");
+  assert.equal((await call(me, "GET", undefined, helper)).status, 401);
+  const refused = await call(login, "POST", { username: "helper", password: PASS });
+  assert.deepEqual([refused.status, refused.body.error, refused.body.message], [403, "blocked", "This account is blocked."]);
+  assert.equal((await call(login, "POST", { username: "helper", password: "not the right one" })).body.error, "bad_login");
+  await call(users, "PATCH", { id, action: "unblock" }, boss);
+  assert.equal((await call(login, "POST", { username: "helper", password: PASS })).status, 200);
 });
 
 test("a wrong password and an unknown name get the same answer, and tries are limited", async () => {
@@ -137,6 +162,7 @@ test("an admin runs other accounts, never their own", async () => {
   await call(users, "GET", undefined, token);
   assert.equal(asked.at(-1).includes("password_hash"), false);
   await call(users, "PATCH", { id: helper.id, action: "approve" }, token);
+  assert.equal((await call(users, "PATCH", { id: boss.id, action: "block" }, token)).status, 400);
   assert.deepEqual([helper.is_approved, helper.is_admin], [true, false]);
   await call(users, "PATCH", { id: helper.id, action: "make_admin" }, token);
   assert.equal(helper.is_admin, true);

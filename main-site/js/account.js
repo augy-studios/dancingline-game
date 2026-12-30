@@ -1,4 +1,4 @@
-// The account window: sign in, and for admins the way to the admin page.
+// The account window: sign in or make an account, and for admins the way to the admin page.
 // Playing never needs this, so nothing here loads until it is opened.
 
 import { button, el, explain, signedIn, signInForm, signOut, whoAmI } from "./session.js";
@@ -22,18 +22,22 @@ async function during(btn, work) {
 
 function draw(user) {
   const body = $("accountBody");
-  if (!user) return signInForm(body, { during, say, onUser: draw, reopen: REOPEN });
+  if (!user) {
+    const about = el("p", { className: "note left", textContent: "An account is for sharing your own levels and songs. Playing needs none." });
+    const form = el("div", { className: "account" });
+    body.replaceChildren(about, form);
+    return signInForm(form, { during, say, onUser: draw, reopen: REOPEN });
+  }
   const out = button("Sign out", () => during(out, async () => {
     const done = signOut();
     draw(null);
     await done;
   }));
-  body.replaceChildren(
+  body.replaceChildren(...[
     el("div", { className: "account-who" }, el("p", { textContent: `Signed in as ${user.username}` }), out),
-    user.is_admin
-      ? el("a", { className: "btn btn-primary", href: "/admin", textContent: "Admin page" })
-      : el("p", { className: "note left", textContent: "Your account is approved. An admin can give it more to do." })
-  );
+    el("a", { className: "btn", href: "/editor", textContent: "Level editor" }),
+    user.is_admin && el("a", { className: "btn btn-primary", href: "/admin", textContent: "Admin page" }),
+  ].filter(Boolean));
 }
 
 export async function openAccount() {

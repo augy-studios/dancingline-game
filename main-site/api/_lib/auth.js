@@ -1,4 +1,4 @@
-// Accounts and sessions, only for the people who run the site.
+// Accounts and sessions. Sharing needs one, playing doesn't. Admins are made by hand.
 // A session is a random token sent as "Authorization: Bearer <token>".
 // The account always comes from that token, never from the request's body.
 
@@ -70,6 +70,14 @@ export async function sessionUser(req) {
       "&select=user:dancingline_users(id,username,is_approved,is_admin)&limit=1"
   );
   return rows?.[0]?.user ?? null;
+}
+
+// A signed-in account that isn't blocked (is_approved is false for a blocked one).
+export async function requireUser(req) {
+  const user = await sessionUser(req);
+  if (!user) throw new HttpError(401, "signed_out", "Sign in first.");
+  if (!user.is_approved) throw new HttpError(403, "blocked", "This account is blocked.");
+  return user;
 }
 
 export async function requireAdmin(req) {

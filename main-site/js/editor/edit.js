@@ -193,7 +193,7 @@ export class Editor {
 
   async save() {
     clearTimeout(this.saving);
-    if (!this.entry) return;
+    if (!this.entry || this.entry.look) return;
     this.entry.data = copyOf(this.data);
     try {
       await saveLevel(this.entry);
@@ -370,7 +370,8 @@ export class Editor {
       made ??= await openTapper({ mp3: row.mp3, info: this.info, taps: row.taps, source: row.tapSource });
       if (!made?.taps.length) return auto && this.toast("No clear notes were found in this song");
       Object.assign(row, { taps: made.taps, tapSource: made.source });
-      await saveSong(row);
+      // While only looking, nothing is kept.
+      if (!this.entry.look) await saveSong(row);
     } catch (err) {
       console.error(err);
       return this.toast(err.message || "The tap map couldn't be saved");

@@ -2,6 +2,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import levels from "../main-site/api/levels.js";
 import adminLevels from "../main-site/api/admin/levels.js";
 import sounds from "../main-site/api/admin/sounds.js";
@@ -87,8 +88,13 @@ test("very many or very far apart taps still make a level", () => {
 
 const KEY = "k".repeat(43);
 const OTHER = "o".repeat(43);
+// Each token is someone signed in; the admin only after signIn().
+const ADMIN = "t".repeat(40);
+const hash = (text) => createHash("sha256").update(text).digest("hex");
+const user = (id, username, is_admin = false) => ({ id, username, is_approved: true, is_admin });
+const USERS = { [hash(KEY)]: user("u1", "maker"), [hash(OTHER)]: user("u2", "other") };
 const MP3 = Buffer.concat([Buffer.from("ID3"), Buffer.alloc(500)]);
-const TABLES = { dancingline_songs: "songs", dancingline_levels: "levels", dancingline_tap_maps: "maps", dancingline_sessions: "sessions" };
+const TABLES = { dancingline_songs: "songs", dancingline_levels: "levels", dancingline_tap_maps: "maps", dancingline_sessions: "sessions", dancingline_edits: "edits" };
 const NEW = /\b(open|approved_at|title|artist|seconds|bpm)\b|dancingline_tap_maps/;
 let db, files, limits, ready, next;
 
@@ -98,7 +104,7 @@ function filtered(rows, params) {
     const not = value.startsWith("not.");
     const [op, ...rest] = value.slice(not ? 4 : 0).split(".");
     const want = rest.join(".");
-    const yes = op === "eq" ? String(row[key]) === want : want === "null" ? row[key] == null : String(row[key]) === want;
+    const yes = op === "eq" ? String(row[key]) === want : op === "in" ? want.slice(1, -1).split(",").includes(String(row[key])) : want === "null" ? row[key] == null : String(row[key]) === want;
     return yes !== not;
   }));
 }
@@ -106,7 +112,7 @@ function filtered(rows, params) {
 test.beforeEach(() => {
   process.env.SUPABASE_URL = "http://db.invalid";
   process.env.SUPABASE_SERVICE_KEY = "test-key";
-  db = { songs: [], levels: [], maps: [], sessions: [] };
+  db = { songs: [], levels: [], maps: [], sessions: [], edits: [] };
   files = new Map();
   limits = new Map();
   ready = true;
@@ -138,7 +144,9 @@ test.beforeEach(() => {
       return table === "maps" ? send({ code: "PGRST205" }, 404) : send({ code: "42703" }, 400);
     }
     if (table === "sessions") {
-      return send(url.searchParams.get("token_hash") && db.sessions.length ? [{ user: db.sessions[0] }] : []);
+      const asked = url.searchParams.get("token_hash")?.slice(3);
+      const found = asked === hash(ADMIN) ? db.sessions[0] : USERS[asked];
+      return send(found ? [{ user: found }] : []);
     }
     const rows = filtered(db[table], url.searchParams);
     if (init.method === "POST") {
@@ -170,7 +178,8 @@ async function call(handler, method, body, { key, query = {}, admin } = {}) {
     json(data) { out.body = data; this.headersSent = true; },
     send(data) { out.body = data; this.headersSent = true; },
   };
-  const headers = { "x-forwarded-for": "192.0.2.1", ...(key && { "x-maker-key": key }), ...(admin && { authorization: `Bearer ${"t".repeat(40)}` }) };
+  const token = admin ? ADMIN : key;
+  const headers = { "x-forwarded-for": "192.0.2.1", ...(token && { authorization: `Bearer ${token}` }) };
   await handler({ method, body, query, headers }, res);
   return out;
 }

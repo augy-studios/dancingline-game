@@ -228,9 +228,12 @@ async function loadUsers(box) {
         await ask("DELETE", `/api/admin/users?id=${u.id}`);
         await loadUsers(box);
       }));
-      const role = u.is_admin ? "Admin" : u.is_approved ? "Approved" : "Waiting for approval";
+      const role = [u.is_admin ? "Admin" : "Account", !u.is_approved && "blocked"].filter(Boolean).join(", ");
       return el("li", {}, el("span", {}, u.username, el("small", { textContent: u.you ? `${role}, you` : role })), ...(u.you ? [] : [
-        ...(u.is_approved ? [] : [change("Approve", "approve", "btn-primary")]),
+        u.is_approved ? asksTwice("Block", (b) => during(b, async () => {
+          await ask("PATCH", "/api/admin/users", { id: u.id, action: "block" });
+          await loadUsers(box);
+        })) : change("Unblock", "unblock", "btn-primary"),
         u.is_admin ? change("Remove admin", "remove_admin") : change("Make admin", "make_admin"),
         remove,
       ]));
