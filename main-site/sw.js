@@ -1,7 +1,10 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v69";
+const VERSION = "dancingline-v70";
 const FONTS = "dancingline-fonts";
 const SOUNDS = "dancingline-sounds";
+const PATCH_NOTES_FILE = "/patch-notes.json";
+// How long the network gets before a kept copy of the notes answers instead
+const PATCH_NOTES_WAIT = 4000;
 
 const ASSETS = [
   "/",
@@ -9,6 +12,9 @@ const ASSETS = [
   "/editor",
   "/style.css",
   "/script.js",
+  "/css/patch-notes.css",
+  "/patch-notes.json",
+  "/js/patch-notes.js",
   "/css/theme.css",
   "/css/editor.css",
   "/css/taps.css",
@@ -231,6 +237,8 @@ self.addEventListener("activate", (event) => {
 
 /* The only place a new version takes over */
 self.addEventListener("message", (event) => {
+  // The Patch notes page asks which version is running.
+  if (event.data === "version") event.source.postMessage({ type: "version", version: VERSION });
   if (event.data === "skip-waiting") {
     event.waitUntil(self.skipWaiting().then(() => self.clients.claim()));
   }
@@ -258,6 +266,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // The notes of a version this worker doesn't have yet must get through.
+  if (url.origin === self.location.origin && url.pathname === PATCH_NOTES_FILE) {
+    event.respondWith(patchNotes(event));
+    return;
+  }
+
   // Ads, analytics and the API always go to the network.
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
@@ -267,6 +281,23 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate" && url.pathname.startsWith("/l/")) page = new Request("/editor");
   event.respondWith(cacheFirst(page, VERSION));
 });
+
+// Network first, keeping the copy for offline. Cache first would show the old notes
+// while the update bar offers the new version.
+async function patchNotes(event) {
+  const cache = await caches.open(VERSION);
+  const fromNetwork = fetch(event.request, { cache: "no-cache" }).then(async (res) => {
+    if (!res.ok) return null;
+    await cache.put(PATCH_NOTES_FILE, res.clone());
+    return res;
+  }).catch(() => null);
+  event.waitUntil(fromNetwork); // a slow answer is still kept for next time
+  const slow = new Promise((resolve) => setTimeout(resolve, PATCH_NOTES_WAIT, null));
+  return (await Promise.race([fromNetwork, slow]))
+    ?? (await cache.match(PATCH_NOTES_FILE))
+    ?? (await fromNetwork)
+    ?? new Response("Offline", { status: 503 });
+}
 
 async function keptSound(event) {
   const cache = await caches.open(SOUNDS);

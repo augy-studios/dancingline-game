@@ -331,7 +331,11 @@ export function farm(kit) {
         }
       }
     });
-    const shards = [[half(0), 60, 66.4, 2.5, 0.4], [half(4), 57.8, 68.8, -1.9, -0.7]].map(([h, x, z, rz, ry]) => ({ mesh: kit.loose(h, x + dx, 0.4, z + dz), x, z, rz, ry }));
+    const shards = [[half(0), 60, 66.4, 2.5, 0.4], [half(4), 57.8, 68.8, -1.9, -0.7]].map(([h, x, z, rz, ry]) => {
+      const mesh = kit.loose(h, x + dx, 0.4, z + dz);
+      mesh.rotation.set(0, ry, rz);
+      return { mesh, x, z, rest: mesh.quaternion.clone() };
+    });
     move(-Infinity, 24, (b) => {
       pot.visible = b < 9.4;
       const u = clamp01((b - 8.8) / 0.6);
@@ -340,8 +344,10 @@ export function farm(kit) {
       const v = clamp01((b - 9.4) / 0.3);
       for (const d of shards) {
         d.mesh.visible = b >= 9.4;
-        d.mesh.position.set(59 + dx + (d.x - 59) * v, 0.6 + Math.sin(v * Math.PI) * 1.4, 67 + dz + (d.z - 67) * v);
-        d.mesh.rotation.set(0, d.ry * v, d.rz * v);
+        // the halves set out exactly where the pot was, turned and sized as it was
+        d.mesh.position.set(59 + dx + (d.x - 59) * v, 1.1 - 0.5 * v + Math.sin(v * Math.PI) * 1.4, 67 + dz + (d.z - 67) * v);
+        d.mesh.quaternion.copy(pot.quaternion).slerp(d.rest, v);
+        d.mesh.scale.setScalar((1 + 0.05 * v) / 1.05);
       }
     });
     return [pot, ...shards.map((d) => d.mesh)];

@@ -57,6 +57,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Quicksand:wght@300;500&display=swap" crossorigin="anonymous">
     <link rel="stylesheet" href="/css/theme.css">
     <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/css/patch-notes.css">
     <meta name="theme-color" content="#ccffcc" />
 
     <!-- Embed Image -->
@@ -81,6 +82,7 @@
                 <button class="glass-btn" id="skinsBtn" type="button" aria-haspopup="dialog" aria-label="Skins" title="Skins"><span data-icon="cube"></span></button>
                 <a class="glass-btn" id="editorBtn" href="/editor" aria-label="Level editor" title="Level editor"><span data-icon="pencil"></span></a>
                 <button class="glass-btn" id="settingsBtn" type="button" aria-haspopup="dialog" aria-label="Settings" title="Settings"><span data-icon="settings"></span></button>
+                <button class="glass-btn" id="notesBtn" type="button" aria-haspopup="dialog" aria-label="Patch notes" title="Patch notes"><span data-icon="notePad"></span></button>
                 <button class="glass-btn" id="themeBtn" type="button" aria-haspopup="dialog" aria-label="Theme" title="Theme"><span data-icon="sun"></span></button>
                 <button class="glass-btn" id="accountBtn" type="button" aria-haspopup="dialog" aria-label="Account" title="Account"><span data-icon="user"></span></button>
                 <a class="glass-btn" href="https://donate.stripe.com/28o2akeAr3hv0DK6oo" target="_blank" rel="noopener noreferrer" aria-label="Buy Augy a Coffee" title="Buy Augy a Coffee"><span data-icon="coffee"></span></a>
@@ -491,8 +493,20 @@
 
     <p class="toast" id="toast" role="status"></p>
 
+    <!-- Patch notes, a page of its own, filled in by js/patch-notes.js -->
+    <div class="modal-backdrop skins-page notes-page hidden" id="notesModal">
+        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="notesTitle">
+            <header class="brand">
+                <button class="icon-btn" type="button" data-close-modal="notesModal" aria-label="Back" title="Back"><span data-icon="back"></span></button>
+                <h2 id="notesTitle">Patch notes</h2>
+            </header>
+            <div class="patch-notes" id="patchNotes"></div>
+        </div>
+    </div>
+
     <noscript>Dancing Line Fan-made needs JavaScript to run.</noscript>
     <script type="module" src="/js/update-bar.js"></script>
+    <script type="module" src="/js/patch-notes.js"></script>
     <script type="module" src="/script.js"></script>
 </body>
 

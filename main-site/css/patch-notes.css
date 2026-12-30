@@ -1,0 +1,39 @@
+/* The Patch notes page (js/patch-notes.js). The full-page frame is .skins-page in style.css. */
+
+.notes-page .modal { padding-inline: max(14px, calc((100% - 720px) / 2)); }
+.patch-notes { display: flex; flex-direction: column; gap: 10px; }
+.patch-notes [hidden], .patch-line:empty, .patch-running:empty { display: none; }
+.patch-line { line-height: 1.45; color: var(--muted-strong); }
+.patch-running { color: var(--ink); font-variant-numeric: tabular-nums; }
+.patch-group-title { font-size: 1.15rem; font-weight: 400; }
+
+/* What a newer version brings, above everything else, with its Reload button */
+.patch-newer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 14px;
+  border: 1px solid var(--brand-ink);
+  border-radius: 18px;
+}
+.patch-newer-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+
+.patch-versions { display: flex; flex-direction: column; gap: 10px; }
+.patch-version { padding: 14px 16px; border-radius: 16px; }
+.patch-version:focus:not(:focus-visible) { outline: none; }
+.patch-name { font-size: 1.2rem; font-weight: 400; color: var(--brand-ink); }
+.patch-changes { margin-top: 8px; padding-left: 1.15em; line-height: 1.55; overflow-wrap: anywhere; }
+.patch-changes li + li { margin-top: 5px; }
+.patch-changes li::marker { color: var(--muted); }
+.patch-changes strong { font-weight: 400; color: var(--brand-ink); }
+.patch-older, .patch-retry { align-self: center; }
+
+/* The update bar has a third button, "What's new", so it wraps on narrow screens */
+.update-notice-inner { flex-wrap: wrap; justify-content: flex-end; }
+.update-notice-inner p { flex: 1 1 220px; }
+/* On a phone the words take a row and the buttons share the next one */
+@media (max-width: 600px) {
+  .update-notice-inner { gap: 8px; }
+  .update-notice-inner p { flex-basis: 100%; }
+}

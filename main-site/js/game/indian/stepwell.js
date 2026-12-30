@@ -1,7 +1,7 @@
 // The stepwell on festival night, beats 149 to 188: water that rises step by step, lamps in
 // every niche, lotus and candles on the air and water, stairs that slide out and peacocks.
 
-import {
+import { Group,
   BoxGeometry, BufferGeometry, CanvasTexture, Color, Euler, Float32BufferAttribute, Matrix4, Mesh, MeshBasicMaterial,
   OctahedronGeometry, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3,
 } from "../../../vendor/three.min.js";
@@ -138,19 +138,26 @@ export function stepwell(kit) {
     return skins;
   };
   const deep = mist(-22, -8), gorge = mist(-27, -12);
+  // Stone comes up out of the water: `from` is when it starts to rise
   const show = (from, to, skins, draw) => {
+    const lift = new Group();
+    group.add(lift);
+    risen = from + 1.4;
+    move(-Infinity, Infinity, (beat) => { lift.position.y = -30 * (1 - ease(beat, from, from + 1.8)); });
     const s = { plain: sheet(), lit: sheet(), shade: sheet() };
     draw(s);
     const meshes = Object.keys(s).filter((k) => s[k].pos.length).map((k) => s[k].mesh(skins[k]));
-    meshes.forEach((m) => group.add(m));
+    meshes.forEach((m) => lift.add(m));
     parts.push({ from, to, meshes });
   };
 
   // Every lamp: its place, and the beat the line comes by
   const lamps = [];
+  // when the stone that the next lamps stand on has come up
+  let risen = 0;
   const lamp = (x, y, z, row, out) => {
     const t = (x + z) * R;
-    lamps.push({ x, y, z, row, out, t, beat: way.beatAt(t) });
+    lamps.push({ x, y, z, row, out, t, beat: way.beatAt(t), risen });
   };
 
   // A wall face from a top edge p-q down to r-u, with niches on its upper part
@@ -193,7 +200,9 @@ export function stepwell(kit) {
     const foot = [[-side * lean, -lean * 0.5], [-side * lean, lean * 0.3], [side, lean * 0.3], [side, -lean * 0.5]];
     const high = ring.map(([a, t]) => xyz(a, t, top));
     const low = ring.map(([a, t], k) => xyz(edge(a + foot[k][0], t + foot[k][1]), t + foot[k][1], DEPTH));
-    show(i === 0 || i === 5 ? 143 : 147, (mid - 960) / 6.4 + 156, deep, (s) => {
+    // the two by the city first, then the others one after another
+    const start = i === 0 || i === 5 ? 143.5 : 143.9 + i * 0.25;
+    show(start, (mid - 960) / 6.4 + 158, deep, (s) => {
       s.plain.quad(high, [STONE, STONE, PALE, PALE]);
       // a band of rose and gold inlaid near the gap
       const band = (from, to, colour) => {
@@ -206,7 +215,7 @@ export function stepwell(kit) {
       for (const [a, b] of [[0, 1], [3, 0], [1, 2], [2, 3]]) face(s, high[a], high[b], low[a], low[b], (i * 13) % 4);
     });
     // flower patterns inlaid on the top
-    show(i === 0 || i === 5 ? 143 : 147, (mid - 960) / 6.4 + 156, deep, (s) => {
+    show(start, (mid - 960) / 6.4 + 158, deep, (s) => {
       for (const [u, w] of [[0.25, 0.3], [0.7, 0.26], [0.45, 0.55]]) {
         const near_ = [0, 2].map((k) => high[0][k] + (high[1][k] - high[0][k]) * u), far = [0, 2].map((k) => high[3][k] + (high[2][k] - high[3][k]) * u);
         const x = near_[0] + (far[0] - near_[0]) * w, z = near_[1] + (far[1] - near_[1]) * w;
@@ -226,7 +235,7 @@ export function stepwell(kit) {
   // The long walls, sloping down to the water, with flat tops out to the dusk
   for (const [rim, side] of [[LEFT, 1], [RIGHT, -1]]) {
     let along = 0;
-    show(161, 191, gorge, (s) => {
+    show(159.3 + side * 0.2, 197, gorge, (s) => {
       for (let i = 0; i < rim.length - 1; i++) {
         const [t0, a0] = rim[i], [t1, a1] = rim[i + 1];
         const p = xyz(a0, t0, TOP), q2 = xyz(a1, t1, TOP);
@@ -247,7 +256,7 @@ export function stepwell(kit) {
   // The gateway's crossbar, the deck the path crosses, and the stepped bridge under it
   // the gateway and all on it moved over with the path
   const over = drift(1195);
-  show(163, 193, gorge, (s) => {
+  show(161, 198, gorge, (s) => {
     const to = (a, t, y) => xyz(a + over, t, y);
     const slab = (ring, y, colour) => {
       const p = ring.map(([a, t]) => to(a, t, y));
@@ -288,6 +297,7 @@ export function stepwell(kit) {
     block(-127, 1203, 30, 5, -6, 4);
     block(-127, 1180, 7, 4, -15, 6);
   });
+  risen = 163;
   for (const [a, t] of [[-105.8, 1195], [-148.2, 1195], [-149.8, 1199], [-104.2, 1199], [-118, 1214.8], [-138.5, 1214.8], [-112, 1201], [-141, 1202], [-134, 1211]]) {
     lamp(...xyz(a + over, t, 0.55), -1);
   }
@@ -311,14 +321,18 @@ export function stepwell(kit) {
     t.wrapS = t.wrapT = 1000;
     return t;
   })();
-  ripples.repeat.set(7, 9);
+  ripples.repeat.set(16, 15);
   const pool = sheet();
-  pool.quad([xyz(-45, 950, 0), xyz(-205, 950, 0), xyz(-205, 1225, 0), xyz(-45, 1225, 0)], "#ffffff", [[0, 0], [1, 0], [1, 1], [0, 1]]);
-  const surface = pool.mesh(basic({ map: ripples, vertexColors: true, side: 2 }));
+  pool.quad([xyz(60, 950, 0), xyz(-310, 950, 0), xyz(-310, 1420, 0), xyz(60, 1420, 0)], "#ffffff", [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  const skin2 = basic({ map: ripples, vertexColors: true, side: 2, transparent: true });
+  const surface = pool.mesh(skin2);
+  surface.renderOrder = -1;
   owned.push(ripples);
   group.add(surface);
-  parts.push({ from: 143, to: 190, meshes: [surface] });
-  move(143, 190, (beat, seconds) => {
+  parts.push({ from: 142.8, to: 197, meshes: [surface] });
+  move(142.8, 197, (beat, seconds) => {
+    // it wells up out of the dusk
+    skin2.opacity = ease(beat, 142.8, 144.2);
     surface.position.y = water(beat);
     ripples.offset.set(seconds * 0.012, seconds * 0.008);
   });
@@ -337,14 +351,14 @@ export function stepwell(kit) {
       s.tri(p[0], b, a, "#fff6d0", "#ffb43a", "#ffb43a").tri(p[5], a, b, "#ff7a2a", "#ffb43a", "#ffb43a");
     }
   });
-  const flames = many(flame, basic({ vertexColors: true }), lamps.length, 143, 193);
-  const halos = many(flat, light, lamps.length, 143, 193);
-  const glints = many(flat, mirror, lamps.length, 143, 190);
-  move(143, 193, (beat) => {
+  const flames = many(flame, basic({ vertexColors: true }), lamps.length, 143, 198);
+  const halos = many(flat, light, lamps.length, 143, 198);
+  const glints = many(flat, mirror, lamps.length, 143, 197);
+  move(143, 198, (beat) => {
     const level = water(beat);
     lamps.forEach((l, i) => {
       // lit from the top row down, a little before the line arrives
-      const on = ease(beat, l.beat - 7 + l.row * 0.7, l.beat - 6 + l.row * 0.7);
+      const on = ease(beat, l.beat - 7 + l.row * 0.7, l.beat - 6 + l.row * 0.7) * ease(beat, l.risen, l.risen + 0.8);
       if (on <= 0 || l.y < level + 0.2 || Math.abs(l.beat - beat) > 22) {
         hide(flames, i);
         hide(halos, i);
@@ -391,7 +405,7 @@ export function stepwell(kit) {
     for (let i = 0; i < COUNT; i++) {
       const k = first + i, s = k * DS + drift;
       const [p, o, n] = scatter[((k % 97) + 97) % 97];
-      const show = ease(s, beat - 7, beat - 5) * ease(beat + 15 - s, 0, 2.5) * ease(s, 150.6, 152);
+      const show = ease(s, beat - 7, beat - 5) * ease(beat + 15 - s, 0, 2.5) * ease(s, 150.6, 152) * ease((beat - 148) * 9 - (s - 150.6), 0, 4);
       if (show <= 0 || s > 218) {
         hide(bowls, i);
         hide(wicks, i);
@@ -436,23 +450,25 @@ export function stepwell(kit) {
     }
   }
   const PETALS = 13;
-  const petals = many(petal, basic({ vertexColors: true, side: 2 }), flowers.length * PETALS, 146, 190);
-  const pads = many(pad, basic({ vertexColors: true, side: 2 }), flowers.length, 146, 190);
-  const hearts = many(new OctahedronGeometry(0.28), basic({ color: "#ffd04a" }), flowers.length, 146, 190);
+  const petals = many(petal, basic({ vertexColors: true, side: 2 }), flowers.length * PETALS, 146, 197);
+  const pads = many(pad, basic({ vertexColors: true, side: 2 }), flowers.length, 146, 197);
+  const hearts = many(new OctahedronGeometry(0.28), basic({ color: "#ffd04a" }), flowers.length, 146, 197);
   flowers.forEach((f, n) => {
     for (let i = 0; i < PETALS; i++) petals.setColorAt(n * PETALS + i, tint.set(f.pink < 0.6 ? "#ffffff" : f.pink < 0.8 ? "#ffd27a" : "#c8b0ff"));
   });
-  move(146, 190, (beat) => {
+  move(146, 197, (beat) => {
     const level = water(beat);
     flowers.forEach((f, n) => {
       const [x, z] = at(f.a, f.t), open = ease(beat, f.beat - 2.5, f.beat - 0.5);
       const y = level + 0.12 + Math.sin(beat * 1.5 + n) * 0.05;
-      put(pads, n, x + 0.5, level + 0.06, z, f.r * 1.25, 1, f.r * 1.25, f.turn);
-      put(hearts, n, x, y + 0.3, z, open);
+      // they spread on the water as it settles
+      const grown = ease(beat, 146 + (n % 5) * 0.2, 147.6 + (n % 5) * 0.2), r = f.r * grown;
+      put(pads, n, x + 0.5, level + 0.06, z, r * 1.25, 1, r * 1.25, f.turn);
+      put(hearts, n, x, y + 0.3, z, open * grown);
       for (let i = 0; i < PETALS; i++) {
         const outer = i < 8, turn = f.turn + (outer ? i / 8 : (i - 8) / 5 + 0.08) * Math.PI * 2;
         const tilt = outer ? 1.42 - open * 1.2 : 1.5 - open * 0.7;
-        put(petals, n * PETALS + i, x, y, z, f.r * (outer ? 1 : 0.7), 1, f.r * (outer ? 1 : 0.7), turn, 0, tilt);
+        put(petals, n * PETALS + i, x, y, z, r * (outer ? 1 : 0.7), 1, r * (outer ? 1 : 0.7), turn, 0, tilt);
       }
     });
     [petals, pads, hearts].forEach(changed);
@@ -465,8 +481,8 @@ export function stepwell(kit) {
     s.prism(ring, -0.55, 0, { cap: PALE, high: RIM, low: DARK });
     s.prism([[-1.4, -1.6], [-1.15, -1.6], [-1.15, 1.6], [-1.4, 1.6]], 0, 0.03, { cap: GOLD, high: GOLD, low: GOLD });
   });
-  const stairs = many(tread, basic({ vertexColors: true, side: 2 }), steps.length, 160, 191);
-  move(160, 191, (beat) => {
+  const stairs = many(tread, basic({ vertexColors: true, side: 2 }), steps.length, 160, 197);
+  move(160, 197, (beat) => {
     steps.forEach((s, i) => {
       const k = ease(beat, s.out - 0.8, s.out);
       if (k <= 0) return hide(stairs, i);
@@ -502,15 +518,15 @@ export function stepwell(kit) {
   });
   const FEATHERS = 13;
   const skin = basic({ vertexColors: true, side: 2 });
-  const bodies = many(body, skin, birds.length, 146, 193);
-  const legs = many(leg, skin, birds.length * 2, 146, 193);
-  const tails = many(feather, skin, birds.length * FEATHERS, 146, 193);
+  const bodies = many(body, skin, birds.length, 146, 198);
+  const legs = many(leg, skin, birds.length * 2, 146, 198);
+  const tails = many(feather, skin, birds.length * FEATHERS, 146, 198);
   const whole = new Matrix4(), one = new Matrix4(), scale = 1.5;
   const piece = (mesh, i, x, y, z, rx, rz, sx = 1, sy = 1) => {
     one.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, 0, rz, "XYZ")), size.set(sx, sy, 1));
     mesh.setMatrixAt(i, m5.multiplyMatrices(whole, one));
   };
-  move(146, 193, (beat) => {
+  move(146, 198, (beat) => {
     birds.forEach((b, n) => {
       const come = ease(beat, b.beat - 5, b.beat - 3), far = (1 - come) * 4;
       const fan = ease(beat, b.beat - 2.6, b.beat - 1.2);

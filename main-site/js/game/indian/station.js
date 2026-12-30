@@ -170,8 +170,8 @@ export function station(kit) {
       }
       train.rotation.y = Math.PI / 4;
       group.add(train);
-      parts.push({ from: 118.5, to: TO, meshes: [train] });
-      move(118.5, TO, (b) => {
+      parts.push({ from: FROM, to: TO, meshes: [train] });
+      move(FROM, TO, (b) => {
         const U = nose - speed * (b - beat);
         train.position.set(X(A, U), 0, Z(A, U));
       });
@@ -231,6 +231,6 @@ export function station(kit) {
       const c = mixed([s.col[i], s.col[i + 1], s.col[i + 2]], "#fbf9f7", 0.15);
       [s.col[i], s.col[i + 1], s.col[i + 2]] = c;
     }
-    add([new Mesh(s.geometry(), soft)], 119.5, TO);
+    add([new Mesh(s.geometry(), soft)]);
   }
 }

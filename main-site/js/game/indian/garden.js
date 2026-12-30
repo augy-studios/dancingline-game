@@ -1,7 +1,7 @@
 // The palace gardens on festival night, beats 186 to the end: lamp towers, fountains that
 // dance on the melody, elephants with lanterns, sky lanterns, the palace and fireworks.
 
-import { BoxGeometry, Color, Euler, Matrix4, OctahedronGeometry, PlaneGeometry, Quaternion, Vector3 } from "../../../vendor/three.min.js";
+import { Group, BoxGeometry, Color, Euler, Matrix4, OctahedronGeometry, PlaneGeometry, Quaternion, Vector3 } from "../../../vendor/three.min.js";
 import { painted, Sculpt } from "../sculpt.js";
 import { at, banks, DOOR, FRONT, gardenPlan, MID, road, START, TOWERS } from "./festival-plan.js";
 import { clamp01, ease, FIRST, glow, smooth } from "./kit.js";
@@ -9,7 +9,7 @@ import { clamp01, ease, FIRST, glow, smooth } from "./kit.js";
 const R = Math.SQRT1_2;
 // Ground is measured along the last straight: `u` forward, `v` to the left.
 const P = (u, v, y) => [(u + v) * R, y, (u - v) * R];
-const BEFORE = 185.5; // video beat the garden comes into view
+const BEFORE = 181.4; // video beat the garden starts to come up out of the water
 
 const GRASS = "#3d6274", SLAB = "#7c6f9c", LIP = "#c79ab0", WALL = "#4a3a66", FADE = "#1b1f4a";
 const GOLD = "#ffc24a", ROSE = "#e23c8a", TEAL = "#27c4b8", MARIGOLD = "#ffae2b", WARM = "#ffd27a";
@@ -234,6 +234,15 @@ export function garden(kit) {
     return mesh;
   };
 
+  // The garden comes up out of the water: what was last added starts to rise at `start`
+  const rises = (start, deep) => {
+    const it = parts.at(-1), lift = new Group();
+    group.add(lift);
+    if (it.meshes.length) lift.add(...it.meshes);
+    it.from = start;
+    move(-Infinity, Infinity, (b) => { lift.position.y = -deep * (1 - ease(b, start, start + 1.5)); });
+  };
+
   const CHUNK = 14;
   for (let from = 0; from < ts.length - 1; from += CHUNK) {
     const list = ts.slice(from, from + CHUNK + 1);
@@ -261,6 +270,7 @@ export function garden(kit) {
       }
     }, { shadow: false });
     parts.at(-1).meshes.forEach((m) => { m.receiveShadow = true; });
+    rises(BEFORE + (from / CHUNK) * 0.3, 16);
   }
   // the water, dark as the sky
   part(BEFORE, Infinity, (s) => {
@@ -270,6 +280,7 @@ export function garden(kit) {
     }
   }, { shadow: false });
   parts.at(-1).meshes.forEach((m) => { m.receiveShadow = true; });
+  rises(BEFORE, 16);
 
   const m4 = new Matrix4(), m5 = new Matrix4(), q = new Quaternion(), e = new Euler(), pos = new Vector3(), size = new Vector3(), tint = new Color();
   const put = (mesh, i, x, y, z, sx = 1, sy = sx, sz = sx, ry = 0) =>
@@ -279,6 +290,7 @@ export function garden(kit) {
     const mesh = world.instanced(geo, mat, count);
     group.add(mesh);
     parts.push({ from, to: Infinity, meshes: [mesh] });
+    if (from <= BEFORE) rises(182.4, 24);
     return mesh;
   };
   const changed = (...list) => list.forEach((mesh) => {
@@ -312,20 +324,23 @@ export function garden(kit) {
       }
       return [solidly(s, stone)];
     });
+    rises(181.8 + i * 0.35, 24);
   }
   const towerLamps = [];
   TOWERS.forEach(([u, v]) => {
     const [x, , z] = P(u, v, 0), beat = way.beatAt(u);
+    // lit once its tower is up
+    const up = 183 + [1232, 1270, 1310].filter((t) => u >= t).length * 0.35;
     TIERS.forEach((y, tier) => {
-      for (let i = 0; i < 8; i++) towerLamps.push({ x: x + Math.cos(i * 0.785) * 1.65, y: y + 0.3, z: z + Math.sin(i * 0.785) * 1.65, beat, tier, s: 0.8 });
+      for (let i = 0; i < 8; i++) towerLamps.push({ x: x + Math.cos(i * 0.785) * 1.65, y: y + 0.3, z: z + Math.sin(i * 0.785) * 1.65, beat, tier, s: 0.8, up });
     });
-    towerLamps.push({ x, y: 14, z, beat, tier: 4, s: 2.1 });
+    towerLamps.push({ x, y: 14, z, beat, tier: 4, s: 2.1, up });
   });
   /* Little lamps lining the channel */
   for (let u = 1199; u < FRONT - 2; u += 3.3) {
     for (const v of [near(u) - 0.35, out(u) + 0.35]) {
       const [x, , z] = P(u, v, 0);
-      towerLamps.push({ x, y: 0.3, z, beat: way.beatAt(u), tier: 0, s: 0.75, low: true });
+      towerLamps.push({ x, y: 0.3, z, beat: way.beatAt(u), tier: 0, s: 0.75, low: true, up: 183.6 });
     }
   }
   const flames = many(flame, lit, towerLamps.length);
@@ -335,7 +350,7 @@ export function garden(kit) {
       // tier by tier up the tower, ahead of the line
       const on = ease(b, l.beat - 6 + l.tier * 0.45, l.beat - 5.2 + l.tier * 0.45);
       const finale = ease(b, 214, 215);
-      const s = l.s * Math.max(on, finale) * (world.calm ? 1 : 1 + 0.18 * Math.sin(b * Math.PI + l.tier * 1.3 + i));
+      const s = l.s * Math.max(on, finale) * ease(b, l.up, l.up + 0.8) * (world.calm ? 1 : 1 + 0.18 * Math.sin(b * Math.PI + l.tier * 1.3 + i));
       if (s <= 0) {
         hide(flames, i);
         hide(halos, i);
@@ -356,6 +371,7 @@ export function garden(kit) {
     }
     return [solidly(s, stone)];
   });
+  rises(182.4, 20);
   const corners = level.turns.map((t) => t.beat - FIRST).filter((b) => b > 180);
   const DROPS = 8, ARCS = 6, EACH = DROPS * ARCS;
   const water = many(new OctahedronGeometry(0.2), basic({ color: "#ffffff", transparent: true, opacity: 0.85, depthWrite: false }), plan.fountains.length * EACH);
@@ -452,6 +468,7 @@ export function garden(kit) {
       if (!s.pos.length) return [];
       return [solidly(s, stone)];
     });
+    rises(182.2 + ((from - 1225) / 30) * 0.2, 20);
   }
 
   /* Flower patterns on the steps, unfolding as the line comes */
@@ -521,6 +538,7 @@ export function garden(kit) {
       .map(([u, v]) => { const p = P(u, v, 0); return [p[0], p[2]]; });
     s.prism(poly, -7, 0.5, { cap: top, high: side, low: side });
   });
+  rises(182, 16);
 
   const [px, , pz] = P(DOOR, MID, 0);
   const rows = Array.from({ length: 5 }, () => new Sculpt());

@@ -1,0 +1,221 @@
+# Patch notes
+Everything that's changed in Dancing Line Fan-made, newest first.
+
+## 30 December 2026
+
+### v70
+- **Patch notes** have a page of their own. Its button is under Settings in the edge tray.
+- When there's a new version, press "What's new" beside the Reload button to see what you'll get before you reload.
+- **The Indian Journey:** nothing pops into view anymore. The harbour comes up out of the sea, cracks spread through the sand, and the garden rises out of the water.
+
+### v69
+- Every level now opens with a loading screen. It gets the whole level ready first, so it runs smoothly while you play, then opens the level by itself.
+- Your **frame rate** shows next to the back button while you play. You can turn it off in Settings.
+- **Post-processing** has a switch of its own in Settings, and works with any graphics setting.
+- Fixed the black outlines around lights, wakes in the water and the northern lights.
+- **Skyline:** nothing pops into view anymore. Houses, towers and bridges rise up, balloons come up out of the clouds and airships fly in.
+
+### v68
+- **Dazzling:** nothing pops into view anymore. Things now rise, unfold or sink into place.
+
+### v67
+- **Skins** have a page of their own now, opened from the edge tray.
+- **Beads** is now **Slither**, a snake of a set length whose body follows its head round the corners. It has its own way of dying too.
+
+### v66
+- **The Chaos**, **The Racing** and **The Indian Journey** have new paths, with the turns set by tapping along to the music.
+- Scenery in **The Chaos** and **The Racing** no longer pops in.
+
+### v65
+- A new line skin, **Light**: a ball of rainbow light with a glowing trail.
+- **The Journey**, **Dazzling** and **Skyline** have new paths, with the turns set by tapping along to the music.
+- Difficulty now goes from 1 to 10, worked out from how often a level asks you to tap.
+- Scenery in **The Piano** and **First Steps** no longer pops into view.
+- You can upload bigger songs for your own levels, up to 5 MB.
+- Admin: tracks can be up to 10 MB, uploads show their progress and the sounds page is split into tabs.
+
+### v64
+- The app icon now has the game's crown and yellow gem.
+
+### v63
+- The percentage plates sit properly with their numbers.
+- **The Racing** has bigger percentages, painted where no car drives over them.
+
+### v62
+- Fixed the black boxes behind the painted percentages in **The Racing**.
+
+### v61
+- **The Journey:** the 20% marker now sits fully on its ice floe.
+
+### v60
+- The percentage markers stay sharp and clear of the finish.
+- Removed the stripes from shadows on Ultra graphics.
+
+### v59
+- The crown sound on the finish screen still plays with sound effects off.
+
+### v58
+- Your screen now stays on while you play a level.
+
+### v57
+- You still hear your line die when sound effects are off.
+
+### v56
+- **Level editor:** choose what each tap does. It can turn the line, set something off while the line is in the air, or do nothing.
+
+### v55
+- **The Piano:** every hammer now strikes a long string, and the strings shake more.
+
+### v54
+- Anyone can make an account now. It's only needed for sharing levels and songs.
+- Your shared levels belong to your account, so you can change them from any device.
+- You can give someone an edit link to your level. Nothing changes until you accept what they send.
+
+### v53
+- Long levels are lighter on your device, as scenery far behind the line is cleared away.
+
+### v52
+- Every part of a level now loads before you play, so new scenery no longer causes lag.
+
+### v51
+- **The Indian Journey** is rebuilt, with a clearer farm, a lighthouse to turn inside, container ships and a festival night.
+- Ultra graphics now have fuller shadows, soft glows, sunbeams and richer colour.
+
+### v50
+- **Sync** now works by tapping along to the music, for your usual setting or for a single level.
+- **Level editor:** tap along to a song to make its path, and share your song and taps for others to use once approved.
+- Admin: new paths can be tapped out for part of a level, and shared songs approved.
+
+### v49
+- Levels you edit now stay solid where you move the scenery, and you can animate the original scenery.
+- **The Piano:** every hammer now strikes a string.
+
+### v48
+- The length shown on a level's card now includes its opening.
+
+### v47
+- You can edit a copy of a built-in level's scenery piece by piece: move, turn, size, colour or delete it.
+
+### v46
+- Fixed the missing music in **First Steps**.
+
+### v45
+- **Skyline** now plays the whole song, from a night sea before dawn to a starry sky above the clouds.
+
+### v44
+- A new level, **The Indian Journey**: past farms and ships, through glowing caves and busy streets, to a white palace.
+
+### v43
+- **Dazzling** now plays the whole song, with a new road to the fair at the start and a lake of lilies after the fireworks.
+
+### v42
+- **Dazzling:** the lantern tunnel now leads straight into the fair, without the fade to black.
+- The percentage numbers are darker and easier to read on light ground.
+- A level can now open with a lead-in before the first beat.
+
+### v41
+- **Dazzling** and **Skyline** now turn on the notes of their lead tune.
+- **Dazzling:** the path lights flash on the beat.
+- The guides stay lit when the screen fades to black.
+
+### v40
+- **Skyline:** the planes now fly nose first.
+
+### v39
+- **First Steps** tells the story of a duckling walking home to its family.
+- **The Journey** is solid beside the path now, with opening flowers and open water between the ice.
+- **Dazzling:** the horse gallops.
+
+### v38
+- **Dazzling** follows the tune, led by a red balloon, with smoother lanterns. The path stays hidden until the lights go out.
+
+### v37
+- **Skyline** follows the tune, with gliding buildings and clouds, planes that face the way they fly and solid roofs.
+
+### v36
+- There's solid ground beside some paths now, so straying a little isn't always the end.
+- Levels are listed from easiest to hardest.
+- Fixed settings that overlapped each other, and tidied some wording.
+
+### v35 (small)
+- Matched the song names for **Dazzling** and **Skyline** to the uploaded files.
+
+### v34 (small)
+- Credited the song in **Skyline**.
+- Behind the scenes: tested the sharing of remade levels.
+
+### v33
+- The **Level editor** is here. Bring your own song, make a path, build a world around it and share it with a link.
+- You can remake any level as your own copy.
+- Official levels made by players now show on the home page.
+- The built-in levels are livelier and closer to the originals.
+
+### v32 (small)
+- Behind the scenes: got the sharing of player-made levels ready, with links, reports and clearing out unused levels.
+- Admin: a list of shared levels.
+
+### v31 (small)
+- Behind the scenes: got ready to use your own songs in player-made levels.
+
+### v30
+- A new level, **Dazzling**, a funfair at night. It takes the place of **Lantern Garden**.
+
+## 29 December 2026
+
+### v29
+- A new level, **Skyline**, climbing from the harbour to above the clouds.
+
+### v28 (small)
+- Behind the scenes: levels can now turn gravity upside down and use flat or tilted camera views.
+
+### v27
+- **The Piano** looks much closer to the original, with a new camera, hammers, a second keyboard, the lid and a fade at the end.
+
+### v26
+- **The Journey** has rebuilt scenery and a wooden plank bridge.
+
+### v25
+- **The Racing** comes alive with hopping speakers, swelling buildings, changing cars, rock walls, arches, palms, flags and a prize giving.
+
+### v24
+- **The Racing:** the camera now glides along the road, and the sun sits where it should.
+
+### v23
+- **The Journey** has a new camera, and its sun, shadows, water and lightning are closer to the original.
+
+### v22
+- **The Chaos:** closed the holes in the path, which now falls into place in whole squares.
+
+### v21
+- Fixed the guidance box not lighting up after extra taps.
+
+### v20
+- **The Chaos** has a new camera, falling path, shadows and moving scenery, much closer to the original.
+
+### v19
+- Music now starts at full volume.
+- Admin: the admin tools have a page of their own, and any track can be uploaded.
+
+### v18
+- A new level, **The Racing**.
+- Your line no longer dies by hitting edges you can't see.
+- Guidance is easier to see on light ground and water.
+
+### v17
+- A new level, **The Journey**.
+
+### v16
+- A new level, **The Chaos**.
+
+### v15
+- Your line now turns into the pyramid by itself at the last corner.
+- The **Stalagmite** line is now led by a stalagmite, and the line descriptions are shorter.
+- Other players' lines no longer vanish on their way into the pyramid.
+- New sounds play without refreshing the page, and the placeholder crash, splash and crown sounds are gone.
+
+### Before v15
+- The first version you could play, with **First Steps**, **Lantern Garden** and **The Piano**.
+- Pick your line: **Cube**, **Stalagmite**, **Beads** or **Ribbon**.
+- Race your friends, see others playing the same level and chat with them.
+- A leaderboard, gems to grab, crowns that save your place and guidance for the turns.
+- Light and dark themes, graphics settings and offline play.
