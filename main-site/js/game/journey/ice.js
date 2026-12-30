@@ -4,6 +4,7 @@ import { BufferGeometry, Color, Float32BufferAttribute, IcosahedronGeometry, Mes
 import * as props from "../props.js";
 import { Sculpt } from "../sculpt.js";
 import { ease, FIRST, glow } from "./kit.js";
+import { BEAR_SPEED, BEAR_TOP, BEAR_WALK, BEARS, shipAt, SHIP_BEATS, SHIP_TURN, SHIPS } from "./shapes-ice.js";
 
 const SNOW = "#f8fdff", GREY = "#a9b0b5", CYAN = "#19b3c9", ICE = "#46cdec";
 const WALKERS = 5; // feet per bear and its body
@@ -107,7 +108,7 @@ export function ice(kit) {
 
   // Every other beat one floe beside the way comes up from under the water
   const rising = new Map();
-  const free = () => of("floe").filter((f) => !rising.has(f));
+  const free = () => of("floe").filter((f) => !rising.has(f) && !f.bear);
   // The first few are where the recording has them
   [[-27, 46], [-39.5, 50], [-26.5, 64], [-34, 67]].forEach(([across, ahead], i) => {
     const p = at(across, ahead), far = (f) => Math.hypot(f.x - p.x, f.z - p.z);
@@ -137,9 +138,9 @@ export function ice(kit) {
   });
   part(-20, 64, () => {
     const s = new Sculpt();
-    for (const c of of("berg")) berg(s, c.poly, c.top, 1.06);
+    for (const c of of("berg")) berg(s, c.poly, c.top, c.grow);
     // The wall ahead, split by a channel
-    for (const c of of("wall")) berg(s, c.poly, c.top, pick(0.97, 1.05));
+    for (const c of of("wall")) berg(s, c.poly, c.top, c.grow ?? 1.03);
     return [s.mesh(icy, false)];
   });
 
@@ -185,9 +186,9 @@ export function ice(kit) {
   });
 
   // A polar bear and her cub, walking along the floe
-  part(8, 52, () => {
+  part(...BEAR_WALK, () => {
     const meshes = [];
-    [[-13, 132, 1.55, 0, 5 * Math.PI / 4 - 0.15], [-28.5, 128, 0.65, 1.2, 5 * Math.PI / 4 - 0.5]].forEach(([across, ahead, size, phase, face]) => {
+    BEARS.forEach(([across, ahead, size, phase, face]) => {
       const bear = [new Sculpt(), ...Array.from({ length: WALKERS - 1 }, () => new Sculpt())];
       props.bearBody(bear[0], rand);
       bear.slice(1).forEach((s) => props.bearLeg(s));
@@ -195,15 +196,15 @@ export function ice(kit) {
       meshes.push(...made);
       const p = at(across, ahead);
       const fx = Math.cos(face), fz = -Math.sin(face);
-      move(8, 52, (b, t) => {
-        const gone = (b - 24) * 0.14;
+      move(...BEAR_WALK, (b, t) => {
+        const gone = (b - 24) * BEAR_SPEED;
         const X = p.x + fx * gone, Z = p.z + fz * gone;
-        made[0].position.set(X, 0.95 + Math.abs(Math.sin(t * 2.6 + phase)) * 0.08 * size, Z);
+        made[0].position.set(X, BEAR_TOP + Math.sin(t * 2.6 + phase) ** 2 * 0.06 * size, Z);
         made[0].rotation.y = face;
         made[0].scale.setScalar(size);
         [[1.4, 0.7], [1.4, -0.7], [-1.5, 0.7], [-1.5, -0.7]].forEach(([lx, lz], i) => {
           const leg = made[i + 1];
-          leg.position.set(X + (fx * lx + fz * lz) * size, 0.95 + 1.5 * size, Z + (fz * lx - fx * lz) * size);
+          leg.position.set(X + (fx * lx + fz * lz) * size, BEAR_TOP + 1.5 * size, Z + (fz * lx - fx * lz) * size);
           leg.rotation.order = "YXZ";
           leg.rotation.y = face;
           leg.rotation.z = Math.sin(t * 2.6 + phase + (i % 3 === 0 ? 0 : Math.PI)) * 0.32;
@@ -245,20 +246,17 @@ export function ice(kit) {
   });
 
   // Two sailing ships making way beside the line
-  [[-21, 278], [-9, 324]].forEach(([across, ahead], i) => part(56, 104, () => {
+  SHIPS.forEach((way, i) => part(...SHIP_BEATS, () => {
     const s = new Sculpt();
     props.ship(s, rand);
-    const p = at(across, ahead);
-    const mesh = loose(s, p.x, -0.9, p.z, 0.14);
+    const [x, z] = shipAt(way, way.there);
+    const mesh = loose(s, x, -0.9, z, SHIP_TURN);
     mesh.rotation.order = "YXZ";
-    bob(mesh, 56, 104, -0.9, i * 2);
-    // How far it still has to sail: [across, ahead] a beat, until it gets to its place
-    const [dx, dz, there] = i ? [1.15, 0.65, 94] : [1.25, 1.15, 80];
-    move(56, 104, (b) => {
-      const left = Math.max(0, Math.min(i ? 12 : 14, there - b));
-      const q = (across - left * dx) * R, r = (ahead - left * dz) * R;
-      mesh.position.x = r + q;
-      mesh.position.z = r - q;
+    bob(mesh, ...SHIP_BEATS, -0.9, i * 2);
+    move(...SHIP_BEATS, (b) => {
+      const [X, Z] = shipAt(way, b);
+      mesh.position.x = X;
+      mesh.position.z = Z;
     });
     return [mesh];
   }));

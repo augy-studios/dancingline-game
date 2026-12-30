@@ -13,6 +13,7 @@ import { BOX_FILL, boxTexture, crownTexture, textTexture } from "./decals.js";
 import { Effects, crownFill } from "./effects.js";
 import { buildChaos } from "./chaos.js";
 import { buildDazzling } from "./dazzling.js";
+import { buildFirst } from "./first.js";
 import { Haze } from "./haze.js";
 import { buildJourney } from "./journey.js";
 import { buildMade } from "./made.js";
@@ -24,7 +25,7 @@ import { Water } from "./water.js";
 
 const FLOOR = -4.5;
 const DEEP_FLOOR = -46;
-const STAGES = { piano: buildPiano, chaos: buildChaos, journey: buildJourney, racing: buildRacing, dazzling: buildDazzling, skyline: buildSkyline, indian: buildIndian };
+const STAGES = { first: buildFirst, piano: buildPiano, chaos: buildChaos, journey: buildJourney, racing: buildRacing, dazzling: buildDazzling, skyline: buildSkyline, indian: buildIndian };
 const TRAIL_MAX = 320;
 const STAMP_MAX = 520;
 const BIT_MAX = 90;
@@ -1294,6 +1295,7 @@ export class World {
         sun: this.sun.position.clone().sub(this.sun.target.position),
       });
     }
+    this.stage?.water?.(this.water);
 
     this.drawVeil(beat);
     this.effects.calm = this.calm;

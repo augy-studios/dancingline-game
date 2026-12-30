@@ -4,6 +4,7 @@ import { Color, Group } from "../../../vendor/three.min.js";
 import { Sculpt } from "../sculpt.js";
 import { COLOURS, put, R } from "./kit.js";
 import { ease, pop, ramp, spray, thump } from "./anim.js";
+import { rig } from "./horse.js";
 
 const CONFETTI = ["#ffd27a", "#ff5f8f", "#63e0ff", "#b98cff", "#8dff9c", "#ffffff"];
 
@@ -155,9 +156,10 @@ function runaway(kit) {
     out.z = way[i].z + (way[i + 1].z - way[i].z) * f - across * R;
     return out;
   };
-  let horse = null;
+  let horse = null, gait = null;
   borrow("horse", 20, DOWN + 0.3, 1, (mesh) => {
     horse = mesh;
+    gait = rig(mesh.geometry);
     mesh.setColorAt(0, new Color("#ffe39a"));
   }, cloth);
   const p = { x: 0, z: 0 };
@@ -167,13 +169,14 @@ function runaway(kit) {
       put(horse, 0, 0, -99, 0, 0);
     } else {
       const out = ease(b, LEAVE, 3);
-      // two strides a beat apart: up over the beat, down on it
-      const stride = Math.abs(Math.sin(Math.PI * b));
+      // One full gallop stride a beat, its front hooves landing on it
+      const stride = b + 0.5, swing = Math.sin((stride - 0.05) * Math.PI * 2);
       const leap = ramp(b, LEAP, DOWN - LEAP);
       road(b + 0.6 + out * 0.6, 5.6 + leap * 3.5, p);
       const x = home.x + (p.x - home.x) * out, z = home.z + (p.z - home.z) * out;
-      const y = 0.75 + stride * 0.9 + Math.sin(leap * Math.PI) * 5 - leap * leap * 3;
-      const tip = leap > 0 ? (leap - 0.4) * 1.6 : Math.cos(Math.PI * b * 2) * 0.22;
+      const y = -0.6 + 0.22 * (1 + Math.cos((stride - 0.86) * Math.PI * 2)) * (1 - leap) + Math.sin(leap * Math.PI) * 5 - leap * leap * 3;
+      const tip = leap > 0 ? (leap - 0.4) * 1.6 : swing * 0.1;
+      gait(stride, leap);
       put(horse, 0, x, y, z, 1.5, 1.5, 1.5, Math.PI / 4, tip);
     }
     horse.instanceMatrix.needsUpdate = true;

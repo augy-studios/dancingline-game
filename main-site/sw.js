@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v38";
+const VERSION = "dancingline-v39";
 const FONTS = "dancingline-fonts";
 const SOUNDS = "dancingline-sounds";
 
@@ -51,6 +51,8 @@ const ASSETS = [
   "/js/game/check-run.js",
   "/js/game/dazzling.js",
   "/js/game/dazzling/balloon.js",
+  "/js/game/dazzling/horse.js",
+  "/js/game/first.js",
   "/js/game/dazzling/anim.js",
   "/js/game/dazzling/coaster.js",
   "/js/game/dazzling/fair.js",
@@ -85,8 +87,10 @@ const ASSETS = [
   "/js/game/journey/canyon.js",
   "/js/game/journey/desert.js",
   "/js/game/journey/ice.js",
+  "/js/game/journey/shapes-ice.js",
   "/js/game/journey/kit.js",
   "/js/game/journey/reef.js",
+  "/js/game/journey/shapes.js",
   "/js/game/journey/sky.js",
   "/js/game/level.js",
   "/js/game/lines.js",
@@ -124,6 +128,7 @@ const ASSETS = [
   "/js/race/race.js",
   "/js/levels/index.js",
   "/js/levels/first-steps.js",
+  "/js/levels/first-steps-ground.js",
   "/js/levels/dazzling.js",
   "/js/levels/the-piano.js",
   "/js/levels/the-racing.js",

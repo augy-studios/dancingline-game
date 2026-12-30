@@ -1,4 +1,7 @@
 // A short, slow introduction: wide path, one jump, one lantern.
+// A duckling wakes at dawn and walks with the line to its family by the pyramid.
+
+import { grounds, water } from "./first-steps-ground.js";
 
 export default {
   id: "first-steps",
@@ -28,13 +31,16 @@ export default {
   ],
 
   scenes: [
-    { beat: 0, look: "meadow" },
-    { beat: 30, look: "peach", over: 4 },
+    { beat: 0, look: "meadowDawn" },
+    { beat: 1, look: "meadowDay", over: 13 },
+    { beat: 32, look: "meadowGold", over: 6 },
   ],
-  scenery: [{ beat: 0, set: "garden" }],
+  stage: "first",
+  grounds,
+  water,
   camera: [
-    { beat: 0, yaw: 45, pitch: 50, dist: 34 },
-    { beat: 30, yaw: 40, pitch: 44, dist: 36, over: 8 },
+    { beat: 0, yaw: 45, pitch: 50, dist: 37 },
+    { beat: 30, yaw: 40, pitch: 44, dist: 39, over: 8 },
   ],
 
   song: {

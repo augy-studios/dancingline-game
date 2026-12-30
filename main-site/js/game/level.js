@@ -228,7 +228,7 @@ export function compileLevel(def) {
   });
 
   // The water around a beat, if there is any.
-  const seas = [].concat(def.water ?? []);
+  const seas = [].concat((typeof def.water === "function" ? def.water(out) : def.water) ?? []);
   out.waterAt = (b) => seas.find((w) => b >= (w.from ?? -Infinity) && b < (w.to ?? Infinity));
   // Ground the line can drive on beside the path. Only solid things stop it there.
   out.openAt = (b) => (def.open ?? []).some(([from, to]) => b >= from && b < to);

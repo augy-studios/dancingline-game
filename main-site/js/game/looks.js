@@ -257,3 +257,19 @@ Object.assign(LOOKS, {
 });
 
 export const LOOK_COLOURS = ["sky", "ground", "path", "line", "a", "b", "c", "sun"];
+
+// First Steps: dawn over the meadow, then morning and a warm end. `deep` and `shallow` colour its pond.
+Object.assign(LOOKS, {
+  meadowDawn: {
+    sky: "#d6c2dc", ground: "#8fb6a8", path: "#f4e9ee", line: "#2b5a52",
+    a: "#5fa58c", b: "#f6b56b", c: "#8a6a52", sun: "#ffbf94", light: 1.7, sky2: 1.25, deep: "#1c3554", shallow: "#8f86b4",
+  },
+  meadowDay: {
+    sky: "#cdeee4", ground: "#9fd8bd", path: "#fbfff6", line: "#2b6b58",
+    a: "#5fb58c", b: "#f6c56b", c: "#8a6a52", sun: "#fff6df", light: 2.5, sky2: 1.7, deep: "#0f5470", shallow: "#62c4cf",
+  },
+  meadowGold: {
+    sky: "#ffe2bd", ground: "#c9d89a", path: "#fffaf0", line: "#2f6350",
+    a: "#e5a674", b: "#f6b552", c: "#8f5a52", sun: "#ffe2b4", light: 2.5, sky2: 1.6, deep: "#1d5668", shallow: "#8cc6bc",
+  },
+});
