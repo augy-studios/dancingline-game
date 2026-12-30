@@ -1,0 +1,151 @@
+diff --git a/main-site/js/game/decals.js b/main-site/js/game/decals.js
+index ff1834e..28f0ea3 100644
+--- a/main-site/js/game/decals.js
++++ b/main-site/js/game/decals.js
+@@ -2,7 +2,7 @@
+ 
+ import { CanvasTexture, SRGBColorSpace } from "../../vendor/three.min.js";
+ 
+-const FONT = '500 156px "Quicksand", "Segoe UI Light", "Helvetica Neue", sans-serif';
++const FONT = '500 312px "Quicksand", "Segoe UI Light", "Helvetica Neue", sans-serif';
+ 
+ function drawn(w, h, draw) {
+   const canvas = document.createElement("canvas");
+@@ -15,16 +15,20 @@ function drawn(w, h, draw) {
+   return texture;
+ }
+ 
++// How solid the ink is, white on black: with see-through corners the ink would go black as it shrinks.
+ export function textTexture(text) {
+-  const texture = drawn(512, 256, () => {});
++  const texture = drawn(1024, 512, () => {});
++  texture.colorSpace = "";
++  texture.anisotropy = 16; // read at a flat angle, far along the path
+   const paint = () => {
+     const c = texture.image.getContext("2d");
+-    c.clearRect(0, 0, 512, 256);
++    c.fillStyle = "#000";
++    c.fillRect(0, 0, 1024, 512);
+     c.font = FONT;
+     c.fillStyle = "#fff";
+     c.textAlign = "center";
+     c.textBaseline = "middle";
+-    c.fillText(text, 256, 136);
++    c.fillText(text, 512, 272);
+     texture.needsUpdate = true;
+   };
+   paint();
+diff --git a/main-site/js/game/post.js b/main-site/js/game/post.js
+index adc486d..7d324d4 100644
+--- a/main-site/js/game/post.js
++++ b/main-site/js/game/post.js
+@@ -156,7 +156,8 @@ const FINISH = `
+   uniform float bloom, shading, beams, grade, aspect, veil;
+   uniform vec2 head;
+   void main() {
+-    vec3 c = clamp(texture2D(source, vUv).rgb, 0.0, 1.0);
++    vec4 drawn = clamp(texture2D(source, vUv), 0.0, 1.0);
++    vec3 c = drawn.rgb;
+     // Less of everything added right where the line is
+     float clear = smoothstep(0.04, 0.2, length((vUv - head) * vec2(aspect, 1.0)));
+     float open = 1.0 - veil;
+@@ -179,10 +180,14 @@ const FINISH = `
+       float edge = smoothstep(0.45, 0.85, length(vUv - 0.5));
+       c *= 1.0 - edge * 0.11 * grade * (1.0 - 0.65 * smoothstep(0.55, 1.0, luma(c)));
+     }
+-    gl_FragColor = vec4(c, 1.0);
++    // The ink of the percentages leaves a hole in the alpha, and stays as it was drawn.
++    gl_FragColor = vec4(mix(drawn.rgb, c, drawn.a), 1.0);
+   }
+ `;
+ 
++// Blends as usual, but takes what it covers out of the alpha. The numbers are three.js's own.
++const CUT = { blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 205 };
++
+ const pass = (fragment, uniforms) => new ShaderMaterial({
+   uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, v]) => [k, { value: v }])),
+   vertexShader: VERTEX,
+@@ -365,8 +370,12 @@ export class Post {
+       if (fresh) this.make(w, h);
+       else if (w !== this.width || h !== this.height) this.size(w, h);
+       const t = this.targets;
++      // Only here: on the canvas itself such a hole would show the page.
++      const inks = this.world.marks?.map((m) => m.mesh.material) ?? [];
++      for (const ink of inks) Object.assign(ink, CUT);
+       renderer.setRenderTarget(t.main);
+       renderer.render(scene, camera);
++      for (const ink of inks) ink.blending = 1;
+ 
+       const texel = (target) => [1 / target.width, 1 / target.height];
+       const bloom = this.has("bloom") && this.strength.bloom > 0;
+diff --git a/main-site/js/game/world.js b/main-site/js/game/world.js
+index 8f22b74..c6e034d 100644
+--- a/main-site/js/game/world.js
++++ b/main-site/js/game/world.js
+@@ -50,6 +50,8 @@ const CORNER_SPIKES = 5;
+ const OPENS = 4; // seconds before the last corner when the pyramid starts to open
+ const OPENING = 1.6;
+ const SIGN_GAP = 0.45; // between the path and the signs beside it
++const DIGIT = 0.55; // how tall a percentage's digits are, at size 1
++const FAINT = 2.5, CLEAR = 5; // how tall they must be in pixels to start to show, and to show fully
+ const BOX = 0.62; // half the width of the box at each corner
+ const TOUCH = BOX + 0.45; // how near the line's middle is when its side touches the box
+ // `sharp` caps the pixels drawn per screen pixel.
+@@ -338,7 +340,7 @@ export class World {
+     eye.far = top - w0 + 4;
+     eye.updateProjectionMatrix();
+     shadow.bias = -0.05 / eye.far;
+-    shadow.normalBias = Math.max(0.03, Math.max(tx, ty) * 0.6);
++    shadow.normalBias = Math.max(0.03, Math.max(tx, ty) * 1.8);
+   }
+ 
+   // One size for the whole level: making a new map midway would hold up a frame.
+@@ -816,8 +818,8 @@ export class World {
+   }
+ 
+   // A flat picture lying on the path or on a key.
+-  decal(parent, map, y, w, h, turn, colour) {
+-    const mat = new MeshBasicMaterial({ map, transparent: true, depthWrite: false, color: colour });
++  decal(parent, map, y, w, h, turn, colour, alphaMap = null) {
++    const mat = new MeshBasicMaterial({ map, alphaMap, transparent: true, depthWrite: false, color: colour });
+     const mesh = new Mesh(new PlaneGeometry(w, h).rotateX(-Math.PI / 2), mat);
+     mesh.position.y = y + 0.05;
+     mesh.rotation.y = turn;
+@@ -942,13 +944,24 @@ export class World {
+     return into;
+   }
+ 
++  // A number too small on screen to read is only a dark smudge, so it fades in as it nears.
++  legible(mesh, size) {
++    const { camera, renderer } = this;
++    const up = cut.setFromMatrixColumn(mesh.matrixWorld, 1).normalize();
++    const to = pos.setFromMatrixPosition(mesh.matrixWorld).sub(camera.position);
++    const far = Math.max(to.length(), 0.01);
++    const tall = (DIGIT * size * Math.abs(to.dot(up)) * camera.projectionMatrix.elements[5] * renderer.domElement.clientHeight) / (2 * far * far);
++    const k = Math.min(1, Math.max(0, (tall * Math.min(renderer.getPixelRatio(), 1.5) - FAINT) / (CLEAR - FAINT)));
++    return k * k * (3 - 2 * k);
++  }
++
+   // How far along the level you are, every tenth.
+   buildMarks() {
+     this.marks = this.markSpots.flatMap((spot, i) => {
+       if (!spot || spot.off) return [];
+       const sign = this.sign(spot);
+       const size = (spot.size ?? 1) * ((spot.bare && this.level.def.markSize) || 1), turn = this.level.def.markTurn ?? spot.turn;
+-      return [{ sign, spot, mesh: this.decal(sign, textTexture(`${(i + 1) * 10}%`), 0, 2.6 * size, 1.3 * size, turn, "#ffffff") }];
++      return [{ sign, spot, size, mesh: this.decal(sign, null, 0, 2.6 * size, 1.3 * size, turn, "#ffffff", textTexture(`${(i + 1) * 10}%`)) }];
+     });
+   }
+ 
+@@ -1470,9 +1483,9 @@ export class World {
+     this.moveGuides(beat, Boolean(showGuides));
+     this.moveAirBoxes(beat, Boolean(showGuides));
+     this.drawCrowns(view.lit, view.used, spin, beat);
+-    for (const { mesh, sign, spot } of this.marks) {
++    for (const { mesh, sign, spot, size } of this.marks) {
+       this.inkOn(spot, mesh.material.color);
+-      mesh.material.opacity = 0.9;
++      mesh.material.opacity = 0.9 * this.legible(mesh, size);
+       sign.position.y = this.signHeight(spot, beat);
+     }
+     this.stage?.update(beat, this.colours, dt, view);

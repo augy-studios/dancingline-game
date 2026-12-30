@@ -24,6 +24,7 @@ The owner is moving to another account because this one's usage is nearly out. E
 - "Kept the sound of the line dying when sound effects are off": `patches/dying.patch`
 - "Kept the screen on while a level is played": `patches/awake.patch` (goes on top of `dying.patch`)
 - "Kept the finish screen's crown sound when sound effects are off": `patches/crowns.patch` (goes on top of those two)
+- "Kept the percentage markers sharp and clear of the finish, and removed the stripes from Ultra's shadows": `patches/marks.patch`
 
 **2. Then the one big thing left: nothing may pop into view, in all eight levels.** The owner chose to have it done on the other account. Read `POPS.md` (the owner's words, how to find pops, how to fix them), then for each group its note in `progress/`, its instructions in `RUNNING.md` and its patch:
 
