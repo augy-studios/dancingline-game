@@ -287,7 +287,7 @@ function drawResult(id, g, percent, kept, gems) {
 let shareText = "";
 async function share() {
   const def = all[current];
-  const url = `https://dancingline.uwuapps.org/${def?.made ? `?made=${def.id}` : ""}`;
+  const url = `https://dlf.uwuapps.org/${def?.made ? `?made=${def.id}` : ""}`;
   if (navigator.share) {
     try {
       return await navigator.share({ text: shareText, url });
@@ -341,13 +341,12 @@ function keepRun(g) {
   const report = g.report();
   const check = checkRun(g.level, report);
   const beaten = check.ok && saveRun(g.level.def.id, check.score, report);
-  const note = check.ok ? "" : check.reason === "autoplay"
-    ? "Autoplay was used in this run, so it doesn't count."
-    : "This run couldn't be verified, so it doesn't count.";
+  const quiet = check.reason === "autoplay";
+  const note = check.ok || quiet ? "" : "This run couldn't be verified, so it doesn't count.";
   const points = check.ok ? pointsFor(g.level.def, check.score) : 0;
   if (check.ok && onBoard(g.level.def)) runFinished(g.level.def, report, points);
   else clearRun();
-  return { ...g.score, beaten, note, points };
+  return { ...g.score, beaten, note, quiet, points };
 }
 
 const events = {
@@ -373,7 +372,7 @@ const events = {
     drawResult("deathModal", g, run.best, kept, run.gems);
     drawResult("reviveModal", g, run.best, kept);
     setShare(g, run.best);
-    $("deathNote").textContent = run.note ? run.note
+    $("deathNote").textContent = run.note || run.quiet ? run.note
       : run.beaten ? "That's your best run yet." : `Your best is ${best}%.`;
     if (g.checkpoint) {
       const beat = g.level.lanterns[g.checkpoint.index].beat;
@@ -391,8 +390,8 @@ const events = {
     $("completeCause").textContent = "Level complete";
     drawResult("completeModal", g, 100, kept, run.gems);
     setShare(g, 100);
-    $("completeNote").textContent = run.note ? run.note
-      : run.gems === l.gems.length && run.lanterns === l.lanterns.length ? "A perfect run. Every gem, every crown."
+    $("completeNote").textContent = run.note || run.quiet ? run.note
+      : run.gems === l.gems.length && run.lanterns === l.lanterns.length ? "A perfect run."
       : run.beaten ? "That's your best run yet." : "";
     // With no next level, replay takes the wide spot.
     const last = shelf.next(current) === null;

@@ -13,21 +13,25 @@ const data = (name = "Test") => clean({
 });
 const row = (id, extra = {}) => ({ id, data: data(), maker: "Someone", version: 1, ...extra });
 
-test("official levels follow the built-in ones, which keep their places", () => {
+const easiestFirst = (shelf, ids) => ids.toSorted((a, b) => shelf.all[a].difficulty - shelf.all[b].difficulty);
+
+test("levels go from easy to hard, and built-in ones keep their index", () => {
   const shelf = createShelf(LEVELS);
   const n = LEVELS.length;
   assert.equal(shelf.setOfficial([row("aaaaaaa"), row("bbbbbbb")]), true);
-  assert.deepEqual(shelf.order(), [...LEVELS.keys(), n, n + 1]);
+  assert.deepEqual(shelf.order(), easiestFirst(shelf, [...LEVELS.keys(), n, n + 1]));
+  assert.equal(shelf.order()[0], 0);
   assert.equal(shelf.all[n].id, "aaaaaaa");
   assert.equal(shelf.all[n].song.src, "/api/levels?song=abcdefghij");
   assert.equal(shelf.all[n].blurb, "by Someone");
-  assert.equal(shelf.next(n - 1), n);
-  assert.equal(shelf.next(n + 1), null);
+  const list = shelf.order();
+  assert.equal(shelf.next(list[0]), list[1]);
+  assert.equal(shelf.next(list.at(-1)), null);
   assert.equal(shelf.setOfficial([row("aaaaaaa"), row("bbbbbbb")]), false);
 
   // One leaves the list: the other keeps its index
   assert.equal(shelf.setOfficial([row("bbbbbbb")]), true);
-  assert.deepEqual(shelf.order(), [...LEVELS.keys(), n + 1]);
+  assert.deepEqual(shelf.order(), easiestFirst(shelf, [...LEVELS.keys(), n + 1]));
   assert.equal(onBoard(shelf.all[n]), false);
   assert.equal(onBoard(shelf.all[n + 1]), true);
   assert.equal(onBoard(LEVELS[0]), true);

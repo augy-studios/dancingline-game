@@ -183,6 +183,7 @@ The rest of the file:
 - `checks`: `true` for a black and white pyramid
 - `gem`: colour of the gems
 - `open`: `[from beat, to beat]` pairs where the ground beside the path holds the line too. It can go its own way there, and only solid things stop it. `js/game/ground.js` lists those for each `stage`.
+- `grounds`: flat tops of scenery that hold the line up beside the path, and whose sides stop it: `{ pts: [[x, z], ...], top, bottom, from, to }` in units and beats, or a function of the level that returns them. Anything that looks solid belongs here, drawn from the same shapes.
 - `bare`: `[from beat, to beat]` pairs where the path isn't drawn, such as when the line runs on water
 - `railGap`: how far the `rails` stand from the path
 - `bed`: solid ground under the path, `{ y, from, to }`. Falling onto it crashes the line.

@@ -39,7 +39,7 @@ const within = (list, a, b) => list.filter((v) => v >= a && v < b).map((v) => v 
 export default {
   id: "the-chaos",
   name: "The Chaos",
-  blurb: "Blocks, beams and cliffs, all of them on the move.",
+  blurb: "Chaos.",
   difficulty: 5,
   seed: 91,
   bpm: 102,

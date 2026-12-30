@@ -1,4 +1,4 @@
-// Order here is the order on the home screen.
+// Order here is the order on the home screen: easiest first.
 
 import firstSteps from "./first-steps.js";
 import dazzling from "./dazzling.js";
@@ -8,4 +8,4 @@ import theRacing from "./the-racing.js";
 import thePiano from "./the-piano.js";
 import skyline from "./skyline.js";
 
-export const LEVELS = [firstSteps, dazzling, thePiano, theChaos, theJourney, theRacing, skyline];
+export const LEVELS = [firstSteps, dazzling, thePiano, theJourney, skyline, theChaos, theRacing];

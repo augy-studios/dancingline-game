@@ -71,7 +71,7 @@ const at = (beat) => ({ beat });
 export default {
   id: "dazzling",
   name: "Dazzling",
-  blurb: "A funfair from the last pink sun into a night of fireworks.",
+  blurb: "A funfair into a night of fireworks.",
   difficulty: 3,
   seed: 418,
   bpm: BPM,

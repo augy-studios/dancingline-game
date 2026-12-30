@@ -483,6 +483,25 @@ function racing(level) {
 const SOLIDS = { journey, racing };
 
 // Everything solid beside the path of a level: a list, with `cars` for the ones that move.
+export const groundsOf = (def, level) => (typeof def.grounds === "function" ? def.grounds(level) : def.grounds ?? []).map((g) => {
+  const xs = g.pts.map((p) => p[0]), zs = g.pts.map((p) => p[1]);
+  return {
+    from: -Infinity, to: Infinity, bottom: g.top - 3, ...g,
+    x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs),
+  };
+});
+
+// Whether a piece of scenery reaches under a spot
+export function covers(g, x, z) {
+  if (x < g.x0 || x > g.x1 || z < g.z0 || z > g.z1) return false;
+  let odd = false;
+  g.pts.forEach(([ax, az], i) => {
+    const [bx, bz] = g.pts[(i + 1) % g.pts.length];
+    if (az > z !== bz > z && x < ax + ((z - az) / (bz - az)) * (bx - ax)) odd = !odd;
+  });
+  return odd;
+}
+
 export const solidsOf = (level) => SOLIDS[level.def.stage]?.(level) ?? [];
 
 // Whether a point is in something solid at a beat.
