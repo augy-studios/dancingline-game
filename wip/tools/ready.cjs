@@ -1,0 +1,5 @@
+const {chromium}=require('playwright');(async()=>{const id=process.argv[2],port=process.argv[3];const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
+const c=await b.newContext({serviceWorkers:'block',viewport:{width:420,height:820}});const p=await c.newPage();p.on('pageerror',e=>console.log('PAGEERR',e.message));await c.route(u=>!u.href.includes('localhost'),r=>r.abort());await c.route('**/api/**',r=>r.fulfill({status:404,json:{}}));
+await p.goto('http://localhost:'+port+'/');await p.waitForTimeout(1500);await p.click(`[data-level="${process.argv[4]}"]`);
+await p.waitForFunction(()=>window.dancingLine?.game?.state==='ready',null,{timeout:60000}).catch(e=>console.log('no ready'));await p.waitForTimeout(3000);
+await p.screenshot({path:`shots/ready-${id}.png`});console.log(await p.evaluate(()=>[dancingLine.game?.state,dancingLine.game?.level.def.id,dancingLine.game?.time]));await b.close()})()

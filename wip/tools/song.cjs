@@ -1,0 +1,4 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
+const c=await b.newContext({serviceWorkers:'block',viewport:{width:360,height:640}});const p=await c.newPage();p.on('pageerror',e=>console.log('PAGEERR',e.message));p.on('console',m=>/error|warn/.test(m.type())&&console.log(m.text().slice(0,200)));await c.route(u=>!u.href.includes('localhost'),r=>r.abort());
+await p.goto('http://localhost:'+process.argv[2]+'/');await p.click('[data-level="0"]');await p.waitForFunction(()=>window.dancingLine?.game?.state==='ready',null,{timeout:60000});await p.waitForTimeout(5000);
+console.log(await p.evaluate(()=>[String(dancingLine.game.song),dancingLine.game.song?.duration,document.body.innerText.includes("didn't load")]));await b.close()})()

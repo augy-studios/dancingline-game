@@ -24,7 +24,7 @@ Both are live and play from the song's own opening to its soft ending. `def.star
 
 ## Editing a built-in level's scenery
 
-In `patches/p-scenery.patch`: when remaking a level, the player picks "Keep it as it is", "Edit its pieces" or "Leave it out". Changed pieces are saved in the level as `pieces`.
+Live. When remaking a level, the player picks "Keep it as it is", "Edit its pieces" or "Leave it out". Changed pieces are saved in the level as `pieces` (see `js/game/pieces.js`). A piece is found again by its shape and place, so changing a built-in level's scenery can drop changes players made to it.
 
 ## Feedback from playing on a phone
 
@@ -51,7 +51,7 @@ In `patches/p-scenery.patch`: when remaking a level, the player picks "Keep it a
 - [x] Percentage markers readable on light ground
 - [x] Dazzling opens and ends with the song
 - [x] Skyline opens and ends with the song
-- [ ] The editor can start from the original scenery, piece by piece
+- [x] The editor can start from the original scenery, piece by piece
 
 ## Tools
 
