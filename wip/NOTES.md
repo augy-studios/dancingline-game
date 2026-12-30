@@ -26,9 +26,13 @@ Live as v71: level search and pages, the path in 3D while making a Tap Map, the 
 
 Live as v72: publishing, the review queue and the community tab.
 
-Being shipped as v73 (`patches/journey-pops.patch`): The Journey's pop-ins, the last level, and its bigger picture.
+Live as v73: The Journey's pop-ins, the last level, and its bigger picture.
 
-Still to do: the screenshots. What is asked: the end of `TODO.md`.
+Live as v74: the screenshots.
+
+Being shipped as v75 (`patches/v75.patch`): the lake in Dazzling runs in (`flood` in `water`), and in The Indian Journey the rake flips when the line touches it, the snakes rise from their vases, no heart in the box.
+
+Nothing else is asked. What is asked: the end of `TODO.md`.
 
 Measured so far:
 

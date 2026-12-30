@@ -1,0 +1,448 @@
+diff --git a/PATCHNOTES.md b/PATCHNOTES.md
+index a62cc30..3a385e9 100644
+--- a/PATCHNOTES.md
++++ b/PATCHNOTES.md
+@@ -3,6 +3,12 @@ Everything that's changed in Dancing Line Fan-made, newest first.
+ 
+ ## 30 December 2026
+ 
++### v75
++- **The Indian Journey:** the rake now waits until the line touches it before it flips, and its pole is what knocks the pot off the crate.
++- **The Indian Journey:** every snake at the farm hides in its vase and comes up out of it as the line gets near.
++- **The Indian Journey:** the heart in the box is gone.
++- **Dazzling:** the lake runs in across the ground from under the line, in place of being there all at once. Reflections come and go with the water.
++
+ ### v74
+ - New, sharper screenshots of Skyline and Dazzling for when you install the app. (small)
+ 
+diff --git a/main-site/README.md b/main-site/README.md
+index e160348..aa56122 100644
+--- a/main-site/README.md
++++ b/main-site/README.md
+@@ -262,7 +262,7 @@ The rest of the file:
+ - `railGap`: how far the `rails` stand from the path
+ - `bed`: solid ground under the path, `{ y, from, to }`. Falling onto it crashes the line.
+ - `veil`: `[beat, colour, 0 to 1]` over the whole screen, for lightning or a fade
+-- `water`: `{ y, from, to }`, the height of the water, or a function of the level that returns it. Falling in ends the run with a splash. With `ebb` it sinks away over that many beats before `to`.
++- `water`: `{ y, from, to }`, the height of the water, or a function of the level that returns it. Falling in ends the run with a splash. With `flood` it runs in from under the line over that many beats, and with `ebb` it sinks away over that many before `to`.
+ - `fog`: where the haze starts and ends, counted from the camera's distance
+ - `stage`: scenery with its own file, `first`, `piano`, `chaos`, `journey`, `racing`, `dazzling`, `skyline` or `made`. Leave out `scenery` then.
+ - `teaches`: `true` turns Guidance on until the player chooses otherwise
+diff --git a/main-site/js/game/dazzling/kit.js b/main-site/js/game/dazzling/kit.js
+index b54ab00..dbc7583 100644
+--- a/main-site/js/game/dazzling/kit.js
++++ b/main-site/js/game/dazzling/kit.js
+@@ -262,6 +262,14 @@ export function makeKit(world, stage) {
+   const bead = () => new OctahedronGeometry(1);
+   const matrix = (mesh, i, p, turn, k) => mesh.setMatrixAt(i, m4.compose(at.set(p.x, p.y, p.z), turn, size.set(k, k, k)));
+ 
++  // How much the water mirrors, 0 to 1: it comes with the flood and goes before the last of it has drained.
++  const mirrors = (beat) => {
++    const sea = level.waterAt(beat);
++    if (!sea) return 0;
++    const come = sea.flood ? smooth(clamp01((beat - sea.from) / sea.flood)) : 1;
++    return come * (sea.ebb ? 1 - smooth(clamp01((beat - sea.to + sea.ebb) / (sea.ebb * 0.5))) : 1);
++  };
++
+   // Lights mirrored in the water: a streak from below each one towards the camera.
+   const shine = (from, to, list) => {
+     if (!list.length) return;
+@@ -274,13 +282,13 @@ export function makeKit(world, stage) {
+       const sea = level.waterAt(beat);
+       mesh.visible = Boolean(sea) && beat > from && beat < to && !world.water.simple;
+       if (!mesh.visible) return;
+-      const yaw = (world.rig(beat).yaw * Math.PI) / 180;
++      const yaw = (world.rig(beat).yaw * Math.PI) / 180, there = mirrors(beat);
+       const sx = Math.sin(yaw), sz = Math.cos(yaw);
+       list.forEach((h, i) => {
+         const wide = h.wide * (1 + 0.12 * Math.sin(t * (h.slow ? 1 : 2.4) + i * 2.1));
+         const long = h.long * (1 + 0.08 * Math.sin(t * (h.slow ? 0.7 : 1.6) + i));
+         const off = h.off === undefined || world.calm ? 0 : clamp01(beat - h.off);
+-        const on = (h.wake === undefined ? 1 : clamp01((beat - h.wake + 4) / 1.5)) * (1 - off) * risen(beat, h.r);
++        const on = (h.wake === undefined ? 1 : clamp01((beat - h.wake + 4) / 1.5)) * (1 - off) * risen(beat, h.r) * there;
+         put(mesh, i, h.x - (sx * long) / 2, sea.y + 0.2, h.z - (sz * long) / 2, wide * on, 1, long * on, yaw);
+       });
+       mesh.instanceMatrix.needsUpdate = true;
+@@ -355,7 +363,7 @@ export function makeKit(world, stage) {
+   };
+ 
+   return {
+-    world, level, rand, pick, any, centre, beside, line, clear, hides, room, part, draw, up, move, borrow, bulbs, halos, shine,
++    world, level, rand, pick, any, centre, beside, line, clear, hides, room, part, draw, up, move, borrow, bulbs, halos, mirrors, shine,
+     lamp, light, string, finish, plane, bead, matrix, own, group, colour: new Color(), ...mats,
+   };
+ }
+diff --git a/main-site/js/game/dazzling/show.js b/main-site/js/game/dazzling/show.js
+index 0d4e6ab..b8f47d0 100644
+--- a/main-site/js/game/dazzling/show.js
++++ b/main-site/js/game/dazzling/show.js
+@@ -103,7 +103,7 @@ export function fireworks(kit) {
+   const spb = level.spb;
+   move(-99, level.beats + 99, (beat) => {
+     const yaw = (world.rig(beat).yaw * Math.PI) / 180, sx = Math.sin(yaw), sz = Math.cos(yaw);
+-    const sea = level.waterAt(beat);
++    const sea = level.waterAt(beat), there = kit.mirrors(beat);
+     for (let n = 0; n < shells.length; n++) {
+       const s = shells[n], slot = n % BURSTS;
+       const age = (beat - s.beat) * spb;
+@@ -139,7 +139,7 @@ export function fireworks(kit) {
+       const bright = age >= 0 && !world.calm ? clamp01(1 - age / 0.9) ** 2 : 0;
+       flash.setColorAt(slot, colour.set(f.colour).multiplyScalar(bright * 0.55));
+       kit.matrix(flash, slot, f, c, f.size);
+-      wet.setColorAt(slot, colour.set(f.colour).multiplyScalar(sea && !world.water.simple ? bright * 0.9 : 0));
++      wet.setColorAt(slot, colour.set(f.colour).multiplyScalar(world.water.simple ? 0 : bright * 0.9 * there));
+       const long = 16;
+       put(wet, slot, s.x - (sx * long) / 2, (sea?.y ?? 0) + 0.21, s.z - (sz * long) / 2, s.size * 0.7, 1, long, yaw);
+     }
+diff --git a/main-site/js/game/indian/caves.js b/main-site/js/game/indian/caves.js
+index ddd6bfc..8fc178c 100644
+--- a/main-site/js/game/indian/caves.js
++++ b/main-site/js/game/indian/caves.js
+@@ -186,44 +186,6 @@ function statue(s, rand) {
+   s.at({ y: 9.7 }, () => s.shard(0.8, 2.4, c, c, 6));
+ }
+ 
+-// A white wire cube with a red heart, spinning above (x, y, z). The stepwell and garden use it too.
+-export function heartCube(kit, from, to, x, y, z) {
+-  const { basic, group, parts, move } = kit;
+-  const edges = new Sculpt(), h = 0.85, t = 0.07;
+-  for (const a of [-h, h]) {
+-    for (const b of [-h, h]) {
+-      edges.at({ y: a, z: b }, () => edges.box(2 * h + 2 * t, 2 * t, 2 * t, "#ffffff", "#e8e4e4", "#d8d0d4"));
+-      edges.at({ x: a, z: b }, () => edges.box(2 * t, 2 * h, 2 * t, "#ffffff", "#e8e4e4", "#d8d0d4"));
+-      edges.at({ x: a, y: b }, () => edges.box(2 * t, 2 * t, 2 * h, "#ffffff", "#e8e4e4", "#d8d0d4"));
+-    }
+-  }
+-  const heart = new Sculpt();
+-  const rim = [[0, 0.22], [0.2, 0.46], [0.45, 0.46], [0.62, 0.2], [0.52, -0.08], [0, -0.58], [-0.52, -0.08], [-0.62, 0.2], [-0.45, 0.46], [-0.2, 0.46]];
+-  rim.forEach((a, i) => {
+-    const b = rim[(i + 1) % rim.length];
+-    heart.tri([0, 0, 0.28], [a[0], a[1], 0], [b[0], b[1], 0], i % 2 ? "#e0202c" : "#f0343c");
+-    heart.tri([0, 0, -0.28], [b[0], b[1], 0], [a[0], a[1], 0], i % 2 ? "#a80c1c" : "#c41424");
+-  });
+-  const mat = basic({ vertexColors: true, side: 2 });
+-  const cube = new Mesh(edges.geometry(), mat), core = new Mesh(heart.geometry(), mat);
+-  const shadow = new Mesh(new PlaneGeometry(2.2, 2.2), basic({ color: "#140818", transparent: true, opacity: 0.35, depthWrite: false }));
+-  shadow.rotation.set(-Math.PI / 2, 0, 0.6);
+-  shadow.position.set(x + 0.7, y + 0.06, z - 0.2);
+-  cube.position.set(x, y + 1.7, z);
+-  core.position.copy(cube.position);
+-  group.add(cube, core, shadow);
+-  parts.push({ from, to, meshes: [cube, core, shadow] });
+-  move(from, to, (beat) => {
+-    // it swells into being and dwindles away
+-    const size = ease(beat, from, from + 1) * (1 - ease(beat, to - 0.8, to));
+-    cube.rotation.set(0, beat * 1.3, 0);
+-    cube.scale.setScalar(size);
+-    core.rotation.y = beat * -1.9;
+-    core.scale.setScalar(size * (1 + 0.12 * Math.max(0, Math.cos(beat * Math.PI * 2))));
+-    shadow.scale.setScalar(size);
+-  });
+-}
+-
+ export function caves(kit) {
+   const { rand, pick, part, move, parts, group, basic, offPath, world, spot, place } = kit;
+   const flat = basic({ vertexColors: true, side: 2, fog: false }), bright = basic({ vertexColors: true, side: 2 });
+@@ -265,8 +227,6 @@ export function caves(kit) {
+     veil.redLit.value = lerp(0.12, 1, ease(beat, 91, 98));
+     veil.veilSpan.value.set(lerp(536, head + along(AHEAD, beat, 1), inside), lerp(566, head + along(AHEAD, beat, 2), inside), 0);
+   });
+-  const h = place(80, -2.6, -12.5);
+-  heartCube(kit, 66, 84.8, h.x, 0.2, h.z);
+ 
+   // The pale mass and the tall mouth, seen from the harbour. They darken as the cave takes them.
+   function greyRocks() {
+diff --git a/main-site/js/game/indian/farm.js b/main-site/js/game/indian/farm.js
+index ecbbdaf..8788740 100644
+--- a/main-site/js/game/indian/farm.js
++++ b/main-site/js/game/indian/farm.js
+@@ -1,7 +1,9 @@
+ // The farm, beats 0 to 17. Places are world x and z, measured from the recording.
+ 
+ import { Sculpt } from "../sculpt.js";
+-import { clamp01, ease, FIRST } from "./kit.js";
++import { pointAt } from "../level.js";
++import { slide } from "./festival-plan.js";
++import { clamp01, ease, FIRST, smooth } from "./kit.js";
+ import { LANE, LANE_BALES, LANE_HALF, lane } from "../../levels/the-indian-journey-ground.js";
+ 
+ export const FARM_Y = -0.3, TOWN_Y = 2.2;
+@@ -9,6 +11,7 @@ export const FARM_Y = -0.3, TOWN_Y = 2.2;
+ export const EDGE = [[10, 200], [64, 150], [90, 103], [98, 90], [97, 84], [106, 79], [111, 74], [124, 68], [139, 60], [156, 45], [210, 0]];
+ const SAND = "#f1d0ae", WALL = "#b0827c", CAP = "#d8aca2", BRICK = "#c04a30";
+ const POT = "#a96440", RIM = "#cf9268", BLACK = "#2a1512", POLE = "#a8714e";
++const LINE = 0.5; // half the width of the line
+ const WOOD = "#c98660", WOOD_SIDE = "#8c4c34", SLAT = "#d8905f";
+ 
+ // Sides turned from the sun are painted a deep red-brown
+@@ -194,6 +197,23 @@ function snake(s) {
+   s.pole([0.1, 3.05, 0], [-0.85, 3.25, -0.2], 0.36, BLACK, 0.12, 4);
+ }
+ 
++// The beat at which the line first comes this near to a place
++function nears(level, x, z, near) {
++  for (let b = -3; b < 24; b += 0.02) {
++    const p = pointAt(level, b + FIRST);
++    if (Math.hypot(p.x - x, p.z - z) < near) return b;
++  }
++  return 0;
++}
++// The beat at which the front of the line first meets a box on the ground
++function touches(level, x0, x1, z0, z1) {
++  for (let b = 0; b < 24; b += 0.01) {
++    const p = pointAt(level, b + FIRST);
++    if (p.x + LINE > x0 && p.x - LINE < x1 && p.z + LINE > z0 && p.z - LINE < z1) return b;
++  }
++  return 8.67;
++}
++
+ export function farm(kit) {
+   const { move, loose, rand, world, level } = kit;
+   const part = shaded(kit);
+@@ -240,7 +260,6 @@ export function farm(kit) {
+     bricks(s, 50.5, 2.3, 71.7, 0.06);
+     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) stack(s, rand, [55 + i * 7, 60.8 + i * 7, 80 + j * 8.5, 87.5 + j * 8.5, 2.4 + ((i + j) % 2) * 1.4]);
+     lathe(s, 72, FARM_Y, 76.5, potRows(1.25));
+-    s.at({ x: 72, y: 3, z: 76.5, ry: 0.6, rz: -0.7 }, () => snake(s));
+     s.at({ x: 66.5, y: 0, z: 75.7 }, () => rake(s, 13.5));
+     trestle(s, [81, 47, 11], [83, 33, 12]);
+   });
+@@ -273,40 +292,44 @@ export function farm(kit) {
+     });
+   });
+ 
+-  // The two cobra pots, and the pair further on
++  // The cobra pots: two on their own, and the pair further on
+   part(-Infinity, 22, (s) => {
+     lathe(s, 2.7, 1.3, 34.6, potRows(1));
+     lathe(s, 14.8, FARM_Y, 28, potRows(1));
+     lathe(s, 47, FARM_Y, 49, potRows(1));
+     lathe(s, 50.8, FARM_Y, 51, potRows(1));
+-    s.at({ x: 47, y: 2.3, z: 49, ry: 0.5 }, () => snake(s));
+-    s.at({ x: 50.8, y: 2.3, z: 51, ry: 0.9 }, () => snake(s));
+   });
+-  // They come up out of their pots
+-  for (const [x, y, z, from, to] of [[2.7, 4, 34.6, -1, -0.3], [14.8, 2.4, 28, 2.3, 3]]) {
+-    part(-Infinity, 22, () => {
+-      const mesh = loose(bake(new Sculpt().at({}, snake)), x, y, z, 0.5);
+-      move(-Infinity, 22, (b, t) => {
+-        const k = ease(b, from, to);
++  // Each snake waits down in its pot, comes up out of it as the line gets near, and sways: [x, y, z, turn, lean, near, until]
++  for (const [x, y, z, ry, lean, near, until] of [
++    [2.7, 4, 34.6, 0.5, 0, 13, 22], [14.8, 2.4, 28, 0.5, 0, 13, 22], [47, 2.3, 49, 0.5, 0, 14, 22], [50.8, 2.3, 51, 0.9, 0, 11, 22],
++    [72, 3, 76.5, 0.6, -0.7, 16, 26],
++  ]) {
++    const [cx, cz] = slide(x, z), from = nears(level, cx, cz, near);
++    part(-Infinity, until, () => {
++      const mesh = loose(bake(new Sculpt().at({}, snake)), x, y, z, ry);
++      move(-Infinity, until, (b, t) => {
++        const k = ease(b, from, from + 0.8);
+         mesh.visible = k > 0;
+-        mesh.position.y = y - 3.3 * (1 - k);
+-        mesh.rotation.y = 0.5 + (k === 1 ? Math.sin(t * 1.7) * 0.12 : 0);
++        mesh.position.y = y - 3.4 * (1 - k);
++        // upright through the neck of the pot, and only then leaning
++        mesh.rotation.set(0, ry + k * (world.calm ? 0 : Math.sin(t * 1.7 + x) * 0.14), lean * ease(b, from + 0.6, from + 1.2));
+       });
+       return [mesh];
+     });
+   }
+ 
+-  // The line runs into the rake, which flips over the tips of its tines
++  // The line runs into the rake, which flips over the tips of its tines. Its pole comes down on the pot
++  // on the crate, glances off and lands flat, clear of the path.
++  const [rakeX, rakeZ] = slide(46.6, 58.6);
++  const TOUCH = touches(level, rakeX - 2.6, rakeX, rakeZ - 1.1, rakeZ + 1.1), HIT = TOUCH + 0.31, FLAT = HIT + 0.24;
+   part(-Infinity, 24, () => {
+-    const mesh = loose(bake(new Sculpt().at({}, (r) => rake(r, 14.5))), 46.6, 0, 58.6), z0 = mesh.position.z;
++    const mesh = loose(bake(new Sculpt().at({}, (r) => rake(r, 14.5))), 46.6, 0, 58.6);
+     move(-Infinity, 24, (b) => {
+-      const k = clamp01((b - 7.95) / 0.4);
++      const up = smooth(clamp01((b - TOUCH) / (HIT - TOUCH))), down = ease(b, HIT, FLAT);
+       // a small bounce as it lands
+-      const bounce = b > 8.35 && b < 8.62 ? Math.sin(((b - 8.35) / 0.27) * Math.PI) * 0.07 : 0;
+-      const turn = k * k * (3 - 2 * k);
+-      // it lands flat, clear of the path
+-      mesh.rotation.z = -Math.PI * turn + bounce;
+-      mesh.position.z = z0 - 4.8 * turn;
++      const bounce = b > FLAT && b < FLAT + 0.27 ? Math.sin(((b - FLAT) / 0.27) * Math.PI) * 0.07 : 0;
++      mesh.rotation.set(0, -0.32 * up * (1 - down), -Math.PI * (0.9 * up + 0.1 * down) + bounce);
++      mesh.position.z = rakeZ - 3 * up - 1.8 * down;
+     });
+     return [mesh];
+   });
+@@ -337,13 +360,13 @@ export function farm(kit) {
+       return { mesh, x, z, rest: mesh.quaternion.clone() };
+     });
+     move(-Infinity, 24, (b) => {
+-      pot.visible = b < 9.4;
+-      const u = clamp01((b - 8.8) / 0.6);
++      pot.visible = b < HIT + 0.6;
++      const u = clamp01((b - HIT) / 0.6);
+       pot.position.set(57.6 + dx + 1.4 * u, 2.1 + 2.2 * u - 3.2 * u * u, 58.6 + dz + 8.4 * u);
+       pot.rotation.set(u * 4.2, 0, -u * 1.3);
+-      const v = clamp01((b - 9.4) / 0.3);
++      const v = clamp01((b - HIT - 0.6) / 0.3);
+       for (const d of shards) {
+-        d.mesh.visible = b >= 9.4;
++        d.mesh.visible = b >= HIT + 0.6;
+         // the halves set out exactly where the pot was, turned and sized as it was
+         d.mesh.position.set(59 + dx + (d.x - 59) * v, 1.1 - 0.5 * v + Math.sin(v * Math.PI) * 1.4, 67 + dz + (d.z - 67) * v);
+         d.mesh.quaternion.copy(pot.quaternion).slerp(d.rest, v);
+@@ -357,7 +380,7 @@ export function farm(kit) {
+   const gem = level.gems.findIndex((g) => Math.abs(g.beat - FIRST - 10.5) < 0.05);
+   if (gem >= 0) {
+     const none = new (world.camera.matrixWorld.constructor)().makeScale(0, 0, 0);
+-    move(-Infinity, 9.7, () => {
++    move(-Infinity, HIT + 0.9, () => {
+       world.gems.setMatrixAt(gem, none);
+       world.gems.instanceMatrix.needsUpdate = true;
+     });
+diff --git a/main-site/js/game/water.js b/main-site/js/game/water.js
+index 58133e2..bd427d0 100644
+--- a/main-site/js/game/water.js
++++ b/main-site/js/game/water.js
+@@ -1,10 +1,21 @@
+ // The sea, from Augy Studios' Stack: Gerstner waves with ripples on top, sky
+ // mirrored towards the horizon, sun glint and foam.
+ 
+-import { Color, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Vector3, Vector4 } from "../../vendor/three.min.js";
++import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Vector3, Vector4 } from "../../vendor/three.min.js";
+ 
+ const RINGS = 4;
+ const WIDE = 300;
++const ROUND = WIDE * 0.72; // how far the round sheets of low graphics reach
++
++// A flat round sheet
++function disc(radius, sides = 72) {
++  const at = [];
++  for (let i = 0; i < sides; i++) {
++    const [a, b] = [i, i + 1].map((n) => (n / sides) * Math.PI * 2);
++    at.push(0, 0, 0, Math.sin(a) * radius, 0, Math.cos(a) * radius, Math.sin(b) * radius, 0, Math.cos(b) * radius);
++  }
++  return new BufferGeometry().setAttribute("position", new Float32BufferAttribute(at, 3));
++}
+ 
+ // Each wave moves the surface in circles, so crests are sharp and troughs broad.
+ const WAVES = `
+@@ -53,6 +64,7 @@ const FRAGMENT = `
+   uniform float uTime, uScale, uSwell, uGlint, uNear, uFar;
+   uniform vec3 uDeep, uShallow, uHorizon, uTop, uFoam, uSun;
+   uniform vec4 uRings[${RINGS}];
++  uniform vec3 uFlood; // where it comes in from, and how far it has come; below zero once it is all there
+   varying vec3 vWorld;
+   varying vec2 vFlat;
+   varying float vHeight;
+@@ -73,6 +85,12 @@ const FRAGMENT = `
+   }
+   void main() {
+     vec2 p = vFlat;
++    // Coming in, its edge runs ahead in tongues with foam on them.
++    float inside = 9.0;
++    if (uFlood.z >= 0.0) {
++      inside = uFlood.z - length(vWorld.xz - uFlood.xy) - noise(vWorld.xz * 0.35) * 3.0 - noise(vWorld.xz * 1.3) * 0.8;
++      if (inside < 0.0) discard;
++    }
+     float dist = length(cameraPosition - vWorld);
+     vec3 n;
+     swell(p, uTime, n);
+@@ -113,6 +131,7 @@ const FRAGMENT = `
+ 
+     float foam = smoothstep(0.045, 0.07, vHeight) * smoothstep(0.62, 0.8, grain) * 0.8;
+     foam = clamp(max(foam, clamp(churn, 0.0, 1.0) * smoothstep(0.2, 0.5, grain)), 0.0, 1.0);
++    foam = max(foam, (1.0 - smoothstep(0.25, 2.6, inside)) * smoothstep(0.15, 0.5, grain + 0.35 * (1.0 - smoothstep(0.0, 0.9, inside))));
+     c = mix(c, uFoam, foam * 0.75);
+     c = mix(c, uHorizon, smoothstep(uNear, uFar, dist));
+     gl_FragColor = vec4(c, 1.0);
+@@ -128,6 +147,7 @@ export class Water {
+       uDeep: { value: new Color() }, uShallow: { value: new Color() }, uHorizon: { value: new Color() },
+       uTop: { value: new Color() }, uFoam: { value: new Color("#ffffff") }, uSun: { value: new Vector3(0, 1, 0) },
+       uRings: { value: Array.from({ length: RINGS }, () => new Vector4(0, 0, -1, 0)) },
++      uFlood: { value: new Vector3(0, 0, -1) },
+     };
+     this.mesh = new Mesh(
+       new PlaneGeometry(WIDE, WIDE, 150, 150).rotateX(-Math.PI / 2),
+@@ -136,7 +156,7 @@ export class Water {
+     this.mesh.frustumCulled = false;
+     this.mesh.visible = false;
+     // For low graphics: a see-through sheet over a dark bed
+-    const sheet = (o) => new Mesh(new PlaneGeometry(WIDE, WIDE).rotateX(-Math.PI / 2), new MeshBasicMaterial(o));
++    const sheet = (o) => new Mesh(disc(ROUND), new MeshBasicMaterial(o));
+     this.plain = sheet({ transparent: true, opacity: 0.6, depthWrite: false });
+     this.bed = sheet({});
+     this.simple = false;
+@@ -160,10 +180,13 @@ export class Water {
+     this.uniforms.uRings.value[this.next++ % RINGS].set(x / k, z / k, 0, force);
+   }
+ 
+-  update(dt, { y, focus, colours, sun, fog, calm, swell = 1.6, glint = 1 }) {
++  // `flood` is `{ x, z, reach }` while it is still coming in.
++  update(dt, { y, flood, focus, colours, sun, fog, calm, swell = 1.6, glint = 1 }) {
+     if (this.simple) {
+-      this.plain.position.set(focus.x, y, focus.z);
+-      this.bed.position.set(focus.x, y - 2.6, focus.z);
++      const from = flood ?? focus, size = flood ? Math.max(0.001, flood.reach / ROUND) : 1;
++      this.plain.position.set(from.x, y, from.z);
++      this.bed.position.set(from.x, y - 2.6, from.z);
++      for (const sheet of [this.plain, this.bed]) sheet.scale.set(size, 1, size);
+       this.plain.material.color.copy(colours.shallow);
+       this.bed.material.color.copy(colours.deep);
+       return;
+@@ -171,6 +194,8 @@ export class Water {
+     const u = this.uniforms;
+     u.uSwell.value = swell;
+     u.uGlint.value = glint;
++    if (flood) u.uFlood.value.set(flood.x, flood.z, flood.reach);
++    else u.uFlood.value.z = -1;
+     u.uTime.value += calm ? dt * 0.3 : dt;
+     for (const r of u.uRings.value) if (r.z >= 0) r.z = r.z > 6 ? -1 : r.z + dt;
+     // Whole steps, so the mesh never slides under the waves.
+diff --git a/main-site/js/game/world.js b/main-site/js/game/world.js
+index 3ddf5f7..e3615ac 100644
+--- a/main-site/js/game/world.js
++++ b/main-site/js/game/world.js
+@@ -1687,8 +1687,11 @@ export class World {
+     if (sea) {
+       // Sinks away over its last beats, if the level asks.
+       const ebb = sea.ebb ? smooth(clamp01((beat - sea.to) / sea.ebb + 1)) : 0;
++      // Comes in from under the line, faster and faster, if the level asks.
++      const come = sea.flood ? clamp01((beat - sea.from) / sea.flood) : 1;
++      const spring = come < 1 && pointAt(this.level, sea.from);
+       this.water.update(dt, {
+-        y: sea.y - ebb * 0.6, focus: this.focus, colours: this.colours, fog: this.scene.fog, calm: this.calm, swell: sea.swell, glint: sea.glint,
++        y: sea.y - ebb * 0.6, flood: spring && { x: spring.x, z: spring.z, reach: 120 * come ** 1.7 }, focus: this.focus, colours: this.colours, fog: this.scene.fog, calm: this.calm, swell: sea.swell, glint: sea.glint,
+         sun: this.sun.position.clone().sub(this.sun.target.position),
+       });
+     }
+diff --git a/main-site/js/levels/dazzling.js b/main-site/js/levels/dazzling.js
+index 465cf86..f0268b3 100644
+--- a/main-site/js/levels/dazzling.js
++++ b/main-site/js/levels/dazzling.js
+@@ -121,8 +121,8 @@ export default {
+   faces: { first: "#ffcf5a", second: "#ff5fa8", foot: "#fff4cf" },
+   slabs: [[0, 0.65], [48, 0.4], [144, 0.65], [208, 0.4]],
+   water: [
+-    { y: -0.55, from: 48, to: 144, ebb: 4, swell: 0.8, glint: 0.35 },
+-    { y: -0.55, from: 208, swell: 0.8, glint: 0.35 },
++    { y: -0.55, from: 48, to: 144, flood: 3, ebb: 4, swell: 0.8, glint: 0.35 },
++    { y: -0.55, from: 208, flood: 3, swell: 0.8, glint: 0.35 },
+   ],
+   // The paving of the two dry stretches, which ends a fall with a crash.
+   bed: [{ y: -0.65, from: 0, to: 48 }, { y: -0.65, from: 144, to: 208 }],
+diff --git a/main-site/patch-notes.json b/main-site/patch-notes.json
+index 440dc6c..dc7a99f 100644
+--- a/main-site/patch-notes.json
++++ b/main-site/patch-notes.json
+@@ -1,6 +1,12 @@
+ {
+   "smallVersions": [],
+   "versions": [
++    { "number": 75, "name": "v75", "changes": [
++      [{"text":"The Indian Journey:","isBold":true},{"text":" the rake now waits until the line touches it before it flips, and its pole is what knocks the pot off the crate."}],
++      [{"text":"The Indian Journey:","isBold":true},{"text":" every snake at the farm hides in its vase and comes up out of it as the line gets near."}],
++      [{"text":"The Indian Journey:","isBold":true},{"text":" the heart in the box is gone."}],
++      [{"text":"Dazzling:","isBold":true},{"text":" the lake runs in across the ground from under the line, in place of being there all at once. Reflections come and go with the water."}]
++    ] },
+     { "number": 74, "name": "v74", "changes": [
+       [{"text":"New, sharper screenshots of Skyline and Dazzling for when you install the app. (small)"}]
+     ] },
