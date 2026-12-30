@@ -11,6 +11,26 @@ import { model } from "./models.js";
 export const R = Math.SQRT1_2;
 export const clamp01 = (v) => Math.max(0, Math.min(1, v));
 export const smooth = (v) => v * v * (3 - 2 * v);
+// Scenery comes up at beat `on` and goes down at `off`, each over `over` beats: 0 is away, 1 in place.
+// One with `from` grows out of that point, any other rises `depth` from under the ground or water.
+export const risen = (beat, r) => !r ? 1
+  : smooth(clamp01((beat - (r.on ?? -1e9)) / (r.over ?? 2))) * (1 - smooth(clamp01((beat - (r.off ?? 1e9)) / (r.over ?? 2))));
+export const sunk = (r, k, y) => (r && !r.from ? (1 - k) * (r.depth ?? y + 3.4) : 0);
+// Where a small thing of a risen piece is.
+const spot = [0, 0, 0];
+function placed(r, k, x, y, z) {
+  const a = r?.from;
+  spot[0] = a ? a[0] + (x - a[0]) * k : x;
+  spot[1] = a ? a[1] + (y - a[1]) * k : y - sunk(r, k, y);
+  spot[2] = a ? a[2] + (z - a[2]) * k : z;
+  return spot;
+}
+// When the things of one stretch come and go: each a while before the line and after it, none together.
+export const come = (from, to, { lead = 10, after = 9, over = 2 } = {}) => (beat, later = 0) => ({
+  on: Math.max(beat - lead, from + Math.max(0, beat - from) * 0.2) + later,
+  off: Math.min(beat + after, to - over - 1) + later,
+  over,
+});
 // Turns a thing so its x runs across the way ahead and its front faces back down it.
 export const FACING = Math.PI / 4;
 export const COLOURS = ["#ffd27a", "#ff5f8f", "#63e0ff", "#b98cff", "#8dff9c"];
@@ -129,7 +149,39 @@ export function makeKit(world, stage) {
   const draw = (from, to, fn, mat = solid, shadow = true) => {
     const s = new Sculpt();
     fn(s);
-    if (s.pos.length) part(from, to, [s.mesh(mat, shadow)]);
+    if (!s.pos.length) return;
+    const mesh = s.mesh(mat, shadow);
+    part(from, to, [mesh]);
+    if (s.risers) raise(from, to, mesh.geometry, s.risers);
+  };
+  // Draws with `fn` a piece that comes and goes as `r` says (see `risen`).
+  const up = (s, r, fn) => {
+    const i = s.pos.length;
+    fn(s);
+    if (r && s.pos.length > i) (s.risers ??= []).push({ i, j: s.pos.length, r });
+  };
+  // Moves the pieces of a drawn mesh, each as one.
+  const raise = (from, to, geo, pieces) => {
+    const attr = geo.attributes.position, base = attr.array.slice();
+    let deepest = 0;
+    for (const { i, j, r } of pieces) {
+      if (r.from) continue;
+      for (let n = i + 1; n < j; n += 3) r.depth = Math.max(r.depth ?? 0, base[n] + 3.4);
+      deepest = Math.max(deepest, r.depth);
+    }
+    geo.computeBoundingSphere();
+    geo.boundingSphere.radius += deepest;
+    const was = new Array(pieces.length).fill(1);
+    movers.push({ from, to, move: (beat) => {
+      pieces.forEach(({ i, j, r }, n) => {
+        const k = risen(beat, r);
+        if (k === was[n]) return;
+        was[n] = k;
+        const a = r.from, v = attr.array;
+        for (let p = i; p < j; p++) v[p] = a ? a[p % 3] + (base[p] - a[p % 3]) * k : p % 3 === 1 ? base[p] - (1 - k) * r.depth : base[p];
+        attr.needsUpdate = true;
+      });
+    } });
   };
   const move = (from, to, fn) => movers.push({ from, to, move: fn });
 
@@ -159,18 +211,26 @@ export function makeKit(world, stage) {
       mesh.setColorAt(i, base[i]);
     });
     part(from, to, [mesh]);
-    let shown = NaN;
+    let shown = NaN, was = NaN;
+    const moving = list.map((b) => b.r ?? (b.up !== undefined || b.off !== undefined ? { on: b.up, off: b.off, over: 1, depth: 0 } : null));
     move(from, to, (beat) => {
       const step = world.calm ? 0 : Math.floor(beat);
-      if (step === shown) return;
+      let sum = 0;
+      moving.forEach((r, i) => { if (r) sum += risen(beat, r) * (1 + (i % 7)); });
+      if (step === shown && sum === was) return;
       shown = step;
+      was = sum;
       list.forEach((b, i) => {
         const on = b.wake === undefined || beat >= b.wake - 3;
-        if (b.up !== undefined) put(mesh, i, b.x, b.y, b.z, (beat >= b.up + 1 || world.calm) && !(beat > b.off) ? b.size ?? 0.16 : 0);
-        mesh.instanceMatrix.needsUpdate = true;
+        const r = moving[i];
+        if (r) {
+          const k = risen(beat, r), p = placed(r, k, b.x, b.y, b.z);
+          put(mesh, i, p[0], p[1], p[2], (b.size ?? 0.16) * Math.min(1, k * 3));
+        }
         const k = !on ? 0.16 : (((b.n ?? i) - step) % 3 + 3) % 3 === 0 ? 1.15 : 0.62;
         mesh.setColorAt(i, paint.copy(base[i]).multiplyScalar(k));
       });
+      mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor.needsUpdate = true;
     });
     return mesh;
@@ -189,8 +249,9 @@ export function makeKit(world, stage) {
         const off = h.off === undefined || world.calm ? 0 : smooth(clamp01(beat - h.off));
         const on = (h.wake === undefined ? 1 : smooth(clamp01((beat - h.wake + 4) / 1.5))) * (1 - off);
         // breathing over two beats, or four for the slow ones
-        const k = h.size * on * (1 + (world.calm ? 0 : 0.07 * Math.sin((Math.PI * beat) / (h.slow ? 2 : 1))));
-        m4.compose(at.set(h.x, h.y, h.z), c, size.set(k, k, k));
+        const up = risen(beat, h.r), p = placed(h.r, up, h.x, h.y, h.z);
+        const k = h.size * on * Math.min(1, up * 1.5) * (1 + (world.calm ? 0 : 0.07 * Math.sin((Math.PI * beat) / (h.slow ? 2 : 1))));
+        m4.compose(at.set(p[0], p[1], p[2]), c, size.set(k, k, k));
         mesh.setMatrixAt(i, m4);
       });
       mesh.instanceMatrix.needsUpdate = true;
@@ -219,7 +280,7 @@ export function makeKit(world, stage) {
         const wide = h.wide * (1 + 0.12 * Math.sin(t * (h.slow ? 1 : 2.4) + i * 2.1));
         const long = h.long * (1 + 0.08 * Math.sin(t * (h.slow ? 0.7 : 1.6) + i));
         const off = h.off === undefined || world.calm ? 0 : clamp01(beat - h.off);
-        const on = (h.wake === undefined ? 1 : clamp01((beat - h.wake + 4) / 1.5)) * (1 - off);
+        const on = (h.wake === undefined ? 1 : clamp01((beat - h.wake + 4) / 1.5)) * (1 - off) * risen(beat, h.r);
         put(mesh, i, h.x - (sx * long) / 2, sea.y + 0.2, h.z - (sz * long) / 2, wide * on, 1, long * on, yaw);
       });
       mesh.instanceMatrix.needsUpdate = true;
@@ -228,17 +289,17 @@ export function makeKit(world, stage) {
 
   // A lamp post with its glow, and its picture in the water if there is any.
   const lamps = [];
-  const lamp = (s, x, z, { y = 0, tall = 3, colour = "#ffd27a", wake, sea = false, foot = y - 0.6 } = {}) => {
-    s.pole([x, foot, z], [x, y + tall, z], 0.1, "#3a2a52", 0.07, 4);
-    lamps.push({ x, y: y + tall + 0.2, z, colour, wake, sea });
+  const lamp = (s, x, z, { y = 0, tall = 3, colour = "#ffd27a", wake, sea = false, foot = y - 0.6, r } = {}) => {
+    up(s, r, () => s.pole([x, foot, z], [x, y + tall, z], 0.1, "#3a2a52", 0.07, 4));
+    lamps.push({ x, y: y + tall + 0.2, z, colour, wake, sea, r });
   };
   // Strings of bulbs hanging from one point to another.
-  const string = (list, a, b, sag, n, colour, wake) => {
+  const string = (list, a, b, sag, n, colour, wake, r) => {
     for (let i = 0; i <= n; i++) {
       const k = i / n;
       list.push({
         x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k - sag * 4 * k * (1 - k),
-        z: a[2] + (b[2] - a[2]) * k, colour: typeof colour === "string" ? colour : colour[i % colour.length], wake,
+        z: a[2] + (b[2] - a[2]) * k, colour: typeof colour === "string" ? colour : colour[i % colour.length], wake, r,
       });
     }
   };
@@ -294,7 +355,7 @@ export function makeKit(world, stage) {
   };
 
   return {
-    world, level, rand, pick, any, centre, beside, line, clear, hides, room, part, draw, move, borrow, bulbs, halos, shine,
+    world, level, rand, pick, any, centre, beside, line, clear, hides, room, part, draw, up, move, borrow, bulbs, halos, shine,
     lamp, light, string, finish, plane, bead, matrix, own, group, colour: new Color(), ...mats,
   };
 }

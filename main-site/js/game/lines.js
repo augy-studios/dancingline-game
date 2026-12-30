@@ -3,7 +3,7 @@
 // `floats` keeps the trail going through the air, and `faces` turns the head the way it's going.
 
 import {
-  BoxGeometry, BufferGeometry, CylinderGeometry, DodecahedronGeometry, Float32BufferAttribute, SphereGeometry,
+  BoxGeometry, BufferGeometry, CylinderGeometry, DodecahedronGeometry, Float32BufferAttribute,
 } from "../../vendor/three.min.js";
 
 // A stalagmite one unit tall: a fluted shaft, fullest a third of the way up, drawn to a point.

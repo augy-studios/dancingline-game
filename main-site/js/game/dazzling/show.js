@@ -2,7 +2,7 @@
 // and beams of light behind the pyramid.
 
 import { OctahedronGeometry } from "../../../vendor/three.min.js";
-import { clamp01, COLOURS, put, R } from "./kit.js";
+import { clamp01, come, COLOURS, put, R } from "./kit.js";
 import { beams } from "./wheels.js";
 import { floating, piers, shore, swans } from "./lake.js";
 import { festoon } from "./gear.js";
@@ -153,23 +153,25 @@ export function fireworks(kit) {
 export function show(kit) {
   const { draw, cloth, level } = kit;
   const strings = [], under = [], far = [];
+  // Up out of the new lake after the flash, and down again behind the line.
+  const up = come(208.2, 290, { lead: 12 });
   draw(206, 290, (s) => {
     for (const across of [7, -7]) {
-      const got = festoon(kit, s, 214, 266, across, { every: 4, tall: 2.8, sea: true });
+      const got = festoon(kit, s, 214, 266, across, { every: 4, tall: 2.8, sea: true, up });
       strings.push(...got.list);
       under.push(...got.under);
     }
-    piers(kit, s, [[214, 11.5, 3], [220, -12.5, 1], [228, 12, 0], [234, -12.5, 2], [242, 11, 1], [248, -11.5, 3], [256, 12, 2], [262, -11, 0], [268, 13, 3]], 206, 290);
+    piers(kit, s, [[214, 11.5, 3], [220, -12.5, 1], [228, 12, 0], [234, -12.5, 2], [242, 11, 1], [248, -11.5, 3], [256, 12, 2], [262, -11, 0], [268, 13, 3]], 206, 290, up);
   }, cloth);
   kit.bulbs(206, 290, strings);
   kit.shine(206, 290, under);
-  draw(206, 345, (s) => shore(kit, s, 212, 316, far), cloth, false);
+  draw(206, 345, (s) => shore(kit, s, 212, 316, far, come(208.2, 999, { lead: 16, after: 999 })), cloth, false);
   kit.bulbs(206, 345, far);
   swans(kit, [[218, -17], [231, 17], [240, -18], [254, 16], [266, -16]], 208, 290);
   floating(kit, 208, 272, 44);
   const spots = [[220, 19], [228, -20], [238, 24], [246, -18], [256, 21], [262, -23], [272, 17], [276, -16]]
     .map(([b, across], i) => ({ ...kit.beside(b, across, 6), colour: COLOURS[i % 5] }));
-  beams(kit, spots, 208, 290, 0.24);
+  beams(kit, spots, 208.2, 290, 0.24);
   fireworks(kit);
 
   // Behind the pyramid: a fan of beams and a great soft glow
@@ -180,18 +182,19 @@ export function show(kit) {
     return { x: mid.x + 14 * R + k * 5 * R, z: mid.z + 14 * R - k * 5 * R, colour: COLOURS[(i + 7) % 5] };
   });
   beams(kit, fan, 244, 345, 0.3);
+  const dawn = { on: 244, over: 4, depth: 0 };
   kit.halos(244, 345, [
-    { x: mid.x, y: y + tall * 0.45, z: mid.z, colour: "#ff9ac0", size: 30, strength: 0.28 },
-    { x: mid.x, y: y + tall + 1, z: mid.z, colour: "#fff0c0", size: 7, strength: 0.9 },
+    { x: mid.x, y: y + tall * 0.45, z: mid.z, colour: "#ff9ac0", size: 30, strength: 0.28, r: dawn },
+    { x: mid.x, y: y + tall + 1, z: mid.z, colour: "#fff0c0", size: 7, strength: 0.9, r: dawn },
   ]);
-  kit.shine(244, 345, [{ x: x + 2, z: z + 2, colour: "#ffc860", long: 22, wide: 14, strength: 0.5 }]);
+  kit.shine(244, 345, [{ x: x + 2, z: z + 2, colour: "#ffc860", long: 22, wide: 14, strength: 0.5, r: dawn }]);
 
   // Lamps running up the pyramid's near edge and round its foot
   const edge = [];
   for (let i = 0; i < 26; i++) {
     const k = i / 26;
     for (const [fx, fz] of [[size, 0], [0, size]]) {
-      edge.push({ x: x + fx + (size / 2 - fx) * k - 0.25, y: y + tall * k, z: z + fz + (size / 2 - fz) * k - 0.25, colour: COLOURS[i % 3], size: 0.3, n: -i });
+      edge.push({ x: x + fx + (size / 2 - fx) * k - 0.25, y: y + tall * k, z: z + fz + (size / 2 - fz) * k - 0.25, colour: COLOURS[i % 3], size: 0.3, n: -i, up: 236 + i * 0.15 });
     }
   }
   kit.bulbs(236, 345, edge);

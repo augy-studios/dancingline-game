@@ -81,8 +81,11 @@ export function sky(kit) {
     sun.lookAt(world.camera.position);
     sunMat.color.set("#ffe2a0").lerp(d.set("#ff5f6a"), down);
     sun.visible = beat < 58;
+    // the moon comes up slowly
+    const moonrise = smooth(clamp01((beat - 112) / 10));
     moon.visible = beat > 112;
-    moon.position.set(f.x + 112, f.y + 17, f.z + 62);
+    moonMat.opacity = moonrise;
+    moon.position.set(f.x + 112, f.y + 3 + moonrise * 14, f.z + 62);
     moon.lookAt(world.camera.position);
     stars.position.set(f.x, f.y - 6, f.z);
     starMat.opacity = clamp01((beat - 40) / 70);
