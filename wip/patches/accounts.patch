@@ -2072,16 +2072,18 @@ index 6922918..9fd88e7 100644
    "/js/editor/library.js",
 diff --git a/migrations/007_dancingline_edits.sql b/migrations/007_dancingline_edits.sql
 new file mode 100644
-index 0000000..5a501ea
+index 0000000..0cb3c53
 --- /dev/null
 +++ b/migrations/007_dancingline_edits.sql
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,70 @@
 +-- Dancing Line: open accounts, levels and songs that belong to an account, and changes sent through an edit link.
 +-- Paste into the Supabase SQL editor and run. Safe to run again.
 +-- Needs 003 to 006 first.
 +
 +-- New accounts work at once. Admins are still made by hand.
 +alter table public.dancingline_users alter column is_approved set default true;
++-- is_approved false now means blocked, so ones still waiting are let in. Only they never signed in.
++update public.dancingline_users set is_approved = true where not is_approved and last_login_at is null;
 +
 +-- Who a level or song belongs to. Empty for ones shared before accounts, which go by key_hash.
 +alter table public.dancingline_songs add column if not exists owner_id uuid references public.dancingline_users(id) on delete set null;

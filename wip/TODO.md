@@ -23,8 +23,8 @@ Everything asked for in one message, with the exact words where they matter. Tic
 
 ## Graphics
 
-- [ ] "Ultra setting should have post-processing"
-- [ ] Shadows: "Why are the shadows only appearing near where the line is? Why isn't the shadow showing up for the entirety of where the camera can see?" (seen in the town of The Indian Journey, for all levels)
+- [x] "Ultra setting should have post-processing"
+- [x] Shadows: "Why are the shadows only appearing near where the line is? Why isn't the shadow showing up for the entirety of where the camera can see?" (seen in the town of The Indian Journey, for all levels)
 
 ## Skyline
 
@@ -32,14 +32,14 @@ Everything asked for in one message, with the exact words where they matter. Tic
 
 ## The Indian Journey
 
-- [ ] The start (farm): "the line is blocked a lot, so this makes it extremely hard to see where's the line going. So don't block the line as much, please." (screenshot: straw bales and the pergola in front of the line, low camera)
-- [ ] The hay bales in the farm, beats 13 to 17: "I think it's best that this part also doesn't have jumping at all"
-- [ ] "There should not be a jump at 10%" (town, about beat 20)
-- [ ] The lighthouse in the harbour: "doesn't have a hole for the line to jump into, and when the line is within the lighthouse, it's supposed to have 2 taps according to the rhythm of the music of the melody before it leaves the lighthouse onto the next platform" (about beats 58 to 62)
-- [ ] "The platforms here with boxes are meant to be container ships, not just platforms with boxes"
-- [ ] Entering the city, about beats 124.9 to 126, 60%: the camera jumps to its new angle while the station with the trains is still showing. "The scene change and the camera switching to this camera angle should happen at the same time and not separately"
-- [ ] From the bus stops in the city on (just after 60%, about beat 134) to the end: "I want you to go crazy with the design and the animations, because the original recording, the camera kind of go a little bit too crazy. So I want you to change the design a bit, but I want you to also follow the original recordings tapping to the melody." So: new design, calmer camera, same corners
-- [ ] The stepwell, where a second line runs beside the player's: it "is not supposed to converge like this ... I want this part removed and changed to some other design so that it doesn't copy exactly to the original. So it's actually a fan-made version of the game"
+- [x] The start (farm): "the line is blocked a lot, so this makes it extremely hard to see where's the line going. So don't block the line as much, please." (screenshot: straw bales and the pergola in front of the line, low camera)
+- [x] The hay bales in the farm, beats 13 to 17: "I think it's best that this part also doesn't have jumping at all"
+- [x] "There should not be a jump at 10%" (town, about beat 20)
+- [x] The lighthouse in the harbour: "doesn't have a hole for the line to jump into, and when the line is within the lighthouse, it's supposed to have 2 taps according to the rhythm of the music of the melody before it leaves the lighthouse onto the next platform" (about beats 58 to 62)
+- [x] "The platforms here with boxes are meant to be container ships, not just platforms with boxes"
+- [x] Entering the city, about beats 124.9 to 126, 60%: the camera jumps to its new angle while the station with the trains is still showing. "The scene change and the camera switching to this camera angle should happen at the same time and not separately"
+- [x] From the bus stops in the city on (just after 60%, about beat 134) to the end: "I want you to go crazy with the design and the animations, because the original recording, the camera kind of go a little bit too crazy. So I want you to change the design a bit, but I want you to also follow the original recordings tapping to the melody." So: new design, calmer camera, same corners
+- [x] The stepwell, where a second line runs beside the player's: it "is not supposed to converge like this ... I want this part removed and changed to some other design so that it doesn't copy exactly to the original. So it's actually a fan-made version of the game"
 
 ## Tap maps
 

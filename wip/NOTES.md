@@ -14,11 +14,27 @@ Audio and video never go into the repo. The songs are in the private Supabase bu
 - All official levels are live, The Indian Journey included.
 - Commits are by Augy, in the past tense, with no other attribution. `migrations/001` to `006` have been run on Supabase: never edit them. `007` (open accounts, edit links) is drafted in `wip/007_dancingline_edits.sql` and in the `accounts` patch; the owner said yes to running it through the Supabase connector once its code is ready.
 
-## Being built now (30 December, evening)
+## Pick up here (30 December, night)
 
-- `patches/accounts.patch`: accounts open to everyone, levels belong to accounts, edit links where the maker approves each change.
-- `patches/air.patch`: each tap of a tap map is a turn, a tap in the air that sets something off, or not used, and the path follows.
-- Live already: music sync by tapping, tap maps, shared songs, path tapping for admins ("Paths" on the admin page; look in `dancingline_paths` for sections with status `new`, build the level around them, then set `done`).
+The owner is moving to another account because this one's usage is nearly out. Everything they asked for is in `TODO.md`, in their own words, with their answers. `RUNNING.md` has the exact instructions of each helper that was running, `progress/` has how far each got, and `patches/BASES.txt` says which commit each patch was made on.
+
+To pick a job up: `git worktree add --detach <dir> <base commit>`, then `git apply --3way wip/patches/<name>.patch` in it, read its part of `RUNNING.md` and `progress/<name>.md`, finish it, bring it up to date with `main`, test, ship.
+
+| Patch | What | Then |
+| --- | --- | --- |
+| `accounts` | Accounts open to everyone, levels belong to accounts, edit links the maker approves | Run its `migrations/007` on Supabase through the connector (the owner said yes), check the security advisors, then ship |
+| `air` | Each tap of a tap map is a turn, a tap in the air, or not used, and the path follows | Ship. It touches the editor as `accounts` does, so merge the two with care |
+| `warm` | `world.js`, `post.js`, `game.js`: every part of a level is sent to the graphics card before play (checked, may be live already: look for `warm(` in `world.js` on `main`), and what is passed and beyond the view is freed (`release()`) | Check the freeing, see below, then ship |
+| `pop-ice`, `pop-sky`, `pop-road`, `pop-india` | Nothing pops into view: Journey, Piano and First Steps; Dazzling and Skyline; Chaos and Racing; The Indian Journey | Only just begun. Rules and method in `POPS.md`, first lists in `tools/lists/pops-<level index>.txt` |
+
+Measured so far:
+
+- **Lag spikes**: the first time a section was shown, its shapes and shaders were sent to the graphics card in that frame. The Indian Journey did so 17 times in its first 30 seconds, one of them 292 ms against a usual 85 ms on the test machine. With the warm-up: none, and the pictures are the same to the pixel on Ultra, High and Low. The shadow map keeps one size through a level now, as remaking it held up a frame too.
+- **Freeing what is passed**: a first version took The Indian Journey (first 80 s) from 394 shapes on the card to 226, The Journey from 176 to 51, and a jump back to a third of the way loaded everything again before play with nothing loading after. The version in the patch was rewritten since: by distance alone, whichever way the camera looks; things that come back later are kept; off in the editor. **Not tested yet**: run `tools/hitch.cjs <level> 80` for each level (`GFX=low` is quickest), look at pictures late in each level, and at a revive, then ship. The shapes stay in the page's memory so a restart needs no download; only the graphics card's copy goes.
+
+Live already: music sync by tapping, tap maps, shared songs, path tapping for admins ("Paths" on the admin page; look in `dancingline_paths` for sections with status `new`, build the level around them, then set `done`), the rebuilt Indian Journey, Ultra effects, and full shadows.
+
+Not checked by anyone yet: a real phone (sync by ear, how smooth Ultra is), Safari and Firefox, sharing on the live site, a race relay on the live site.
 
 ## The Indian Journey
 
@@ -63,4 +79,5 @@ Live. When remaking a level, the player picks "Keep it as it is", "Edit its piec
 
 ## Tools
 
-`tools/` holds the scripts used to check levels (side by side pictures, covered line, smooth camera, browser tests). They expect the videos and a few folders in a scratch directory, so paths at the top need changing.
+`tools/` holds the scripts used to check levels (side by side pictures, covered line, smooth camera, pop-ins, hitches, browser tests). They expect a scratch directory, `S` at the top, with `shots/` in it, so those paths need changing. `ship-main.sh` tests, commits and pushes `main`; `save-wip.sh` saves unfinished work here. Helpers are always Sonnet at medium effort (the owner's rule), and get `JOBS.md` to read first.
+
