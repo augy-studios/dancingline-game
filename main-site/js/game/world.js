@@ -1687,8 +1687,11 @@ export class World {
     if (sea) {
       // Sinks away over its last beats, if the level asks.
       const ebb = sea.ebb ? smooth(clamp01((beat - sea.to) / sea.ebb + 1)) : 0;
+      // Comes in from under the line, faster and faster, if the level asks.
+      const come = sea.flood ? clamp01((beat - sea.from) / sea.flood) : 1;
+      const spring = come < 1 && pointAt(this.level, sea.from);
       this.water.update(dt, {
-        y: sea.y - ebb * 0.6, focus: this.focus, colours: this.colours, fog: this.scene.fog, calm: this.calm, swell: sea.swell, glint: sea.glint,
+        y: sea.y - ebb * 0.6, flood: spring && { x: spring.x, z: spring.z, reach: 120 * come ** 1.7 }, focus: this.focus, colours: this.colours, fog: this.scene.fog, calm: this.calm, swell: sea.swell, glint: sea.glint,
         sun: this.sun.position.clone().sub(this.sun.target.position),
       });
     }

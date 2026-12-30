@@ -262,6 +262,14 @@ export function makeKit(world, stage) {
   const bead = () => new OctahedronGeometry(1);
   const matrix = (mesh, i, p, turn, k) => mesh.setMatrixAt(i, m4.compose(at.set(p.x, p.y, p.z), turn, size.set(k, k, k)));
 
+  // How much the water mirrors, 0 to 1: it comes with the flood and goes before the last of it has drained.
+  const mirrors = (beat) => {
+    const sea = level.waterAt(beat);
+    if (!sea) return 0;
+    const come = sea.flood ? smooth(clamp01((beat - sea.from) / sea.flood)) : 1;
+    return come * (sea.ebb ? 1 - smooth(clamp01((beat - sea.to + sea.ebb) / (sea.ebb * 0.5))) : 1);
+  };
+
   // Lights mirrored in the water: a streak from below each one towards the camera.
   const shine = (from, to, list) => {
     if (!list.length) return;
@@ -274,13 +282,13 @@ export function makeKit(world, stage) {
       const sea = level.waterAt(beat);
       mesh.visible = Boolean(sea) && beat > from && beat < to && !world.water.simple;
       if (!mesh.visible) return;
-      const yaw = (world.rig(beat).yaw * Math.PI) / 180;
+      const yaw = (world.rig(beat).yaw * Math.PI) / 180, there = mirrors(beat);
       const sx = Math.sin(yaw), sz = Math.cos(yaw);
       list.forEach((h, i) => {
         const wide = h.wide * (1 + 0.12 * Math.sin(t * (h.slow ? 1 : 2.4) + i * 2.1));
         const long = h.long * (1 + 0.08 * Math.sin(t * (h.slow ? 0.7 : 1.6) + i));
         const off = h.off === undefined || world.calm ? 0 : clamp01(beat - h.off);
-        const on = (h.wake === undefined ? 1 : clamp01((beat - h.wake + 4) / 1.5)) * (1 - off) * risen(beat, h.r);
+        const on = (h.wake === undefined ? 1 : clamp01((beat - h.wake + 4) / 1.5)) * (1 - off) * risen(beat, h.r) * there;
         put(mesh, i, h.x - (sx * long) / 2, sea.y + 0.2, h.z - (sz * long) / 2, wide * on, 1, long * on, yaw);
       });
       mesh.instanceMatrix.needsUpdate = true;
@@ -355,7 +363,7 @@ export function makeKit(world, stage) {
   };
 
   return {
-    world, level, rand, pick, any, centre, beside, line, clear, hides, room, part, draw, up, move, borrow, bulbs, halos, shine,
+    world, level, rand, pick, any, centre, beside, line, clear, hides, room, part, draw, up, move, borrow, bulbs, halos, mirrors, shine,
     lamp, light, string, finish, plane, bead, matrix, own, group, colour: new Color(), ...mats,
   };
 }

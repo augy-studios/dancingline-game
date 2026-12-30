@@ -262,7 +262,7 @@ The rest of the file:
 - `railGap`: how far the `rails` stand from the path
 - `bed`: solid ground under the path, `{ y, from, to }`. Falling onto it crashes the line.
 - `veil`: `[beat, colour, 0 to 1]` over the whole screen, for lightning or a fade
-- `water`: `{ y, from, to }`, the height of the water, or a function of the level that returns it. Falling in ends the run with a splash. With `ebb` it sinks away over that many beats before `to`.
+- `water`: `{ y, from, to }`, the height of the water, or a function of the level that returns it. Falling in ends the run with a splash. With `flood` it runs in from under the line over that many beats, and with `ebb` it sinks away over that many before `to`.
 - `fog`: where the haze starts and ends, counted from the camera's distance
 - `stage`: scenery with its own file, `first`, `piano`, `chaos`, `journey`, `racing`, `dazzling`, `skyline` or `made`. Leave out `scenery` then.
 - `teaches`: `true` turns Guidance on until the player chooses otherwise
