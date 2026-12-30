@@ -1,0 +1,4 @@
+#!/bin/bash
+# b <command...>: runs it in one of three browser places, waiting for a free one
+S=/tmp/claude-0/s/189119938073/scratchpad; cd $S
+while :; do for i in 1 2 3; do exec 9>$S/.slot$i; if flock -n 9; then "$@"; exit $?; fi; done; sleep 0.5; done

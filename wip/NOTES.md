@@ -14,33 +14,9 @@ Audio and video never go into the repo. The songs are in the private Supabase bu
 - All official levels are live, The Indian Journey included.
 - Commits are by Augy, in the past tense, with no other attribution. `migrations/001` to `006` have been run on Supabase: never edit them. `007` (open accounts, edit links) has been run too, on 30 December. A copy is in `wip/007_dancingline_edits.sql`; it goes into `migrations/` with the accounts code. Never edit it.
 
-## Pick up here (30 December, night)
+## Pick up here (30 December, second session)
 
-The owner is moving to another account because this one's usage is nearly out. Everything they asked for is in `TODO.md`, in their own words, with their answers.
-
-**1. First check that these reached `main`** (`git log origin/main`). They were in the last test run when this was written, one after the other. If one is missing, apply its patch from `patches/`, test and ship it:
-
-- "Let level makers choose what each tap does" (air taps). Its code is in `js/made/air.js`; if that is missing on `main`, use `patches/air.patch`.
-- "Kept the sound of the line dying when sound effects are off": `patches/dying.patch`
-- "Kept the screen on while a level is played": `patches/awake.patch` (goes on top of `dying.patch`)
-- "Kept the finish screen's crown sound when sound effects are off": `patches/crowns.patch` (goes on top of those two)
-- "Kept the percentage markers sharp and clear of the finish, and removed the stripes from Ultra's shadows": `patches/marks.patch`
-- "Moved The Journey's 20% marker fully onto its ice floe": `patches/floe.patch`
-- "Fixed the black boxes behind The Racing's painted percentages": `patches/words.patch`
-- "Raised the percentage plates with their numbers, and painted The Racing's bigger...": `patches/plates.patch` (goes on top of `words.patch`)
-
-**2. Then the one big thing left: nothing may pop into view, in all eight levels.** The owner chose to have it done on the other account. Read `POPS.md` (the owner's words, how to find pops, how to fix them), then for each group its note in `progress/`, its instructions in `RUNNING.md` and its patch:
-
-| Group | Levels | So far |
-| --- | --- | --- |
-| `pop-ice` | The Journey, The Piano, First Steps | Code for the floes, black rocks and spars, desert and wall. Not looked at in pictures |
-| `pop-india` | The Indian Journey | Code for the farm, town and powder. Not looked at or tested. Harbour and beat 90 on are left |
-| `pop-sky` | Dazzling, Skyline | No code. Dazzling has a plan, Skyline is measured |
-| `pop-road` | The Chaos, The Racing | No code. Causes and plans are written. The Racing from beat 205 on isn't measured |
-
-To pick a group up: `git worktree add --detach <dir> 4c08ef5`, `git apply --3way wip/patches/<group>.patch` in it, bring it up to `main`, finish it, look at pictures, test, ship. The first lists are in `tools/lists/pops-<level index>.txt`.
-
-The two database migrations made today, `006` and `007`, have both been run.
+All eight updates listed before are on `main`. Now running, one worktree each in the scratchpad (`patches/<name>.patch` here, notes in `progress/<name>.md`): `journey`, `dazzling`, `skyline`, `indian` get the owner's tapped path first (step 1), then their pop-ins fixed (step 2); `road` (The Chaos, The Racing) does both; `piano` (The Piano, First Steps) pop-ins; `misc` the difficulty scale. Rules for helpers: `JOBS.md`. What is asked: the end of `TODO.md`.
 
 Measured so far:
 

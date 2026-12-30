@@ -1,0 +1,76 @@
+diff --git a/main-site/js/levels/dazzling.js b/main-site/js/levels/dazzling.js
+index 6b35657..ae2b21b 100644
+--- a/main-site/js/levels/dazzling.js
++++ b/main-site/js/levels/dazzling.js
+@@ -7,43 +7,52 @@ import { soundUrl } from "../sound-files.js";
+ const BPM = 138;
+ const START = -16, END = 302;
+ 
+-// The eighths of each bar of four beats that the line turns on, one for each note of the lead.
++// Where the line turns: a string for each bar, a group of four for each beat, an x on each
++// sixteenth with a note.
+ const SCORE = [
+   // the road to the fair
+-  "24567", "13457", "0134567", "13457",
++  ".... .... x.x. x.x.", "..x. ..x. x.x. x.x.", "x... ..x. x.x. x.x.", "..x. ..x. x.xx xxx.",
+   // the gates
+-  "125", "013457", "2347", "1247",
++  "..x. x.x. ..x. x...", "x.x. ..x. x.x. x.x.", "..x. x.x. x... ..x.", "..x. x.x. .x.. .x.x",
+   // the midway
+-  "02356", "1346", "123567", "123457", "12356", "013457", "23457", "12567",
++  ".x.x .x.. x.x. x.x.", "..x. ..x. x.x. x.x.", "..x. x.x. ..x. x.x.", "..x. x.x. ..xx x.x.",
++  "x.x. x.x. ..x. x...", "x... x.x. x.x. x.x.", ".... x.x. x... ..x.", "..x. x... ..x. x.x.",
+   // the drop, over the lake
+-  "057", "13456", "013467", "12357", "1236", "0123457", "03457", "12467",
++  "x... .... x.x. x.x.", "..x. ..xx x.x. xx..", "x... ..x. x.x. x.x.", "..x. ..xx xxx. x.x.",
++  "..x. x.x. .x.x x...", "x.x. ..x. x.x. x.x.", "..x. x.x. x... .x..", "..x. xxx. xxxx ...x",
+   // the lake again
+-  "0156", "013457", "156", "1357", "0156", "0347", "17", "1257",
++  "x.x. x... .... xxx.", "..x. ..x. x.x. x.x.", "..x. x... ..x. x.x.", "..x. x.x. ..x. xxx.",
++  "x.x. x... ..x. x...", "x... x.x. x.x. x.x.", "..x. .... .... .x..", "..x. x... ..x. x.x.",
+   // the coaster and into the lantern tunnel
+-  "0124567", "04567", "04567", "0467", "14567", "04567", "04567", "0467",
++  "x... x... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.",
++  "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.",
+   // the lantern tunnel
+-  "04567", "0457", "024567", "0457", "4567", "04567", "04567", "04567",
++  "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.",
++  "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.",
+   // up past the great wheel
+-  "0567", "01457", "057", "0457", "157", "0467", "0567", "047",
++  "x... .... .x.x .x.x", "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.",
++  "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.",
+   // the show
+-  "0567", "123457", "0134", "0123457", "15", "0123457", "023457", "12467",
++  "x... .... ..x. x.x.", "..x. ..xx x.x. xx.x", ".... .... x.x. x.x.", "..x. ..xx x.xx x.x.",
++  "..x. x... ..x. xx..", "x.x. ..x. x.x. x.x.", "..x. x.x. x... ..x.", "..x. xx.x xxxx ..x.",
+   // the show again
+-  "02356", "01345", "123567", "3457", "0156", "0347", "1347", "123567",
++  "x.xx .xx. x.x. x.x.", "..x. ..x. x.x. x.x.", "..x. x.x. ..x. x.x.", "..x. x.x. ..x. xxx.",
++  "x.x. x... ..x. x...", "x... x.x. x.x. x.x.", "..x. x.x. x... ..x.", "..x. x... ..x. x.x.",
+   // after the fireworks, and into the pyramid
+-  "024567", "13457", "0134567", "13457",
+-  "1236", "014", "", "",
++  "x... x... x... ....", "x... .... x... ....", "x... .... x... ....", "x... .... x... ....",
++  "x... .... x... ....", "x... .... x... ....", ".... .... .... ....", ".... .... .... ....",
+ ];
+-const CORNERS = SCORE.flatMap((bar, i) => [...bar].map((n) => START + i * 4 + n / 2));
++const CORNERS = SCORE.flatMap((bar, i) => [...bar.replaceAll(" ", "")].flatMap((c, n) => (c === "x" ? [START + i * 4 + n / 4] : [])));
+ 
+ // Jumps, each from one beat: beats in the air, height gained and how high.
+ const JUMPS = [
+-  [49, 1, 0, 2.2],
+-  [81, 1, 1, 1.4], [89, 1, 0.9, 1.3], [97, 1, 0.8, 1.2], [105, 1, -2.7, 0.9],
+-  [177, 1, 1.4, 1.6], [185, 1, 1.4, 1.6], [193, 1, 1.4, 1.6], [201, 1, 1.4, 1.6],
+-  [209, 1, -2.9, 1.8], [225, 1, -2.7, 1.2], [257, 1, 0, 2],
++  [49, 0.75, 0, 2.2],
++  [81.25, 1, 1, 1.4], [89.25, 1, 0.9, 1.3], [97.25, 1, 0.8, 1.2], [105, 1, -2.7, 0.9],
++  [177, 1, 1.4, 1.6], [185, 0.75, 1.4, 1.6], [193, 0.75, 1.4, 1.6], [201, 0.75, 1.4, 1.6],
++  [209, 1, -2.9, 1.8], [225.25, 1, -2.7, 1.2], [257.25, 1, 0, 2],
+ ];
+ const GEMS = [10, 33, 59, 70, 100.5, 134, 166.5, 182.5, 238, 287];
+-const CROWNS = [94, 151, 219];
++const CROWNS = [94, 153, 217];
+ 
+ // How a piece of path arrives, from `u` = 1 (still away) down to 0 (in place), as
+ // [dx, dy, dz, rx, ry, rz, size]. One list is filled over and over.

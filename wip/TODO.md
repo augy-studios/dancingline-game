@@ -95,3 +95,10 @@ Answers (picker, 30 December):
 - [x] **The Racing's 40%, 50% and 80% markers bigger** (picker: "Make them bigger (Recommended)"): larger on the road, beside the path where the line can't cover them, readable earlier. Done beside the kerb, since the cars cover the whole road there; the 90% too.
 - [x] **Percentage plates come up with their number** (picker: "Hide the plate too"): the plate rises up together with its number once it's near enough to read.
 - New accounts per address (picker): "Keep 8 a day (Recommended)".
+
+# Added in the second session (30 December, user's words)
+
+- [ ] **Tap Maps for the built-in levels**: "I've also submitted the Tap Maps for some of the levels, so please refer to the Tap Maps and do a minor redesign according to the Tap Maps and design around the path that I created." Seven in `dancingline_paths`, saved in `wip/paths/`. Answers (picker): corners go "On the note you tapped (Recommended)"; old scores of changed levels: "Remove them (Recommended)". The final corners are in `wip/paths/corners.json` (made by `tools/snap.mjs` and `tools/merge.mjs`). After shipping a level: set its rows to `done`, and remove its old scores from `dancingline_runs`.
+- [ ] **Difficulty**: "Make it so that the difficulty ranking is between 1 to 10, 1 being the easiest, 10 being the hardest."
+- [ ] **App icon**: "replace the current existing ones ... replace the big cube with the current crown, and replace the blue gem with the yellow gem. The line itself can stay as the red default line." Made by `tools/icon-draw.mjs`.
+- [ ] **Screenshots**: "Using playwright, replace the screenshots in the images dir (using the same names) with the current version of the site in accordance to the manifest.json file's respective screenshot image dimensions, but make them of a significantly higher quality ensuring that all the texts are sharp. You might need to either wait a bit for the page to load, or use the live page". Last, once everything else is live.
