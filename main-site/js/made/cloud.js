@@ -199,7 +199,7 @@ export async function report(id, reason, note = "") {
 
 export const myLevels = () => send("GET", "/api/levels?mine=1");
 
-export const editLink = (id, secret) => `${location.origin}/editor?edit=${id}#${secret}`;
+export const editLink = (id, secret) => `${location.origin}/edit/${id}#${secret}`;
 
 // The secret of a link this device made, as long as it hasn't been replaced elsewhere.
 export function keptLink(id, edit) {

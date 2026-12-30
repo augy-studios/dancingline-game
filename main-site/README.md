@@ -13,6 +13,7 @@ The UwU Line PWA.
 | `js/admin-songs.js` | On the admin page: tap maps for the tracks, and the songs players let others use |
 | `js/admin/path-tool.js`, `path-view.js`, `path-strip.js`, `draft.js`, `css/paths.css`, `api/_lib/paths.js` | The Paths part of the admin page: tapping a new path for part of a level, see "Tapped paths" below |
 | `js/tray.js` | The menu tray at the right edge |
+| `api/page.js`, `api/_lib/preview.js`, `drawing.js`, `images/previews/` | The pages behind shared links, with a preview of their own, see "Link previews" below |
 | `js/update-bar.js`, `sw.js` | Offline support and the "new version" bar |
 | `js/patch-notes.js`, `patch-notes.json`, `css/patch-notes.css` | The Patch notes page, opened by the button under Settings in the edge tray and by "What's new" in the update bar. Newer versions stand at the top with a Reload button. `sw.js` fetches the JSON from the network first, because whoever sees the update bar still runs the old version |
 | `js/store.js` | Settings and records, saved on the device |
@@ -128,11 +129,24 @@ Only checked runs become records, and each record keeps the run that earned it. 
 
 Points: 10 for each percent, 50 for a gem, 100 for a crown kept and 500 for finishing, times 1 to 2 by the level's difficulty. Difficulty runs from 1 to 10 and is worked out from the taps a second the path asks for and how wide the path is (`js/game/points.js`). A built-in level can set `difficulty` itself. The home page lists levels by difficulty, then the wider path first. Runs made offline are kept on the device and sent later. Players have no accounts, so anyone who picks the same name shares its entry.
 
+## Link previews
+
+Chats and social sites read a link's preview from the page's head and run no scripts, so `vercel.json` sends shared links to `api/page.js`. It sends `index.html` or `editor.html` with the title, description, picture and `theme-color` changed. With no database, or for a level that's gone, it sends the page as it is.
+
+| Link | Preview |
+|---|---|
+| `/l/<id>` | The level's name, maker, difficulty and length |
+| `/p/<id>?reached=<percent>` | The same, and how far the player got. This is what Share sends after a run |
+| `/edit/<id>#<secret>` | An invitation to change the level. Browsers never send the part after the `#`, so the server doesn't see the secret |
+| `/join?id=<code>` | An invitation to a race, with its code |
+
+The colour is the level's sky where the line sets off. A built-in level's picture is a file, and so is that of a player's level with a built-in level's colours. For the others `GET /api/page?picture=<id>` draws the path in the level's own colours, with `js/made/picture.js` on a small canvas of its own. A preview doesn't count as opening the level. Previews of private levels ask search engines not to list them, but anyone with the link can see them.
+
 ## Shared levels
 
 A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy. Playing, opening and reporting need no account. Sharing a level, uploading a song and sending changes need one, read from the session token. A level belongs to the account that shared it, so it can be updated and taken down from any device. Levels shared before accounts are taken over by the account at that device's next signed-in save.
 
-The maker can make an edit link, `/editor?edit=<id>#<secret>`. The server stores the secret's hash. Someone with the link changes their own copy and sends it in; it waits in `dancingline_edits` until the maker accepts or declines it. The maker can replace the link or turn it off. Official levels have none.
+The maker can make an edit link, `/edit/<id>#<secret>` (older ones are `/editor?edit=<id>#<secret>` and still work). The server stores the secret's hash. Someone with the link changes their own copy and sends it in; it waits in `dancingline_edits` until the maker accepts or declines it. The maker can replace the link or turn it off. Official levels have none.
 
 | Call | Answer |
 |---|---|
@@ -161,7 +175,7 @@ The maker can make an edit link, `/editor?edit=<id>#<secret>`. The server stores
 - Limits: 6 songs a day for each account and 12 for each address, 30 saves an hour for each account, 20 sent changes an hour for each account, 20 publishings a day for each account, 8 new accounts a day for each address, 10 reports an hour for each address and one report a day on the same level.
 - A level nobody opens for 90 days is deleted, and so is a song over a day old that no level uses and nobody shared. About one save in ten does this.
 - While playing, the Settings window and the finish screen offer "Make my own version": `/editor?from=<level id>` for built-in levels, `/l/<id>` for shared ones.
-- `/?made=<id>` plays a shared level. Only official ones have a leaderboard, and races use built-in levels.
+- `/p/<id>` plays a level, shared or built in. Older links are `/?made=<id>`. Only official ones have a leaderboard, and races use built-in levels.
 - A shared level is private: only people with its link find it. Its maker can publish it, which puts it in the review queue ("To review" on the admin page's Levels tab). An admin approves the version they looked at, or declines it with a reason the maker sees. An approved (`official`) level is listed for everyone in the home page's community tab, credited to its maker, can't be changed or taken down by them, is never cleared out, and its runs count on the leaderboard.
 
 - A level remade from a built-in one plays that level's song, so it has no song of its own and needs no upload.
@@ -291,8 +305,8 @@ Add it to `js/game/lines.js`, save a square preview as `images/lines/<id>.webp` 
 
 1. Copy a level file and give it a new `id`.
 2. Add it to `js/levels/index.js`.
-3. Save a 1280x960 preview as `images/levels/<id>.webp`.
-4. Add both files to `ASSETS` in `sw.js`, then bump `VERSION`.
+3. Save a 1280x960 preview as `images/levels/<id>.webp`, and a 1200x630 one for shared links as `images/previews/<id>.jpg`.
+4. Add the level file and the `.webp` to `ASSETS` in `sw.js`, then bump `VERSION`.
 5. Run `node --test tests/*.test.mjs`. It fails if the level can't be finished.
 
 ## Models

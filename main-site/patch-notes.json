@@ -1,6 +1,10 @@
 {
   "smallVersions": [],
   "versions": [
+    { "number": 81, "name": "v81", "changes": [
+      [{"text":"Links you share","isBold":true},{"text":" now show a preview of their own in chats: the level's name, its maker, its difficulty and length, a picture, and the level's own colour. This works for level links, edit links, race links and shared runs."}],
+      [{"text":"Sharing a run sends a link that opens that level straight away, and its preview says how far you got."}]
+    ] },
     { "number": 80, "name": "v80", "changes": [
       [{"text":"Skyline:","isBold":true},{"text":" buildings no longer run into each other. Every house, tower, crane, chimney and quay has its own space, with streets between them."}],
       [{"text":"Skyline:","isBold":true},{"text":" billboards stand clear of the buildings, and one of them now shows "},{"text":"67","isBold":true},{"text":" in pixel art."}],

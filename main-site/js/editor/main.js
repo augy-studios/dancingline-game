@@ -702,10 +702,12 @@ $("newBtn").onclick = newLevel;
 for (const id of ["songModal", "shareModal"]) $(id).addEventListener("pointerdown", (e) => { if (e.target.id === id && !working) closeTop(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && topModal()) { e.stopPropagation(); closeTop(); } }, true);
 drawMine();
+// A link's page arrives with the title of its preview.
+document.title = "Level editor | UwU Line";
 const shared = location.pathname.match(/^\/l\/([^/]+)\/?$/)?.[1];
 if (shared) openShared(shared);
 // An edit link: the secret is after the #, so it is in no server's log. Out of the address bar at once.
-const editId = new URLSearchParams(location.search).get("edit");
+const editId = location.pathname.match(/^\/edit\/([^/]+)\/?$/)?.[1] ?? new URLSearchParams(location.search).get("edit");
 if (editId) {
   const secret = location.hash.slice(1);
   history.replaceState(null, "", "/editor");
