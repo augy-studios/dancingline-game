@@ -16,8 +16,8 @@ Audio and video never go into the repo. The songs are in the private Supabase bu
 
 Brief: `INDIAN.md`. What the recording shows, beat by beat: `inventory.md`. Video beats start 2.813 beats after the level's own.
 
-Joined here so far: farm and town, harbour, caves and station (before their camera pass), garden and palace.
-Still in patches: city and stepwell, and the camera pass of the caves. Fixes from the phone round are in `patches/p-*.patch`, on top of `main`; their brief is `PHONE.md`.
+Joined here so far: farm and town, harbour, caves and station, garden and palace.
+Still in patches: city and stepwell. Fixes from the phone round are in `patches/p-*.patch`, on top of `main`; their brief is `PHONE.md`.
 
 `patches/i-*.patch` hold each section's latest state. To open one: check out `790c8fa`, apply `patches/ind-base.patch`, then the section's patch. When joining, keep one `marks` list in the level file and only the `flight` rows each section owns:
 

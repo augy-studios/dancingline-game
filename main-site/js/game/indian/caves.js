@@ -250,7 +250,7 @@ export function caves(kit) {
   tumbling();
   bats();
   // [beat, how far ahead the dark starts, where it is total]
-  const AHEAD = [[83, 34, 64], [88, 32, 56], [91, 32, 60], [93, 34, 96], [98, 40, 90], [101, 34, 70], [104, 24, 58], [108, 28, 60], [111, 34, 66], [112.5, 55, 92], [113.5, 90, 120]];
+  const AHEAD = [[83, 34, 64], [88, 32, 56], [91, 32, 60], [93, 34, 96], [98, 40, 90], [101, 34, 70], [104, 24, 52], [108, 17, 40], [111, 25, 52], [112.5, 55, 92], [113.5, 90, 120]];
   const black = new Color("#08050c");
   move(64, 117.25, (beat) => {
     const p = spot(beat), head = (p.x + p.z) * R, inside = ease(beat, 78.5, 83);
@@ -279,6 +279,15 @@ export function caves(kit) {
     }
     // a lone rock far right, passed by the last ship
     s.at({ x: X(-72, 486), y: -2, z: Z(-72, 486), ry: 2 }, () => s.rock(rand, 14, 9, 11, "#4c4260", { rough: 0.35 }));
+
+    hazePath(64, 82, 518, 600, 4, 22, (m, beat) => {
+      m.color.copy(world.look(beat + FIRST).sky);
+      m.opacity = 0.7 * (1 - ease(beat, 80, 82));
+    });
+    hazePath(104, 112.5, 700, 760, 11, 30, (m, beat) => {
+      m.color.set("#0a0406");
+      m.opacity = ease(beat, 104, 105.5) * (1 - ease(beat, 110, 112.5));
+    });
 
     // ragged pale water round the foot
     const foam = new Sculpt();
@@ -319,6 +328,40 @@ export function caves(kit) {
       mist.value.set(along(MIST, beat, 1), along(MIST, beat, 2), 0);
       froth.opacity = 0.4 * along(MIST, beat, 3);
       froth.color.setScalar(lerp(1, 0.3, ease(beat, 79.5, 83.5)));
+    });
+  }
+
+  // A film over the path far ahead of the line: sky, so it doesn't show as a black zigzag from the
+  // harbour, and black, so it ends in the dark past the statues
+  function hazePath(from, to, u0, u1, near, far, paint) {
+    const pos = [];
+    for (const t of world.level.tiles) {
+      const U = (t.x0 + t.x1 + t.z0 + t.z1) * R * 0.5;
+      if (U < u0 || U > u1) continue;
+      const y = t.top + 0.03;
+      pos.push(t.x0, y, t.z0, t.x0, y, t.z1, t.x1, y, t.z1, t.x0, y, t.z0, t.x1, y, t.z1, t.x1, y, t.z0);
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    const mat = basic({ color: "#ffffff", side: 2, transparent: true, depthWrite: false, fog: false });
+    const head = { value: 0 }, hook = mat.onBeforeCompile;
+    mat.onBeforeCompile = (shader, renderer) => {
+      hook.call(mat, shader, renderer);
+      shader.uniforms.head = head;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying float vAlong;")
+        .replace("#include <project_vertex>", "#include <project_vertex>\nvec4 spot = modelMatrix * vec4(transformed, 1.0);\nvAlong = (spot.x + spot.z) * 0.7071;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float vAlong;\nuniform float head;")
+        .replace("#include <fog_fragment>", `#include <fog_fragment>\ngl_FragColor.a *= smoothstep(head + ${near}.0, head + ${far}.0, vAlong);`);
+    };
+    // each pair of distances is its own shader
+    mat.customProgramCacheKey = () => `film ${near} ${far}`;
+    add(from, to, new Mesh(geo, mat));
+    move(from, to, (beat) => {
+      const p = spot(beat);
+      head.value = (p.x + p.z) * R;
+      paint(mat, beat);
     });
   }
 
@@ -419,9 +462,9 @@ export function caves(kit) {
       sit(A + 1, U - 0.6, y, ry, size);
     }
     // red cave: along the slanting wall on the left
-    for (const [U, y, size] of [[642, 3.5, 1], [654, 2.5, 1.15], [666, 4, 0.9]]) {
+    for (const [U, y, size] of [[642, 3.5, 1.15], [655.5, -1, 1.85], [671, 0.5, 1]]) {
       const A = mid(U) + 7.6, ry = faceTo(-0.75, -0.65);
-      recess(A + 0.9, U + 0.8, y, ry, 4.3 * size, 21 * size, size > 1 ? -0.3 : 0.35);
+      recess(A + 0.9, U + 0.8, y, ry, Math.min(6.4, 4.3 * size), Math.min(29, 21 * size), size > 1.5 ? -0.3 : 0.35);
       sit(A - 0.5, U - 0.4, y, ry, size);
     }
     // on plinths beside the line: the 50% one, then one across from it
@@ -429,8 +472,8 @@ export function caves(kit) {
     // the near one stands right at the line's edge; its front face carries the 50% (the level's marks)
     block(s, [[-68.2, 697], [-71, 695.4], [-76.5, 697], [-79, 702], [-74, 707], [-69, 704]], -20, 1.6, 0.94);
     sit(-72.8, 702.4, 1.6, faceTo(0.5, -1), 1.3);
-    plinth(-53, 715, 1.8, 4.2);
-    sit(-53, 715.5, 1.8, faceTo(-0.6, -1), 1.5);
+    plinth(-59.5, 712.5, 1.8, 4.2);
+    sit(-59.5, 713, 1.8, faceTo(-0.6, -1), 1.5);
     bake(s, 0, 1.12);
     add(78, 117.25, meshOf(s));
     add(81.5, 117.25, meshOf(niche));
@@ -469,7 +512,7 @@ export function caves(kit) {
   // Sharp blades between the red niches, and big slanted wedges low on the left
   function redShards() {
     const s = new Sculpt();
-    for (const [U, off, foot] of [[635.5, 7, 1], [648, 6.2, 0.2], [660.5, 6.2, 0.4], [672.5, 6.8, 1]]) {
+    for (const [U, off, foot] of [[635.5, 7, 1], [648, 6.2, 0.2], [664, 6.2, 0.4], [677, 6.8, 1]]) {
       const A = mid(U) + off, tip = P(A, U, foot);
       const top = [P(A + 1.8, U - 2.6, 44), P(A - 1.4, U - 0.4, 44), P(A + 1.6, U + 2.4, 44)];
       s.tri(tip, top[0], top[1], "#a81e08").tri(tip, top[1], top[2], "#56100a").tri(tip, top[2], top[0], "#240a10");
@@ -480,6 +523,8 @@ export function caves(kit) {
       [[-27.5, 625, 3.2], [-20, 619, -4], [-15, 627, -3], [-24, 630, -5]],
       [[-31, 641, 4], [-26, 630, -4], [-19, 638, -3], [-28, 645, -5]],
       [[-45, 662, 3.5], [-26, 650, -3], [-37, 647, -5], [-33, 664, -5]],
+      [[-27, 641, 7], [-23, 630, -3], [-17, 636, -2], [-28, 635, -4]],
+      [[-31, 627, 2], [-27, 617, -5], [-21, 624, -4], [-30, 629, -5]],
       [[-36, 668, 1.5], [-20, 660, 2.5], [-25, 670, -5], [-28, 657, -5]],
     ]) {
       const T = P(...tip), [p, q, r] = [P(...a), P(...b), P(...c)];
@@ -575,8 +620,9 @@ export function caves(kit) {
 
   // Red smoke from below on the right, warm dust from the mouth, and embers
   function smoke() {
-    const bank = (from, to, colour, opacity, list, fade) => {
-      const mat = basic({ map: glow(colour, colour), transparent: true, depthWrite: false, opacity });
+    // a drift makes the puffs stream back along the path, fading in and out at the ends of their run
+    const bank = (from, to, colour, opacity, list, fade, drift = 0, over = false) => {
+      const mat = basic({ map: glow(colour, colour), transparent: true, depthWrite: false, depthTest: !over, opacity });
       const mesh = world.instanced(new PlaneGeometry(1, 1), mat, list.length);
       mesh.frustumCulled = false;
       add(from, to, mesh);
@@ -584,21 +630,26 @@ export function caves(kit) {
       move(from, to, (beat, t) => {
         list.forEach(([A, U, y, wide], i) => {
           const sway = Math.sin(beat * 0.45 + i * 2.1), lift = (((beat * 0.12 + i * 0.37) % 1) + 1) % 1;
-          at.set(X(A + sway * 1.6, U), y + lift * 3 - 1, Z(A + sway * 1.6, U));
-          const k = wide * (0.8 + 0.35 * Math.sin(Math.PI * lift) + 0.06 * Math.sin(t + i));
-          mesh.setMatrixAt(i, m.compose(at, world.camera.quaternion, size.set(k, k * 0.8, k)));
+          const run = (((beat * 0.22 + i * 0.29) % 1) + 1) % 1, u = U + drift * (0.5 - run);
+          at.set(X(A + sway * 1.6, u), y + lift * 3 - 1, Z(A + sway * 1.6, u));
+          const k = wide * (0.8 + 0.35 * Math.sin(Math.PI * lift) + 0.06 * Math.sin(t + i)) * (drift ? Math.min(1, 4 * run, 4 - 4 * run) : 1);
+          mesh.setMatrixAt(i, m.compose(at, world.camera.quaternion, size.set(k * (drift ? 1.15 : 1), k * (drift ? 0.85 : 0.8), k)));
         });
         mesh.instanceMatrix.needsUpdate = true;
         mat.opacity = opacity * fade(beat);
       });
     };
     const red = [], low = [];
-    for (let u = 614; u < 698; u += 4.2) {
-      red.push([mid(u) - pick(11, 17), u, pick(-8, -2), pick(9, 16)]);
-      low.push([mid(u) - pick(7, 13), u + 2, pick(-13, -8), pick(12, 18)]);
+    for (let u = 614; u < 698; u += 2.6) {
+      red.push([mid(u) - pick(6, 11), u, pick(-5, -1.5), pick(7, 11)]);
+      low.push([mid(u) - pick(5, 10), u + 2, pick(-10, -6), pick(10, 15)]);
     }
-    bank(88, 114, "#ff2a06", 0.5, red, (b) => ease(b, 90, 95) * (1 - ease(b, 108, 114) * 0.75));
-    bank(88, 114, "#ff4c10", 0.55, low, (b) => ease(b, 90, 95) * (1 - ease(b, 106, 112)));
+    bank(88, 114, "#ff2a06", 0.45, red, (b) => ease(b, 90, 95) * (1 - ease(b, 108, 114) * 0.75), 14);
+    bank(88, 114, "#ff4c10", 0.55, low, (b) => ease(b, 90, 95) * (1 - ease(b, 106, 112)), 10);
+    // a thin bank out by the camera, drawn over the right wall, so it shows at lower right
+    const near = [];
+    for (let u = 634; u < 694; u += 1.8) near.push([mid(u) - pick(12, 19), u, pick(-3, 6), pick(13, 19)]);
+    bank(94, 110, "#f02c0a", 0.17, near, (b) => ease(b, 95, 98) * (1 - ease(b, 105, 110)), 12, true);
     const dust = [];
     for (let u = 736; u < 786; u += 3.4) dust.push([mid(u) + pick(-12, 9), u, pick(1, 9), pick(9, 17)]);
     bank(108, 117.25, "#a87858", 0.3, dust, (b) => ease(b, 109, 112.5) * (1 - ease(b, 115, 117.2) * 0.85));
@@ -631,7 +682,13 @@ export function caves(kit) {
     const rock = (i, A, U, y, w, tall, d, colours, box) => {
       const s = new Sculpt();
       if (box) s.box(w, tall, d, "#888888");
-      else s.rock(rand, w, tall, d, "#888888", { rough: 0.35 });
+      else {
+        const poly = Array.from({ length: 5 }, (_, i) => {
+          const a = (i / 5) * 6.283, r = pick(0.3, 0.75);
+          return [Math.cos(a) * w * r, Math.sin(a) * d * r];
+        });
+        s.prism(poly, -tall / 2, tall / 2, { cap: "#888888", grow: 0.7 });
+      }
       for (let k = 0; k < s.pos.length; k += 9) {
         const n = facing(s.pos.map((v, j) => v + [X(A, U), y, Z(A, U)][j % 3]), k);
         const lit = clamp01(-0.7 * n.nA - 0.3 * n.nU + 0.65 * n.ny + (jitterOf(k, i, 2) - 0.5) * 0.4);
@@ -648,7 +705,7 @@ export function caves(kit) {
       [-9, 634, 2, 1.8], [7.5, 636, 5, 1.3], [-7, 608, 8, 1.2], [10, 612, 11, 4.5, 1], [9.5, 627, 1, 3.6, 1]];
     dark.forEach(([off, U, y, r, wide], i) => {
       const A = mid(U) + off;
-      const mesh = wide ? rock(i, A, U, y, r * 2.4, r * 0.7, r * 1.8, slab, false) : rock(i, A, U, y, r * 2, r * 1.8, r * 1.7, i % 3 ? blue : slab, false);
+      const mesh = wide ? rock(i, A, U, y, r * 2, r * 0.45, r * 1.5, slab, false) : rock(i, A, U, y, r * 1.6, r * 0.6, r * 1.2, i % 3 ? blue : slab, false);
       move(86, 110, (beat, t) => {
         // shaken loose, falls, then hangs and turns
         const fall = ease(beat, 92.6 + (i % 4) * 0.25, 94.6 + (i % 5) * 0.3), turn = Math.max(0, beat - 93);
