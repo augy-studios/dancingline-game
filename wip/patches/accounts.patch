@@ -1,3 +1,87 @@
+diff --git a/README.md b/README.md
+index 5182718..7ae8e40 100644
+--- a/README.md
++++ b/README.md
+@@ -24,7 +24,7 @@ node --test tests/*.test.mjs
+ 2. In Vercel, set `main-site` as the root directory and add the variables listed in `main-site/.env.example`.
+ 3. In Vercel, open Firewall and add a rule: requests to `/api/turn`, rate limit by IP, 30 per 60 seconds.
+ 
+-4. On the site, open Account and create an account. Then in Supabase, open the Table Editor, find your row in `dancingline_users`, and set `is_approved` and `is_admin` to true. Later accounts can be approved on the site.
++4. On the site, open Account and create an account. Then in Supabase, open the Table Editor, find your row in `dancingline_users`, and set `is_admin` to true. Admins are only made by hand, there or on the site's admin page. Anyone else can make an account for sharing levels, and an admin can block one.
+ 5. Sign in, and upload the MP3s under Account. The list shows the file name each one needs, so `the-piano` is `the-piano.mp3`. Leave the `dancingline-audio` bucket private.
+ 
+ The game works without any of this. The leaderboard needs steps 1 and 2, the relay for races needs 2 and 3, and accounts and the recorded songs need 1, 2, 4 and 5. Until a song or effect is uploaded, the game is silent for it.
+diff --git a/main-site/README.md b/main-site/README.md
+index 158b221..08b96b2 100644
+--- a/main-site/README.md
++++ b/main-site/README.md
+@@ -6,8 +6,10 @@ The Dancing Line Fan-made PWA.
+ |---|---|
+ | `index.html`, `style.css`, `script.js` | Home screen, menus and wiring |
+ | `css/theme.css`, `js/theme.js` | Theme system from `docs/uwuapps-theme.md` |
+-| `js/account.js`, `js/session.js`, `api/auth/[action].js` | Signing in, for people who run the site |
+-| `admin.html`, `js/admin.js`, `api/admin/` | The admin page at `/admin`: sound uploads, shared levels and approvals |
++| `js/account.js`, `js/session.js`, `api/auth/[action].js` | Accounts: for sharing levels and songs, and for the people who run the site |
++| `js/editor/sheet.js`, `online.js`, `changes.js` | In the editor: signing in, your shared levels, edit links and the changes sent through them |
++| `api/_lib/owner.js`, `checked.js`, `edits.js`, `diff.js` | On the server: who a level belongs to, the checks before storing, edit links and sent changes |
++| `admin.html`, `js/admin.js`, `api/admin/` | The admin page at `/admin`: sound uploads, shared levels and accounts |
+ | `js/admin-songs.js` | On the admin page: tap maps for the tracks, and the songs players let others use |
+ | `js/admin/path-tool.js`, `path-view.js`, `path-strip.js`, `draft.js`, `css/paths.css`, `api/_lib/paths.js` | The Paths part of the admin page: tapping a new path for part of a level, see "Tapped paths" below |
+ | `js/tray.js` | The menu tray at the right edge |
+@@ -113,15 +115,24 @@ Points: 10 for each percent, 50 for a gem, 100 for a crown kept and 500 for fini
+ 
+ ## Shared levels
+ 
+-A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy. The device that shared it keeps a random key, and only that key can update the link or take it down. The server stores the key's hash.
++A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy. Playing, opening and reporting need no account. Sharing a level, uploading a song and sending changes need one, read from the session token. A level belongs to the account that shared it, so it can be updated and taken down from any device. Levels shared before accounts are taken over by the account at that device's next signed-in save.
++
++The maker can make an edit link, `/editor?edit=<id>#<secret>`. The server stores the secret's hash. Someone with the link changes their own copy and sends it in; it waits in `dancingline_edits` until the maker accepts or declines it. The maker can replace the link or turn it off. Official levels have none.
+ 
+ | Call | Answer |
+ |---|---|
+ | `GET /api/levels?id=` | `{ id, data, maker, official, version, song_url }` |
+ | `GET /api/levels?official=1` | `{ levels: [{ id, data, maker, version }] }`, oldest official first |
+-| `GET /api/levels?song=` | The MP3, when a level uses it, it is listed or the key made it |
++| `GET /api/levels?song=` | The MP3, when a level uses it, it is listed or it is yours |
+ | `POST /api/levels` `{ action: "song", bytes, agreed: true }` | `{ id, upload_url }`, where the page PUTs the MP3 |
+ | `POST /api/levels` `{ action: "save", id?, data }` | `{ id, version, data }` |
++| `GET /api/levels?mine=1` | `{ user, levels, sent }`: your levels and the changes you sent |
++| `GET /api/levels?edit=<id>` with `x-edit-secret` | The level, for someone with its edit link |
++| `POST /api/levels` `{ action: "link", id, on }` | `{ secret, edit }` or `{ edit: null }`, for the maker |
++| `POST /api/levels` `{ action: "send", id, data, version, note }` with `x-edit-secret` | `{ status, at }` |
++| `GET /api/levels?changes=<id>` and `?change=<n>&level=<id>` | The waiting changes, and one whole, for the maker |
++| `POST /api/levels` `{ action: "accept", id, change, version, at }` | `{ version, data, previous }` |
++| `POST /api/levels` `{ action: "decline", id, change }` | `{ ok }` |
+ | `POST /api/levels` `{ action: "report", id, reason, note }` | `{ ok }` |
+ | `DELETE /api/levels?id=` | `{ ok }` |
+ | `GET /api/admin/levels?show=reported`, `official` or `new` | `{ levels }` with their open reports |
+@@ -131,7 +142,7 @@ A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy
+ | `PATCH /api/admin/levels?paths=1` `{ id, status }` | `{ ok }`; `status` is `new`, `done` or `dropped` |
+ 
+ - Songs are MP3s of up to 4 MB, in the `dancingline-audio` bucket as `made-<song id>.mp3`. The uploader has to say they may share the song.
+-- Limits: 6 songs a day for each key and 12 for each address, 30 saves an hour for each key, 10 reports an hour for each address and one report a day on the same level.
++- Limits: 6 songs a day for each account and 12 for each address, 30 saves an hour for each account, 20 sent changes an hour for each account, 8 new accounts a day for each address, 10 reports an hour for each address and one report a day on the same level.
+ - A level nobody opens for 90 days is deleted, and so is a song over a day old that no level uses and nobody shared. About one save in ten does this.
+ - While playing, the Settings window and the finish screen offer "Make my own version": `/editor?from=<level id>` for built-in levels, `/l/<id>` for shared ones.
+ - `/?made=<id>` plays a shared level. Only official ones have a leaderboard, and races use built-in levels.
+@@ -139,7 +150,7 @@ A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy
+ 
+ - A level remade from a built-in one plays that level's song, so it has no song of its own and needs no upload.
+ 
+-Sharing needs `migrations/004_dancingline_levels.sql` and `005_dancingline_level_songs.sql`.
++Sharing needs `migrations/003_dancingline_accounts.sql` to `007_dancingline_edits.sql`.
+ 
+ ## Tap maps
+ 
+@@ -159,7 +170,7 @@ A player's song and its tap map go to other players only when the uploader ticks
+ | `POST /api/admin/sounds` `{ action: "approve" or "takeback", id }` | `{ ok }` |
+ | `DELETE /api/admin/sounds?song=<id>` | `{ ok }`, when no level uses it |
+ 
+-- Up to 3000 taps, at least 0.08 seconds apart. Limits a day: 12 tap maps for each key and 24 for each address, and 20 and 40 changes to sharing.
++- Up to 3000 taps, at least 0.08 seconds apart. Limits a day: 12 tap maps for each account and 24 for each address, and 20 and 40 changes to sharing.
+ - A song others may use is kept even when no level uses it.
+ 
+ ## Races with friends
 diff --git a/main-site/api/_lib/auth.js b/main-site/api/_lib/auth.js
 index 4a886a3..19fe638 100644
 --- a/main-site/api/_lib/auth.js
@@ -1354,7 +1438,7 @@ index 255f4a7..e802371 100644
        console.error(err);
        return this.toast(err.message || "The tap map couldn't be saved");
 diff --git a/main-site/js/editor/main.js b/main-site/js/editor/main.js
-index 8a44898..8878d7a 100644
+index 8a44898..b2ac0dc 100644
 --- a/main-site/js/editor/main.js
 +++ b/main-site/js/editor/main.js
 @@ -3,7 +3,7 @@
@@ -1371,13 +1455,13 @@ index 8a44898..8878d7a 100644
  import { btn, el, note, num, row, slide, tick, two, words } from "./parts.js";
  import { builtIn, remake, songOf } from "./remake.js";
 +import { changesSheet, linkSection, lookSheet, openEditLink, sendSheet, setPage as setChanges, stopLooking } from "./changes.js";
-+import { drawShared, keepCopy, mine, mineRow, openMine, refresh, setPage as setOnline, waiting } from "./online.js";
++import { drawShared, keepCopy, mineRow, openMine, refresh, setPage as setOnline, waiting } from "./online.js";
 +import { cameBack, sheet, signInBox } from "./sheet.js";
 +import { explain, signedIn, signOut } from "../session.js";
  import { suggestPath } from "./suggest.js";
  import { LEVELS } from "../levels/index.js";
  
-@@ -31,7 +35,14 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
+@@ -31,7 +35,15 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
  
  /* The list */
  
@@ -1385,14 +1469,15 @@ index 8a44898..8878d7a 100644
  async function drawMine() {
 +  await drawDevice();
 +  await drawShared($("sharedList"));
-+  if (mine?.levels.some((l) => l.waiting)) await drawDevice();
++  // Again, now that the counts are known.
++  await drawDevice();
 +}
 +
 +async function drawDevice() {
    let levels;
    try {
      levels = await allLevels();
-@@ -41,14 +52,15 @@ async function drawMine() {
+@@ -41,14 +53,15 @@ async function drawMine() {
      return;
    }
    $("mine").replaceChildren(...levels.map((level) => {
@@ -1410,7 +1495,7 @@ index 8a44898..8878d7a 100644
          return;
        }
        await deleteLevel(level.key);
-@@ -56,10 +68,12 @@ async function drawMine() {
+@@ -56,10 +69,12 @@ async function drawMine() {
      }, { ico: "trash", kind: "btn-small", title: `Delete ${data.name}` });
      return el("div", { className: "glass mine-row" },
        el("div", {}, el("strong", { textContent: data.name }),
@@ -1425,7 +1510,7 @@ index 8a44898..8878d7a 100644
          gone));
    }), ...(levels.length ? [] : [note("Nothing here yet.")]));
  }
-@@ -71,6 +85,15 @@ async function edit(key) {
+@@ -71,6 +86,15 @@ async function edit(key) {
    try {
      const level = await getLevel(key), song = await getSong(level.song);
      if (!song) return toast("This level's song is missing on this device");
@@ -1441,7 +1526,7 @@ index 8a44898..8878d7a 100644
      $("game").classList.remove("hidden");
      $("home").inert = true;
      document.body.classList.add("playing");
-@@ -80,21 +103,51 @@ async function edit(key) {
+@@ -80,21 +104,51 @@ async function edit(key) {
        editor.keepMaker = (name) => { try { localStorage.setItem("dancingline.maker", name.trim()); } catch { /* not kept */ } };
        window.levelEditor = editor;
      }
@@ -1496,7 +1581,7 @@ index 8a44898..8878d7a 100644
  /* A new level: the song first */
  
  const STEPS = [["read", "Reading the file"], ["decode", "Opening the song"], ["convert", "Turning it into an MP3"], ["check", "Checking it"], ["beats", "Finding the beats"]];
-@@ -393,8 +446,28 @@ async function copyText(text) {
+@@ -393,8 +447,28 @@ async function copyText(text) {
  // What the server has of a tap map, to tell when it needs sending again
  const signature = (id, taps) => `${id}:${JSON.stringify(taps)}`;
  
@@ -1525,7 +1610,7 @@ index 8a44898..8878d7a 100644
    const kept = await getSong(entry.song);
    // Only the device that uploads a song can share it or send its tap map
    const uploader = kept && !entry.data.song.base && !kept.picked && !kept.copied && (!kept.sent || !entry.data.song.id || kept.sent === entry.data.song.id);
-@@ -402,8 +475,8 @@ async function share(ed, problem = "") {
+@@ -402,8 +476,8 @@ async function share(ed, problem = "") {
    let agreed = Boolean(entry.data.song.id || entry.data.song.base);
    const wrong = el("p", { className: "wrong", role: "alert", textContent: problem });
    const meter = el("span", { className: "meter", hidden: true }, el("span", {}));
@@ -1536,7 +1621,7 @@ index 8a44898..8878d7a 100644
      wrong.textContent = "";
      try {
        tryOut(clean(ed.data));
-@@ -420,45 +493,63 @@ async function share(ed, problem = "") {
+@@ -420,45 +494,63 @@ async function share(ed, problem = "") {
        await ed.save();
        const song = await getSong(entry.song);
        // Another player's song is never uploaded again.
@@ -1613,7 +1698,7 @@ index 8a44898..8878d7a 100644
  }
  
  // The tap map and the box that lets others use the song
-@@ -526,38 +617,29 @@ async function openShared(id) {
+@@ -526,38 +618,29 @@ async function openShared(id) {
    msg.textContent = "";
    const { data, maker: by } = found;
    const says = el("p", { className: "note left", role: "status" });
@@ -1665,7 +1750,7 @@ index 8a44898..8878d7a 100644
    const card = el("section", { className: "glass mine-row shared" },
      el("div", {}, el("strong", { textContent: data.name }), el("small", { textContent: by ? `by ${by}` : "Made by a player" }), says),
      el("div", { className: "row" }, el("a", { className: "btn btn-small btn-primary", href: `/?made=${id}`, textContent: "Play" }), copy, btn("Report", () => reportBox(id), { ico: "flag" })));
-@@ -581,9 +663,7 @@ function reportBox(id) {
+@@ -581,9 +664,7 @@ function reportBox(id) {
        send.disabled = false;
      }
    }, { ico: "send", kind: "btn-primary" });
@@ -1676,7 +1761,7 @@ index 8a44898..8878d7a 100644
  }
  
  /* Start */
-@@ -594,6 +674,16 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && topModal
+@@ -594,6 +675,16 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && topModal
  drawMine();
  const shared = location.pathname.match(/^\/l\/([^/]+)\/?$/)?.[1];
  if (shared) openShared(shared);
@@ -1695,7 +1780,7 @@ index 8a44898..8878d7a 100644
    history.replaceState(null, "", "/editor");
 diff --git a/main-site/js/editor/online.js b/main-site/js/editor/online.js
 new file mode 100644
-index 0000000..37af1a4
+index 0000000..b933f55
 --- /dev/null
 +++ b/main-site/js/editor/online.js
 @@ -0,0 +1,154 @@
@@ -1833,10 +1918,10 @@ index 0000000..37af1a4
 +    const about = [`version ${level.version}`, level.official && "official", level.waiting && waiting(level.waiting)].filter(Boolean).join(", ");
 +    return el("div", { className: "glass mine-row" },
 +      el("div", {}, el("strong", { textContent: level.name }), el("small", { textContent: about }), says),
-+      el("div", { className: "row" },
++      el("div", { className: "row" }, ...[
 +        btn("Open", () => openMine(level, (text) => { says.textContent = text; }), { ico: "pencil", kind: "btn-small" }),
 +        level.waiting > 0 && btn(`Changes (${level.waiting})`, () => page.changes(level.id, level.name), { kind: "btn-small btn-primary" }),
-+        el("a", { className: "btn btn-small", href: `/?made=${level.id}`, textContent: "Play" })));
++        el("a", { className: "btn btn-small", href: `/?made=${level.id}`, textContent: "Play" })].filter(Boolean)));
 +  });
 +  const sent = mine.sent.map((s) => el("p", { className: "note left sent" }, el("a", { href: `/l/${s.id}`, textContent: s.name }), `: ${STATUS[s.status] ?? s.status}`));
 +  const out = btn("Sign out", async () => {

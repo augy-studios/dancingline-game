@@ -339,10 +339,10 @@ index 2fedc8d..caca87b 100644
          ed.select(ids, ed.data.moves.findLast((o) => JSON.stringify(o) === text) ?? null);
 diff --git a/main-site/js/editor/tappanel.js b/main-site/js/editor/tappanel.js
 new file mode 100644
-index 0000000..f8a06d6
+index 0000000..6ee745b
 --- /dev/null
 +++ b/main-site/js/editor/tappanel.js
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,50 @@
 +// The panel for the taps picked on the timeline: what each does, and picking several.
 +
 +import { FX } from "../made/air.js";
@@ -369,7 +369,7 @@ index 0000000..f8a06d6
 +  const [a, b] = [taps[0].beat, taps.at(-1).beat];
 +  if (from === null || !one) [from, to] = [a, b];
 +  if (one && (from > one.beat || to < one.beat)) [from, to] = [one.beat, one.beat + 8];
-+  return el("div", { className: "stack" },
++  const parts = [
 +    set(one ? `Tap at ${at(one.beat)}` : `${taps.length} taps picked`,
 +      el("div", { className: "uses" }, ...picks),
 +      one && !one.canTurn && note(WHY.air),
@@ -379,7 +379,8 @@ index 0000000..f8a06d6
 +    set("Pick a stretch",
 +      two(num("From beat", Math.round(from * 100) / 100, (v) => { from = v; }, { low: ed.data.start }), num("To beat", Math.round(to * 100) / 100, (v) => { to = v; }, { low: ed.data.start })),
 +      row(btn("Pick its taps", () => ed.pickStretch(from, to)), btn("Pick none", () => { ed.select(); ed.drawPanel(); })),
-+      note("Or slide along the taps, or turn on Pick several.")));
++      note("Or slide along the taps, or turn on Pick several."))];
++  return el("div", { className: "stack" }, ...parts.filter(Boolean));
 +}
 +
 +// What an air tap sets off

@@ -10,43 +10,8 @@ index 71173c9..f2d02c3 100644
      this.options = { guides: false, offset: 0 };
      this.running = false;
      this.carry = 0;
-diff --git a/main-site/js/game/post.js b/main-site/js/game/post.js
-index bff3920..adc486d 100644
---- a/main-site/js/game/post.js
-+++ b/main-site/js/game/post.js
-@@ -212,13 +212,14 @@ export class Post {
-       finish: pass(FINISH, { source: null, glowA: null, glowB: null, glowC: null, shade: null, rays: null, bloom: 0, shading: 0, beams: 0, grade: 1, aspect: 1, veil: 0, head: [0.5, 0.5] }),
-     };
-     this.targets = null;
-+    this.warmed = false;
-     this.broken = false;
-     this.lights = new Map(); // what casts rays, and how far each has faded in
-     this.seen = null; // the level's scenery the lights were gathered from
-     this.clock = { last: 0, total: 0, frames: 0, wait: 2 };
-     this.strength = { ...STRENGTH, grade: 1 };
-     // Targets die with the context and are made again.
--    world.renderer.domElement.addEventListener("webglcontextrestored", () => { this.targets = null; });
-+    world.renderer.domElement.addEventListener("webglcontextrestored", () => { this.targets = this.warmed = null; });
-   }
- 
-   // The device has had to give up the whole finish.
-@@ -343,6 +344,14 @@ export class Post {
-     return best.length > 0;
-   }
- 
-+  // The rays are first needed midway through a level, so their shader is made ready before.
-+  warm() {
-+    if (this.warmed || this.off || !this.targets || !this.has("beams")) return;
-+    this.warmed = true;
-+    const t = this.targets;
-+    this.run("rays", t.spareRays, { glow: t.glowA.texture, depth: t.main.depthTexture });
-+  }
-+
-   // Draws the scene with the finish. False if it has to be drawn straight.
-   render(dt, playing) {
-     if (this.off) return false;
 diff --git a/main-site/js/game/world.js b/main-site/js/game/world.js
-index 8c90b04..e736462 100644
+index 0c4a041..0eab79f 100644
 --- a/main-site/js/game/world.js
 +++ b/main-site/js/game/world.js
 @@ -174,6 +174,8 @@ function middle(level, cuts) {
@@ -58,103 +23,58 @@ index 8c90b04..e736462 100644
  export class World {
    constructor(canvas) {
      this.ghosts = new Map();
-@@ -231,6 +233,14 @@ export class World {
-     this.focus = new Vector3();
+@@ -232,6 +234,11 @@ export class World {
      this.calm = false;
      this.sharp = 2;
-+    this.sent = new WeakSet(); // meshes the graphics card has seen
+     this.sent = new WeakSet(); // meshes the graphics card has seen
 +    this.freed = new Map(); // meshes left behind and freed -> the beat they were last seen
 +    this.lastSeen = new WeakMap();
 +    this.reused = new WeakSet(); // come back later in the level, so they are kept
 +    this.releaseWait = 0;
 +    this.frees = false; // on in the game; the editor's camera can go anywhere
-+    this.size = [1, 1];
-+    canvas.addEventListener("webglcontextrestored", () => this.forget());
+     this.size = [1, 1];
+     canvas.addEventListener("webglcontextrestored", () => this.forget());
      this.root = null;
-     this.setGraphics("ultra");
-   }
-@@ -256,6 +266,15 @@ export class World {
-     this.renderer.shadowMap.enabled = shadows;
-     this.sun.castShadow = shadows;
-     this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
-+    this.forget();
-+  }
-+
-+  forget() {
-+    this.sent = new WeakSet();
+@@ -264,6 +271,9 @@ export class World {
+ 
+   forget() {
+     this.sent = new WeakSet();
 +    for (const o of this.freed?.keys() ?? []) o.layers.enable(0);
 +    this.freed = new Map();
 +    this.lastSeen = new WeakMap();
-+    this.warmFor = null;
+     this.warmFor = null;
    }
  
-   // Fits the sun's shadow box to all the camera sees, out to where the haze hides it.
-@@ -296,11 +315,7 @@ export class World {
-       if (need > box[i] || need < box[i] / SHADOW_STEP ** 1.5) box[i] = 24 * SHADOW_STEP ** Math.max(0, Math.ceil(Math.log(need / 24) / Math.log(SHADOW_STEP)));
-     });
-     const [wide, tall] = box;
--    // A finer map for a wide view
--    const widest = Math.max(wide, tall), shadow = sun.shadow;
--    let size = shadow.mapSize.x;
--    if (widest > 120 && this.renderer.capabilities.maxTextureSize >= 4096 && !this.post?.narrow) size = 4096;
--    else if (widest < 100 || this.post?.narrow) size = 2048;
-+    const shadow = sun.shadow, size = this.shadowSize();
-     if (size !== shadow.mapSize.x) {
-       shadow.mapSize.set(size, size);
-       shadow.map?.depthTexture?.dispose();
-@@ -324,6 +339,107 @@ export class World {
-     shadow.normalBias = Math.max(0.03, Math.max(tx, ty) * 0.6);
-   }
- 
-+  // One size for the whole level: making a new map midway would hold up a frame.
-+  shadowSize() {
-+    const { post, renderer, camera } = this;
-+    const fine = renderer.capabilities.maxTextureSize >= 4096 && !post?.narrow && (post || camera.aspect > 1);
-+    return fine ? 4096 : 2048;
-+  }
-+
-+  /* Getting ready */
-+
-+  // Sends what the level has yet to show to the graphics card, a few milliseconds at a time.
-+  // Without this, each new section stalls the frame it first appears in.
-+  warm(budget) {
-+    if (this.warmFor !== this.root || (this.warmWait -= 1) < 0) {
-+      this.warmFor = this.root;
-+      this.warmWait = 60; // scenery can arrive late
-+      this.cold = [];
+@@ -345,7 +355,7 @@ export class World {
+       this.warmFor = this.root;
+       this.warmWait = 60; // scenery can arrive late
+       this.cold = [];
+-      this.scene.traverse((o) => { if (o.isMesh && !this.sent.has(o)) this.cold.push(o); });
 +      this.scene.traverse((o) => { if (o.isMesh && !this.sent.has(o) && !this.freed.has(o)) this.cold.push(o); });
-+    }
-+    if (!this.cold.length) return;
-+    const end = performance.now() + budget;
-+    const { renderer, scene, camera, post } = this;
-+    const target = post && !post.off ? post.targets?.main : null;
-+    if (post && !post.off && !target) return; // made by the first frame
-+    const was = [];
-+    scene.traverse((o) => {
-+      was.push([o, o.visible]);
-+      o.visible = !o.isMesh;
-+    });
-+    renderer.setRenderTarget(target);
-+    if (!target) renderer.setViewport(0, 0, 1, 1);
-+    do {
-+      const some = this.cold.splice(budget > 5 ? -20 : -4), culled = some.map((o) => o.frustumCulled);
-+      for (const o of some) {
-+        o.visible = true;
-+        o.frustumCulled = false;
-+        this.sent.add(o);
-+      }
-+      // A mesh in a mesh needs the outer one shown too.
-+      for (const o of some) o.traverseAncestors((up) => { up.visible = true; });
-+      renderer.render(scene, camera);
-+      some.forEach((o, i) => { o.frustumCulled = culled[i]; });
-+      for (const [o] of was) if (o.isMesh) o.visible = false;
-+    } while (this.cold.length && performance.now() < end);
-+    for (const [o, on] of was) o.visible = on;
-+    renderer.setRenderTarget(null);
-+    if (!target) renderer.setViewport(0, 0, ...this.size);
-+    post?.warm();
-+  }
-+
+     }
+     if (!this.cold.length) return;
+     const end = performance.now() + budget;
+@@ -358,7 +368,9 @@ export class World {
+       o.visible = !o.isMesh;
+     });
+     renderer.setRenderTarget(target);
+-    if (!target) renderer.setViewport(0, 0, 1, 1);
++    // One pixel is enough to have it all sent.
++    if (target) target.viewport.set(0, 0, 1, 1);
++    else renderer.setViewport(0, 0, 1, 1);
+     do {
+       const some = this.cold.splice(budget > 5 ? -20 : -4), culled = some.map((o) => o.frustumCulled);
+       for (const o of some) {
+@@ -374,10 +386,63 @@ export class World {
+     } while (this.cold.length && performance.now() < end);
+     for (const [o, on] of was) o.visible = on;
+     renderer.setRenderTarget(null);
+-    if (!target) renderer.setViewport(0, 0, ...this.size);
++    if (target) target.viewport.set(0, 0, target.width, target.height);
++    else renderer.setViewport(0, 0, ...this.size);
+     post?.warm();
+   }
+ 
 +  // Frees what the line has left behind, once it is further off than the camera can see.
 +  // The level keeps its shapes, so a restart or a revive can send them again before play goes on.
 +  release(beat, playing) {
@@ -210,15 +130,7 @@ index 8c90b04..e736462 100644
    // The colour over the whole picture at a beat, and how thick it is.
    veilAt(beat) {
      const keys = this.level.def.veil;
-@@ -350,6 +466,7 @@ export class World {
-   resize(w, h) {
-     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.sharp));
-     this.renderer.setSize(w, h, false);
-+    this.size = [w, h];
-     this.camera.aspect = w / h;
-     // Narrow screens step back so upcoming corners stay in view.
-     this.reach = Math.min(1.6, Math.max(1, 0.86 / (w / h)));
-@@ -359,6 +476,7 @@ export class World {
+@@ -414,6 +479,7 @@ export class World {
    build(level, lineId) {
      if (this.root) this.disposeRoot();
      this.level = level;
@@ -226,7 +138,7 @@ index 8c90b04..e736462 100644
      this.root = new Group();
      this.scene.add(this.root);
      this.floor = level.def.floor ?? (level.def.stage ? DEEP_FLOOR : FLOOR);
-@@ -1409,11 +1527,13 @@ export class World {
+@@ -1464,6 +1530,7 @@ export class World {
      this.drawVeil(beat);
      this.effects.calm = this.calm;
      this.effects.update(dt, this.camera);
@@ -234,9 +146,3 @@ index 8c90b04..e736462 100644
      this.draw(dt, state === "playing");
    }
  
-   // Draws the frame, with Ultra's finish when the device keeps up with it.
-   draw(dt = 0, playing = false) {
-+    this.warm(playing ? 3 : 12);
-     if (this.post?.render(dt, playing)) return;
-     this.renderer.setRenderTarget(null);
-     this.renderer.render(this.scene, this.camera);

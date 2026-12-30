@@ -13,9 +13,9 @@ Worktree: S/wt/air (S = /tmp/claude-0/s/758853651028/scratchpad). Not committed.
 - `tests/air.test.mjs` 11/11.
 - made, moves, pieces, taps, made-levels, path, paths, shelf, leaderboard: 81/81.
 - levels, race, live and others: running, log in S/air-levels.log.
+- Browser at 390x844 and 1280x720 (S/pc/air.cjs): pick, Not used, undo, In the air, animate, slide to pick a stretch, hit and missed in play. All worked, no page errors.
 
 ## Left
-- Browser check: script S/pc/air.cjs (server `node S/serve-air.mjs`, port 8141; args width height), pictures in S/shots/air-<width>-*. Look at 390x844 and 1280x720, and the hit/miss stills.
 - Merge with the accounts helper's changes (this job did not touch `editor/main.js` or `api/levels.js`).
 
 ## Choices
