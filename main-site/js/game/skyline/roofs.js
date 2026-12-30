@@ -251,8 +251,8 @@ export function roofs(kit) {
       const u = (b - at - 0.5) * 7 * side;
       plane.visible = !world.calm;
       plane.position.set(mid.x + u * R, y + Math.sin(u * 0.12) * 0.6, mid.z - u * R);
-      // Nose along the flight, with a barrel roll on the way past
-      plane.rotation.set(ease(b, at - 2, at + 2) * Math.PI * 2 * side, heading(side, -side), 0, "YXZ");
+      // Nose first (it's at the model's -x end), with a barrel roll on the way past
+      plane.rotation.set(ease(b, at - 2, at + 2) * Math.PI * 2 * side, heading(-side, side), 0, "YXZ");
     });
     const trail = many(at - 10, at + 10, (s) => s.rock(() => 0.2, 1, 1, 1, "#ffffff", { detail: 0 }), 24, { mat: kit.basic({ color: "#fff2e4", transparent: true, opacity: 0.75, depthWrite: false }) });
     move(at - 10, at + 10, (b) => {

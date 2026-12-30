@@ -282,8 +282,8 @@ export function above(kit) {
       const along = (b - p.b) * 3.2 * p.side;
       const [x, z] = at(along), [nx, nz] = at(along + p.side * 0.5);
       p.plane.position.set(x, p.y + swing(b, 8, i * 0.3) * 0.3, z);
-      // Nose along the flight, the inner wing dipped in the curves
-      p.plane.rotation.set(world.calm ? 0 : Math.sin(along / 12) * 0.35 * p.side, heading(nx - x, nz - z), 0, "YXZ");
+      // Nose first (it's at the model's -x end), the inner wing dipped in the curves
+      p.plane.rotation.set(world.calm ? 0 : Math.sin(along / 12) * -0.35 * p.side, heading(x - nx, z - nz), 0, "YXZ");
       for (let j = 0; j < 20; j++) {
         const u = along - p.side * (3.5 + j * 1.5);
         const seen = b > p.b - 12 && b < p.b + 16;
