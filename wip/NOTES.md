@@ -29,10 +29,10 @@ Fixes from the phone round are in `patches/p-*.patch`, on top of `main` (`p-grou
 - [ ] The Journey: ice sheets never overlap
 - [ ] The Journey, at the first boat: the last two turns come too late for the song
 - [ ] The Journey, about 90%: grass slab wide enough to hide the zigzag path, flowers open as the line passes
-- [ ] Dazzling: turns follow the melody most of the time, the beat now and then (Skyline done)
+- [x] Dazzling: turns follow the melody most of the time, the beat now and then (Skyline done)
 - [x] Skyline: buildings right after the first crown, and the clouds at the end, glide up and down smoothly
 - [x] Skyline: the plane at the end faces the way it flies
-- [ ] Dazzling: lanterns swing smoothly, and the path after them stays hidden until the fade to black
+- [x] Dazzling: lanterns swing smoothly, and the path after them stays hidden until the fade to black
 - [ ] Every level tells a story from start to finish, like Skyline
 - [x] Levels listed by difficulty
 - [x] Site address is dlf.uwuapps.org
