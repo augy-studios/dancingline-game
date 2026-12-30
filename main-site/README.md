@@ -147,7 +147,7 @@ The maker can make an edit link, `/editor?edit=<id>#<secret>`. The server stores
 | `POST /api/admin/levels?paths=1` `{ level, from_beat, to_beat, turns, taps, note }` | `{ ok }` |
 | `PATCH /api/admin/levels?paths=1` `{ id, status }` | `{ ok }`; `status` is `new`, `done` or `dropped` |
 
-- Songs are MP3s of up to 4 MB, in the `dancingline-audio` bucket as `made-<song id>.mp3`. The uploader has to say they may share the song.
+- Songs are MP3s of up to 5 MB (admins can upload tracks of up to 10 MB on the admin page), in the `dancingline-audio` bucket as `made-<song id>.mp3`. The uploader has to say they may share the song.
 - Limits: 6 songs a day for each account and 12 for each address, 30 saves an hour for each account, 20 sent changes an hour for each account, 8 new accounts a day for each address, 10 reports an hour for each address and one report a day on the same level.
 - A level nobody opens for 90 days is deleted, and so is a song over a day old that no level uses and nobody shared. About one save in ten does this.
 - While playing, the Settings window and the finish screen offer "Make my own version": `/editor?from=<level id>` for built-in levels, `/l/<id>` for shared ones.
@@ -156,7 +156,7 @@ The maker can make an edit link, `/editor?edit=<id>#<secret>`. The server stores
 
 - A level remade from a built-in one plays that level's song, so it has no song of its own and needs no upload.
 
-Sharing needs `migrations/003_dancingline_accounts.sql` to `007_dancingline_edits.sql`.
+Sharing needs `migrations/003_dancingline_accounts.sql` to `008_dancingline_bigger_songs.sql`.
 
 ## Tap maps
 

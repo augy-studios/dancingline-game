@@ -36,7 +36,7 @@ import { checkedLevel, checkSong, noSong } from "./_lib/checked.js";
 import {
   acceptChange, declineChange, getChange, gone, levelRow, listChanges, myLevels, officialNow, openForEdit, ownLevel, sendChange, setEditLink,
 } from "./_lib/edits.js";
-import { readFile, rest, rpc, uploadAddress } from "./_lib/supabase.js";
+import { readFile, rest, rpc, sendFile, uploadAddress } from "./_lib/supabase.js";
 import { MAX_MP3 } from "../js/editor/music.js";
 import { clean, toDef } from "../js/made/format.js";
 import { ID_ALPHABET, ID_LENGTH, isLevelId, MOST_NOTE, REASONS } from "../js/made/shared.js";
@@ -101,7 +101,7 @@ async function sendSong(req, res) {
   if (found.etag) res.setHeader("ETag", found.etag);
   // A song never changes. The edge forgets it within a day, so one that was taken down goes.
   if (used) res.setHeader("Cache-Control", "public, max-age=31536000, s-maxage=86400, immutable");
-  res.status(200).send(found.data);
+  await sendFile(res, found.data);
 }
 
 async function addSong(req, body) {
@@ -109,7 +109,7 @@ async function addSong(req, body) {
   if (body.agreed !== true) throw new HttpError(400, "not_agreed", "Tick the box to say you may share this song.");
   const { bytes } = body;
   if (!Number.isInteger(bytes) || bytes < 1) throw new HttpError(400, "bad_song", "That song file is empty or broken.");
-  if (bytes > MAX_MP3) throw new HttpError(413, "too_big", "The song can be up to 4 MB.");
+  if (bytes > MAX_MP3) throw new HttpError(413, "too_big", "The song can be up to 5 MB.");
   const tomorrow = "You've uploaded as many songs as one day allows. Try again tomorrow.";
   await limit(req, "song-user", 86400, 6, user.id, tomorrow);
   await limit(req, "song", 86400, 12, undefined, tomorrow);

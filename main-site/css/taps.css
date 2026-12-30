@@ -34,3 +34,7 @@
 #adminTabs { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
 .admin .tap-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border-radius: 12px; background: var(--surface-strong); }
 .admin .tap-ask p { flex-basis: 100%; }
+.admin .upload { display: grid; gap: 6px; padding: 10px; border-radius: 12px; background: var(--surface-strong); }
+.upload-bar { height: 12px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.upload-bar i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--brand-ink); transition: width 0.2s; }
+@media (prefers-reduced-motion: reduce) { .upload-bar i { transition: none; } }

@@ -2,6 +2,8 @@
 // must never reach a browser.
 
 const TIMEOUT_MS = 8000;
+const FILE_TIMEOUT_MS = 20000;
+const PIECE = 256 * 1024;
 
 export class UpstreamError extends Error {}
 
@@ -86,7 +88,7 @@ export async function readFile(bucket, name) {
   const key = process.env.SUPABASE_SERVICE_KEY;
   try {
     const res = await fetch(`${process.env.SUPABASE_URL}/storage/v1/object/${bucket}/${encodeURIComponent(name)}`, {
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(FILE_TIMEOUT_MS),
       headers: { apikey: key, Authorization: `Bearer ${key}` },
     });
     // Storage answers 400 for a missing file.
@@ -96,4 +98,19 @@ export async function readFile(bucket, name) {
   } catch (err) {
     throw err instanceof UpstreamError ? err : new UpstreamError(`storage: ${err.message}`);
   }
+}
+
+// Sends a file in pieces: a reply in one piece can't be bigger than 4.5 MB.
+export async function sendFile(res, data) {
+  res.status(200);
+  for (let at = 0; at < data.length; at += PIECE) {
+    if (res.destroyed) return;
+    if (!res.write(data.subarray(at, at + PIECE))) {
+      await new Promise((go) => {
+        res.once("drain", go);
+        res.once("close", go);
+      });
+    }
+  }
+  res.end();
 }

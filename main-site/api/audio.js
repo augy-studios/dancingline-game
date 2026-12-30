@@ -5,7 +5,7 @@
 // Browsers and the CDN check back every hour, so a replaced file reaches everyone.
 
 import { SOUND_FILES } from "../js/sound-files.js";
-import { configured, readFile } from "./_lib/supabase.js";
+import { configured, readFile, sendFile } from "./_lib/supabase.js";
 
 const BUCKET = "dancingline-audio";
 
@@ -23,7 +23,7 @@ export default async function handler(req, res) {
     res.setHeader("Content-Type", "audio/mpeg");
     if (found.etag) res.setHeader("ETag", found.etag);
     res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400");
-    return res.status(200).send(found.data);
+    return await sendFile(res, found.data);
   } catch (err) {
     console.error(err.message);
     return res.status(502).json({ error: "upstream" });

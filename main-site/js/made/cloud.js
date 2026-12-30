@@ -87,7 +87,7 @@ export async function officialLevels() {
 export const songUrl = (songId) => `/api/levels?song=${encodeURIComponent(songId)}`;
 
 // PUTs the file straight into storage, telling how far it is from 0 to 1.
-function put(address, file, onProgress) {
+export function put(address, file, onProgress) {
   return new Promise((resolve, reject) => {
     const failed = () => reject(readable(new ApiError(0, navigator.onLine === false ? "offline" : "upload")));
     const request = new XMLHttpRequest();

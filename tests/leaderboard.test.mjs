@@ -70,6 +70,8 @@ async function call(handler, { method = "POST", body, query } = {}) {
     status(code) { out.status = code; return this; },
     json(data) { out.body = data; this.headersSent = true; },
     send(data) { out.body = data; this.headersSent = true; },
+    write(data) { out.body = [...(out.body ?? []), ...data]; this.headersSent = true; return true; },
+    end() {},
   };
   await handler({ method, body, query, headers: {} }, res);
   return out;
