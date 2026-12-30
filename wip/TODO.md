@@ -136,6 +136,6 @@ Answers (picker, 30 December):
 - [x] **Billboards clash into buildings, and a 67 one**: "The billboards are also clashing into buildings. I want you to also make a billboard that says 67 or 67 in 8-bit in pixel art, like the billboard art." (picture of Skyline's rooftops, the flipping signboards)
 - [x] **Two tracks for the crossing train**: "The train at the bottom there going perpendicular to the line should have 2 tracks, one going one way and one going the other way, so they don't crash into each other on the same track." (picture of Skyline after the 50% mark: the railway crossing under the line)
 - [x] **Site description**: "Let's change the site description in the head text in the link embeds in the meta description in the site description to 'tap and follow the line to journeys far and wide'"
-- [ ] **Dynamic embeds for links**: "Also, can we have a dynamic embed for the links created? So like the share links, the private links and all that, all of them should have their own dynamic embed created based on the link."
+- [x] **Dynamic embeds for links**: "Also, can we have a dynamic embed for the links created? So like the share links, the private links and all that, all of them should have their own dynamic embed created based on the link."
   - "The embed color is based on the color, the general color set for the level itself if it's sharing the custom level."
 - [x] **Speedboats overlap**: "The speedboats overlap each other." (Skyline's harbour)

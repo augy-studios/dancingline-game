@@ -17,7 +17,7 @@ Audio and video never go into the repo. The songs are in the private Supabase bu
 ## Pick up here (30 December, second session)
 
 - **v80** (live): Skyline's buildings, boats and billboards keep apart, the sun is behind the scenery, a 67 billboard, two tracks on both railways, the new site description. `wip/patches/v80.patch`.
-- **v81** (being shipped): previews for shared links (`api/page.js`, `api/_lib/preview.js`, `drawing.js`). `wip/patches/v81.patch`. Once live, check `/l/<id>`, `/p/skyline`, `/edit/<id>` and `/join?id=` on the site: if `api/page.js` can't read `index.html` there, every shared link breaks, so fix or revert at once. `wip/tools/links.cjs` opens every kind of link locally, `boats.cjs` finds boats that touch.
+- **v81** (live, pages checked on the site; no player had shared a level yet, so the drawn picture is only checked locally): previews for shared links (`api/page.js`, `api/_lib/preview.js`, `drawing.js`). `wip/patches/v81.patch`. Once live, check `/l/<id>`, `/p/skyline`, `/edit/<id>` and `/join?id=` on the site: if `api/page.js` can't read `index.html` there, every shared link breaks, so fix or revert at once. `wip/tools/links.cjs` opens every kind of link locally, `boats.cjs` finds boats that touch.
 
 Live on `main` (up to a6f2ad0): tapped paths of The Journey, Dazzling, Skyline, The Chaos and The Racing; pop-ins fixed in The Chaos, The Racing, The Piano and First Steps; difficulty by taps per second; the Light line; bigger songs, upload bar, Sounds tabs; the new icon.
 
