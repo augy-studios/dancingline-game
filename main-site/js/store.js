@@ -45,6 +45,7 @@ if ("boxes" in settings) {
 if (settings.shadows === false) settings.graphics = "high";
 delete settings.shadows;
 if (settings.line === "icicle") settings.line = "stalagmite"; // renamed line
+if (settings.line === "beads") settings.line = "slither"; // the line that took its place
 settings.name = typeof settings.name === "string" ? settings.name.trim().slice(0, 20) || null : null;
 // Adding runs automatically needs a name to add them under.
 settings.autoSubmit = Boolean(settings.name) && settings.autoSubmit === true;

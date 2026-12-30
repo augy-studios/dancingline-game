@@ -28,9 +28,7 @@ export const icons = {
   back: svg('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
   gear: svg('<path fill="currentColor" fill-rule="evenodd" stroke="none" d="M18.9 10.1 L21.9 10.3 L21.9 13.7 L18.9 13.9 L18.3 15.5 L20.2 17.8 L17.8 20.2 L15.5 18.3 L13.9 18.9 L13.7 21.9 L10.3 21.9 L10.1 18.9 L8.5 18.3 L6.2 20.2 L3.8 17.8 L5.7 15.5 L5.1 13.9 L2.1 13.7 L2.1 10.3 L5.1 10.1 L5.7 8.5 L3.8 6.2 L6.2 3.8 L8.5 5.7 L10.1 5.1 L10.3 2.1 L13.7 2.1 L13.9 5.1 L15.5 5.7 L17.8 3.8 L20.2 6.2 L18.3 8.5Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>'),
   next: svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
-  cube: svg('<path d="M4 8h16v8H4zM14 8v8"/>'),
-  stalagmite: svg('<path d="M3 19 6 8l3 11M9 19l3-13 3 13M15 19l3-9 3 9"/>'),
-  beads: svg('<circle cx="5" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/>'),
+  cube: svg('<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>'),
   trophy: svg('<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8.5 20h7M10 17h4"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
@@ -53,8 +51,6 @@ export const icons = {
   zoomin: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M11 8.5v5M8.5 11h5"/>'),
   zoomout: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M8.5 11h5"/>'),
   flag: svg('<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>'),
-  light: svg('<circle cx="16.5" cy="7.5" r="4"/><path d="m12.4 11.6-3.6 3.6M7 17l-.8.8M4.2 19.8l-.2.2M11 7.5 8 10.5M16.5 13l-3 3"/>'),
-  ribbon: svg('<path d="M3 14h12v-4h5v5h-5"/>'),
 };
 
 export function icon(name) {

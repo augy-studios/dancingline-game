@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v66";
+const VERSION = "dancingline-v67";
 const FONTS = "dancingline-fonts";
 const SOUNDS = "dancingline-sounds";
 
@@ -185,6 +185,11 @@ const ASSETS = [
   "/images/levels/the-journey.webp",
   "/images/levels/the-racing.webp",
   "/images/levels/the-indian-journey.webp",
+  "/images/lines/cube.webp",
+  "/images/lines/stalagmite.webp",
+  "/images/lines/slither.webp",
+  "/images/lines/ribbon.webp",
+  "/images/lines/light.webp",
   "/vendor/three.min.js",
   "/vendor/mp3-encoder/WasmMediaEncoder.min.js",
   "/vendor/mp3-encoder/mp3.wasm",
