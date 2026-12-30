@@ -205,13 +205,25 @@ export function buildRacing(world) {
 
   const word = (text, w) => {
     const mat = basic({ alphaMap: keep(textTexture(text)), color: "#1c3940", transparent: true, depthWrite: false });
-    return new Mesh(new PlaneGeometry(w, w / 2), mat);
+    const mesh = new Mesh(new PlaneGeometry(w, w / 2), mat);
+    world.words.push({ mesh, size: w / 2.6 });
+    return mesh;
   };
-  // Flat on the ground beside the road.
+  // Flat on the ground beside the road, where no car goes over it.
   const paint = (it, text, beat, x, w, turn = 0) => {
     const mesh = it.add(word(text, w));
+    bent(mesh.material);
     mesh.rotation.set(-Math.PI / 2, 0, turn);
     mesh.position.set(x, 0.05, it.z(beat));
+    return mesh;
+  };
+  // White and drawn out along the road, as road markings are, to be read from a low car's height
+  const LONG = 2.1;
+  const roadside = (it, text, beat, x = 18) => {
+    const mesh = paint(it, text, beat, x, 10);
+    mesh.scale.y = LONG;
+    mesh.material.color.set("#f2f8f8");
+    world.words.at(-1).size *= LONG;
   };
 
   /* Cars */
@@ -480,6 +492,8 @@ export function buildRacing(world) {
   scene(3, 128, (it) => {
     const { s } = it;
     it.strip(-11, 11, -0.02, "#4a6e72", 82, 172);
+    roadside(it, "40%", 100.7, 21.5);
+    roadside(it, "50%", 127.2, 24.5);
     for (const x of [-11, 11]) kerbs(it, x, ["#66343a", "#f2f8f8"], { a: 82, b: 172, each: 2.6 });
     for (const [x, sx] of [[-17, -1.2], [74, 1.2]]) s.at({ x, z: it.z(82), sx, sy: 1.15 }, () => {
       c.stand(s, rand, 340, { rows: 11, step: 1.2, rise: 0.78, base: 1.2, grey: "#86b4b8", cap: false, seats: PALE });
@@ -679,6 +693,8 @@ export function buildRacing(world) {
   scene(8, 400, (it) => {
     const { s } = it, end = 284;
     it.strip(-11.5, 11.5, -0.02, "#5b7f83", 180, end);
+    roadside(it, "80%", 204.4);
+    roadside(it, "90%", 230.2);
     for (const x of [-11.5, 11.5]) kerbs(it, x, ["#ea3238", "#f0f8f8"], { a: 180, b: end, each: 2.3, wide: 2.1 });
     // `ahead` counts from the line, as seen while the set holds still.
     const kit = (q, hop, swell) => {

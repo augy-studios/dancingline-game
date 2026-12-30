@@ -51,6 +51,7 @@ const OPENS = 4; // seconds before the last corner when the pyramid starts to op
 const OPENING = 1.6;
 const SIGN_GAP = 0.45; // between the path and the signs beside it
 const DIGIT = 0.55; // how tall a percentage's digits are, at size 1
+const RISING = 0.6; // seconds a percentage's plate takes to come up
 const FAINT = 2.5, CLEAR = 5; // how tall they must be in pixels to start to show, and to show fully
 const BOX = 0.62; // half the width of the box at each corner
 const TOUCH = BOX + 0.45; // how near the line's middle is when its side touches the box
@@ -863,6 +864,7 @@ export class World {
   planSigns() {
     const { level } = this;
     this.signs = [];
+    this.words = []; // numbers a level's own scenery puts up: { mesh, size }
     this.crownSpots = level.lanterns.map((l, i) => this.placed(level.def.crownMarks?.[i]) ?? this.roomFor(l.beat + 2.4 / level.upb, 2.1, 2.1));
     this.markSpots = Array.from({ length: 9 }, (_, i) => this.placed(level.def.marks?.[i + 1]) ?? this.roomFor(level.part((i + 1) / 10), 2.7, 1.35));
   }
@@ -945,14 +947,32 @@ export class World {
   }
 
   // A number too small on screen to read is only a dark smudge, so it fades in as it nears.
-  legible(mesh, size) {
+  legible(at, up, size) {
     const { camera, renderer } = this;
-    const up = cut.setFromMatrixColumn(mesh.matrixWorld, 1).normalize();
-    const to = pos.setFromMatrixPosition(mesh.matrixWorld).sub(camera.position);
+    const to = at.sub(camera.position);
     const far = Math.max(to.length(), 0.01);
     const tall = (DIGIT * size * Math.abs(to.dot(up)) * camera.projectionMatrix.elements[5] * renderer.domElement.clientHeight) / (2 * far * far);
     const k = Math.min(1, Math.max(0, (tall * Math.min(renderer.getPixelRatio(), 1.5) - FAINT) / (CLEAR - FAINT)));
     return k * k * (3 - 2 * k);
+  }
+
+  // Its plate comes up with it, once, and stays. The editor's camera can go anywhere, so there it is always up.
+  drawMark(mark, beat, dt) {
+    const { mesh, sign, spot, size } = mark;
+    const y = this.signHeight(spot, beat);
+    const seen = this.legible(pos.set(spot.x, y, spot.z), cut.set(...(spot.on ?? [0, 1, 0])), size);
+    if (beat < mark.beat - 1 && !seen) mark.up = 0;
+    mark.beat = beat;
+    if (spot.bare || !this.frees) mark.up = 1;
+    else if (mark.up || seen > 0.3) mark.up = Math.min(1, mark.up + dt / RISING);
+    const up = smooth(mark.up);
+    // Off the ground if there is any, or else growing out of the air just below
+    const { stage } = this.level.def;
+    sign.scale.setScalar(stage ? Math.max(up, 0.001) : 1);
+    sign.position.y = y - (1 - up) * (stage ? 2.5 : spot.y - this.floor + 0.2);
+    sign.visible = up > 0;
+    this.inkOn(spot, mesh.material.color);
+    mesh.material.opacity = 0.9 * seen * up;
   }
 
   // How far along the level you are, every tenth.
@@ -961,7 +981,7 @@ export class World {
       if (!spot || spot.off) return [];
       const sign = this.sign(spot);
       const size = (spot.size ?? 1) * ((spot.bare && this.level.def.markSize) || 1), turn = this.level.def.markTurn ?? spot.turn;
-      return [{ sign, spot, size, mesh: this.decal(sign, null, 0, 2.6 * size, 1.3 * size, turn, "#ffffff", textTexture(`${(i + 1) * 10}%`)) }];
+      return [{ sign, spot, size, up: 0, beat: 0, mesh: this.decal(sign, null, 0, 2.6 * size, 1.3 * size, turn, "#ffffff", textTexture(`${(i + 1) * 10}%`)) }];
     });
   }
 
@@ -1483,10 +1503,10 @@ export class World {
     this.moveGuides(beat, Boolean(showGuides));
     this.moveAirBoxes(beat, Boolean(showGuides));
     this.drawCrowns(view.lit, view.used, spin, beat);
-    for (const { mesh, sign, spot, size } of this.marks) {
-      this.inkOn(spot, mesh.material.color);
-      mesh.material.opacity = 0.9 * this.legible(mesh, size);
-      sign.position.y = this.signHeight(spot, beat);
+    for (const mark of this.marks) this.drawMark(mark, beat, dt);
+    for (const { mesh, size } of this.words) {
+      const { matrixWorld } = mesh;
+      mesh.material.opacity = this.legible(pos.setFromMatrixPosition(matrixWorld), cut.setFromMatrixColumn(matrixWorld, 2).normalize(), size);
     }
     this.stage?.update(beat, this.colours, dt, view);
     this.dressing?.update(beat, this.colours, view);

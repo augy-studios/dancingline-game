@@ -75,8 +75,8 @@ export default {
   painted: true,
   // The others are on signs and painted on the ground by the scenery.
   marks: {
-    1: { at: [0, 0, 0], off: true }, 2: { beat: at(50.5), across: 8.1, up: 1.24, size: 3.2 },
-    3: { at: [0, 0, 0], off: true }, 6: { at: [0, 0, 0], off: true }, 7: { at: [0, 0, 0], off: true },
+    ...Object.fromEntries([1, 3, 4, 5, 6, 7, 8, 9].map((i) => [i, { at: [0, 0, 0], off: true }])),
+    2: { beat: at(50.5), across: 8.1, up: 1.24, size: 3.2 },
   },
   doors: [at(256.2), at(258)],
   ground: -0.06,
