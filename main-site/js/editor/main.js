@@ -3,7 +3,7 @@
 import { hydrateIcons, closeModal, openModal, topModal } from "../ui.js";
 import { settings } from "../store.js";
 import { clean, tryOut } from "../made/format.js";
-import { isMine, openLevel, openSongs, report, REASONS, sendTaps, setOpen, shareLevel, songBlob, songTaps, takeDown, trackTaps } from "../made/cloud.js";
+import { isMine, openLevel, openSongs, publish, report, REASONS, sendTaps, setOpen, shareLevel, songBlob, songTaps, takeDown, trackTaps } from "../made/cloud.js";
 import { autoTaps } from "../made/taps.js";
 import { hasRudeWord } from "../word-filter.js";
 import { openTapper } from "./tapper.js";
@@ -478,7 +478,7 @@ async function share(ed, problem = "") {
   const wrong = el("p", { className: "wrong", role: "alert", textContent: problem });
   const meter = el("span", { className: "meter", hidden: true }, el("span", {}));
   const level = entry.shared ? mineRow(entry.shared) : null;
-  const go = btn(level ? "Update my link" : "Make a link", async () => {
+  const send = async (publishing) => {
     wrong.textContent = "";
     try {
       tryOut(clean(ed.data));
@@ -489,7 +489,8 @@ async function share(ed, problem = "") {
     if (!agreed) { wrong.textContent = "Tick the box about the song first."; return; }
     if (open.on && !open.title.trim()) { wrong.textContent = "Give the song a title, so others can find it."; return; }
     if (open.on && (hasRudeWord(open.title) || hasRudeWord(open.artist))) { wrong.textContent = "Pick a different title or artist."; return; }
-    go.disabled = true;
+    go.disabled = out.disabled = true;
+    if (publishing) publishing.disabled = true;
     meter.hidden = false;
     try {
       await ed.save();
@@ -504,17 +505,20 @@ async function share(ed, problem = "") {
       ed.past = ed.past.map((text) => { const d = JSON.parse(text); d.song.id = saved.data.song.id; return JSON.stringify(d); });
       await ed.save();
       const missed = uploader ? await sendExtras(song, saved.data, open) : "";
+      if (publishing) await publish(saved.id, true);
       await share(ed, missed);
-      toast(level ? "Your link shows the new version" : "Your level is shared");
+      toast(publishing ? "Sent in. An admin looks at it next" : level ? "Your link shows the new version" : "Your level is shared");
     } catch (err) {
       if (!err.code) console.error(err);
       // Signed out meanwhile: the form again.
       if (err.status === 401) { explain(err); return share(ed); }
       wrong.textContent = err.message || "Sharing didn't work. Try again.";
-      go.disabled = false;
+      go.disabled = out.disabled = false;
+      if (publishing) publishing.disabled = false;
       meter.hidden = true;
     }
-  }, { ico: "share", kind: "btn-primary" });
+  };
+  const go = btn(level ? "Update my link" : "Make a private link", () => send(null), { ico: "share", kind: "btn-primary" });
   let sure = false;
   const down = level && !level.official && btn("Take the link down", async () => {
     if (!sure) { sure = true; down.replaceChildren("Really take it down?"); return; }
@@ -538,7 +542,7 @@ async function share(ed, problem = "") {
     level && el("p", { className: "link", textContent: linkTo(level.id) }),
     level && row(btn("Copy the link", () => copyText(linkTo(level.id)), { ico: "copy" }), btn("Play it", () => window.open(`/?made=${level.id}`, "_blank", "noopener"), { ico: "play" })),
     level?.waiting > 0 && btn(`${waiting(level.waiting)}: see them`, () => changesSheet(level.id, level.name), { kind: "btn-primary" }),
-    level?.official && note("This level is official now, so it can't be changed or taken down."),
+    level?.official && note("Published. It's in the community tab on the home page, so it can't be changed or taken down."),
     entry.shared && !level && note("The earlier link isn't one of your account's shared levels, so this makes a new one."),
     behind && el("p", { className: "note left warn", textContent: "The shared level has changed since this copy was made. Updating replaces it with this one." }),
     behind && btn("Get the newer version", () => openMine(level, (text) => { wrong.textContent = text; })),
@@ -548,10 +552,34 @@ async function share(ed, problem = "") {
       wrong, meter, go,
     ]),
     down,
+    !level?.official && !behind && publishSection(level, send, () => share(ed), wrong),
     level && !level.official && linkSection(level, () => share(ed), copyText),
-    note("Anyone with the link can play it and make their own copy. Only your account can change it. Links nobody opens for 90 days are deleted."),
+    note("A link is private: only people you give it to can find the level, play it and add a copy to their device. Only your account can change it. Links nobody opens for 90 days are deleted."),
     el("div", { className: "account-who" }, el("p", { textContent: `Signed in as ${account.user}` }), out),
   );
+}
+
+// Putting the level on the home page for everyone, once an admin approves it
+function publishSection(level, send, again, wrong) {
+  const box = (...parts) => el("div", { className: "stack publish" }, el("h3", { textContent: "Publish it" }), ...parts.filter(Boolean));
+  if (level?.review === "waiting") {
+    const back = btn("Take it back", async () => {
+      back.disabled = true;
+      try {
+        await publish(level.id, false);
+        await again();
+        toast("Taken back. Your link still works");
+      } catch (err) {
+        wrong.textContent = err.message;
+        back.disabled = false;
+      }
+    });
+    return box(note("Waiting for an admin to look at it. You can still update it until it's approved."), back);
+  }
+  const go = btn(level?.review === "declined" ? "Publish again" : "Publish", () => send(go), { ico: "users" });
+  return box(
+    level?.review === "declined" && el("p", { className: "note left warn", textContent: `An admin didn't approve this level${level.review_note ? `: "${level.review_note}"` : ""}. You can change it and publish it again.` }),
+    note("Puts your level in the community tab on the home page, for everyone. An admin looks at it first. Once it's approved, it can't be changed or taken down."), go);
 }
 
 // The tap map and the box that lets others use the song

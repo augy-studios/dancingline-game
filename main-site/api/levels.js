@@ -4,7 +4,7 @@
 // signed-in save takes them over.
 //
 // GET    ?id=          -> { id, data, maker, official, version, song_url }
-// GET    ?official=1   -> { levels: [{ id, data, maker, version }] }, oldest official first
+// GET    ?official=1   -> { levels: [{ id, data, maker, version }] }, oldest first: the published ones
 // GET    ?song=<id>    -> the MP3, when a level uses it, it is listed or it is yours
 // GET    ?songs=1      -> { songs: [{ id, title, artist, seconds, bpm, taps }], tracks: [name] with a tap map }
 // GET    ?taps=<id>    -> { taps, source } for a listed song, or one of yours
@@ -15,6 +15,7 @@
 // GET    ?change=<n>&level=<id> -> { data, at, song_url }, for the maker
 // POST   { action: "song", bytes, agreed: true } -> { id, upload_url }, where the page then PUTs the MP3
 // POST   { action: "save", id?, data, version? } -> { id, version, data }
+// POST   { action: "publish", id, on }           -> { review: "waiting" | null }, for the maker: an admin checks it
 // POST   { action: "report", id, reason, note }  -> { ok }
 // POST   { action: "taps", song, taps, source: "player" | "auto", name } -> { ok }, for the uploader
 // POST   { action: "open", song, open, agreed, title, artist, seconds, bpm } -> { open, approved }
@@ -34,7 +35,7 @@ import { requireUser } from "./_lib/auth.js";
 import { claim, isAdmin, ownSong } from "./_lib/owner.js";
 import { checkedLevel, checkSong, noSong } from "./_lib/checked.js";
 import {
-  acceptChange, declineChange, getChange, gone, levelRow, listChanges, myLevels, officialNow, openForEdit, ownLevel, sendChange, setEditLink,
+  acceptChange, declineChange, getChange, gone, levelRow, listChanges, myLevels, officialNow, openForEdit, ownLevel, publish, sendChange, setEditLink,
 } from "./_lib/edits.js";
 import { readFile, rest, rpc, sendFile, uploadAddress } from "./_lib/supabase.js";
 import { MAX_MP3 } from "../js/editor/music.js";
@@ -276,7 +277,7 @@ async function takeDown(req) {
 }
 
 const POSTS = {
-  song: addSong, save, report, taps: saveTaps, open: setOpen,
+  song: addSong, save, publish, report, taps: saveTaps, open: setOpen,
   link: setEditLink, send: sendChange, accept: acceptChange, decline: declineChange,
 };
 

@@ -114,22 +114,34 @@ function pictureFor(i) {
   }
 }
 
-let levelPage = 0;
+let levelTab = "site", levelPage = 0;
+const TAB_NAMES = { site: "UwU Apps", community: "community" };
 
 // `show` is a level the page must hold, unless the search leaves it out.
 function drawLevels(show = null) {
-  const found = search(shelf.order(), all, $("levelSearch").value);
+  if (show !== null && shelf.order(shelf.tabOf(show)).includes(show)) levelTab = shelf.tabOf(show);
+  const text = $("levelSearch").value, order = shelf.order(levelTab), found = search(order, all, text);
   if (found.includes(show)) levelPage = Math.floor(found.indexOf(show) / PER_PAGE);
   const { items, page, pages } = pageOf(found, levelPage);
   levelPage = page;
   $("levelList").innerHTML = items.map(card).join("");
-  $("levelNone").textContent = found.length ? "" : "No level matches your search.";
+  $("levelNone").textContent = found.length ? "" : nothingFound(text, order.length);
+  for (const b of $("levelTabs").children) {
+    b.classList.toggle("active", b.dataset.tab === levelTab);
+    b.setAttribute("aria-pressed", String(b.dataset.tab === levelTab));
+  }
   $("levelPages").hidden = pages < 2;
   $("pageAt").textContent = `Page ${page + 1} of ${pages}`;
   $("pageBack").disabled = page === 0;
   $("pageNext").disabled = page === pages - 1;
   hydrateIcons($("levelList"));
   paintPictures();
+}
+
+function nothingFound(text, size) {
+  const other = levelTab === "site" ? "community" : "site", there = search(shelf.order(other), all, text).length;
+  if (!size && !text.trim()) return "No community levels yet. Make one in the editor and publish it to be the first.";
+  return there ? `Nothing here matches your search, but ${there} in the ${TAB_NAMES[other]} tab ${there === 1 ? "does" : "do"}.` : "No level matches your search.";
 }
 
 function turnPage(by) {
@@ -846,6 +858,13 @@ function wire() {
     }
   });
 
+  $("levelTabs").addEventListener("click", (e) => {
+    const tab = e.target.closest("[data-tab]")?.dataset.tab;
+    if (!tab || tab === levelTab) return;
+    levelTab = tab;
+    levelPage = 0;
+    drawLevels();
+  });
   $("levelSearch").addEventListener("input", () => {
     levelPage = 0;
     drawLevels();

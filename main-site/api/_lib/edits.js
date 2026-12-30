@@ -17,7 +17,7 @@ const MOST_WAITING = 30; // for one level
 const SECRET_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
 export const gone = () => new HttpError(404, "gone", "This level is gone. It may have been taken down, or nobody opened it for 90 days.");
-export const officialNow = () => new HttpError(403, "official", "This level is official now, so it can't be changed or taken down.");
+export const officialNow = () => new HttpError(403, "official", "This level is published now, so it can't be changed or taken down.");
 export const notYours = () => new HttpError(403, "not_yours", "Only the account that shared this level can do that.");
 const linkOff = () => new HttpError(403, "edit_off", "This edit link doesn't work. The maker may have turned it off or replaced it.");
 const notWaiting = () => new HttpError(409, "not_waiting", "That change isn't waiting any more.");
@@ -53,7 +53,7 @@ export async function myLevels(req) {
   const whose = [`owner_id=eq.${user.id}`, ...(key ? [`owner_id=is.null&key_hash=eq.${key}`] : [])];
   const levels = [], songs = new Set();
   for (const who of whose) {
-    levels.push(...(await rest(`dancingline_levels?${who}&select=id,name,version,official,edit_hash,song_id,updated_at&order=updated_at.desc&limit=100`)));
+    levels.push(...(await rest(`dancingline_levels?${who}&select=id,name,version,official,review,review_note,edit_hash,song_id,updated_at&order=updated_at.desc&limit=100`)));
     for (const { id } of await rest(`dancingline_songs?${who}&select=id&limit=500`)) songs.add(id);
   }
   const waiting = new Map();
@@ -74,6 +74,25 @@ export async function myLevels(req) {
     sent: sent.filter((e) => !seen.has(e.level_id) && seen.add(e.level_id))
       .map((e) => ({ id: e.level_id, name: e.level?.name ?? "", status: e.status, at: e.created_at })),
   };
+}
+
+/* Publishing */
+
+// Sends a level in for an admin to check, or takes it back out of the queue.
+export async function publish(req, body) {
+  const user = await requireUser(req);
+  await limit(req, "publish", 86400, 20, user.id, "That's a lot of publishing for one day. Try again tomorrow.");
+  await claim(req, user);
+  const row = await ownLevel(body.id, user, "official,review");
+  if (row.official) throw officialNow();
+  const on = body.on === true;
+  if (on ? row.review === "waiting" : row.review !== "waiting") return { review: row.review ?? null };
+  const review = on ? "waiting" : null;
+  const rows = await rest(`dancingline_levels?id=eq.${body.id}&owner_id=eq.${user.id}&official=is.false`, {
+    method: "PATCH", prefer: "return=representation", body: { review, review_at: on ? now() : null, review_note: "" },
+  });
+  if (!rows?.length) throw officialNow();
+  return { review };
 }
 
 /* The edit link */

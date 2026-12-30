@@ -1,4 +1,4 @@
-// The levels the home page can open: the built-in ones, then ones players made.
+// The levels the home page can open: the built-in ones, then ones players made. They have a tab each.
 // Built-in levels keep their index. Made ones are added after them and never move.
 
 import { compileLevel } from "../game/level.js";
@@ -46,17 +46,18 @@ export function createShelf(builtIn) {
   }
 
   const mark = () => official.map((id) => `${id}:${all[find(id)].version}`).join();
-  // Easiest first
-  const order = () => [...builtIn.keys(), ...official.map(find)].sort((a, b) => tapsPerSecond(all[a]) - tapsPerSecond(all[b]));
+  const tabOf = (i) => (i < builtIn.length ? "site" : "community");
+  // A tab's levels, easiest first
+  const order = (tab = "site") => (tab === "site" ? [...builtIn.keys()] : official.map(find)).sort((a, b) => tapsPerSecond(all[a]) - tapsPerSecond(all[b]));
 
-  // The level after this one on the home page, or null.
+  // The level after this one on its tab, or null.
   function next(i) {
-    const list = order();
+    const list = order(tabOf(i));
     const at = list.indexOf(i);
     return at < 0 ? null : list[at + 1] ?? null;
   }
 
-  return { all, compiled, put, setOfficial, order, next, find };
+  return { all, compiled, put, setOfficial, order, next, find, tabOf };
 }
 
 // Only official made levels count on the leaderboard.

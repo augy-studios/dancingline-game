@@ -30,6 +30,9 @@ export async function refresh() {
   }
 }
 
+// Where a level is on its way to the site, or ""
+export const standing = (level) => (level.official ? "published" : { waiting: "waiting for an admin", declined: "not published" }[level.review] ?? "");
+
 /* Copies. `builtInSong` comes from the page, which keeps those songs. */
 
 let page = null;
@@ -129,7 +132,7 @@ export async function drawShared(box) {
   }
   const rows = mine.levels.map((level) => {
     const says = el("small", { role: "status" });
-    const about = [`version ${level.version}`, level.official && "official", level.waiting && waiting(level.waiting)].filter(Boolean).join(", ");
+    const about = [`version ${level.version}`, standing(level), level.waiting && waiting(level.waiting)].filter(Boolean).join(", ");
     return el("div", { className: "glass mine-row" },
       el("div", {}, el("strong", { textContent: level.name }), el("small", { textContent: about }), says),
       el("div", { className: "row" }, ...[

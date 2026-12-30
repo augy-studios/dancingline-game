@@ -83,7 +83,7 @@ test.beforeEach((t) => {
       }
       if (name === "dancingline_tidy_levels") {
         const old = Date.now() - 90 * 86400000;
-        db.levels = db.levels.filter((l) => l.official || Date.parse(l.opened_at) >= old);
+        db.levels = db.levels.filter((l) => l.official || l.review === "waiting" || Date.parse(l.opened_at) >= old);
         return send(db.songs.filter((s) => Date.parse(s.created_at) < Date.now() - 86400000 && !db.levels.some((l) => l.song_id === s.id)).map((s) => ({ song_id: s.id })));
       }
       if (name === "dancingline_submit") return submitted.push(body), send([{ status: "ok", improved: true, best_score: body.p_points, rank: 1, total: body.p_points, levels: 1, total_rank: 1 }]);
@@ -97,7 +97,7 @@ test.beforeEach((t) => {
     if (init.method === "POST") {
       if (db[table].some((r) => body.id && r.id === body.id)) return send({ code: "23505" }, 409);
       const now = new Date().toISOString();
-      const extra = table === "levels" ? { version: 1, opens: 0, official: false, official_at: null, reports: 0, opened_at: now, updated_at: now } : table === "songs" ? { ready: false } : { closed_at: null };
+      const extra = table === "levels" ? { version: 1, opens: 0, official: false, official_at: null, review: null, review_at: null, review_note: "", reports: 0, opened_at: now, updated_at: now } : table === "songs" ? { ready: false } : { closed_at: null };
       db[table].push({ ...extra, created_at: now, ...body });
       count();
       return send(undefined, 201);
@@ -141,6 +141,12 @@ const post = (body, options) => call(levels, "POST", body, { key: KEY, ...option
 const get = (query, options) => call(levels, "GET", undefined, { query, ...options });
 const remove = (id, key = KEY) => call(levels, "DELETE", undefined, { key, query: { id } });
 const admin = (body) => call(adminLevels, "POST", body, { admin: true });
+
+// Sent in by its maker, then approved by an admin
+async function published(id, options) {
+  assert.deepEqual((await post({ action: "publish", id, on: true }, options)).body, { review: "waiting" });
+  return admin({ id, action: "approve", version: db.levels.find((l) => l.id === id).version });
+}
 
 async function addSong(options, file = MP3) {
   const { body } = await post({ action: "song", bytes: file.length, agreed: true }, options);
@@ -291,7 +297,7 @@ test("an official level is listed, stays as it is, and counts on the leaderboard
   const run = playThrough(compileLevel(toDef(clean(level(db.songs[0].id)), { id })));
   const send = () => call(submit, "POST", { name: "Player", report: run });
   assert.equal((await send()).body.error, "bad_level", "not official yet");
-  assert.equal((await admin({ id, action: "official" })).status, 200);
+  assert.equal((await published(id)).status, 200);
   const listed = await get({ official: "1" });
   assert.deepEqual(listed.body.levels.map((l) => Object.keys(l)), [["id", "data", "maker", "version"]]);
   assert.match(listed.headers["Cache-Control"], /s-maxage=300/);
@@ -305,6 +311,42 @@ test("an official level is listed, stays as it is, and counts on the leaderboard
   await admin({ id, action: "unofficial" });
   assert.equal((await get({ official: "1" })).body.levels.length, 0);
   assert.equal((await save(level(db.songs[0].id), undefined, id)).status, 200);
+});
+
+test("a level is private until its maker publishes it and an admin approves it", async () => {
+  const id = await shared();
+  const review = async () => (await call(adminLevels, "GET", undefined, { admin: true, query: {} })).body.levels.map((l) => l.id);
+  const listed = async () => (await get({ official: "1" })).body.levels.length;
+  const row = () => db.levels.find((l) => l.id === id);
+  // An admin can't put up a level nobody sent in
+  assert.equal((await admin({ id, action: "approve", version: 1 })).body.error, "changed");
+  assert.equal((await admin({ id, action: "official" })).status, 400);
+  assert.deepEqual([await review(), await listed()], [[], 0]);
+
+  assert.equal((await post({ action: "publish", id, on: true }, { key: OTHER })).body.error, "not_yours");
+  assert.equal((await post({ action: "publish", id, on: true }, { key: "x".repeat(40) })).body.error, "signed_out");
+  await post({ action: "publish", id, on: true });
+  assert.deepEqual([await review(), await listed()], [[id], 0]);
+  await post({ action: "publish", id, on: false });
+  assert.deepEqual([await review(), row().review], [[], null]);
+
+  // Changed while it waits: what the admin saw is out of date
+  await post({ action: "publish", id, on: true });
+  await save(level(db.songs[0].id, { name: "Changed" }), undefined, id);
+  assert.equal((await admin({ id, action: "approve", version: 1 })).body.error, "changed");
+  assert.equal((await admin({ id, action: "approve" })).status, 400);
+  assert.deepEqual([await review(), await listed()], [[id], 0]);
+
+  assert.equal((await admin({ id, action: "decline", note: " Too\nquiet " })).status, 200);
+  assert.deepEqual([row().review, row().review_note, await listed()], ["declined", "Too quiet", 0]);
+  const mine = (await get({ mine: "1" }, { key: KEY })).body.levels[0];
+  assert.deepEqual([mine.review, mine.review_note], ["declined", "Too quiet"]);
+
+  await post({ action: "publish", id, on: true });
+  assert.equal(row().review_note, "");
+  assert.equal((await admin({ id, action: "approve", version: 2 })).status, 200);
+  assert.deepEqual([await review(), await listed(), row().review], [[], 1, null]);
+  assert.equal((await post({ action: "publish", id, on: false })).body.error, "official");
 });
 
 test("deleting takes the song too, unless another level uses it", async () => {
@@ -322,7 +364,7 @@ test("deleting takes the song too, unless another level uses it", async () => {
 test("one save in ten clears out old levels and unused songs, never official ones", async (t) => {
   const old = await shared();
   const kept = await shared();
-  await admin({ id: kept, action: "official" });
+  await published(kept);
   await addSong(); // uploaded and never used
   const long = new Date(Date.now() - 91 * 86400000).toISOString();
   db.levels.forEach((l) => { l.opened_at = long; });
@@ -397,7 +439,7 @@ test("the page's side shares, updates, keeps the official list and takes down", 
   assert.notEqual(again.id, first.id, "a link that ran out gets a new one");
   assert.equal(db.levels.length, 1);
   await assert.rejects(cloud.shareLevel({ data: { ...level(null), track: [4] }, mp3, agreed: true }), { code: "bad_level" });
-  await admin({ id: again.id, action: "official" });
+  await published(again.id);
   assert.equal((await cloud.officialLevels())[0].id, again.id);
   offline = true;
   assert.equal((await cloud.officialLevels())[0].id, again.id);

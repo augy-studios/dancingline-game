@@ -102,7 +102,7 @@
 .mine-row small.editing { display: block; }
 .modal .warn { color: var(--ink); margin-top: 0; }
 .edit-link { display: grid; gap: 8px; padding: 10px; border-radius: 14px; background: var(--surface); }
-.edit-link h3, .change strong { font-weight: 400; font-size: 1.05rem; color: var(--brand-ink); }
+.edit-link h3, .publish h3, .change strong { font-weight: 400; font-size: 1.05rem; color: var(--brand-ink); }
 .change { display: grid; gap: 6px; padding: 10px; border-radius: 14px; background: var(--surface); }
 .change small { color: var(--muted-strong); }
 .change ul, .change-list { padding-left: 20px; overflow-wrap: anywhere; }
