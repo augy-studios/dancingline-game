@@ -12,7 +12,7 @@ Audio and video never go into the repo. The songs are in the private Supabase bu
 
 - `main` is the live site. Finished work goes there, and is then merged into this branch.
 - All official levels are live, The Indian Journey included.
-- Commits are by Augy, in the past tense, with no other attribution. `migrations/001` to `006` have been run on Supabase: never edit them. `007` (open accounts, edit links) is drafted in `wip/007_dancingline_edits.sql` and in the `accounts` patch; the owner said yes to running it through the Supabase connector once its code is ready.
+- Commits are by Augy, in the past tense, with no other attribution. `migrations/001` to `006` have been run on Supabase: never edit them. `007` (open accounts, edit links) has been run too, on 30 December. A copy is in `wip/007_dancingline_edits.sql`; it goes into `migrations/` with the accounts code. Never edit it.
 
 ## Pick up here (30 December, night)
 
@@ -24,7 +24,6 @@ To pick a job up: `git worktree add --detach <dir> <base commit>`, then `git app
 | --- | --- | --- |
 | `accounts` | Accounts open to everyone, levels belong to accounts, edit links the maker approves | Finished and reviewed, all tests pass. `007` has been run on Supabase. Merge with `main` and ship |
 | `air` | Each tap of a tap map is a turn, a tap in the air, or not used, and the path follows | Ship. It touches the editor as `accounts` does, so merge the two with care |
-| `warm` | Freeing what the line has passed, in `world.js` (`release()`) | Being shipped to `main` when this was written: if `release(` is in `world.js` on `main`, there is nothing left to do |
 | `pop-ice`, `pop-sky`, `pop-road`, `pop-india` | Nothing pops into view: Journey, Piano and First Steps; Dazzling and Skyline; Chaos and Racing; The Indian Journey | Only just begun. Rules and method in `POPS.md`, first lists in `tools/lists/pops-<level index>.txt` |
 
 Measured so far:

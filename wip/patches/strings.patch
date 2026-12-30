@@ -1,0 +1,134 @@
+diff --git a/main-site/js/game/piano.js b/main-site/js/game/piano.js
+index d936c60..03ed9b6 100644
+--- a/main-site/js/game/piano.js
++++ b/main-site/js/game/piano.js
+@@ -15,9 +15,9 @@ const PRESS = 1.5; // how far a struck key's front edge goes down
+ const SHANK = 24;
+ const REST = 0.36; // how far a hammer leans back between strikes
+ const DEPTH = 6; // how far under the path the low hammers strike
+-const PEG = 1.5; // how far under the path their strings end
+ const SINK = 30; // how far a low hammer comes up from
+-const RING = 1.5; // beats a struck string shakes for
++const RING = 2.4; // beats a struck string shakes for
++const APART = 3; // beats between a string's two hammers, at least
+ 
+ const smooth = (v) => v * v * (3 - 2 * v);
+ const clamp01 = (v) => Math.max(0, Math.min(1, v));
+@@ -52,29 +52,27 @@ function hammerParts() {
+ }
+ 
+ // A struck string bends the way it was hit and rings, still at both ends of the bend.
+-// Each one's `struck` is beat, height of the hit, and the way it was pushed.
+-function ringing(material, struck, now) {
++// Each one's `struck` is beat, height of the hit, and the way it was pushed. Its second hit is `again`: beat and height.
++function ringing(material, struck, again, now) {
+   material.onBeforeCompile = (shader) => {
+-    Object.assign(shader.uniforms, { struck: { value: struck }, now });
++    Object.assign(shader.uniforms, { struck: { value: struck }, again: { value: again }, now });
+     shader.vertexShader = shader.vertexShader
+       .replace("#include <common>", `#include <common>
+         uniform vec4 struck[${struck.length}];
+-        uniform vec3 now; // beat, and how strongly to shake`)
++        uniform vec3 again[${struck.length}];
++        uniform vec3 now; // beat, and how strongly to shake
++        float ring(float since, float off) {
++          if (since <= 0.0 || since >= ${RING.toFixed(2)}) return 0.0;
++          float fade = 1.0 - since / ${RING.toFixed(2)};
++          return sin(since * 28.56) * fade * fade * cos(1.5708 * clamp(off / 20.0, -1.0, 1.0));
++        }`)
+       .replace("#include <begin_vertex>", `#include <begin_vertex>
+         vec4 hit = struck[gl_InstanceID];
+-        float tall = instanceMatrix[1][1];
+-        bool low = tall < 100.0; // a low one narrows to a point at its top
+-        if (low) transformed.xz *= clamp((0.5 - transformed.y) * tall / 1.6, 0.0, 1.0);
+-        float since = now.x - hit.x;
+-        if (since > 0.0 && since < ${RING.toFixed(2)}) {
+-          float off = instanceMatrix[3][1] + transformed.y * tall - hit.y;
+-          float reach = off < 0.0 ? 14.0 : low ? ${(DEPTH - PEG).toFixed(2)} : 14.0;
+-          float bend = cos(1.5708 * clamp(off / reach, -1.0, 1.0));
+-          float fade = 1.0 - since / ${RING.toFixed(2)};
+-          float shake = sin(since * 28.56) * fade * fade * bend * now.y * (low ? 1.1 : 0.65);
+-          transformed.x += shake * hit.z / instanceMatrix[0][0];
+-          transformed.z += shake * hit.w / instanceMatrix[2][2];
+-        }`);
++        vec3 low = again[gl_InstanceID];
++        float up = instanceMatrix[3][1] + transformed.y * instanceMatrix[1][1];
++        float shake = (ring(now.x - hit.x, up - hit.y) * 0.9 + ring(now.x - low.x, up - low.y) * 1.3) * now.y;
++        transformed.x += shake * hit.z / instanceMatrix[0][0];
++        transformed.z += shake * hit.w / instanceMatrix[2][2];`);
+   };
+   return material;
+ }
+@@ -190,7 +188,7 @@ export function buildPiano(world) {
+   const lid = solid({ x0: first.x + 1, x1: first.x + 36, z0: first.z + h + 0.1, z1: first.z + 64, top: 0.9, bottom: -7 }, mat.lid);
+   const lidY = lid.position.y;
+ 
+-  /* Strings beside every corner of the middle section, and low ones further out */
++  /* A long string beside every corner of the middle section */
+ 
+   const middle = level.turns.map((t, i) => ({ ...t, dir: level.segments[i + 1].dir }))
+     .filter((t) => t.beat > FIRST + 64.5 && t.beat < FIRST + 127);
+@@ -203,8 +201,12 @@ export function buildPiano(world) {
+       side, beat: t.beat, lean: null, big: 1, top: t.y + 84, tall: 120,
+     };
+   });
+-  // Is a low string here, with its hammer out past it, clear of the path and both beds?
+-  const clear = (x, z, side) => [0, 4, 8].every((out) => {
++  const strung = hammers.map((n) => ({ ...n }));
++  const struckAt = hammers.map((n) => new Vector4(n.beat, n.y, n.side > 0 ? -1 : 0, n.side > 0 ? 0 : -1));
++  const again = hammers.map(() => new Vector3(-1000, 0, 0));
++
++  // Would a hammer standing out from here be clear of the path and both beds?
++  const clear = (x, z, side) => [4, 7, 10].every((out) => {
+     const px = x + (side > 0 ? out : 0), pz = z + (side > 0 ? 0 : out);
+     if (px < first.x + h + 1 && pz < first.z + h + 1) return false;
+     if (px > second.x - level.def.landing - 1.4 && pz > second.z + level.def.landing - 1.4) return false;
+@@ -214,33 +216,27 @@ export function buildPiano(world) {
+     }
+     return true;
+   });
+-  // Low ones: a corner's beat each, side about, well under the line so their strings never cross it.
++  // A second hammer strikes each long string well under the path, at another corner's beat,
++  // while the string's own hammer is away. Strings a little way ahead of the line go first.
+   let last = 0, side = 1;
+   for (const t of level.turns) {
+     if (t.beat < FIRST + 62 || t.beat > FIRST + 136 || t.beat - last < 0.99) continue;
+-    // Beside the middle of the zigzag around that beat
+-    const p = pointAt(level, t.beat), mid = (p.x + p.z) / 2;
+-    let off = 0;
+-    for (let d = -3.5; d <= 3.5; d++) {
+-      const q = pointAt(level, t.beat + d);
+-      off += (q.x - q.z) / 16;
+-    }
+-    for (const [at, wide] of [side, -side].flatMap((at) => [4, 5.5, 7, 8.5].map((wide) => [at, wide]))) {
+-      const x = mid + off + at * wide, z = mid - off - at * wide;
+-      if (!clear(x, z, at)) continue;
+-      // Under the lowest step nearby
+-      const floor = Math.min(...[-4, -2, 0, 2, 4, 6, 8].map((d) => pointAt(level, t.beat + d).y));
+-      hammers.push({ x, y: floor - DEPTH, z, side: at, beat: t.beat, lean: null, big: 0.9, top: floor - PEG, tall: 44, far: true });
+-      last = t.beat;
+-      side = -at;
+-      break;
+-    }
++    const free = strung.map((n, i) => ({ n, i, gap: n.beat - t.beat }))
++      .filter(({ n, i, gap }) => again[i].x < 0 && Math.abs(gap) >= APART && gap < 11 && gap > -7 && clear(n.x, n.z, n.side))
++      .sort((a, b) => Math.abs(a.gap - 5) + (a.n.side === side ? 0 : 3) - Math.abs(b.gap - 5) - (b.n.side === side ? 0 : 3));
++    if (!free.length) continue;
++    const { n, i } = free[0];
++    // Under the lowest step nearby
++    const floor = Math.min(...[-4, -2, 0, 2, 4, 6, 8].map((d) => pointAt(level, n.beat + d).y));
++    again[i].set(t.beat, floor - DEPTH, 0);
++    hammers.push({ x: n.x, y: floor - DEPTH, z: n.z, side: n.side, beat: t.beat, lean: null, big: 0.9, far: true });
++    last = t.beat;
++    side = -n.side;
+   }
+ 
+-  const struckAt = hammers.map((n) => new Vector4(n.beat, n.y, n.side > 0 ? -1 : 0, n.side > 0 ? 0 : -1));
+   const now = { value: new Vector3() };
+-  const strings = world.instanced(new BoxGeometry(1, 1, 1, 1, 64, 1), ringing(mat.string, struckAt, now), hammers.length);
+-  hammers.forEach((n, i) => world.place(strings, i, n.x, n.top - n.tall / 2, n.z, n.far ? 0.5 : 0.42, n.tall, n.far ? 0.5 : 0.42));
++  const strings = world.instanced(new BoxGeometry(1, 1, 1, 1, 64, 1), ringing(mat.string, struckAt, again, now), strung.length);
++  strung.forEach((n, i) => world.place(strings, i, n.x, n.top - n.tall / 2, n.z, 0.42, n.tall, 0.42));
+   strings.castShadow = true;
+   group.add(strings);
+ 
