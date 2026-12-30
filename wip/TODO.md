@@ -67,3 +67,16 @@ Everything asked for in one message, with the exact words where they matter. Tic
 - `game/level.js` keeps `grounds` and `solids` as they are for drawing, and adds the moved ones for the rules, used by `game/run.js` and `blocked()`. Moves are worked out at each beat with `poseAt()`, so play, shared levels and the server agree.
 - `data.moves[].who` may hold piece keys. A piece a move names always has an entry in `data.pieces`. The move turns and grows about the bottom of the piece, as for added things.
 - A part of a merged shape that is animated becomes a mesh of its own, so the big shape isn't sent again every frame.
+
+## Added while the above was being built (30 December, user's words)
+
+- [ ] **Tap maps are a guide, the maker decides what each tap does**: "tab maps are meant to be some sort of perfect guideline to how to tab to complete the level, but not every tab has to have a path. Like sometimes a tab is done mid-air for something else to happen in the level, or the tab can be completely ignored since the line is flying in mid-air and jumping from one platform to another. It is all down to the level creator's volition on whether a tab is used in a level, and if a tab is ignored or if a tab is not used on a flat ground or in the air, then the path should update dynamically."
+- [ ] **Edit links for custom levels**: "a shareable, editable link. So anyone who can access a special link can edit the original creator's level. So they have to share the link with caution". No unlisted option ("let's scratch the unlisted part", play links already work that way).
+
+Answers (picker, 30 December):
+- Air taps in custom levels: "Only if tapped (Recommended)": the player's tap sets off the thing the maker picked; missing it does nothing; a guidance box shows in the air.
+- Edit links: "Maker approves first": a change made through the edit link waits until the maker opens the level and accepts it. The maker keeps the credit, only the maker can take it down, and the maker can switch the link off or replace it.
+- `migrations/006` has been run on Supabase (30 December), so it must not be edited any more. Edit links need a `007` for the waiting changes.
+- [ ] **Open accounts** (user, after choosing "Maker approves first"): "That would mean everyone needs an account to be able to make a level, but to edit one they don't need an account. Or maybe everyone who wants to edit a level has to create an account. So I think the best is accounts don't need approval by default. Only admins are manually assigned."
+  - Answer: **"To share and to send edits (Recommended)"**: anyone can open the editor and build on their device; sharing a level, uploading a song and sending changes through an edit link need an account. Levels belong to the account, so they can be managed from any device.
+  - Answer: **`migrations/007`: "Yes, run it (Recommended)"** through the Supabase connector when the code is ready: waiting changes, the account a level belongs to, accounts approved from the start.
