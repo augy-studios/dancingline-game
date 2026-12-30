@@ -1,0 +1,1392 @@
+diff --git a/PATCHNOTES.md b/PATCHNOTES.md
+new file mode 100644
+index 0000000..d2a9278
+--- /dev/null
++++ b/PATCHNOTES.md
+@@ -0,0 +1,210 @@
++# Patch notes
++Everything that's changed in Dancing Line Fan-made, newest first.
++
++## 30 December 2026
++
++### v68
++- **Dazzling:** nothing pops into view anymore. Things now rise, unfold or sink into place.
++
++### v67
++- **Skins** have a page of their own now, opened from the edge tray.
++- **Beads** is now **Slither**, a snake of a set length whose body follows its head round the corners. It has its own way of dying too.
++
++### v66
++- **The Chaos**, **The Racing** and **The Indian Journey** have new paths, with the turns set by tapping along to the music.
++- Scenery in **The Chaos** and **The Racing** no longer pops in.
++
++### v65
++- A new line skin, **Light**: a ball of rainbow light with a glowing trail.
++- **The Journey**, **Dazzling** and **Skyline** have new paths, with the turns set by tapping along to the music.
++- Difficulty now goes from 1 to 10, worked out from how often a level asks you to tap.
++- Scenery in **The Piano** and **First Steps** no longer pops into view.
++- You can upload bigger songs for your own levels, up to 5 MB.
++- Admin: tracks can be up to 10 MB, uploads show their progress and the sounds page is split into tabs.
++
++### v64
++- The app icon now has the game's crown and yellow gem.
++
++### v63
++- The percentage plates sit properly with their numbers.
++- **The Racing** has bigger percentages, painted where no car drives over them.
++
++### v62
++- Fixed the black boxes behind the painted percentages in **The Racing**.
++
++### v61
++- **The Journey:** the 20% marker now sits fully on its ice floe.
++
++### v60
++- The percentage markers stay sharp and clear of the finish.
++- Removed the stripes from shadows on Ultra graphics.
++
++### v59
++- The crown sound on the finish screen still plays with sound effects off.
++
++### v58
++- Your screen now stays on while you play a level.
++
++### v57
++- You still hear your line die when sound effects are off.
++
++### v56
++- **Level editor:** choose what each tap does. It can turn the line, set something off while the line is in the air, or do nothing.
++
++### v55
++- **The Piano:** every hammer now strikes a long string, and the strings shake more.
++
++### v54
++- Anyone can make an account now. It's only needed for sharing levels and songs.
++- Your shared levels belong to your account, so you can change them from any device.
++- You can give someone an edit link to your level. Nothing changes until you accept what they send.
++
++### v53
++- Long levels are lighter on your device, as scenery far behind the line is cleared away.
++
++### v52
++- Every part of a level now loads before you play, so new scenery no longer causes lag.
++
++### v51
++- **The Indian Journey** is rebuilt, with a clearer farm, a lighthouse to turn inside, container ships and a festival night.
++- Ultra graphics now have fuller shadows, soft glows, sunbeams and richer colour.
++
++### v50
++- **Sync** now works by tapping along to the music, for your usual setting or for a single level.
++- **Level editor:** tap along to a song to make its path, and share your song and taps for others to use once approved.
++- Admin: new paths can be tapped out for part of a level, and shared songs approved.
++
++### v49
++- Levels you edit now stay solid where you move the scenery, and you can animate the original scenery.
++- **The Piano:** every hammer now strikes a string.
++
++### v48
++- The length shown on a level's card now includes its opening.
++
++### v47
++- You can edit a copy of a built-in level's scenery piece by piece: move, turn, size, colour or delete it.
++
++### v46
++- Fixed the missing music in **First Steps**.
++
++### v45
++- **Skyline** now plays the whole song, from a night sea before dawn to a starry sky above the clouds.
++
++### v44
++- A new level, **The Indian Journey**: past farms and ships, through glowing caves and busy streets, to a white palace.
++
++### v43
++- **Dazzling** now plays the whole song, with a new road to the fair at the start and a lake of lilies after the fireworks.
++
++### v42
++- **Dazzling:** the lantern tunnel now leads straight into the fair, without the fade to black.
++- The percentage numbers are darker and easier to read on light ground.
++- A level can now open with a lead-in before the first beat.
++
++### v41
++- **Dazzling** and **Skyline** now turn on the notes of their lead tune.
++- **Dazzling:** the path lights flash on the beat.
++- The guides stay lit when the screen fades to black.
++
++### v40
++- **Skyline:** the planes now fly nose first.
++
++### v39
++- **First Steps** tells the story of a duckling walking home to its family.
++- **The Journey** is solid beside the path now, with opening flowers and open water between the ice.
++- **Dazzling:** the horse gallops.
++
++### v38
++- **Dazzling** follows the tune, led by a red balloon, with smoother lanterns. The path stays hidden until the lights go out.
++
++### v37
++- **Skyline** follows the tune, with gliding buildings and clouds, planes that face the way they fly and solid roofs.
++
++### v36
++- There's solid ground beside some paths now, so straying a little isn't always the end.
++- Levels are listed from easiest to hardest.
++- Fixed settings that overlapped each other, and tidied some wording.
++- The site has moved to a new web address.
++
++### v35 (small)
++- Matched the song names for **Dazzling** and **Skyline** to the uploaded files.
++
++### v34 (small)
++- Credited the song in **Skyline**.
++- Behind the scenes: tested the sharing of remade levels.
++
++### v33
++- The **Level editor** is here. Bring your own song, make a path, build a world around it and share it with a link.
++- You can remake any level as your own copy.
++- Official levels made by players now show on the home page.
++- The built-in levels are livelier and closer to the originals.
++
++### v32 (small)
++- Behind the scenes: got the sharing of player-made levels ready, with links, reports and clearing out unused levels.
++- Admin: a list of shared levels.
++
++### v31 (small)
++- Behind the scenes: got ready to use your own songs in player-made levels.
++
++### v30
++- A new level, **Dazzling**, a funfair at night. It takes the place of **Lantern Garden**.
++
++## 29 December 2026
++
++### v29
++- A new level, **Skyline**, climbing from the harbour to above the clouds.
++
++### v28 (small)
++- Behind the scenes: levels can now turn gravity upside down and use flat or tilted camera views.
++
++### v27
++- **The Piano** looks much closer to the original, with a new camera, hammers, a second keyboard, the lid and a fade at the end.
++
++### v26
++- **The Journey** has rebuilt scenery and a wooden plank bridge.
++
++### v25
++- **The Racing** comes alive with hopping speakers, swelling buildings, changing cars, rock walls, arches, palms, flags and a prize giving.
++
++### v24
++- **The Racing:** the camera now glides along the road, and the sun sits where it should.
++
++### v23
++- **The Journey** has a new camera, and its sun, shadows, water and lightning are closer to the original.
++
++### v22
++- **The Chaos:** closed the holes in the path, which now falls into place in whole squares.
++
++### v21
++- Fixed the guidance box not lighting up after extra taps.
++
++### v20
++- **The Chaos** has a new camera, falling path, shadows and moving scenery, much closer to the original.
++
++### v19
++- Music now starts at full volume.
++- Admin: the admin tools have a page of their own, and any track can be uploaded.
++
++### v18
++- A new level, **The Racing**.
++- Your line no longer dies by hitting edges you can't see.
++- Guidance is easier to see on light ground and water.
++
++### v17
++- A new level, **The Journey**.
++
++### v16
++- A new level, **The Chaos**.
++
++### v15
++- Your line now turns into the pyramid by itself at the last corner.
++- The **Stalagmite** line is now led by a stalagmite, and the line descriptions are shorter.
++- Other players' lines no longer vanish on their way into the pyramid.
++- New sounds play without refreshing the page, and the placeholder crash, splash and crown sounds are gone.
++
++### Before v15
++- The first version you could play, with **First Steps**, **Lantern Garden** and **The Piano**.
++- Pick your line: **Cube**, **Stalagmite**, **Beads** or **Ribbon**.
++- Race your friends, see others playing the same level and chat with them.
++- A leaderboard, gems to grab, crowns that save your place and guidance for the turns.
++- Light and dark themes, graphics settings and offline play.
+diff --git a/README.md b/README.md
+index 7ae8e40..60aa394 100644
+--- a/README.md
++++ b/README.md
+@@ -8,7 +8,9 @@ This is a fan project. It isn't affiliated with the makers of the official Danci
+ |---|---|
+ | `main-site/` | The website. Set this as Vercel's root directory. |
+ | `migrations/` | SQL to run by hand in the Supabase SQL editor |
+-| `tests/` | Checks the levels, races, live play and leaderboard without a browser |
++| `tests/` | Checks the levels, races, live play, leaderboard and patch notes without a browser |
++| `scripts/` | Makes the Patch notes page's data from `PATCHNOTES.md` |
++| `PATCHNOTES.md` | What changed in each version, for players |
+ | `docs/` | Theme and feature specs, plus the reference templates |
+ 
+ ## Run it
+diff --git a/main-site/README.md b/main-site/README.md
+index a5f3fc5..7f47a6e 100644
+--- a/main-site/README.md
++++ b/main-site/README.md
+@@ -14,6 +14,7 @@ The Dancing Line Fan-made PWA.
+ | `js/admin/path-tool.js`, `path-view.js`, `path-strip.js`, `draft.js`, `css/paths.css`, `api/_lib/paths.js` | The Paths part of the admin page: tapping a new path for part of a level, see "Tapped paths" below |
+ | `js/tray.js` | The menu tray at the right edge |
+ | `js/update-bar.js`, `sw.js` | Offline support and the "new version" bar |
++| `js/patch-notes.js`, `patch-notes.json`, `css/patch-notes.css` | The Patch notes page, opened by the button under Settings in the edge tray and by "What's new" in the update bar. Newer versions stand at the top with a Reload button. `sw.js` fetches the JSON from the network first, because whoever sees the update bar still runs the old version |
+ | `js/store.js` | Settings and records, saved on the device |
+ | `js/sync.js` | Music sync by tapping: in Settings, and for one level before it starts |
+ | `js/game/run.js` | Rules of one game session, on a fixed tick |
+@@ -98,6 +99,8 @@ The Dancing Line Fan-made PWA.
+ 
+ Bump `VERSION` in `sw.js`. Without that, returning players keep the old version. Add any new file to `ASSETS` there too.
+ 
++Add the new version to `PATCHNOTES.md` in the project root, then run `node scripts/build-patch-notes.mjs`, which checks the format and writes `patch-notes.json` (never edit that by hand). The format is described at the top of the script. Versions marked `(small)` and lines that start with `Admin:` or `Behind the scenes:` stay off the page. `tests/patch-notes.test.mjs` fails if the version in `sw.js` has no entry.
++
+ ## Controls
+ 
+ Tap, click, Space, Enter or an arrow key turns the line. Escape or P pauses.
+diff --git a/main-site/css/patch-notes.css b/main-site/css/patch-notes.css
+new file mode 100644
+index 0000000..02cf8cf
+--- /dev/null
++++ b/main-site/css/patch-notes.css
+@@ -0,0 +1,39 @@
++/* The Patch notes page (js/patch-notes.js). The full-page frame is .skins-page in style.css. */
++
++.notes-page .modal { padding-inline: max(14px, calc((100% - 720px) / 2)); }
++.patch-notes { display: flex; flex-direction: column; gap: 10px; }
++.patch-notes [hidden], .patch-line:empty, .patch-running:empty { display: none; }
++.patch-line { line-height: 1.45; color: var(--muted-strong); }
++.patch-running { color: var(--ink); font-variant-numeric: tabular-nums; }
++.patch-group-title { font-size: 1.15rem; font-weight: 400; }
++
++/* What a newer version brings, above everything else, with its Reload button */
++.patch-newer {
++  display: flex;
++  flex-direction: column;
++  gap: 10px;
++  margin-bottom: 12px;
++  padding: 14px;
++  border: 1px solid var(--brand-ink);
++  border-radius: 18px;
++}
++.patch-newer-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
++
++.patch-versions { display: flex; flex-direction: column; gap: 10px; }
++.patch-version { padding: 14px 16px; border-radius: 16px; }
++.patch-version:focus:not(:focus-visible) { outline: none; }
++.patch-name { font-size: 1.2rem; font-weight: 400; color: var(--brand-ink); }
++.patch-changes { margin-top: 8px; padding-left: 1.15em; line-height: 1.55; overflow-wrap: anywhere; }
++.patch-changes li + li { margin-top: 5px; }
++.patch-changes li::marker { color: var(--muted); }
++.patch-changes strong { font-weight: 400; color: var(--brand-ink); }
++.patch-older, .patch-retry { align-self: center; }
++
++/* The update bar has a third button, "What's new", so it wraps on narrow screens */
++.update-notice-inner { flex-wrap: wrap; justify-content: flex-end; }
++.update-notice-inner p { flex: 1 1 220px; }
++/* On a phone the words take a row and the buttons share the next one */
++@media (max-width: 600px) {
++  .update-notice-inner { gap: 8px; }
++  .update-notice-inner p { flex-basis: 100%; }
++}
+diff --git a/main-site/index.html b/main-site/index.html
+index 0078d00..e594e95 100644
+--- a/main-site/index.html
++++ b/main-site/index.html
+@@ -57,6 +57,7 @@
+     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Quicksand:wght@300;500&display=swap" crossorigin="anonymous">
+     <link rel="stylesheet" href="/css/theme.css">
+     <link rel="stylesheet" href="/style.css">
++    <link rel="stylesheet" href="/css/patch-notes.css">
+     <meta name="theme-color" content="#ccffcc" />
+ 
+     <!-- Embed Image -->
+@@ -81,6 +82,7 @@
+                 <button class="glass-btn" id="skinsBtn" type="button" aria-haspopup="dialog" aria-label="Skins" title="Skins"><span data-icon="cube"></span></button>
+                 <a class="glass-btn" id="editorBtn" href="/editor" aria-label="Level editor" title="Level editor"><span data-icon="pencil"></span></a>
+                 <button class="glass-btn" id="settingsBtn" type="button" aria-haspopup="dialog" aria-label="Settings" title="Settings"><span data-icon="settings"></span></button>
++                <button class="glass-btn" id="notesBtn" type="button" aria-haspopup="dialog" aria-label="Patch notes" title="Patch notes"><span data-icon="notePad"></span></button>
+                 <button class="glass-btn" id="themeBtn" type="button" aria-haspopup="dialog" aria-label="Theme" title="Theme"><span data-icon="sun"></span></button>
+                 <button class="glass-btn" id="accountBtn" type="button" aria-haspopup="dialog" aria-label="Account" title="Account"><span data-icon="user"></span></button>
+                 <a class="glass-btn" href="https://donate.stripe.com/28o2akeAr3hv0DK6oo" target="_blank" rel="noopener noreferrer" aria-label="Buy Augy a Coffee" title="Buy Augy a Coffee"><span data-icon="coffee"></span></a>
+@@ -478,8 +480,20 @@
+ 
+     <p class="toast" id="toast" role="status"></p>
+ 
++    <!-- Patch notes, a page of its own, filled in by js/patch-notes.js -->
++    <div class="modal-backdrop skins-page notes-page hidden" id="notesModal">
++        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="notesTitle">
++            <header class="brand">
++                <button class="icon-btn" type="button" data-close-modal="notesModal" aria-label="Back" title="Back"><span data-icon="back"></span></button>
++                <h2 id="notesTitle">Patch notes</h2>
++            </header>
++            <div class="patch-notes" id="patchNotes"></div>
++        </div>
++    </div>
++
+     <noscript>Dancing Line Fan-made needs JavaScript to run.</noscript>
+     <script type="module" src="/js/update-bar.js"></script>
++    <script type="module" src="/js/patch-notes.js"></script>
+     <script type="module" src="/script.js"></script>
+ </body>
+ 
+diff --git a/main-site/js/icons.js b/main-site/js/icons.js
+index 2d0ecf5..b8d6fd4 100644
+--- a/main-site/js/icons.js
++++ b/main-site/js/icons.js
+@@ -8,6 +8,7 @@ export const icons = {
+   moon: svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+   close: svg('<path d="M18 6 6 18M6 6l12 12"/>'),
+   clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>'),
++  notePad: svg('<path d="M12.5 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-6"/><path d="M8.5 12h4.5M8.5 16h6"/><path d="M18 2.5c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4Z"/>'),
+   settings: svg('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+   users: svg('<circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.2a3.2 3.2 0 0 1 0 5.7M17.5 14.4c2.1.8 3.5 2.6 3.5 5.1"/>'),
+   chat: svg('<path d="M20.5 11.5c0 4.1-3.8 7.5-8.5 7.5-1 0-2-.2-2.9-.4L4.5 20.5l1.2-3.6a7 7 0 0 1-2.2-5.4C3.5 7.4 7.3 4 12 4s8.5 3.4 8.5 7.5Z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/>'),
+diff --git a/main-site/js/patch-notes.js b/main-site/js/patch-notes.js
+new file mode 100644
+index 0000000..e71bc45
+--- /dev/null
++++ b/main-site/js/patch-notes.js
+@@ -0,0 +1,188 @@
++// The Patch notes page: what changed in each version, newest first. It opens
++// from its button in the edge tray and from "What's new" in the update bar.
++// The words come from /patch-notes.json, which scripts/build-patch-notes.mjs
++// makes from PATCHNOTES.md. sw.js fetches that file from the network first, so
++// it can know of versions newer than the one running: those stand in a group of
++// their own at the top, with a Reload button once one is waiting.
++
++import { openModal } from "./ui.js";
++import { acceptUpdate, checkForUpdate, isUpdateWaiting } from "./update-bar.js";
++
++const NOTES_URL = "/patch-notes.json";
++const AT_A_TIME = 15;
++// How long the service worker gets to say which version it is.
++const VERSION_WAIT = 3000;
++
++const modal = document.getElementById("notesModal");
++const page = document.getElementById("patchNotes");
++
++// What patch-notes.json holds, once it has loaded.
++let notes = null;
++// The number of the version running, or null when that isn't known (a first visit).
++let running = null;
++let shown = AT_A_TIME;
++let drawn = "";
++
++function make(tag, className, text) {
++  const el = document.createElement(tag);
++  if (className) el.className = className;
++  if (text !== undefined) el.textContent = text;
++  return el;
++}
++
++function button(className, text, onClick) {
++  const el = make("button", className, text);
++  el.type = "button";
++  el.addEventListener("click", onClick);
++  return el;
++}
++
++const runningLine = make("p", "patch-running");
++const smallLine = make("p", "patch-line");
++const newer = make("section", "patch-newer");
++const listTitle = make("h3", "patch-group-title", "What you already have");
++const list = make("div", "patch-versions");
++const older = button("btn patch-older", "Older versions", showOlder);
++const status = make("p", "patch-line patch-status");
++status.setAttribute("role", "status");
++const retry = button("btn patch-retry", "Try again", () => {
++  // The button is about to go.
++  modal.querySelector("[data-close-modal]").focus();
++  refresh();
++});
++newer.hidden = listTitle.hidden = older.hidden = retry.hidden = true;
++page?.append(make("p", "patch-line", "What's new, newest first."), runningLine, smallLine, newer, listTitle, list, older, status, retry);
++
++function card(version, level) {
++  const el = make("article", "patch-version glass");
++  el.tabIndex = -1;
++  const name = make(level, "patch-name", version.name);
++  name.id = `patch-v${version.number}`;
++  el.setAttribute("aria-labelledby", name.id);
++  const changes = make("ul", "patch-changes");
++  for (const change of version.changes) {
++    const item = make("li");
++    for (const piece of change) item.append(piece.isBold ? make("strong", "", piece.text) : piece.text);
++    changes.append(item);
++  }
++  el.append(name, changes);
++  return el;
++}
++
++// "v34 and v35 only have small fixes." for versions with no card of their own.
++function smallText(numbers) {
++  if (!numbers.length) return "";
++  const newest = `v${numbers[0]}`;
++  const oldest = `v${numbers[numbers.length - 1]}`;
++  if (numbers.length === 1) return `${newest} only has small fixes.`;
++  return `${oldest} ${numbers.length === 2 ? "and" : "to"} ${newest} only have small fixes.`;
++}
++
++function draw() {
++  const isNewer = (number) => running !== null && number > running;
++  const ahead = notes.versions.filter((v) => isNewer(v.number));
++  const aheadSmall = notes.smallVersions.filter(isNewer);
++  const rest = notes.versions.slice(ahead.length);
++  const waiting = isUpdateWaiting();
++  const hasGroup = waiting || ahead.length > 0 || aheadSmall.length > 0;
++
++  runningLine.textContent = running === null ? "" : `You're on v${running}.`;
++  smallLine.textContent = hasGroup ? "" : smallText(notes.smallVersions);
++  // Drawn again only when something changed, so the focus stays where it is.
++  const next = JSON.stringify([ahead, aheadSmall, rest, waiting, shown]);
++  if (next === drawn) return;
++  drawn = next;
++
++  newer.hidden = !hasGroup;
++  listTitle.hidden = !ahead.length;
++  newer.replaceChildren();
++  if (hasGroup) {
++    const head = make("div", "patch-newer-head");
++    head.append(make("h3", "patch-group-title", waiting ? "Ready when you reload" : "On its way"));
++    if (waiting) {
++      const reload = button("btn btn-primary", "Reload", acceptUpdate);
++      reload.setAttribute("data-sw-update", "");
++      head.append(reload);
++    }
++    newer.append(head);
++    if (!waiting) newer.append(make("p", "patch-line", "This isn't downloaded yet. You'll get a Reload button when it's ready."));
++    if (!ahead.length && !aheadSmall.length) newer.append(make("p", "patch-line", "There's a new version, but its notes didn't load."));
++    if (aheadSmall.length) newer.append(make("p", "patch-line", smallText(aheadSmall)));
++    newer.append(...ahead.map((v) => card(v, "h4")));
++  }
++  list.replaceChildren(...rest.slice(0, shown).map((v) => card(v, ahead.length ? "h4" : "h3")));
++  older.hidden = shown >= rest.length;
++}
++
++// Adds older cards and moves the focus to the first of them, without scrolling.
++function showOlder() {
++  const first = list.children.length;
++  shown += AT_A_TIME;
++  draw();
++  list.children[first]?.focus({ preventScroll: true });
++}
++
++// The worker running this page answers by itself, without the network.
++function runningVersion() {
++  const worker = navigator.serviceWorker?.controller;
++  if (!worker) return Promise.resolve(null);
++  return new Promise((resolve) => {
++    const done = (number) => {
++      navigator.serviceWorker.removeEventListener("message", hear);
++      clearTimeout(timer);
++      resolve(number);
++    };
++    const hear = ({ data }) => {
++      if (data?.type === "version") done(Number(/-v(\d+)$/.exec(data.version)?.[1]) || null);
++    };
++    const timer = setTimeout(done, VERSION_WAIT, null);
++    navigator.serviceWorker.addEventListener("message", hear);
++    navigator.serviceWorker.startMessages();
++    worker.postMessage("version");
++  });
++}
++
++async function loadNotes() {
++  try {
++    const response = await fetch(NOTES_URL, { cache: "no-cache" });
++    return response.ok ? await response.json() : null;
++  } catch {
++    return null;
++  }
++}
++
++async function refresh() {
++  retry.hidden = true;
++  status.textContent = notes ? "" : "Loading the patch notes.";
++  const [loaded, number] = await Promise.all([loadNotes(), runningVersion()]);
++  notes = loaded ?? notes;
++  running = number ?? running;
++  status.textContent = notes ? "" : "The patch notes didn't load. Check your connection.";
++  retry.hidden = Boolean(notes);
++  if (!notes) return;
++  draw();
++  // The notes may be out before the browser has noticed the new version.
++  if (!newer.hidden && !isUpdateWaiting()) checkForUpdate();
++}
++
++export function openNotes() {
++  if (!modal.classList.contains("hidden")) return;
++  // Every visit starts from the top, with the newest versions.
++  shown = AT_A_TIME;
++  openModal("notesModal");
++  modal.querySelector(".modal").scrollTop = 0;
++  if (notes) draw();
++  refresh();
++}
++
++if (modal) {
++  document.getElementById("notesBtn").addEventListener("click", openNotes);
++  // The update bar is made and removed as it goes, so it is heard from here.
++  document.addEventListener("click", (e) => {
++    if (e.target.closest?.("[data-whats-new]")) openNotes();
++  });
++  // A new version finished downloading while the page is open.
++  document.addEventListener("dlf:update-ready", () => {
++    if (!modal.classList.contains("hidden")) refresh();
++  });
++}
+diff --git a/main-site/js/update-bar.js b/main-site/js/update-bar.js
+index 8673c98..bb6e168 100644
+--- a/main-site/js/update-bar.js
++++ b/main-site/js/update-bar.js
+@@ -17,6 +17,10 @@ function render() {
+     return;
+   }
+   if (existing) return;
++  // Only the home page has the Patch notes page (js/patch-notes.js).
++  const whatsNew = document.getElementById("notesModal")
++    ? `<button type="button" class="btn btn-small" data-whats-new aria-haspopup="dialog">What's new</button>`
++    : "";
+ 
+   const bar = document.createElement("div");
+   bar.className = "update-notice";
+@@ -25,12 +29,11 @@ function render() {
+   bar.innerHTML = `
+     <div class="update-notice-inner">
+       <p>A new version of Dancing Line Fan-made is ready.</p>
++      ${whatsNew}
+       <button type="button" class="btn btn-primary btn-small" data-sw-update>Reload</button>
+       <button type="button" class="btn btn-small" data-sw-later>Not now</button>
+     </div>`;
+-  bar.querySelector("[data-sw-update]").addEventListener("click", () => {
+-    waitingWorker?.postMessage("skip-waiting");
+-  });
++  bar.querySelector("[data-sw-update]").addEventListener("click", acceptUpdate);
+   bar.querySelector("[data-sw-later]").addEventListener("click", () => {
+     dismissed = true;
+     render();
+@@ -39,10 +42,34 @@ function render() {
+   sitBelow(bar);
+ }
+ 
++export function isUpdateWaiting() {
++  return waitingWorker !== null;
++}
++
++// What pressing Reload means, in the bar or on the Patch notes page.
++export function acceptUpdate() {
++  if (!waitingWorker) return;
++  waitingWorker.postMessage("skip-waiting");
++  document.querySelectorAll("[data-sw-update]").forEach((button) => {
++    button.textContent = "Reloading...";
++    button.disabled = true;
++  });
++}
++
++export function checkForUpdate() {
++  // Offline: the browser looks again on the next visit.
++  registration?.update().catch(() => {});
++}
++
++function offerUpdate(worker) {
++  waitingWorker = worker;
++  render();
++  document.dispatchEvent(new CustomEvent("dlf:update-ready"));
++}
++
+ function watchForUpdate() {
+   if (registration.waiting && navigator.serviceWorker.controller) {
+-    waitingWorker = registration.waiting;
+-    render();
++    offerUpdate(registration.waiting);
+   }
+   registration.addEventListener("updatefound", () => {
+     const installing = registration.installing;
+@@ -50,8 +77,7 @@ function watchForUpdate() {
+     installing.addEventListener("statechange", () => {
+       // No controller means a first install, which is nothing to announce.
+       if (installing.state === "installed" && navigator.serviceWorker.controller) {
+-        waitingWorker = registration.waiting ?? installing;
+-        render();
++        offerUpdate(registration.waiting ?? installing);
+       }
+     });
+   });
+diff --git a/main-site/patch-notes.json b/main-site/patch-notes.json
+new file mode 100644
+index 0000000..e60fffb
+--- /dev/null
++++ b/main-site/patch-notes.json
+@@ -0,0 +1,189 @@
++{
++  "smallVersions": [],
++  "versions": [
++    { "number": 68, "name": "v68", "changes": [
++      [{"text":"Dazzling:","isBold":true},{"text":" nothing pops into view anymore. Things now rise, unfold or sink into place."}]
++    ] },
++    { "number": 67, "name": "v67", "changes": [
++      [{"text":"Skins","isBold":true},{"text":" have a page of their own now, opened from the edge tray."}],
++      [{"text":"Beads","isBold":true},{"text":" is now "},{"text":"Slither","isBold":true},{"text":", a snake of a set length whose body follows its head round the corners. It has its own way of dying too."}]
++    ] },
++    { "number": 66, "name": "v66", "changes": [
++      [{"text":"The Chaos","isBold":true},{"text":", "},{"text":"The Racing","isBold":true},{"text":" and "},{"text":"The Indian Journey","isBold":true},{"text":" have new paths, with the turns set by tapping along to the music."}],
++      [{"text":"Scenery in "},{"text":"The Chaos","isBold":true},{"text":" and "},{"text":"The Racing","isBold":true},{"text":" no longer pops in."}]
++    ] },
++    { "number": 65, "name": "v65", "changes": [
++      [{"text":"A new line skin, "},{"text":"Light","isBold":true},{"text":": a ball of rainbow light with a glowing trail."}],
++      [{"text":"The Journey","isBold":true},{"text":", "},{"text":"Dazzling","isBold":true},{"text":" and "},{"text":"Skyline","isBold":true},{"text":" have new paths, with the turns set by tapping along to the music."}],
++      [{"text":"Difficulty now goes from 1 to 10, worked out from how often a level asks you to tap."}],
++      [{"text":"Scenery in "},{"text":"The Piano","isBold":true},{"text":" and "},{"text":"First Steps","isBold":true},{"text":" no longer pops into view."}],
++      [{"text":"You can upload bigger songs for your own levels, up to 5 MB."}]
++    ] },
++    { "number": 64, "name": "v64", "changes": [
++      [{"text":"The app icon now has the game's crown and yellow gem."}]
++    ] },
++    { "number": 63, "name": "v63", "changes": [
++      [{"text":"The percentage plates sit properly with their numbers."}],
++      [{"text":"The Racing","isBold":true},{"text":" has bigger percentages, painted where no car drives over them."}]
++    ] },
++    { "number": 62, "name": "v62", "changes": [
++      [{"text":"Fixed the black boxes behind the painted percentages in "},{"text":"The Racing","isBold":true},{"text":"."}]
++    ] },
++    { "number": 61, "name": "v61", "changes": [
++      [{"text":"The Journey:","isBold":true},{"text":" the 20% marker now sits fully on its ice floe."}]
++    ] },
++    { "number": 60, "name": "v60", "changes": [
++      [{"text":"The percentage markers stay sharp and clear of the finish."}],
++      [{"text":"Removed the stripes from shadows on Ultra graphics."}]
++    ] },
++    { "number": 59, "name": "v59", "changes": [
++      [{"text":"The crown sound on the finish screen still plays with sound effects off."}]
++    ] },
++    { "number": 58, "name": "v58", "changes": [
++      [{"text":"Your screen now stays on while you play a level."}]
++    ] },
++    { "number": 57, "name": "v57", "changes": [
++      [{"text":"You still hear your line die when sound effects are off."}]
++    ] },
++    { "number": 56, "name": "v56", "changes": [
++      [{"text":"Level editor:","isBold":true},{"text":" choose what each tap does. It can turn the line, set something off while the line is in the air, or do nothing."}]
++    ] },
++    { "number": 55, "name": "v55", "changes": [
++      [{"text":"The Piano:","isBold":true},{"text":" every hammer now strikes a long string, and the strings shake more."}]
++    ] },
++    { "number": 54, "name": "v54", "changes": [
++      [{"text":"Anyone can make an account now. It's only needed for sharing levels and songs."}],
++      [{"text":"Your shared levels belong to your account, so you can change them from any device."}],
++      [{"text":"You can give someone an edit link to your level. Nothing changes until you accept what they send."}]
++    ] },
++    { "number": 53, "name": "v53", "changes": [
++      [{"text":"Long levels are lighter on your device, as scenery far behind the line is cleared away."}]
++    ] },
++    { "number": 52, "name": "v52", "changes": [
++      [{"text":"Every part of a level now loads before you play, so new scenery no longer causes lag."}]
++    ] },
++    { "number": 51, "name": "v51", "changes": [
++      [{"text":"The Indian Journey","isBold":true},{"text":" is rebuilt, with a clearer farm, a lighthouse to turn inside, container ships and a festival night."}],
++      [{"text":"Ultra graphics now have fuller shadows, soft glows, sunbeams and richer colour."}]
++    ] },
++    { "number": 50, "name": "v50", "changes": [
++      [{"text":"Sync","isBold":true},{"text":" now works by tapping along to the music, for your usual setting or for a single level."}],
++      [{"text":"Level editor:","isBold":true},{"text":" tap along to a song to make its path, and share your song and taps for others to use once approved."}]
++    ] },
++    { "number": 49, "name": "v49", "changes": [
++      [{"text":"Levels you edit now stay solid where you move the scenery, and you can animate the original scenery."}],
++      [{"text":"The Piano:","isBold":true},{"text":" every hammer now strikes a string."}]
++    ] },
++    { "number": 48, "name": "v48", "changes": [
++      [{"text":"The length shown on a level's card now includes its opening."}]
++    ] },
++    { "number": 47, "name": "v47", "changes": [
++      [{"text":"You can edit a copy of a built-in level's scenery piece by piece: move, turn, size, colour or delete it."}]
++    ] },
++    { "number": 46, "name": "v46", "changes": [
++      [{"text":"Fixed the missing music in "},{"text":"First Steps","isBold":true},{"text":"."}]
++    ] },
++    { "number": 45, "name": "v45", "changes": [
++      [{"text":"Skyline","isBold":true},{"text":" now plays the whole song, from a night sea before dawn to a starry sky above the clouds."}]
++    ] },
++    { "number": 44, "name": "v44", "changes": [
++      [{"text":"A new level, "},{"text":"The Indian Journey","isBold":true},{"text":": past farms and ships, through glowing caves and busy streets, to a white palace."}]
++    ] },
++    { "number": 43, "name": "v43", "changes": [
++      [{"text":"Dazzling","isBold":true},{"text":" now plays the whole song, with a new road to the fair at the start and a lake of lilies after the fireworks."}]
++    ] },
++    { "number": 42, "name": "v42", "changes": [
++      [{"text":"Dazzling:","isBold":true},{"text":" the lantern tunnel now leads straight into the fair, without the fade to black."}],
++      [{"text":"The percentage numbers are darker and easier to read on light ground."}],
++      [{"text":"A level can now open with a lead-in before the first beat."}]
++    ] },
++    { "number": 41, "name": "v41", "changes": [
++      [{"text":"Dazzling","isBold":true},{"text":" and "},{"text":"Skyline","isBold":true},{"text":" now turn on the notes of their lead tune."}],
++      [{"text":"Dazzling:","isBold":true},{"text":" the path lights flash on the beat."}],
++      [{"text":"The guides stay lit when the screen fades to black."}]
++    ] },
++    { "number": 40, "name": "v40", "changes": [
++      [{"text":"Skyline:","isBold":true},{"text":" the planes now fly nose first."}]
++    ] },
++    { "number": 39, "name": "v39", "changes": [
++      [{"text":"First Steps","isBold":true},{"text":" tells the story of a duckling walking home to its family."}],
++      [{"text":"The Journey","isBold":true},{"text":" is solid beside the path now, with opening flowers and open water between the ice."}],
++      [{"text":"Dazzling:","isBold":true},{"text":" the horse gallops."}]
++    ] },
++    { "number": 38, "name": "v38", "changes": [
++      [{"text":"Dazzling","isBold":true},{"text":" follows the tune, led by a red balloon, with smoother lanterns. The path stays hidden until the lights go out."}]
++    ] },
++    { "number": 37, "name": "v37", "changes": [
++      [{"text":"Skyline","isBold":true},{"text":" follows the tune, with gliding buildings and clouds, planes that face the way they fly and solid roofs."}]
++    ] },
++    { "number": 36, "name": "v36", "changes": [
++      [{"text":"There's solid ground beside some paths now, so straying a little isn't always the end."}],
++      [{"text":"Levels are listed from easiest to hardest."}],
++      [{"text":"Fixed settings that overlapped each other, and tidied some wording."}],
++      [{"text":"The site has moved to a new web address."}]
++    ] },
++    { "number": 33, "name": "v33", "changes": [
++      [{"text":"The "},{"text":"Level editor","isBold":true},{"text":" is here. Bring your own song, make a path, build a world around it and share it with a link."}],
++      [{"text":"You can remake any level as your own copy."}],
++      [{"text":"Official levels made by players now show on the home page."}],
++      [{"text":"The built-in levels are livelier and closer to the originals."}]
++    ] },
++    { "number": 30, "name": "v30", "changes": [
++      [{"text":"A new level, "},{"text":"Dazzling","isBold":true},{"text":", a funfair at night. It takes the place of "},{"text":"Lantern Garden","isBold":true},{"text":"."}]
++    ] },
++    { "number": 29, "name": "v29", "changes": [
++      [{"text":"A new level, "},{"text":"Skyline","isBold":true},{"text":", climbing from the harbour to above the clouds."}]
++    ] },
++    { "number": 27, "name": "v27", "changes": [
++      [{"text":"The Piano","isBold":true},{"text":" looks much closer to the original, with a new camera, hammers, a second keyboard, the lid and a fade at the end."}]
++    ] },
++    { "number": 26, "name": "v26", "changes": [
++      [{"text":"The Journey","isBold":true},{"text":" has rebuilt scenery and a wooden plank bridge."}]
++    ] },
++    { "number": 25, "name": "v25", "changes": [
++      [{"text":"The Racing","isBold":true},{"text":" comes alive with hopping speakers, swelling buildings, changing cars, rock walls, arches, palms, flags and a prize giving."}]
++    ] },
++    { "number": 24, "name": "v24", "changes": [
++      [{"text":"The Racing:","isBold":true},{"text":" the camera now glides along the road, and the sun sits where it should."}]
++    ] },
++    { "number": 23, "name": "v23", "changes": [
++      [{"text":"The Journey","isBold":true},{"text":" has a new camera, and its sun, shadows, water and lightning are closer to the original."}]
++    ] },
++    { "number": 22, "name": "v22", "changes": [
++      [{"text":"The Chaos:","isBold":true},{"text":" closed the holes in the path, which now falls into place in whole squares."}]
++    ] },
++    { "number": 21, "name": "v21", "changes": [
++      [{"text":"Fixed the guidance box not lighting up after extra taps."}]
++    ] },
++    { "number": 20, "name": "v20", "changes": [
++      [{"text":"The Chaos","isBold":true},{"text":" has a new camera, falling path, shadows and moving scenery, much closer to the original."}]
++    ] },
++    { "number": 19, "name": "v19", "changes": [
++      [{"text":"Music now starts at full volume."}]
++    ] },
++    { "number": 18, "name": "v18", "changes": [
++      [{"text":"A new level, "},{"text":"The Racing","isBold":true},{"text":"."}],
++      [{"text":"Your line no longer dies by hitting edges you can't see."}],
++      [{"text":"Guidance is easier to see on light ground and water."}]
++    ] },
++    { "number": 17, "name": "v17", "changes": [
++      [{"text":"A new level, "},{"text":"The Journey","isBold":true},{"text":"."}]
++    ] },
++    { "number": 16, "name": "v16", "changes": [
++      [{"text":"A new level, "},{"text":"The Chaos","isBold":true},{"text":"."}]
++    ] },
++    { "number": 15, "name": "v15", "changes": [
++      [{"text":"Your line now turns into the pyramid by itself at the last corner."}],
++      [{"text":"The "},{"text":"Stalagmite","isBold":true},{"text":" line is now led by a stalagmite, and the line descriptions are shorter."}],
++      [{"text":"Other players' lines no longer vanish on their way into the pyramid."}],
++      [{"text":"New sounds play without refreshing the page, and the placeholder crash, splash and crown sounds are gone."}]
++    ] },
++    { "number": 0, "name": "Before v15", "changes": [
++      [{"text":"The first version you could play, with "},{"text":"First Steps","isBold":true},{"text":", "},{"text":"Lantern Garden","isBold":true},{"text":" and "},{"text":"The Piano","isBold":true},{"text":"."}],
++      [{"text":"Pick your line: "},{"text":"Cube","isBold":true},{"text":", "},{"text":"Stalagmite","isBold":true},{"text":", "},{"text":"Beads","isBold":true},{"text":" or "},{"text":"Ribbon","isBold":true},{"text":"."}],
++      [{"text":"Race your friends, see others playing the same level and chat with them."}],
++      [{"text":"A leaderboard, gems to grab, crowns that save your place and guidance for the turns."}],
++      [{"text":"Light and dark themes, graphics settings and offline play."}]
++    ] }
++  ]
++}
+diff --git a/main-site/script.js b/main-site/script.js
+index afbb319..26ace4a 100644
+--- a/main-site/script.js
++++ b/main-site/script.js
+@@ -620,7 +620,7 @@ function drawRaceCount() {
+ 
+ function wireRace() {
+   race.addEventListener("load", ({ detail }) => {
+-    ["chatModal", "raceModal", "settingsModal", "syncModal", "boardModal", "themeModal", "skinsModal"].forEach(closeModal);
++    ["chatModal", "raceModal", "settingsModal", "syncModal", "boardModal", "themeModal", "skinsModal", "notesModal"].forEach(closeModal);
+     autoplay = false;
+     race.run = () => game.position();
+     openLevel(LEVELS.findIndex((l) => l.id === detail.level), true, detail.watch);
+diff --git a/main-site/style.css b/main-site/style.css
+index 89638fd..47fcc78 100644
+--- a/main-site/style.css
++++ b/main-site/style.css
+@@ -81,6 +81,7 @@ body.playing .hud-right { display: none; }
+ .tray-buttons > :nth-child(5) { --i: 4; }
+ .tray-buttons > :nth-child(6) { --i: 5; }
+ .tray-buttons > :nth-child(7) { --i: 6; }
++.tray-buttons > :nth-child(8) { --i: 7; }
+ .tray.collapsed .tray-buttons > * { opacity: 0; translate: 12px 0; scale: 0.85; transition-delay: 0s; }
+ 
+ /* The page makes room for the open tray, and the name for its tab */
+@@ -94,12 +95,13 @@ body.playing .hud-right { display: none; }
+   :root { --glass-btn: 40px; --edge: max(10px, calc(env(safe-area-inset-right) + 10px)); }
+ }
+ 
+-@media (max-height: 420px) {
+-  :root { --glass-btn: 40px; }
++/* Short screens: eight buttons shrink to fit, under an update bar too */
++@media (max-height: 500px) {
++  :root { --glass-btn: clamp(30px, calc((100dvh - var(--banner-h, 0px) - 58px) / 8), 40px); }
+   .tray-buttons { gap: 6px; }
+ }
+ @media (max-height: 350px) {
+-  :root { --glass-btn: 36px; }
++  :root { --glass-btn: clamp(30px, calc((100dvh - var(--banner-h, 0px) - 44px) / 8), 36px); }
+   .tray-buttons { gap: 4px; }
+ }
+ 
+diff --git a/main-site/sw.js b/main-site/sw.js
+index 9d2292d..3cfdcc7 100644
+--- a/main-site/sw.js
++++ b/main-site/sw.js
+@@ -2,6 +2,9 @@
+ const VERSION = "dancingline-v68";
+ const FONTS = "dancingline-fonts";
+ const SOUNDS = "dancingline-sounds";
++const PATCH_NOTES_FILE = "/patch-notes.json";
++// How long the network gets before a kept copy of the notes answers instead
++const PATCH_NOTES_WAIT = 4000;
+ 
+ const ASSETS = [
+   "/",
+@@ -9,6 +12,9 @@ const ASSETS = [
+   "/editor",
+   "/style.css",
+   "/script.js",
++  "/css/patch-notes.css",
++  "/patch-notes.json",
++  "/js/patch-notes.js",
+   "/css/theme.css",
+   "/css/editor.css",
+   "/css/taps.css",
+@@ -230,6 +236,8 @@ self.addEventListener("activate", (event) => {
+ 
+ /* The only place a new version takes over */
+ self.addEventListener("message", (event) => {
++  // The Patch notes page asks which version is running.
++  if (event.data === "version") event.source.postMessage({ type: "version", version: VERSION });
+   if (event.data === "skip-waiting") {
+     event.waitUntil(self.skipWaiting().then(() => self.clients.claim()));
+   }
+@@ -257,6 +265,12 @@ self.addEventListener("fetch", (event) => {
+     return;
+   }
+ 
++  // The notes of a version this worker doesn't have yet must get through.
++  if (url.origin === self.location.origin && url.pathname === PATCH_NOTES_FILE) {
++    event.respondWith(patchNotes(event));
++    return;
++  }
++
+   // Ads, analytics and the API always go to the network.
+   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+ 
+@@ -267,6 +281,23 @@ self.addEventListener("fetch", (event) => {
+   event.respondWith(cacheFirst(page, VERSION));
+ });
+ 
++// Network first, keeping the copy for offline. Cache first would show the old notes
++// while the update bar offers the new version.
++async function patchNotes(event) {
++  const cache = await caches.open(VERSION);
++  const fromNetwork = fetch(event.request, { cache: "no-cache" }).then(async (res) => {
++    if (!res.ok) return null;
++    await cache.put(PATCH_NOTES_FILE, res.clone());
++    return res;
++  }).catch(() => null);
++  event.waitUntil(fromNetwork); // a slow answer is still kept for next time
++  const slow = new Promise((resolve) => setTimeout(resolve, PATCH_NOTES_WAIT, null));
++  return (await Promise.race([fromNetwork, slow]))
++    ?? (await cache.match(PATCH_NOTES_FILE))
++    ?? (await fromNetwork)
++    ?? new Response("Offline", { status: 503 });
++}
++
+ async function keptSound(event) {
+   const cache = await caches.open(SOUNDS);
+   const cached = await cache.match(event.request);
+diff --git a/main-site/vercel.json b/main-site/vercel.json
+index 5f90e6a..ba098f0 100644
+--- a/main-site/vercel.json
++++ b/main-site/vercel.json
+@@ -3,6 +3,10 @@
+     "version": 2,
+     "cleanUrls": true,
+     "regions": ["sin1"],
++    "headers": [{
++        "source": "/patch-notes.json",
++        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
++    }],
+     "rewrites": [{
+         "source": "/",
+         "destination": "/"
+diff --git a/scripts/build-patch-notes.mjs b/scripts/build-patch-notes.mjs
+new file mode 100644
+index 0000000..3b3e744
+--- /dev/null
++++ b/scripts/build-patch-notes.mjs
+@@ -0,0 +1,353 @@
++// Makes the Patch notes page's data (main-site/patch-notes.json) from
++// PATCHNOTES.md. The site is served from main-site, so it cannot read a file
++// in the project root. The format is checked strictly, and every problem is
++// listed with its line number. The data is a plain file, not a module, because
++// sw.js fetches it from the network first: somebody who sees the update bar
++// still runs the old version, and should read what the new one brings.
++//
++// Run from anywhere, after changing PATCHNOTES.md:
++//   node scripts/build-patch-notes.mjs            reads PATCHNOTES.md
++//   node scripts/build-patch-notes.mjs other.md   reads another file
++//
++// The format, newest first:
++//
++//   # Patch notes
++//   One short line about the page.
++//
++//   ## 30 December 2026
++//
++//   ### v68
++//   - **Fishing:** one change, in plain words.
++//
++//   ### v67 (small)
++//   - A tiny fix.
++//
++// The page shows version numbers and no dates. It leaves out the versions
++// marked "(small)" (it only gets the numbers of the newest ones), and, in
++// every version, the lines that start with "Behind the scenes:" or "Admin:".
++// A version with only such lines must be marked "(small)". Versions are the
++// numbers in VERSION in main-site/sw.js. Work from before the first one with
++// its own commit goes under "### Before v15", at the end.
++
++import { existsSync, readFileSync, writeFileSync } from "node:fs";
++import { dirname, resolve } from "node:path";
++import { fileURLToPath } from "node:url";
++
++const projectFolder = resolve(dirname(fileURLToPath(import.meta.url)), "..");
++export const NOTES_SOURCE = resolve(projectFolder, "PATCHNOTES.md");
++export const NOTES_DATA = resolve(projectFolder, "main-site/patch-notes.json");
++
++const MONTH_NAMES = [
++  "January", "February", "March", "April", "May", "June",
++  "July", "August", "September", "October", "November", "December",
++];
++const BEFORE_VERSIONS = "Before v15";
++const SMALL_MARK = " (small)";
++const BEHIND_THE_SCENES = "Behind the scenes:";
++const ADMIN = "Admin:";
++
++// A date in a sentence, such as "30 December", "December 30", "December 2026"
++// or "2026-12-30".
++const MONTH_CHOICE = MONTH_NAMES.join("|");
++export const DATE_IN_TEXT = new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)? (?:${MONTH_CHOICE})\\b|\\b(?:${MONTH_CHOICE}) \\d|\\b\\d{4}-\\d{2}-\\d{2}\\b`);
++
++// Things a bullet may not hold, each with what to say about it.
++const FORBIDDEN_IN_TEXT = [
++  { pattern: /`/, problem: "takes no `code`" },
++  { pattern: /\]\(|https?:\/\//, problem: "takes no links" },
++  { pattern: /\u2014/, problem: "takes no em dash; use a comma or a full stop" },
++  { pattern: /github|\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/i, problem: "takes no GitHub mentions or commit hashes" },
++  { pattern: /auto-?play/i, problem: "never names autoplay, which is hidden" },
++  { pattern: /\bbeats? \d|\d+ beats?\b/i, problem: "takes no numbers of beats" },
++  { pattern: /[\u{1F000}-\u{1FAFF}\u2600-\u27BF]/u, problem: "takes no emoji" },
++];
++
++// Reads a date heading, "30 December 2026", as "2026-12-30", or null when
++// it is no real date.
++function readDate(text) {
++  const match = /^([1-9]\d?) ([A-Z][a-z]+) (\d{4})$/.exec(text);
++  if (match === null) {
++    return null;
++  }
++  const monthIndex = MONTH_NAMES.indexOf(match[2]);
++  if (monthIndex === -1) {
++    return null;
++  }
++  const date = new Date(Date.UTC(Number(match[3]), monthIndex, Number(match[1])));
++  if (date.getUTCDate() !== Number(match[1])) {
++    return null;
++  }
++  return date.toISOString().slice(0, 10);
++}
++
++// Reads a version heading, "v68" or "Before v15", as a number (0 for the
++// time before versions), or null when it is neither.
++function readVersionNumber(text) {
++  if (text === BEFORE_VERSIONS) {
++    return 0;
++  }
++  const match = /^v([1-9]\d*)$/.exec(text);
++  if (match === null) {
++    return null;
++  }
++  return Number(match[1]);
++}
++
++// Cuts a bullet into plain and bold pieces: "**Skins:** one more" gives
++// [{ text: "Skins:", isBold: true }, { text: " one more" }]. Returns null
++// when the ** do not come in pairs with words between them.
++function readPieces(text) {
++  const parts = text.split("**");
++  if (parts.length % 2 === 0) {
++    return null;
++  }
++  const pieces = [];
++  for (let index = 0; index < parts.length; index += 1) {
++    const isBold = index % 2 === 1;
++    const part = parts[index];
++    if (part.includes("*") || (isBold && part.trim() !== part) || (isBold && part === "")) {
++      return null;
++    }
++    if (part === "") {
++      continue;
++    }
++    if (isBold) {
++      pieces.push({ text: part, isBold: true });
++    } else {
++      pieces.push({ text: part });
++    }
++  }
++  return pieces;
++}
++
++// The words of a change, without its bold marks.
++function plainText(change) {
++  return change.map((piece) => {
++    return piece.text;
++  }).join("");
++}
++
++// Reads the whole text of PATCHNOTES.md. Returns { days }, where each day is
++// { date, dateText, versions }, each version { number, name, isSmall, changes }
++// and each change a list of pieces. Throws one error that lists every problem.
++export function parsePatchNotes(markdown) {
++  const problems = [];
++  const lines = markdown.replace(/^\uFEFF/, "").split(/\r?\n/);
++  const days = [];
++  let hasIntro = false;
++  let hasTitle = false;
++  let currentDay = null;
++  let currentVersion = null;
++  let lastVersionNumber = Infinity;
++
++  lines.forEach((rawLine, lineIndex) => {
++    const line = rawLine.trimEnd();
++    // Notes what is wrong with this line.
++    const complain = (problem) => {
++      problems.push(`line ${lineIndex + 1}: ${problem}`);
++    };
++    if (line === "") {
++      return;
++    }
++
++    if (!hasTitle) {
++      if (line !== "# Patch notes") {
++        complain('the first line must be "# Patch notes"');
++      }
++      hasTitle = true;
++      return;
++    }
++
++    if (line.startsWith("## ")) {
++      const dateText = line.slice(3);
++      const date = readDate(dateText);
++      if (date === null) {
++        complain(`"${dateText}" is not a date like "30 December 2026"`);
++      } else if (days.length > 0 && date >= days[days.length - 1].date) {
++        complain(`${dateText} must be earlier than the day above it, ${days[days.length - 1].dateText}`);
++      }
++      let sortableDate = "";
++      if (date !== null) {
++        sortableDate = date;
++      }
++      currentDay = { date: sortableDate, dateText, versions: [], line: lineIndex + 1 };
++      currentVersion = null;
++      days.push(currentDay);
++      return;
++    }
++
++    if (line.startsWith("### ")) {
++      let name = line.slice(4);
++      const isSmall = name.endsWith(SMALL_MARK);
++      if (isSmall) {
++        name = name.slice(0, -SMALL_MARK.length);
++      }
++      const number = readVersionNumber(name);
++      if (currentDay === null) {
++        complain(`${name} stands before the first date`);
++        return;
++      }
++      if (number === null) {
++        complain(`"${name}" is not a version like "v68" or "v68 (small)" (or "${BEFORE_VERSIONS}")`);
++      } else {
++        if (number >= lastVersionNumber) {
++          complain(`${name} must be lower than the version above it; versions fall and each stands once`);
++        }
++        lastVersionNumber = number;
++      }
++      currentVersion = { number, name, isSmall, changes: [], line: lineIndex + 1 };
++      currentDay.versions.push(currentVersion);
++      return;
++    }
++
++    if (line.startsWith("- ")) {
++      const text = line.slice(2).trim();
++      if (currentVersion === null) {
++        complain("this change stands under no version");
++        return;
++      }
++      for (const { pattern, problem } of FORBIDDEN_IN_TEXT) {
++        if (pattern.test(text)) {
++          complain(`a change ${problem}`);
++        }
++      }
++      const pieces = readPieces(text);
++      if (pieces === null) {
++        complain("a change takes only **bold** words, with no space inside the stars, and no other *");
++      } else if (pieces.length === 0) {
++        complain("this change is empty");
++      } else {
++        currentVersion.changes.push(pieces);
++        if (!currentVersion.isSmall && isForPlayers(pieces) && DATE_IN_TEXT.test(plainText(pieces))) {
++          complain("the page shows no dates, so this change can't name one");
++        }
++      }
++      return;
++    }
++
++    if (days.length === 0 && !hasIntro && /^[A-Za-z]/.test(line)) {
++      hasIntro = true;
++      return;
++    }
++    if (/^\s+[-*]/.test(line)) {
++      complain("no lists inside a list");
++      return;
++    }
++    complain(`"${line.slice(0, 40)}" is not a "## date", a "### version" or a "- change" (keep each change on one line)`);
++  });
++
++  if (!hasTitle) {
++    problems.push("the file is empty");
++  }
++  if (!hasIntro) {
++    problems.push("a short line about the page is missing under the title");
++  }
++  if (days.length === 0) {
++    problems.push("there are no days");
++  }
++  for (const day of days) {
++    if (day.versions.length === 0) {
++      problems.push(`line ${day.line}: ${day.dateText} has no versions`);
++    }
++    for (const version of day.versions) {
++      if (version.changes.length === 0) {
++        problems.push(`line ${version.line}: ${version.name} has no changes`);
++      } else if (!version.isSmall && !version.changes.some(isForPlayers)) {
++        problems.push(`line ${version.line}: ${version.name} has nothing for players, so mark it "### ${version.name}${SMALL_MARK}"`);
++      }
++    }
++  }
++  if (problems.length > 0) {
++    throw new Error(`The patch notes need a look:\n  ${problems.join("\n  ")}`);
++  }
++
++  return {
++    days: days.map((day) => {
++      return {
++        date: day.date,
++        dateText: day.dateText,
++        versions: day.versions.map((version) => {
++          return { number: version.number, name: version.name, isSmall: version.isSmall, changes: version.changes };
++        }),
++      };
++    }),
++  };
++}
++
++// Whether a change is one for players. Lines about work behind the scenes and
++// about the admin pages stay in PATCHNOTES.md only.
++function isForPlayers(change) {
++  const text = plainText(change);
++  return !text.startsWith(BEHIND_THE_SCENES) && !text.startsWith(ADMIN);
++}
++
++// What the page shows: the versions not marked small, newest first, each with
++// its changes for players. The dates are left out on purpose.
++export function shownVersions({ days }) {
++  const shown = [];
++  for (const day of days) {
++    for (const version of day.versions) {
++      if (!version.isSmall) {
++        shown.push({ number: version.number, name: version.name, changes: version.changes.filter(isForPlayers) });
++      }
++    }
++  }
++  return shown;
++}
++
++// The numbers of the small versions newer than every version shown, newest
++// first. The page says one line about these, so that somebody who has just
++// seen a Reload button for one of them doesn't find nothing.
++export function newestSmallVersions({ days }) {
++  const numbers = [];
++  for (const day of days) {
++    for (const version of day.versions) {
++      if (!version.isSmall) {
++        return numbers;
++      }
++      numbers.push(version.number);
++    }
++  }
++  return numbers;
++}
++
++// The text of patch-notes.json, one change on a line:
++//   smallVersions  the numbers of the newest versions, when they are small
++//   versions       what the page lists, each change a list of pieces
++export function patchNotesData(notes) {
++  const versionTexts = shownVersions(notes).map((version) => {
++    const changeTexts = version.changes.map((change) => {
++      return `      ${JSON.stringify(change)}`;
++    });
++    return `    { "number": ${version.number}, "name": ${JSON.stringify(version.name)}, "changes": [\n${changeTexts.join(",\n")}\n    ] }`;
++  });
++  return `{\n  "smallVersions": ${JSON.stringify(newestSmallVersions(notes))},\n  "versions": [\n${versionTexts.join(",\n")}\n  ]\n}\n`;
++}
++
++// Reads the notes, checks them and writes the data file.
++function build() {
++  let sourcePath = NOTES_SOURCE;
++  if (process.argv[2] !== undefined) {
++    sourcePath = resolve(process.argv[2]);
++  }
++  if (!existsSync(sourcePath)) {
++    console.error(`There is no file at ${sourcePath}.`);
++    process.exitCode = 1;
++    return;
++  }
++  try {
++    const notes = parsePatchNotes(readFileSync(sourcePath, "utf8"));
++    writeFileSync(NOTES_DATA, patchNotesData(notes));
++    const versionCount = notes.days.reduce((count, day) => {
++      return count + day.versions.length;
++    }, 0);
++    console.log(`Wrote ${NOTES_DATA}: ${shownVersions(notes).length} of ${versionCount} versions are on the page.`);
++  } catch (error) {
++    console.error(error.message);
++    process.exitCode = 1;
++  }
++}
++
++if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
++  build();
++}
+diff --git a/tests/patch-notes.test.mjs b/tests/patch-notes.test.mjs
+new file mode 100644
+index 0000000..84e082d
+--- /dev/null
++++ b/tests/patch-notes.test.mjs
+@@ -0,0 +1,84 @@
++// The patch notes: PATCHNOTES.md, the Patch notes page's data made from it,
++// that the version in sw.js has its entry, and that sw.js fetches the data
++// from the network first.
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import { test } from "node:test";
++import {
++  DATE_IN_TEXT, NOTES_DATA, NOTES_SOURCE, newestSmallVersions, parsePatchNotes, patchNotesData, shownVersions,
++} from "../scripts/build-patch-notes.mjs";
++
++const read = (path) => readFileSync(path, "utf8").replaceAll("\r\n", "\n");
++const notes = parsePatchNotes(read(NOTES_SOURCE));
++const versions = notes.days.flatMap((day) => day.versions);
++const data = read(NOTES_DATA);
++const worker = read(new URL("../main-site/sw.js", import.meta.url));
++
++// A small set of notes that reads well, to break one line of at a time.
++const GOOD = [
++  "# Patch notes", "What's new.", "", "## 2 March 2026", "", "### v17", "- **Skins:** one more.", "- Tidier.",
++  "", "## 1 March 2026", "", "### v15", "- First.", "", "### Before v15", "- The start.", "",
++];
++
++function refused(index, line, pattern) {
++  const lines = [...GOOD];
++  lines[index] = line;
++  assert.throws(() => parsePatchNotes(lines.join("\n")), pattern);
++}
++
++test("good notes are read, with Windows line ends too", () => {
++  const [first, second] = parsePatchNotes(GOOD.join("\r\n")).days;
++  assert.deepEqual(first.versions[0].changes, [[{ text: "Skins:", isBold: true }, { text: " one more." }], [{ text: "Tidier." }]]);
++  assert.equal(second.versions[1].number, 0);
++});
++
++test("what the page can't show is refused, with its line", () => {
++  refused(0, "# Notes", /line 1: the first line/);
++  refused(3, "## 31 February 2026", /line 4: .* is not a date/);
++  refused(3, "## 1 March 2026", /line 10: .* must be earlier/);
++  refused(5, "### v15", /line 12: v15 must be lower/);
++  refused(5, "### 17", /line 6: "17" is not a version/);
++  refused(5, "### v17 (tiny)", /line 6: .* is not a version/);
++  refused(12, "- Behind the scenes: tidying.", /line 12: v15 has nothing for players/);
++  refused(7, "- Fixed on 1 March.", /line 8: .*no dates/);
++  refused(12, "", /line 12: v15 has no changes/);
++  refused(7, "  - Nested.", /line 8: no lists inside a list/);
++  refused(7, "- A `word`.", /line 8: .*code/);
++  refused(7, "- See https://example.com", /line 8: .*links/);
++  refused(7, "- **Half bold.", /line 8: .*bold/);
++  refused(7, "- One \u2014 two.", /line 8: .*em dash/);
++  refused(7, "- See GitHub.", /line 8: .*GitHub/);
++  refused(7, "- Made in 4b0c53b.", /line 8: .*hashes/);
++  refused(7, "- Autoplay is faster.", /line 8: .*hidden/);
++  refused(7, "- A jump of 3 beats.", /line 8: .*beats/);
++  refused(7, "Loose words.", /line 8: "Loose words\."/);
++});
++
++test("small versions and lines not for players stay off the page", () => {
++  const lines = [...GOOD];
++  lines[5] = "### v18 (small)\n- Tiny secret words.\n\n### v17";
++  lines[12] = "- First.\n- Behind the scenes: tidying.\n- **Admin:** a new list.";
++  const parsed = parsePatchNotes(lines.join("\n"));
++  assert.deepEqual(newestSmallVersions(parsed), [18]);
++  assert.deepEqual(shownVersions(parsed)[1], { number: 15, name: "v15", changes: [[{ text: "First." }]] });
++  assert.doesNotMatch(patchNotesData(parsed), /secret|tidying|new list|March|2026/);
++});
++
++test("patch-notes.json is up to date and holds no date", () => {
++  assert.ok(data === patchNotesData(notes), "run node scripts/build-patch-notes.mjs");
++  assert.doesNotMatch(data, DATE_IN_TEXT);
++});
++
++test("the version in sw.js is the newest entry", () => {
++  const number = Number(/^const VERSION = "dancingline-v(\d+)";/m.exec(worker)[1]);
++  assert.equal(versions[0].number, number, `add v${number} to PATCHNOTES.md, then run node scripts/build-patch-notes.mjs`);
++});
++
++test("sw.js fetches the notes from the network first, and keeps a copy", () => {
++  assert.match(worker, /^ {2}"\/patch-notes\.json",$/m);
++  assert.match(worker, /url\.pathname === PATCH_NOTES_FILE\) \{\n\s+event\.respondWith\(patchNotes\(event\)\)/);
++  assert.match(worker, /async function patchNotes\(event\) \{[\s\S]*?const fromNetwork = fetch\([\s\S]*?cache\.match\(PATCH_NOTES_FILE\)/);
++  const hosting = JSON.parse(read(new URL("../main-site/vercel.json", import.meta.url)));
++  const rule = hosting.headers.find((entry) => entry.source === "/patch-notes.json");
++  assert.deepEqual(rule.headers, [{ key: "Cache-Control", value: "no-cache" }]);
++});
