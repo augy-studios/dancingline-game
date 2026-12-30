@@ -32,7 +32,7 @@ Live as v74: the screenshots.
 
 Live as v75: the lake in Dazzling runs in (`flood` in `water`), and in The Indian Journey the rake flips when the line touches it, the snakes rise from their vases, no heart in the box.
 
-Being shipped as v76 (`patches/v76.patch`): plates are held to the path by arms (`hold`, `slideOut` in `world.js`), painted marks have a `from` beat and lie on real ground, the first crown's rock in The Journey is back, and the username shows at the bottom right while playing (`showName` in `session.js`). `tools/floats.cjs` checks what lies under each mark, `tools/surf.cjs` finds flat ground for one.
+Live as v76: plates are held to the path by arms (`hold`, `slideOut` in `world.js`), painted marks have a `from` beat and lie on real ground, the first crown's rock in The Journey is back, and the username shows at the bottom right while playing (`showName` in `session.js`). `tools/floats.cjs` checks what lies under each mark, `tools/surf.cjs` finds flat ground for one.
 
 Nothing else is asked. What is asked: the end of `TODO.md`.
 
