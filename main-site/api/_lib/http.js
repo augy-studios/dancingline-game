@@ -4,10 +4,11 @@ import { createHash } from "node:crypto";
 import { configured, rpc, UpstreamError } from "./supabase.js";
 
 export class HttpError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, extra) {
     super(message ?? code);
     this.status = status;
     this.code = code;
+    this.extra = extra;
   }
 }
 
@@ -26,10 +27,10 @@ function body(req) {
 const short = (text) => createHash("sha256").update(text).digest("hex").slice(0, 20);
 
 // At most `max` tries per window, by address or by `who`. Only a hash is kept.
-export async function limit(req, name, seconds, max, who) {
+export async function limit(req, name, seconds, max, who, message = "Too many tries. Wait a few minutes, then try again.") {
   const from = who ?? String(req.headers?.["x-forwarded-for"] ?? "").split(",")[0].trim();
   const allowed = await rpc("dancingline_hit", { p_bucket: `${name}:${short(from)}`, p_window_seconds: seconds, p_max: max });
-  if (allowed === false) throw new HttpError(429, "slow_down", "Too many tries. Wait a few minutes, then try again.");
+  if (allowed === false) throw new HttpError(429, "slow_down", message);
 }
 
 // Wraps a handler, or one for each method: method check, no caching of anything personal, and one
@@ -54,7 +55,7 @@ export function endpoint(method, handler) {
       if (!res.headersSent) res.status(200).json(result);
     } catch (err) {
       if (err instanceof HttpError) {
-        res.status(err.status).json({ error: err.code, message: err.message !== err.code ? err.message : undefined });
+        res.status(err.status).json({ error: err.code, message: err.message !== err.code ? err.message : undefined, ...err.extra });
         return;
       }
       console.error(err);

@@ -1,0 +1,173 @@
+// Shared levels, for the pages: open, save, take down and report. The server does the checking.
+
+import { ApiError, call } from "../api.js";
+import { isLevelId, REASONS } from "./shared.js";
+
+export { REASONS };
+
+const KEY = "dancingline";
+const SLOW = 30000; // saving reads the song and plays the level through
+const TEXTS = {
+  offline: "You're offline. Try again when you're connected.",
+  timeout: "That took too long. Try again.",
+  not_configured: "Sharing levels isn't set up on this site yet.",
+  upload: "The song didn't upload. Try again.",
+  no_song: "Add a song before sharing.",
+};
+
+function read(name, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(`${KEY}.${name}`)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function write(name, value) {
+  try {
+    localStorage.setItem(`${KEY}.${name}`, JSON.stringify(value));
+  } catch {
+    // Storage is full or blocked.
+  }
+}
+
+// Made once and kept here: it is what lets this device change its own links.
+let madeKey = null;
+function makerKey() {
+  madeKey ??= read("makerKey", null);
+  if (typeof madeKey !== "string") {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    madeKey = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    write("makerKey", madeKey);
+  }
+  return madeKey;
+}
+
+const mine = () => {
+  const ids = read("shared", []);
+  return Array.isArray(ids) ? ids : [];
+};
+export const isMine = (id) => mine().includes(id);
+const forget = (id) => write("shared", mine().filter((one) => one !== id));
+
+// Every failure leaves as an ApiError that says what happened.
+function readable(err) {
+  const error = err instanceof ApiError ? err : new ApiError(0, "server");
+  error.message ||= TEXTS[error.code] || "Something went wrong. Try again.";
+  return error;
+}
+
+async function send(method, path, body, timeout) {
+  try {
+    return await call(method, path, body, null, { headers: { "x-maker-key": makerKey() }, timeout });
+  } catch (err) {
+    throw readable(err);
+  }
+}
+
+export async function openLevel(id) {
+  if (!isLevelId(id)) throw new ApiError(404, "gone", "That link isn't a level.");
+  return send("GET", `/api/levels?id=${id}`);
+}
+
+// The last list this device got, for the leaderboard and for being offline.
+export function savedOfficialLevels() {
+  const levels = read("official", []);
+  return Array.isArray(levels) ? levels : [];
+}
+
+export async function officialLevels() {
+  try {
+    const { levels } = await send("GET", "/api/levels?official=1");
+    write("official", levels);
+    return levels;
+  } catch (err) {
+    const saved = read("official", null);
+    if (Array.isArray(saved)) return saved;
+    throw err;
+  }
+}
+
+export const songUrl = (songId) => `/api/levels?song=${encodeURIComponent(songId)}`;
+
+// PUTs the file straight into storage, telling how far it is from 0 to 1.
+function put(address, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const failed = () => reject(readable(new ApiError(0, navigator.onLine === false ? "offline" : "upload")));
+    const request = new XMLHttpRequest();
+    request.open("PUT", address);
+    request.setRequestHeader("Content-Type", "audio/mpeg");
+    request.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    request.onload = () => (request.status >= 200 && request.status < 300 ? resolve() : failed());
+    request.onerror = request.onabort = failed;
+    request.send(file);
+  });
+}
+
+// Songs already sent from this page, so trying again doesn't use up another upload.
+const uploaded = new WeakMap();
+
+async function upload(mp3, agreed, onProgress) {
+  if (!uploaded.has(mp3)) {
+    const { id, upload_url } = await send("POST", "/api/levels", { action: "song", bytes: mp3.size, agreed: agreed === true });
+    await put(upload_url, mp3, onProgress);
+    uploaded.set(mp3, id);
+  }
+  return uploaded.get(mp3);
+}
+
+/*
+ * id          this device's earlier link for the level, to update it
+ * data        the level. The song is uploaded first when data.song.id is null.
+ * mp3         a Blob, needed for that upload
+ * agreed      true when the box saying the song may be shared is ticked
+ * onProgress  from 0 to 1
+ *
+ * Returns { id, data, link }. Keep the returned data: it has the song's id.
+ */
+export async function shareLevel({ id, data, mp3, agreed, onProgress = () => {} }) {
+  let target = id && isMine(id) ? id : undefined;
+  let songId = data.song.id;
+  let sent = false;
+  const sendSong = async () => {
+    if (!mp3) throw readable(new ApiError(0, "no_song"));
+    songId = await upload(mp3, agreed, (done) => onProgress(done * 0.8));
+    sent = true;
+  };
+  onProgress(0);
+  if (!songId) await sendSong();
+
+  for (;;) {
+    onProgress(0.85);
+    try {
+      const saved = await send("POST", "/api/levels", { action: "save", id: target, data: { ...data, song: { ...data.song, id: songId } } }, SLOW);
+      write("shared", [...mine().filter((one) => one !== saved.id), saved.id]);
+      onProgress(1);
+      return { id: saved.id, data: saved.data, link: `${location.origin}/l/${saved.id}` };
+    } catch (err) {
+      if (err.code === "gone" && target) {
+        // The old link ran out: make a new one.
+        forget(target);
+        target = undefined;
+      } else if (err.code === "song_missing" && mp3 && !sent) {
+        uploaded.delete(mp3);
+        await sendSong();
+      } else {
+        throw err;
+      }
+    }
+  }
+}
+
+export async function takeDown(id) {
+  try {
+    await send("DELETE", `/api/levels?id=${encodeURIComponent(id)}`);
+  } catch (err) {
+    if (err.code !== "gone") throw err;
+  }
+  forget(id);
+}
+
+export async function report(id, reason, note = "") {
+  await send("POST", "/api/levels", { action: "report", id, reason, note });
+}

@@ -380,7 +380,14 @@ export class World {
     });
 
     this.root.add(path, glass, wall, pad);
+    this.pads = pad;
     this.path = path;
+  }
+
+  // Takes one piece of path out of sight, until the level is built again.
+  hide(piece) {
+    piece.mesh.setMatrixAt(piece.i, HIDDEN);
+    piece.mesh.instanceMatrix.needsUpdate = true;
   }
 
   /* The pyramid every level ends in */
@@ -1221,9 +1228,11 @@ export class World {
       this.camera.lookAt(x + fx * Math.cos(tilt), y - Math.sin(tilt), z + fz * Math.cos(tilt));
     }
     if (this.stage?.after) this.stage.after(state === "done" ? beat : 0, this.camera);
+    // The editor's own view, which says how far away it is.
+    const away = this.eye?.(this.camera) ?? dist;
     const [near, far] = this.colours.fog;
-    this.scene.fog.near = dist + near;
-    this.scene.fog.far = dist + far;
+    this.scene.fog.near = away + near;
+    this.scene.fog.far = away + far;
 
     this.ground.position.set(this.focus.x, this.level.def.ground ?? FLOOR, this.focus.z);
     const haze = this.level.def.haze?.findLast((q) => q.beat <= beat) ?? null;

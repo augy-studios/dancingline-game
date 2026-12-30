@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v31";
+const VERSION = "dancingline-v32";
 const FONTS = "dancingline-fonts";
 const SOUNDS = "dancingline-sounds";
 
@@ -29,6 +29,7 @@ const ASSETS = [
   "/js/editor/beats.js",
   "/js/editor/mp3-worker.js",
   "/js/editor/music.js",
+  "/js/editor/path.js",
   "/js/editor/suggest.js",
   "/js/game/audio.js",
   "/js/game/chaos.js",
@@ -66,6 +67,8 @@ const ASSETS = [
   "/js/game/props.js",
   "/js/game/racing.js",
   "/js/made/format.js",
+  "/js/made/cloud.js",
+  "/js/made/shared.js",
   "/js/game/sculpt.js",
   "/js/game/points.js",
   "/js/game/run.js",
@@ -168,11 +171,19 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // The songs of shared levels are kept the same way.
+  if (url.origin === self.location.origin && url.pathname === "/api/levels" && url.searchParams.has("song")) {
+    event.respondWith(keptSound(event));
+    return;
+  }
+
   // Ads, analytics and the API always go to the network.
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
-  // A race link opens the same page as the home screen.
-  const page = request.mode === "navigate" && url.pathname === "/join" ? new Request("/") : request;
+  // A race link opens the same page as the home screen, and a level link opens the editor.
+  let page = request;
+  if (request.mode === "navigate" && url.pathname === "/join") page = new Request("/");
+  if (request.mode === "navigate" && url.pathname.startsWith("/l/")) page = new Request("/editor");
   event.respondWith(cacheFirst(page, VERSION));
 });
 

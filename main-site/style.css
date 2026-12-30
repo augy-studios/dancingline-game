@@ -425,6 +425,8 @@ body.playing .update-notice { display: none; }
 .admin #adminBody > form, .admin #adminBody > .mode-toggle { max-width: 420px; }
 .admin .note.left { margin-top: 0; }
 .admin .account h2 { margin: 14px 0 0; }
+#adminTabs, .admin .account .mode-toggle { grid-template-columns: repeat(3, 1fr); }
+.admin .level-list li > span { flex-basis: 100%; }
 
 /* Leaderboard */
 .modal [hidden], .admin [hidden] { display: none !important; }

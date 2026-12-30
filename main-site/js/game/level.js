@@ -18,6 +18,8 @@ const KEY_WIDTH = 4.5;
 const RAIL = 1;
 const RAIL_TOP = 1.2;
 
+// One [beat, ...] or a list of them
+const rows = (v) => (!v ? [] : Array.isArray(v[0]) ? v : [v]);
 const asSegment = (s) => (typeof s === "number" ? { b: s } : s);
 
 export function mulberry32(seed) {
@@ -77,10 +79,10 @@ export function compileLevel(def) {
     };
 
     const features = [];
-    if (s.jump) features.push({ kind: "jump", at: s.jump[0], air: s.jump[1], dy: s.jump[2] || 0, high: s.jump[3] });
-    if (s.drop) features.push({ kind: "drop", at: s.drop[0], dy: -s.drop[1] });
+    for (const [a, air, dy, high] of rows(s.jump)) features.push({ kind: "jump", at: a, air, dy: dy || 0, high });
+    for (const [a, down] of rows(s.drop)) features.push({ kind: "drop", at: a, dy: -down });
     if (s.glide) features.push({ kind: "glide", at: s.glide[0], air: s.glide[1], dy: -s.glide[2] });
-    for (const [a, air] of !s.flip ? [] : Array.isArray(s.flip[0]) ? s.flip : [s.flip]) features.push({ kind: "flip", at: a, air });
+    for (const [a, air] of rows(s.flip)) features.push({ kind: "flip", at: a, air });
     features.sort((a, b) => a.at - b.at);
 
     for (const f of features) {
@@ -154,9 +156,9 @@ export function compileLevel(def) {
     for (const g of [].concat(s.gem ?? [])) {
       out.gems.push({ ...at(g * upb), y: heightAt(g * upb), up: seg.upAt(g * upb), beat: beat + g });
     }
-    if (s.lantern != null) {
-      const a = s.lantern * upb;
-      out.lanterns.push({ ...at(a), y: heightAt(a), up: seg.upAt(a), dir, h, beat: beat + s.lantern, segment: i });
+    for (const b of [].concat(s.lantern ?? [])) {
+      const a = b * upb;
+      out.lanterns.push({ ...at(a), y: heightAt(a), up: seg.upAt(a), dir, h, beat: beat + b, segment: i });
     }
     if (s.wall && !last) {
       const inner = len + half(i + 1);

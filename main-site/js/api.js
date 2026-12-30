@@ -10,16 +10,16 @@ export class ApiError extends Error {
   }
 }
 
-export async function call(method, path, body, token) {
+export async function call(method, path, body, token, { headers, timeout = TIMEOUT_MS } = {}) {
   if (navigator.onLine === false) throw new ApiError(0, "offline");
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => abort.abort(), timeout);
   let response;
   let data = null;
   try {
     response = await fetch(path, {
       method,
-      headers: { ...(body && { "Content-Type": "application/json" }), ...(token && { Authorization: `Bearer ${token}` }) },
+      headers: { ...(body && { "Content-Type": "application/json" }), ...(token && { Authorization: `Bearer ${token}` }), ...headers },
       body: body ? JSON.stringify(body) : undefined,
       signal: abort.signal,
     });
@@ -31,7 +31,9 @@ export async function call(method, path, body, token) {
     clearTimeout(timer);
   }
   if (!response.ok || !data) {
-    throw new ApiError(response.status, data?.error || "server", data?.message);
+    const error = new ApiError(response.status, data?.error || "server", data?.message);
+    if (data?.beat != null) error.beat = data.beat; // where a shared level fails
+    throw error;
   }
   return data;
 }

@@ -1,9 +1,10 @@
-// The admin page: the songs and effects, and the accounts.
+// The admin page: the songs and effects, the shared levels and the accounts.
 
 import { ApiError } from "./api.js";
 import { initTheme } from "./theme.js";
 import { ask, button, el, explain, signedIn, signInForm, signOut, whoAmI } from "./session.js";
 import { EFFECT_FILES, SOUND_FILES } from "./sound-files.js";
+import { REASONS } from "./made/shared.js";
 import { hydrateIcons } from "./ui.js";
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -11,7 +12,8 @@ const LABELS = {
   crash: "Crash", splash: "Splash",
   "crown-1": "Finished with 1 crown", "crown-2": "Finished with 2 crowns", "crown-3": "Finished with 3 crowns",
 };
-const TABS = [["sounds", "Sounds", loadSounds], ["accounts", "Accounts", loadUsers]];
+const TABS = [["sounds", "Sounds", loadSounds], ["levels", "Levels", loadLevels], ["accounts", "Accounts", loadUsers]];
+const LEVEL_LISTS = [["reported", "Reported", "No level has an open report."], ["official", "Official", "No level is official yet."], ["new", "New", "Nobody has shared a level yet."]];
 
 const $ = (id) => document.getElementById(id);
 const title = (name) => LABELS[name] ?? name.replace(/(^|-)(\w)/g, (_, dash, c) => (dash ? " " : "") + c.toUpperCase());
@@ -20,6 +22,7 @@ const known = (name) => SOUND_FILES.includes(name);
 const trackName = (file) => file.replace(/\.[^.]*$/, "").normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f']/g, "").replace(/[^a-z0-9]+/g, "-").slice(0, 60).replace(/^-|-$/g, "");
 
 let playing = null;
+let levelList = LEVEL_LISTS[0][0];
 
 const say = (text = "") => { $("adminMsg").textContent = text; };
 const signedOut = () => draw(null);
@@ -152,6 +155,44 @@ function drawSounds(box, sounds) {
 
 async function loadSounds(box) {
   drawSounds(box, (await ask("GET", "/api/admin/sounds")).sounds);
+}
+
+/* Shared levels */
+
+const day = (time) => new Date(time).toLocaleDateString();
+const reasonText = (id) => REASONS.find((r) => r.id === id)?.text ?? id;
+
+async function loadLevels(box, show = levelList) {
+  levelList = show;
+  const { levels } = await ask("GET", `/api/admin/levels?show=${show}`);
+  // Another list was picked while this one loaded.
+  if (show !== levelList) return;
+  const picks = el("div", { className: "mode-toggle" }, ...LEVEL_LISTS.map(([id, text]) => {
+    const b = el("button", { type: "button", className: `mode-btn${id === show ? " active" : ""}`, textContent: text, onclick: () => during(b, () => loadLevels(box, id)) });
+    b.setAttribute("aria-pressed", String(id === show));
+    return b;
+  }));
+  const row = (level) => {
+    const send = (btn, action) => during(btn, async () => {
+      await ask("POST", "/api/admin/levels", { id: level.id, action });
+      await loadLevels(box);
+    });
+    const about = [
+      `${level.maker ? `by ${level.maker}` : "No maker name"}, ${level.id}, opened ${level.opens} ${level.opens === 1 ? "time" : "times"}`,
+      `Shared ${day(level.created_at)}, changed ${day(level.updated_at)}, last opened ${day(level.opened_at)}${level.official ? `, official since ${day(level.official_at)}` : ""}`,
+      ...level.reports.map((r) => `Report, ${day(r.created_at)}: ${reasonText(r.reason)}${r.note ? `. "${r.note}"` : ""}`),
+    ];
+    const tryIt = el("a", { className: "btn btn-small", href: `/l/${level.id}`, target: "_blank", rel: "noopener", textContent: "Try" });
+    const official = level.official
+      ? button("Make unofficial", () => send(official, "unofficial"))
+      : asksTwice("Make official", (b) => send(b, "official"));
+    const keep = button("Keep", () => send(keep, "keep"));
+    return el("li", {}, el("span", {}, level.name, ...about.map((textContent) => el("small", { textContent }))),
+      tryIt, ...(level.reports.length ? [keep] : []), official, asksTwice("Delete", (b) => send(b, "delete")));
+  };
+  box.replaceChildren(picks, levels.length
+    ? el("ul", { className: "account-list level-list" }, ...levels.map(row))
+    : el("p", { className: "note left", textContent: LEVEL_LISTS.find(([id]) => id === show)[2] }));
 }
 
 /* Accounts */

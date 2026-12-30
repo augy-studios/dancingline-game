@@ -2,15 +2,14 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import register from "../main-site/api/auth/register.js";
-import login from "../main-site/api/auth/login.js";
-import me from "../main-site/api/auth/me.js";
-import logout from "../main-site/api/auth/logout.js";
+import auth from "../main-site/api/auth/[action].js";
 import sounds from "../main-site/api/admin/sounds.js";
 import users from "../main-site/api/admin/users.js";
 import { SOUND_FILES } from "../main-site/js/sound-files.js";
 
 const PASS = "a long enough passphrase";
+const at = (action) => (req, res) => auth({ ...req, query: { ...req.query, action } }, res);
+const [register, login, me, logout] = ["register", "login", "me", "logout"].map(at);
 let db, allowed, storage, asked;
 
 test.beforeEach(() => {
@@ -146,4 +145,10 @@ test("an admin runs other accounts, never their own", async () => {
   assert.equal((await call(users, "DELETE", undefined, token, { id: boss.id })).status, 400);
   await call(users, "DELETE", undefined, token, { id: helper.id });
   assert.equal(db.users.length, 1);
+});
+
+test("an unknown account address is not found", async () => {
+  assert.equal((await call(at("constructor"), "POST", {})).status, 404);
+  assert.equal((await call(at(undefined), "GET")).status, 404);
+  assert.equal((await call(me, "POST", {})).status, 405);
 });

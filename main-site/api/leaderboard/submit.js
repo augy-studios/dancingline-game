@@ -7,11 +7,13 @@
 import { createHash } from "node:crypto";
 import { endpoint, HttpError } from "../_lib/http.js";
 import { cleanName } from "../_lib/names.js";
-import { rpc } from "../_lib/supabase.js";
+import { rest, rpc, UpstreamError } from "../_lib/supabase.js";
 import { checkRun } from "../../js/game/check-run.js";
 import { compileLevel } from "../../js/game/level.js";
 import { pointsFor } from "../../js/game/points.js";
 import { LEVELS } from "../../js/levels/index.js";
+import { toDef } from "../../js/made/format.js";
+import { isLevelId } from "../../js/made/shared.js";
 
 const MAX_BYTES = 32 * 1024;
 const MAX_LEGS = 60; // each leg can cost a full replay of the level
@@ -23,22 +25,30 @@ const UNVERIFIED = "This run couldn't be verified, so it can't go on the leaderb
 
 const malformed = () => new HttpError(400, "malformed", UNVERIFIED);
 
+// A player-made level counts once an admin has made it official.
+async function officialLevel(id) {
+  if (!isLevelId(id)) return null;
+  const rows = await rest(`dancingline_levels?id=eq.${id}&official=is.true&select=data&limit=1`);
+  return rows?.[0] ? compileLevel(toDef(rows[0].data, { id })) : null;
+}
+
 // Replays the report. Returns the level and score, or throws the refusal.
-function verify(report) {
+async function verify(report) {
   let level, check;
   try {
     if (!report || typeof report !== "object") throw malformed();
     if (Buffer.byteLength(JSON.stringify(report)) > MAX_BYTES) {
       throw new HttpError(413, "too_big", "This run is too large to submit.");
     }
-    level = COMPILED.get(report.level);
+    level = COMPILED.get(report.level) ?? (await officialLevel(report.level));
     if (!level) throw new HttpError(400, "bad_level", "That level isn't on the leaderboard.");
     if (Array.isArray(report.legs) && report.legs.length > MAX_LEGS) {
       throw new HttpError(409, "too_long", "This run has too many revives to submit.");
     }
     check = checkRun(level, report);
   } catch (err) {
-    throw err instanceof HttpError ? err : malformed();
+    // A database fault isn't the run's fault: the page keeps it and sends it later.
+    throw err instanceof HttpError || err instanceof UpstreamError ? err : malformed();
   }
   if (check.reason === "malformed") throw malformed();
   if (!check.ok) throw new HttpError(409, check.reason, UNVERIFIED);
@@ -54,7 +64,7 @@ function runHash(level, legs, name) {
 
 export default endpoint("POST", async ({ body }) => {
   const name = cleanName(body.name);
-  const { level, score } = verify(body.report);
+  const { level, score } = await verify(body.report);
   const points = pointsFor(level.def, score);
   if (!(points > 0)) throw new HttpError(409, "no_points", "This run has no points yet.");
 

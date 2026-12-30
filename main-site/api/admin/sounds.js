@@ -16,6 +16,8 @@ function checked(name) {
   if (typeof name !== "string" || name.length > 60 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) {
     throw new HttpError(400, "bad_name", "A track's name is made of small letters, numbers and dashes.");
   }
+  // Those are the songs of shared levels, looked after on the Levels tab.
+  if (name.startsWith("made-")) throw new HttpError(400, "bad_name", "A track's name can't start with made-.");
   return name;
 }
 
@@ -25,7 +27,7 @@ export default endpoint({
     res.setHeader("Cache-Control", "no-store");
     if (req.query?.play !== undefined) return { url: await playAddress(BUCKET, `${checked(req.query.play)}.mp3`, 600) };
     const files = new Map((await listFiles(BUCKET)).map((f) => [f.name, f]));
-    const others = [...files.keys()].filter((n) => n.endsWith(".mp3")).map((n) => n.slice(0, -4)).filter((n) => !SOUND_FILES.includes(n)).sort();
+    const others = [...files.keys()].filter((n) => n.endsWith(".mp3")).map((n) => n.slice(0, -4)).filter((n) => !SOUND_FILES.includes(n) && !n.startsWith("made-")).sort();
     return {
       sounds: [...SOUND_FILES, ...others].map((name) => {
         const f = files.get(`${name}.mp3`);

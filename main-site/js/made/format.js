@@ -56,14 +56,16 @@ function straight(s) {
   const at = (v) => number(v, 0, b);
   const out = { b };
   if (s.w != null) out.w = number(s.w, 1.2, 9);
-  if (s.gem != null) out.gem = Array.isArray(s.gem) ? s.gem.slice(0, 20).map(at) : at(s.gem);
-  if (s.lantern != null) out.lantern = at(s.lantern);
+  // One, or a list of up to 20
+  const some = (v, one) => (Array.isArray(v) ? v.slice(0, 20).map(one) : one(v));
+  const rows = (v, one) => (Array.isArray(v[0]) ? v.slice(0, 20).map(one) : one(v));
+  if (s.gem != null) out.gem = some(s.gem, at);
+  if (s.lantern != null) out.lantern = some(s.lantern, at);
   if (s.jump) {
-    out.jump = [at(s.jump[0]), number(s.jump[1], 0.2, 8), number(s.jump[2], -12, 12, 0)];
-    if (s.jump[3]) out.jump.push(number(s.jump[3], 0.3, 14));
+    out.jump = rows(s.jump, ([a, air, dy, high]) => [at(a), number(air, 0.2, 8), number(dy, -12, 12, 0), ...(high ? [number(high, 0.3, 14)] : [])]);
   }
-  if (s.drop) out.drop = [at(s.drop[0]), number(s.drop[1], 0.1, 3)];
-  if (s.flip) out.flip = (Array.isArray(s.flip[0]) ? s.flip : [s.flip]).slice(0, 8).map((f) => [at(f[0]), number(f[1], 0.2, 8)]);
+  if (s.drop) out.drop = rows(s.drop, ([a, down]) => [at(a), number(down, 0.1, 3)]);
+  if (s.flip) out.flip = rows(s.flip, ([a, air]) => [at(a), number(air, 0.2, 8)]);
   if (s.wall) out.wall = true;
   return Object.keys(out).length > 1 ? out : b;
 }

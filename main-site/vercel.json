@@ -9,5 +9,8 @@
     }, {
         "source": "/join",
         "destination": "/"
+    }, {
+        "source": "/l/:id",
+        "destination": "/editor"
     }]
 }

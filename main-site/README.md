@@ -6,8 +6,8 @@ The Dancing Line Fan-made PWA.
 |---|---|
 | `index.html`, `style.css`, `script.js` | Home screen, menus and wiring |
 | `css/theme.css`, `js/theme.js` | Theme system from `docs/uwuapps-theme.md` |
-| `js/account.js`, `js/session.js`, `api/auth/` | Signing in, for people who run the site |
-| `admin.html`, `js/admin.js`, `api/admin/` | The admin page at `/admin`: sound uploads and approvals |
+| `js/account.js`, `js/session.js`, `api/auth/[action].js` | Signing in, for people who run the site |
+| `admin.html`, `js/admin.js`, `api/admin/` | The admin page at `/admin`: sound uploads, shared levels and approvals |
 | `js/tray.js` | The menu tray at the right edge |
 | `js/update-bar.js`, `sw.js` | Offline support and the "new version" bar |
 | `js/store.js` | Settings and records, saved on the device |
@@ -30,6 +30,8 @@ The Dancing Line Fan-made PWA.
 | `js/game/dazzling/kit.js`, `gear.js` | Lamps, glows, reflections, tents, decks and boats they all build with |
 | `js/game/dazzling/models.js`, `models/dazzling/funfair.json` | Borrowed models, see "Models" below |
 | `js/made/format.js` | The saved form of a player-made level: checks it, tries it out and turns it into a level file. The server uses it too. |
+| `js/made/cloud.js`, `shared.js` | Sharing levels from the pages: open, save, take down and report. `shared.js` has what the server needs too. |
+| `api/levels.js`, `api/_lib/made.js` | Shared levels and their songs, see "Shared levels" below |
 | `js/game/sculpt.js` | Low-poly modelling: blocks, rocks and crystals |
 | `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |
 | `js/game/props.js` | Ready-made things to put in a scene: ship, bear, cactus, balloon, islands and more |
@@ -80,6 +82,29 @@ Only checked runs become records, and each record keeps the run that earned it. 
 | Total | Each player's best run on every level, added up |
 
 Points: 10 for each percent, 50 for a gem, 100 for a crown kept and 500 for finishing, times the level's difficulty. Runs made offline are kept on the device and sent later. Players have no accounts, so anyone who picks the same name shares its entry.
+
+## Shared levels
+
+A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy. The device that shared it keeps a random key, and only that key can update the link or take it down. The server stores the key's hash.
+
+| Call | Answer |
+|---|---|
+| `GET /api/levels?id=` | `{ id, data, maker, official, version, song_url }` |
+| `GET /api/levels?official=1` | `{ levels: [{ id, data, maker, version }] }`, oldest official first |
+| `GET /api/levels?song=` | The MP3, when a level uses it or the key made it |
+| `POST /api/levels` `{ action: "song", bytes, agreed: true }` | `{ id, upload_url }`, where the page PUTs the MP3 |
+| `POST /api/levels` `{ action: "save", id?, data }` | `{ id, version, data }` |
+| `POST /api/levels` `{ action: "report", id, reason, note }` | `{ ok }` |
+| `DELETE /api/levels?id=` | `{ ok }` |
+| `GET /api/admin/levels?show=reported`, `official` or `new` | `{ levels }` with their open reports |
+| `POST /api/admin/levels` `{ id, action }` | `{ ok }`; `action` is `official`, `unofficial`, `keep` or `delete` |
+
+- Songs are MP3s of up to 4 MB, in the `dancingline-audio` bucket as `made-<song id>.mp3`. The uploader has to say they may share the song.
+- Limits: 6 songs a day for each key and 12 for each address, 30 saves an hour for each key, 10 reports an hour for each address and one report a day on the same level.
+- A level nobody opens for 90 days is deleted, and so is a song over a day old that no level uses. About one save in ten does this.
+- An admin can make a level official. It is then listed for everyone, credited to its maker, can't be changed or taken down by them, is never cleared out, and its runs count on the leaderboard.
+
+Sharing needs `migrations/004_dancingline_levels.sql`.
 
 ## Races with friends
 

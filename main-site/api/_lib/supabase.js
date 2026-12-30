@@ -52,13 +52,20 @@ async function storage(path, body, headers, method = "POST") {
   }
 }
 
-export function listFiles(bucket) {
-  return storage(`list/${bucket}`, { prefix: "", limit: 200 });
+// Every file, a page at a time: shared levels add many.
+export async function listFiles(bucket) {
+  const all = [];
+  for (let page = 0; page < 100; page++) {
+    const some = await storage(`list/${bucket}`, { prefix: "", limit: 1000, offset: page * 1000 });
+    all.push(...some);
+    if (some.length < 1000) break;
+  }
+  return all;
 }
 
-// An address that takes one upload of this file for two hours, over the old one if there is one.
-export async function uploadAddress(bucket, name) {
-  const { url } = await storage(`upload/sign/${bucket}/${encodeURIComponent(name)}`, {}, { "x-upsert": "true" });
+// An address that takes one upload of this file for two hours, over the old one unless `replace` is false.
+export async function uploadAddress(bucket, name, replace = true) {
+  const { url } = await storage(`upload/sign/${bucket}/${encodeURIComponent(name)}`, {}, replace ? { "x-upsert": "true" } : undefined);
   if (typeof url !== "string" || !url.startsWith("/object/upload/sign/")) throw new UpstreamError("storage gave no address");
   return `${process.env.SUPABASE_URL}/storage/v1${url}`;
 }
