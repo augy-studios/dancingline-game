@@ -16,13 +16,26 @@ Audio and video never go into the repo. The songs are in the private Supabase bu
 
 ## Pick up here (30 December, night)
 
-The owner is moving to another account because this one's usage is nearly out. Everything they asked for is in `TODO.md`, in their own words, with their answers. `RUNNING.md` has the exact instructions of each helper that was running, `progress/` has how far each got, and `patches/BASES.txt` says which commit each patch was made on.
+The owner is moving to another account because this one's usage is nearly out. Everything they asked for is in `TODO.md`, in their own words, with their answers.
 
-To pick a job up: `git worktree add --detach <dir> <base commit>`, then `git apply --3way wip/patches/<name>.patch` in it, read its part of `RUNNING.md` and `progress/<name>.md`, finish it, bring it up to date with `main`, test, ship.
+**1. First check that these reached `main`** (`git log origin/main`). They were in the last test run when this was written, one after the other. If one is missing, apply its patch from `patches/`, test and ship it:
 
-| Patch | What | Then |
+- "Let level makers choose what each tap does" (air taps). Its code is in `js/made/air.js`; if that is missing on `main`, use `patches/air.patch`.
+- "Kept the sound of the line dying when sound effects are off": `patches/dying.patch`
+- "Kept the screen on while a level is played": `patches/awake.patch` (goes on top of `dying.patch`)
+
+**2. Then the one big thing left: nothing may pop into view, in all eight levels.** The owner chose to have it done on the other account. Read `POPS.md` (the owner's words, how to find pops, how to fix them), then for each group its note in `progress/`, its instructions in `RUNNING.md` and its patch:
+
+| Group | Levels | So far |
 | --- | --- | --- |
-| `pop-ice`, `pop-sky`, `pop-road`, `pop-india` | Nothing pops into view: Journey, Piano and First Steps; Dazzling and Skyline; Chaos and Racing; The Indian Journey | Only just begun. Rules and method in `POPS.md`, first lists in `tools/lists/pops-<level index>.txt` |
+| `pop-ice` | The Journey, The Piano, First Steps | Code for the floes, black rocks and spars, desert and wall. Not looked at in pictures |
+| `pop-india` | The Indian Journey | Code for the farm, town and powder. Not looked at or tested. Harbour and beat 90 on are left |
+| `pop-sky` | Dazzling, Skyline | No code. Dazzling has a plan, Skyline is measured |
+| `pop-road` | The Chaos, The Racing | No code. Causes and plans are written. The Racing from beat 205 on isn't measured |
+
+To pick a group up: `git worktree add --detach <dir> 4c08ef5`, `git apply --3way wip/patches/<group>.patch` in it, bring it up to `main`, finish it, look at pictures, test, ship. The first lists are in `tools/lists/pops-<level index>.txt`.
+
+The two database migrations made today, `006` and `007`, have both been run.
 
 Measured so far:
 
@@ -31,8 +44,6 @@ Measured so far:
 - Pop-ins: helpers were stopped early. `progress/pop-*.md` has what was found and what is left. Code so far: The Indian Journey (farm, town, powder) and The Journey (floes, rocks, desert, wall), neither seen in pictures yet.
 
 Live already: music sync by tapping, tap maps, shared songs, path tapping for admins ("Paths" on the admin page; look in `dancingline_paths` for sections with status `new`, build the level around them, then set `done`), the rebuilt Indian Journey, Ultra effects, and full shadows.
-
-Shipping when this was written: air taps (`js/made/air.js` on `main` means it is done). Then only the pop-ins are left of what the owner asked for.
 
 Not checked by anyone yet: a real phone (sync by ear, how smooth Ultra is), Safari and Firefox, sharing on the live site, a race relay on the live site.
 

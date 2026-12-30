@@ -1,20 +1,21 @@
 diff --git a/main-site/README.md b/main-site/README.md
-index 158b221..a931db5 100644
+index 9991964..5443d73 100644
 --- a/main-site/README.md
 +++ b/main-site/README.md
-@@ -50,9 +50,11 @@ The Dancing Line Fan-made PWA.
+@@ -54,10 +54,12 @@ The Dancing Line Fan-made PWA.
  | `api/levels.js`, `api/_lib/made.js` | Shared levels and their songs, see "Shared levels" below |
  | `js/made/taps.js`, `api/_lib/taps.js` | Tap maps: cleaning them, turning them into turns, and keeping them in the database. See "Tap maps" below |
  | `js/made/moves.js` | How things in a player-made level move: the pose at any beat, and ready-made moves |
 +| `js/made/air.js` | Air taps: taps made while the line is off the ground, each setting something off |
  | `js/made/solid.js` | What the line stands on or bumps into, carried along when a player's copy moves, turns, sizes, animates or removes the scenery it belongs to |
  | `js/game/pieces.js` | A built-in level's scenery split into pieces, so a player's copy can move, turn, size, colour, animate and remove them |
+ | `js/game/post.js` | Ultra graphics only: bloom, shade in corners, sunbeams and a light grade over the drawn scene |
  | `js/game/made.js`, `things.js` | Scenery for player-made levels, and the library of things a player can put in one |
 +| `js/game/airfx.js` | The sparks, ring and flash an air tap can set off |
  | `js/game/sculpt.js` | Low-poly modelling: blocks, rocks and crystals |
  | `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |
  | `js/game/props.js` | Ready-made things to put in a scene: ship, bear, cactus, balloon, islands and more |
-@@ -69,6 +71,7 @@ The Dancing Line Fan-made PWA.
+@@ -74,6 +76,7 @@ The Dancing Line Fan-made PWA.
  | `js/editor/timeline.js`, `panels.js`, `parts.js`, `palettes.js`, `gizmo.js` | The timeline, the tabs, what they are built from, ready colours, and the arrows that move things |
  | `js/editor/library.js` | Levels and songs kept on the device |
  | `js/editor/path.js` | A path as turns and marks, which is easier to edit than a level file |
@@ -23,10 +24,10 @@ index 158b221..a931db5 100644
  | `js/editor/music.js`, `mp3-worker.js` | A player's own song: checks it, makes it an MP3 and gets it ready |
  | `js/editor/beats.js`, `beat-worker.js` | Finds the tempo, beats and notes of a song |
 diff --git a/main-site/css/editor.css b/main-site/css/editor.css
-index e1fff77..002dec9 100644
+index 19155b1..3291076 100644
 --- a/main-site/css/editor.css
 +++ b/main-site/css/editor.css
-@@ -86,6 +86,12 @@
+@@ -89,6 +89,12 @@
  .ed-time { grid-area: time; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
  .ed-play { display: grid; grid-template-columns: repeat(3, auto); gap: 5px; }
  .ed-time canvas { width: 100%; height: 106px; touch-action: none; border-radius: 10px; background: var(--surface); }
@@ -37,9 +38,9 @@ index e1fff77..002dec9 100644
 +.uses small { font-size: 0.7rem; opacity: 0.8; }
 +.uses .btn[aria-pressed="true"] { background: var(--brand-fill); color: var(--on-brand); }
  
- .steps { display: grid; gap: 8px; list-style: none; }
- .drop { display: grid; place-items: center; gap: 6px; padding: 26px 14px; border-radius: 16px; border: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent); text-align: center; cursor: pointer; }
-@@ -106,6 +112,7 @@
+ /* Accounts, edit links and sent changes */
+ #sharedList { margin-top: 18px; }
+@@ -122,6 +128,7 @@
    .ed-time { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px 8px; }
    .ed-play { grid-template-columns: repeat(6, auto); justify-content: center; }
    .ed-time canvas { height: 94px; }
@@ -47,7 +48,7 @@ index e1fff77..002dec9 100644
  }
  /* A phone lying down */
  @media (max-height: 520px) and (min-width: 560px) {
-@@ -120,6 +127,7 @@
+@@ -136,6 +143,7 @@
    .ed-play { grid-template-columns: repeat(3, auto); gap: 3px; }
    .ed-play .icon-btn { width: 34px; height: 34px; }
    .ed-time canvas { height: 90px; }
@@ -56,7 +57,7 @@ index e1fff77..002dec9 100644
  @media (max-width: 480px) {
    .mine-row { flex-wrap: wrap; }
 diff --git a/main-site/js/editor/edit.js b/main-site/js/editor/edit.js
-index 255f4a7..0823832 100644
+index e802371..c7946cb 100644
 --- a/main-site/js/editor/edit.js
 +++ b/main-site/js/editor/edit.js
 @@ -12,6 +12,7 @@ import { openTapper } from "./tapper.js";
@@ -221,7 +222,7 @@ index 255f4a7..0823832 100644
        Object.assign(d, { start: 0, speed: path.speed, width: path.width, seed: path.seed, difficulty: path.difficulty });
        d.song.bpm = path.bpm;
        d.song.from = path.from;
-@@ -401,7 +474,8 @@ export class Editor {
+@@ -402,7 +475,8 @@ export class Editor {
      const count = made.turns.length + made.marks.length;
      if (!count || made.to - made.from < 0.5) return;
      recordOver(this.score, made.from, made.to, { turns: made.turns.map(at), marks: made.marks.map((m) => ({ ...m, b: at(m.b) })) });
@@ -231,7 +232,7 @@ index 255f4a7..0823832 100644
      this.drawPanel();
    }
  
-@@ -411,7 +485,7 @@ export class Editor {
+@@ -412,7 +486,7 @@ export class Editor {
      this.score.marks = this.score.marks.filter((m) => m.b < end - 1);
      this.score.end = end;
      this.item = null;
@@ -240,7 +241,7 @@ index 255f4a7..0823832 100644
      this.drawPanel();
    }
  
-@@ -439,7 +513,7 @@ export class Editor {
+@@ -440,7 +514,7 @@ export class Editor {
      }
    }
  
@@ -249,7 +250,7 @@ index 255f4a7..0823832 100644
      if (this.view.mode !== "edit") {
        if (name === "scrub") this.view.stop();
        else return;
-@@ -454,6 +528,8 @@ export class Editor {
+@@ -455,6 +529,8 @@ export class Editor {
        }
        this.panelBeat?.(this.view.beat);
      }
@@ -900,10 +901,10 @@ index 4f23eef..57a437a 100644
        }
        run.step();
 diff --git a/main-site/js/game/game.js b/main-site/js/game/game.js
-index 2b80c93..a5d4070 100644
+index f2d02c3..dda450c 100644
 --- a/main-site/js/game/game.js
 +++ b/main-site/js/game/game.js
-@@ -72,6 +72,9 @@ export class Game extends Run {
+@@ -75,6 +75,9 @@ export class Game extends Run {
        case "air":
          world.trailBreak();
          break;
@@ -913,7 +914,7 @@ index 2b80c93..a5d4070 100644
        case "land":
          audio.land();
          world.effects.puff(p.x, p.up > 0 ? p.y : p.y - 0.6, p.z);
-@@ -127,7 +130,7 @@ export class Game extends Run {
+@@ -130,7 +133,7 @@ export class Game extends Run {
      if (this.state === "ready") return this.start();
      if (this.state !== "playing" || this.autoplay) return;
      this.advance(Math.max(this.last, Math.min(when, performance.now())));
@@ -922,7 +923,7 @@ index 2b80c93..a5d4070 100644
    }
  
    pause() {
-@@ -239,6 +242,7 @@ export class Game extends Run {
+@@ -242,6 +245,7 @@ export class Game extends Run {
        gemsSpent: this.spent,
        lit: this.lit,
        used: this.used,
@@ -956,7 +957,7 @@ index 99fba67..b86936f 100644
      const [lx, lz] = p.road.into(...spot);
      if (Math.abs(lx - p.x) < c.wide && Math.abs(lz - p.z) < c.long) return true;
 diff --git a/main-site/js/game/level.js b/main-site/js/game/level.js
-index bd5a592..eb12f57 100644
+index 34e994b..76178ca 100644
 --- a/main-site/js/game/level.js
 +++ b/main-site/js/game/level.js
 @@ -1,5 +1,6 @@
@@ -966,7 +967,7 @@ index bd5a592..eb12f57 100644
  import { groundsNow, solidsNow } from "../made/solid.js";
  import { groundsOf, solidsOf } from "./ground.js";
  
-@@ -234,6 +235,11 @@ export function compileLevel(def) {
+@@ -238,6 +239,11 @@ export function compileLevel(def) {
      dir = 1 - dir;
    });
  
@@ -1023,7 +1024,7 @@ index 36b3292..f05bb0c 100644
      q.setFromEuler(e.set(pose.turn[0] * DEG, pose.turn[1] * DEG, pose.turn[2] * DEG));
      walk.compose(p.fromArray(foot).add(s.fromArray(pose.at)), q, s.fromArray(pose.size));
 diff --git a/main-site/js/game/run.js b/main-site/js/game/run.js
-index 1cb7630..b0188e0 100644
+index 8dba245..7e6161f 100644
 --- a/main-site/js/game/run.js
 +++ b/main-site/js/game/run.js
 @@ -1,6 +1,7 @@
@@ -1089,7 +1090,7 @@ index 1cb7630..b0188e0 100644
      }
      this.tick += 1;
      this.time = this.startTime + this.tick * TICK;
-@@ -178,7 +206,7 @@ export class Run {
+@@ -179,7 +207,7 @@ export class Run {
      const { beat } = this;
      for (const it of this.level.tops) {
        if (beat < it.from || beat >= it.to) continue;
@@ -1098,7 +1099,7 @@ index 1cb7630..b0188e0 100644
        if (g && g.top <= p.y + STEP && g.top > top && covers(g, p.x, p.z)) top = g.top;
      }
      return top;
-@@ -250,7 +278,7 @@ export class Run {
+@@ -251,7 +279,7 @@ export class Run {
        const { beat } = this;
        for (const it of level.tops) {
          if (beat < it.from || beat >= it.to) continue;
@@ -1107,7 +1108,7 @@ index 1cb7630..b0188e0 100644
          if (g && p.y < g.top - STEP && p.y > g.bottom && covers(g, p.x, p.z)) return this.die("crash");
        }
      }
-@@ -259,7 +287,7 @@ export class Run {
+@@ -260,7 +288,7 @@ export class Run {
            p.x > w.x0 - HEAD && p.x < w.x1 + HEAD && p.z > w.z0 - HEAD && p.z < w.z1 + HEAD) return this.die("crash");
      }
  
@@ -1116,7 +1117,7 @@ index 1cb7630..b0188e0 100644
  
      if (p.grounded) {
        for (const pad of level.pads) {
-@@ -289,7 +317,7 @@ export class Run {
+@@ -290,7 +318,7 @@ export class Run {
        const across = (p.x - l.x) * dz - (p.z - l.z) * dx;
        if (Math.abs(along) > 0.6 || Math.abs(across) > l.h + EDGE) return;
        this.lit.add(i);
@@ -1126,7 +1127,7 @@ index 1cb7630..b0188e0 100644
      });
    }
 diff --git a/main-site/js/game/world.js b/main-site/js/game/world.js
-index e1921ca..fb79b50 100644
+index 35debb6..8f22b74 100644
 --- a/main-site/js/game/world.js
 +++ b/main-site/js/game/world.js
 @@ -11,6 +11,7 @@ import { CROWN_COLOUR, GEM_COLOUR, LOOKS, LOOK_COLOURS } from "./looks.js";
@@ -1137,7 +1138,7 @@ index e1921ca..fb79b50 100644
  import { buildChaos } from "./chaos.js";
  import { buildDazzling } from "./dazzling.js";
  import { buildFirst } from "./first.js";
-@@ -227,6 +228,7 @@ export class World {
+@@ -229,6 +230,7 @@ export class World {
      this.scene.add(this.veil);
  
      this.effects = new Effects(this.scene);
@@ -1145,15 +1146,15 @@ index e1921ca..fb79b50 100644
      this.water = new Water(this.scene);
      this.focus = new Vector3();
      this.calm = false;
-@@ -288,6 +290,7 @@ export class World {
-   build(level, lineId) {
+@@ -488,6 +490,7 @@ export class World {
      if (this.root) this.disposeRoot();
      this.level = level;
+     this.freed.clear();
 +    this.air = level.airShown;
      this.root = new Group();
      this.scene.add(this.root);
      this.floor = level.def.floor ?? (level.def.stage ? DEEP_FLOOR : FLOOR);
-@@ -777,7 +780,30 @@ export class World {
+@@ -978,7 +981,30 @@ export class World {
      this.boxes = this.instanced(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), ink, Math.max(1, level.turns.length));
      this.boxes.renderOrder = 1;
      this.resetBoxes(-Infinity);
@@ -1185,7 +1186,7 @@ index e1921ca..fb79b50 100644
    }
  
    // Puts back every box from `beat` on.
-@@ -1205,6 +1231,7 @@ export class World {
+@@ -1406,6 +1432,7 @@ export class World {
      const { player, beat, gemsTaken, gemsSpent, showGuides, follow } = view;
      const state = follow ? "playing" : view.state;
      const eye = follow || player;
@@ -1193,7 +1194,7 @@ index e1921ca..fb79b50 100644
      this.paint(beat);
  
      // Line head
-@@ -1240,6 +1267,7 @@ export class World {
+@@ -1441,6 +1468,7 @@ export class World {
      this.gems.instanceMatrix.needsUpdate = true;
  
      this.moveGuides(beat, Boolean(showGuides));
@@ -1201,14 +1202,14 @@ index e1921ca..fb79b50 100644
      this.drawCrowns(view.lit, view.used, spin, beat);
      for (const { mesh, sign, spot } of this.marks) {
        this.inkOn(spot, mesh.material.color);
-@@ -1338,6 +1366,7 @@ export class World {
+@@ -1538,6 +1566,7 @@ export class World {
      this.drawVeil(beat);
      this.effects.calm = this.calm;
      this.effects.update(dt, this.camera);
 +    this.airFx.update(beat);
-     this.renderer.render(this.scene, this.camera);
+     this.release(beat, state === "playing");
+     this.draw(dt, state === "playing");
    }
- }
 diff --git a/main-site/js/made/air.js b/main-site/js/made/air.js
 new file mode 100644
 index 0000000..c6e3249
@@ -1239,7 +1240,7 @@ index 0000000..c6e3249
 +  return out.sort((a, b) => a.beat - b.beat);
 +}
 diff --git a/main-site/js/made/format.js b/main-site/js/made/format.js
-index a53171a..29c6e42 100644
+index f242e2d..db7c003 100644
 --- a/main-site/js/made/format.js
 +++ b/main-site/js/made/format.js
 @@ -15,14 +15,18 @@
@@ -1382,28 +1383,6 @@ index 7d7f2c9..ed79b16 100644
      });
    }
    return out;
-diff --git a/main-site/sw.js b/main-site/sw.js
-index 6922918..b55cd70 100644
---- a/main-site/sw.js
-+++ b/main-site/sw.js
-@@ -47,6 +47,8 @@ const ASSETS = [
-   "/js/editor/panels.js",
-   "/js/editor/parts.js",
-   "/js/editor/path.js",
-+  "/js/editor/uses.js",
-+  "/js/editor/tappanel.js",
-   "/js/editor/recorder.js",
-   "/js/editor/remake.js",
-   "/js/editor/suggest.js",
-@@ -114,6 +116,8 @@ const ASSETS = [
-   "/js/made/cloud.js",
-   "/js/made/shared.js",
-   "/js/made/moves.js",
-+  "/js/made/air.js",
-+  "/js/game/airfx.js",
-   "/js/made/solid.js",
-   "/js/game/made.js",
-   "/js/game/pieces.js",
 diff --git a/tests/air.test.mjs b/tests/air.test.mjs
 new file mode 100644
 index 0000000..9366620
