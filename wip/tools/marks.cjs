@@ -28,12 +28,12 @@ const root=process.env.ROOT||'/home/user/dancingline-game/main-site';const T={'.
     world.update(1/20,{player:run.player,beat:run.time/level.spb,state:run.state,gemsTaken:run.gemsTaken,gemsSpent:new Set(),used:new Set(),lit:run.lit,showGuides:guides==="1",showBoxes:guides==="1",ghosts:[],others:[],company:[]});}};
   const V=world.camera.position.constructor;
   window.snap=(m,fx,size)=>{const mk=world.marks[m];if(world.post&&fx)Object.assign(world.post.strength,fx);
-    R.render=real;world.root.updateMatrixWorld(true);if(world.legible)mk.mesh.material.opacity=.9*world.legible(mk.mesh,mk.size);world.draw(1,false);R.render=()=>{};
+    R.render=real;world.root.updateMatrixWorld(true);if(world.legible)mk.mesh.material.opacity=.9*(mk.mesh.material.opacity/.9);world.draw(1,false);R.render=()=>{};
     const cv=R.domElement,p=mk.mesh.getWorldPosition(new V()),d=p.distanceTo(world.camera.position),q=p.clone().project(world.camera);
     const x=(q.x*.5+.5)*cv.width,y=(.5-q.y*.5)*cv.height,o=document.createElement('canvas');o.width=o.height=300;const c=o.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(cv,x-size/2,y-size/2,size,size,0,0,300,300);
     return [o.toDataURL('image/png'),d.toFixed(0),x.toFixed(0),y.toFixed(0),cv.width,cv.height,world.scene.fog.near.toFixed(0),world.scene.fog.far.toFixed(0),mk.mesh.material.color.getHexString(),mk.mesh.material.opacity]};
   window.to=(m,off)=>{const b=world.marks[m]?.spot.beat??level.part((m+1)/10);run1(b+off)};
-  window.idx=()=>world.marks.length;
+  world.frees=true;window.idx=()=>world.marks.length;
  },[+lvl,line,guides,process.env.DEF||'{}',process.env.GFX||'ultra']);
  const FX=process.env.ONE?{full:{bloom:.55,shade:.42,beams:.45,grade:1}}:process.env.STRIPE?{full:{bloom:.55,shade:.42,beams:.45,grade:1},noshade:{bloom:.55,shade:0,beams:.45,grade:1}}:{full:{bloom:.55,shade:.42,beams:.45,grade:1},noshade:{bloom:.55,shade:0,beams:.45,grade:1},nobloom:{bloom:0,shade:.42,beams:0,grade:1}};
  const list=beats.split(',').map(Number);

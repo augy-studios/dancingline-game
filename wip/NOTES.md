@@ -26,6 +26,8 @@ The owner is moving to another account because this one's usage is nearly out. E
 - "Kept the finish screen's crown sound when sound effects are off": `patches/crowns.patch` (goes on top of those two)
 - "Kept the percentage markers sharp and clear of the finish, and removed the stripes from Ultra's shadows": `patches/marks.patch`
 - "Moved The Journey's 20% marker fully onto its ice floe": `patches/floe.patch`
+- "Fixed the black boxes behind The Racing's painted percentages": `patches/words.patch`
+- "Raised the percentage plates with their numbers, and painted The Racing's bigger...": `patches/plates.patch` (goes on top of `words.patch`)
 
 **2. Then the one big thing left: nothing may pop into view, in all eight levels.** The owner chose to have it done on the other account. Read `POPS.md` (the owner's words, how to find pops, how to fix them), then for each group its note in `progress/`, its instructions in `RUNNING.md` and its patch:
 

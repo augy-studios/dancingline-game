@@ -92,6 +92,6 @@ Answers (picker, 30 December):
 - **Pop-ins** (picker): "On the other account (Recommended)". Not to be started on the first account.
 - [x] **The crown sound on the results screen ignores the sound effects switch too**: "The crown sound when the in the UI level menu screen, like when it shows how many percent completed with how many crowns collected, it's also ignored when the sound effects is turned off, so it will be turned on along with the line def sound when sound effects is turned off."
 - [x] **Percentage markers and post-processing**: "Percentage markers should not be affected by post-processing such that when it's far away, I should not be seeing a weird black square, a black rectangle, and when it's near, I should not see like the percentage marker is so blurred because of the post-processing."
-- [ ] **The Racing's 40%, 50% and 80% markers bigger** (picker: "Make them bigger (Recommended)"): larger on the road, beside the path where the line can't cover them, readable earlier.
-- [ ] **Percentage plates come up with their number** (picker: "Hide the plate too"): the plate rises up together with its number once it's near enough to read.
+- [x] **The Racing's 40%, 50% and 80% markers bigger** (picker: "Make them bigger (Recommended)"): larger on the road, beside the path where the line can't cover them, readable earlier. Done beside the kerb, since the cars cover the whole road there; the 90% too.
+- [x] **Percentage plates come up with their number** (picker: "Hide the plate too"): the plate rises up together with its number once it's near enough to read.
 - New accounts per address (picker): "Keep 8 a day (Recommended)".
