@@ -17,7 +17,7 @@ export class AudioEngine {
     this.source = null;
     this.startedAt = 0;
     this.musicVolume = 1;
-    this.sfxVolume = 0.7;
+    this.sfxVolume = this.deathVolume = 0.7;
   }
 
   // Must first run inside a tap or key press.
@@ -28,19 +28,24 @@ export class AudioEngine {
       this.ctx = new Ctx({ latencyHint: "interactive" });
       this.music = this.ctx.createGain();
       this.sfx = this.ctx.createGain();
+      this.death = this.ctx.createGain();
       this.music.connect(this.ctx.destination);
       this.sfx.connect(this.ctx.destination);
-      this.setVolumes(this.musicVolume, this.sfxVolume);
+      this.death.connect(this.ctx.destination);
+      this.setVolumes(this.musicVolume, this.sfxVolume, this.deathVolume);
     }
     if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
   }
 
-  setVolumes(music, sfx) {
+  // The sound of the line dying has its own volume: it plays even with sound effects off.
+  setVolumes(music, sfx, death = sfx) {
     this.musicVolume = music;
     this.sfxVolume = sfx;
+    this.deathVolume = death;
     if (!this.ctx) return;
     this.music.gain.value = music;
     this.sfx.gain.value = sfx;
+    this.death.gain.value = death;
   }
 
   // The level's own recording, or for our own levels a synthesised song.
@@ -117,12 +122,12 @@ export class AudioEngine {
   }
 
   // Like the songs, these are never replaced by a made-up sound.
-  recorded(name) {
+  recorded(name, out = this.sfx) {
     const buffer = this.effects.get(name);
     if (!buffer || !this.live) return;
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
-    source.connect(this.sfx);
+    source.connect(out);
     source.start();
   }
 
@@ -240,9 +245,9 @@ export class AudioEngine {
     this.tone(125, 0.16, 0.2, { slide: 0.5 });
   }
 
-  crash() { this.recorded("crash"); }
+  crash() { this.recorded("crash", this.death); }
 
-  splash() { this.recorded("splash"); }
+  splash() { this.recorded("splash", this.death); }
 
   tick() { this.blip(880, 0.08, "sine", 0.2); }
 }

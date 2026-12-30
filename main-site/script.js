@@ -193,7 +193,7 @@ const GRAPHICS_NOTES = {
 const guidesOn = () => settings.guides ?? Boolean(all[current]?.teaches);
 
 function applySettings() {
-  audio.setVolumes(settings.music / 100, settings.effects ? settings.sfx / 100 : 0);
+  audio.setVolumes(settings.music / 100, settings.effects ? settings.sfx / 100 : 0, settings.sfx / 100);
   if (!game) return;
   Object.assign(game.options, {
     guides: guidesOn(),
@@ -209,7 +209,6 @@ function applySettings() {
 function drawSettings() {
   // Only from inside a level, and not in a race
   $("remakeBtn").hidden = !game?.running || Boolean(game.race);
-  $("setSfx").disabled = !settings.effects;
   $("guideBtn").setAttribute("aria-pressed", String(guidesOn()));
   $("guideState").textContent = guidesOn() ? "ON" : "OFF";
   document.querySelectorAll("[data-graphics]").forEach((el) => {
