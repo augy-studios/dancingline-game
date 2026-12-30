@@ -11,7 +11,7 @@ const ROOFS = ["#a9505a", "#8d5468", "#5f7f8c", "#b96a4f"];
 const BOATS = ["fisher", "row", "sail", "fisher", "tug"];
 
 export function harbour(kit) {
-  const { world, level, rand, pick, any, beside, part, loose, move, model, many, shower, twin, tiles, free, hides, flat } = kit;
+  const { world, level, rand, pick, any, beside, part, loose, move, model, many, shower, twin, tiles, free, hides, flat, facing, claim, plots, square } = kit;
   const END = 44;
 
   // The piers the path runs on, standing in the water
@@ -47,18 +47,36 @@ export function harbour(kit) {
     s.at({ x: x + w * 0.22, y: up - 0.8, z: z + d * 0.18 }, () => s.box(0.45, 1.1, 0.45, "#7d4a52", "#8f5a5c", "#8f5a5c", true));
   };
 
+  // These stand where they have to, and the quays fill in around them
+  const CRANES = [[2, 1, 21, 2.4], [12, -1, 22, -0.6], [22, 1, 20, 2.2], [31, -1, 21, -0.9]], BRIDGES = [[15, 1], [23, -1]];
+  for (const [b, side, far] of CRANES) { const p = beside(b, side * far, 3); plots.push(square(p.x, p.z, 5.2)); }
+  for (const [at, side] of BRIDGES) { const p = beside(at, side * 13.5, 1); plots.push(facing(p.x, p.z, 3, 16)); }
+  { const p = beside(20, 26, 6); plots.push(square(p.x, p.z, 9, 8)); }
+
+  // Speedboats keep a lane of water to themselves, on whichever line clears the path
+  const runs = [[3, 1], [7, -1], [20, 1]].flatMap(([at, side]) => {
+    for (const far of [8, 8.6, 9.2, 9.8]) {
+      const from = beside(at - 3, side * far, -4), to = beside(at + 8, side * far, 6), dx = to.x - from.x, dz = to.z - from.z, long = Math.hypot(dx, dz);
+      if (Array.from({ length: 41 }, (_, i) => i / 40).some((u) => !free(from.x + dx * u, from.z + dz * u, 2.6))) continue;
+      const nx = (-dz / long) * 2.4, nz = (dx / long) * 2.4, ex = (dx / long) * 2.6, ez = (dz / long) * 2.6;
+      if (!claim([[from.x + nx - ex, from.z + nz - ez], [to.x + nx + ex, to.z + nz + ez], [to.x - nx + ex, to.z - nz + ez], [from.x - nx - ex, from.z - nz - ez]], 0.5)) continue;
+      return [{ at, side, from, to }];
+    }
+    return [];
+  });
+
   // Quays with sheds, crates and lamps down both sides
   const lamps = [];
   // Whatever stands on a quay lands on it just ahead of the line
   const lands = (s, b, x, y, z, wait, fn) => (b < 8 ? fn() : s.live({ kind: DROP, when: b - 8 + wait, over: 2, amt: -9, hub: [x, y, z] }, fn));
   part(-99, END, (s) => {
-    for (let b = -10; b < 28; b += 3.4) {
+    for (let b = -10; b < 26; b += 0.6) {
       for (const side of [-1, 1]) {
-        const p = beside(b, side * pick(15, 17), pick(-1, 1));
-        if (!free(p.x, p.z, 6)) continue;
-        quay(s, p.x, p.z, pick(6, 8), pick(6, 8), (y) => {
+        const p = beside(b, side * pick(15, 19), pick(-1, 1)), wide = pick(6, 8), deep = pick(6, 8);
+        if (!free(p.x, p.z, 6) || !claim(square(p.x, p.z, wide + 0.2, deep + 0.2), 1.3)) continue;
+        quay(s, p.x, p.z, wide, deep, (y) => {
           const tall = pick(2.6, 4.4);
-          if (rand() < 0.6 && !hides(p.x, p.z, 3, y + tall + 1.6, b - 8, b + 10)) lands(s, b, p.x, y, p.z, side * 0.5, () => house(s, p.x + pick(-0.5, 0.5), y, p.z + pick(-0.5, 0.5), pick(3.4, 5), tall, pick(3.4, 4.6), any(WALLS), any(ROOFS)));
+          if (rand() < 0.6 && !hides(p.x, p.z, 3, y + tall + 1.6, b - 8, b + 10)) lands(s, b, p.x, y, p.z, side * 0.5, () => house(s, p.x + side * pick(0.3, 0.7), y, p.z - side * pick(0.3, 0.7), pick(3.4, 4.3), tall, pick(3.4, 4.3), any(WALLS), any(ROOFS)));
           else {
             for (let i = 0; i < 7; i++) {
               const k = pick(0.7, 1.1);
@@ -80,7 +98,9 @@ export function harbour(kit) {
       }
     }
     // Jetties of planks reaching towards the path
-    for (const [b, side] of [[5, 1], [13, -1], [21, 1], [29, -1]]) {
+    for (const [near, side] of [[5, 1], [13, -1], [21, 1], [29, -1]]) {
+      const b = [0, 1, -1, 2, -2, 3, -3, 4, 5, 6].map((o) => near + o).find((at) => { const p = beside(at + 0.15, side * 11.1, 0.25); return at < 30 && claim(facing(p.x, p.z, 8.4, 2.6), 0.3); });
+      if (b === undefined) continue;
       for (let k = 0; k < 6; k++) {
         const p = beside(b + k * 0.06, side * (8 + k * 1.25), k * 0.1);
         if (free(p.x, p.z, 1.6)) s.at({ x: p.x, z: p.z, y: WATER + 0.35, ry: Math.PI / 4 }, () => s.box(1.1, 0.14, 2.2, any(["#b98468", "#a9745c", "#c49272"]), "#8a5c4c", "#8a5c4c", true));
@@ -101,12 +121,13 @@ export function harbour(kit) {
   // Boats rocking where there is room
   const boats = [];
   let n = 0;
-  for (let b = -5; b < 27; b += 1.9) {
+  for (let b = -5; b < 27; b += 0.7) {
     for (const side of [-1, 1]) {
       const p = beside(b + (side > 0 ? 1 : 0), side * pick(7.5, 10.5), pick(-1, 1));
       if (!free(p.x, p.z, 2.6) || rand() < 0.1 || boats.some(({ boat }) => Math.hypot(boat.position.x - p.x, boat.position.z - p.z) < 5)) continue;
       const name = BOATS[n++ % BOATS.length];
       if (name === "sail" && hides(p.x, p.z, 1.5, 6, b - 8, b + 8)) continue;
+      if (!claim(square(p.x, p.z, 3.4), 0.3)) continue;
       const boat = model(-99, END, name, p.x, WATER - 0.25, p.z, Math.PI / 4 + pick(-0.5, 0.5) + (rand() < 0.5 ? Math.PI : 0), name === "row" ? 1.05 : 1.35);
       boats.push({ boat, phase: rand() * 6, y: boat.position.y });
     }
@@ -114,7 +135,7 @@ export function harbour(kit) {
   const buoys = [];
   for (let b = 2; b < 32; b += 4) {
     const p = beside(b, (b % 8 < 4 ? 1 : -1) * 5.6, 0);
-    if (free(p.x, p.z, 1)) buoys.push(model(-99, END, "buoy", p.x, WATER - 0.3, p.z, rand() * 6, 1.1));
+    if (free(p.x, p.z, 1) && claim(square(p.x, p.z, 1.1), 0.3)) buoys.push(model(-99, END, "buoy", p.x, WATER - 0.3, p.z, rand() * 6, 1.1));
   }
   move(-99, END, (b, t) => {
     for (const it of boats) {
@@ -140,7 +161,7 @@ export function harbour(kit) {
 
   // Dock cranes, their arms swinging over the water
   const jibs = [];
-  for (const [b, side, far, turn] of [[2, 1, 21, 2.4], [12, -1, 22, -0.6], [22, 1, 20, 2.2], [31, -1, 21, -0.9]]) {
+  for (const [b, side, far, turn] of CRANES) {
     const p = beside(b, side * far, 3);
     const red = "#d8604e";
     part(-99, END, (s) => {
@@ -224,7 +245,7 @@ export function harbour(kit) {
   });
 
   // A lifting bridge each side, going up as the line reaches it
-  for (const [at, side] of [[15, 1], [23, -1]]) {
+  for (const [at, side] of BRIDGES) {
     const p = beside(at, side * 13.5, 1);
     const leaves = [-1, 1].map((end) => {
       const x = p.x + end * 6.4 * R, z = p.z + end * 6.4 * R;
@@ -288,19 +309,18 @@ export function harbour(kit) {
     },
   });
 
-  // Speedboats tearing past with their wakes
-  const runs = [[-4, 1, 13.5], [6, -1, 14], [17, 1, 11.5], [24, -1, 16]].map(([at, side, far]) => ({ at, side, from: beside(at - 3, side * far, -4), to: beside(at + 8, side * far, 14) }));
+  // Speedboats that wait at one end of their lane, tear past with their wakes and stop at the other
   const along = (r, u, o) => {
     const weave = Math.sin(u * 14) * 1.2;
     o.x = r.from.x + (r.to.x - r.from.x) * u + weave * R;
     o.z = r.from.z + (r.to.z - r.from.z) * u - weave * R;
   };
   const spot = { x: 0, z: 0 }, next = { x: 0, z: 0 };
+  const run = (r, b) => world.calm ? 0 : ease(b, r.at - 6, r.at + 8);
   runs.forEach((r, i) => {
     const boat = model(-99, END, i % 2 ? "tug" : "fisher", 0, -99, 0, 0, 1.3);
     move(-99, END, (b) => {
-      const u = (b - r.at + 6) / 14;
-      boat.visible = u > 0 && u < 1 && !world.calm;
+      const u = run(r, b);
       along(r, u, spot);
       along(r, u + 0.02, next);
       boat.position.set(spot.x, WATER - 0.15 + thump(b, 1) * 0.18, spot.z);
@@ -312,11 +332,13 @@ export function harbour(kit) {
     let n = 0;
     for (const r of runs) {
       for (let j = 0; j < 32; j++) {
-        const back = Math.floor(j / 2), u = (b - r.at + 6) / 14 - 0.012 - back * 0.012;
-        if (u <= 0 || u >= 1 || world.calm) continue;
+        const back = Math.floor(j / 2), u = run(r, b - 0.17 - back * 0.17);
+        // As long as the boat is quick
+        const quick = clamp01((run(r, b) - u) / (0.007 * (back + 1)));
+        if (!quick) continue;
         along(r, u, spot);
         const out = (j % 2 ? 1 : -1) * (0.4 + back * 0.17);
-        set(wake, n++, spot.x + out * R, WATER + 0.1, spot.z - out * R, back, 1.1 - back * 0.055);
+        set(wake, n++, spot.x + out * R, WATER + 0.1, spot.z - out * R, back, (1.1 - back * 0.055) * quick);
       }
     }
     wake.count = n;

@@ -3,6 +3,14 @@ Everything that's changed in UwU Line, newest first.
 
 ## 30 December 2026
 
+### v80
+- **Skyline:** buildings no longer run into each other. Every house, tower, crane, chimney and quay has its own space, with streets between them.
+- **Skyline:** billboards stand clear of the buildings, and one of them now shows **67** in pixel art.
+- **Skyline:** the sun, moon and stars are behind all the scenery, and the evening sun sinks behind the horizon.
+- **Skyline:** the boats in the harbour keep clear of each other. Speedboats have their own lanes, and wait at a mooring in place of appearing out of nowhere.
+- **Skyline:** the two railways have two tracks each, one for each way, so trains no longer run through each other.
+- The game has a new description: tap and follow the line to journeys far and wide. (small)
+
 ### v79
 - **Gems in mid-jump:** the longest jumps in The Piano, Skyline and The Chaos now have a gem to catch in the middle of the flight.
 - **Difficulty:** ratings now count the width of the path as well as how often you tap. The Piano is easier than The Journey, and The Indian Journey and The Racing are harder than before. Scores on the leaderboard are counted again with the new ratings.

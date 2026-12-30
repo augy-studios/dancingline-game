@@ -555,6 +555,7 @@ export class World {
     this.effects.clear();
     this.water.clear();
     this.water.show(false);
+    this.water.first(false);
     this.tinted?.mat.dispose();
     const [from, color] = level.def.tint ?? [];
     this.tinted = color ? { from, mat: this.haze.add(new MeshLambertMaterial({ color })) } : null;

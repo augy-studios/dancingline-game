@@ -17,9 +17,11 @@ export function buildSkyline(world) {
   const solid = world.haze.add(painted()), flat = world.haze.add(painted({ emissive: "#3a2c30" }));
   // Parts are drawn only around their own beats; movers are { from, to, move(beat, seconds) }.
   const live = liveMaterial(world.haze);
-  const stage = { group: new Group(), solid, flat, live, owned: [solid, flat, live.mat, live.depth], parts: [], movers: [], tops: [], gone: false };
+  const stage = { group: new Group(), solid, flat, live, owned: [solid, flat, live.mat, live.depth], parts: [], movers: [], tops: [], plots: [], later: [], gone: false };
   setCalm(world.calm);
   [harbour, street, roofs, crane, towers, bridge, above, show, sea, night].forEach((build, i) => build(makeKit(world, stage, i * 101)));
+  // Buildings that fill the space the rest leaves
+  stage.later.forEach((build) => build());
 
   // Flat tops as built, from which js/levels/skyline-ground.js is taken
   stage.group.userData.tops = stage.tops;

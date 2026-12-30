@@ -26,6 +26,16 @@ export function skyLayer(kit, from, to) {
   return { layer, place, camera };
 }
 
+// Things in the sky show over the sea, where the haze has all but hidden it, and behind everything else.
+// The water is drawn first, then these, then the scenery over them. With the simple water of low
+// graphics they come last instead, and the depth of the scenery hides them.
+const AWAY = 200;
+function behind(world, mats) {
+  const { water } = world;
+  water.first(true);
+  for (const m of mats) m.transparent = m.depthTest = water.simple;
+}
+
 // A soft glow, flat on the ground or facing +z. Black at the rim, so it fades when added.
 export function glow(s, r, colour, flat = true, sides = 12) {
   const at = (i, k) => {
@@ -229,14 +239,16 @@ export function sea(kit) {
   // Stars fading out of the sky, high on either side
   {
     const { layer, place, camera } = skyLayer(kit, -99, 0);
-    const starMat = kit.basic({ color: "#e8eeff", transparent: true, fog: false, depthWrite: false });
+    const starMat = kit.basic({ color: "#e8eeff", blending: 5, fog: false, depthWrite: false });
     const stars = many(-99, 0, (s) => glow(s, 1, "#ffffff", false, 4), 46, { mat: starMat });
     layer.add(stars);
-    const at = Array.from({ length: 46 }, (_, i) => ({ u: (i % 2 ? 1 : -1) * pick(0.25, 1), v: pick(0.35, 0.98), s: pick(0.07, 0.16), k: rand() * 6.28 }));
+    stars.renderOrder = -2;
+    const at = Array.from({ length: 46 }, (_, i) => ({ u: (i % 2 ? 1 : -1) * pick(0.25, 1), v: pick(0.5, 0.98), s: pick(0.7, 1.6), k: rand() * 6.28 }));
     const v = camera.position.clone();
     move(-99, 0, (b, t) => {
+      behind(world, [starMat]);
       at.forEach((q, i) => {
-        place(q.u, q.v, 20, v);
+        place(q.u, q.v, AWAY, v);
         const k = q.s * (1 + Math.sin(t * 1.4 + q.k) * 0.25) * (1 - ease(b, -20 + (i % 7), -9 + (i % 5)));
         set(stars, i, v.x, v.y, v.z, 0, k);
       });
@@ -246,34 +258,36 @@ export function sea(kit) {
 
   // The sun coming up into the morning sky, and its road of light on the water
   const sky = skyLayer(kit, -99, 12);
-  // Far off in the sky, so it is drawn over whatever the haze has all but hidden
-  const over = (o) => kit.basic({ vertexColors: true, fog: false, transparent: true, opacity: 0, depthTest: false, depthWrite: false, ...o });
+  const over = (o) => kit.basic({ vertexColors: true, fog: false, blending: 5, opacity: 0, depthWrite: false, ...o });
   const sunMat = over(), haloMat = over({ blending: 2 });
-  const halo = loose(-99, 12, 0, 0, 0, (s) => glow(s, 2.1, "#a0481c", false, 24), { shadow: false, mat: haloMat });
+  const halo = loose(-99, 12, 0, 0, 0, (s) => glow(s, 21, "#a0481c", false, 24), { shadow: false, mat: haloMat });
   const sun = loose(-99, 12, 0, 0, 0, (s) => {
     for (let i = 0; i < 36; i++) {
       const a = (i / 36) * 6.283, c = ((i + 1) / 36) * 6.283;
-      s.tri([0, 0, 0], [Math.cos(a) * 0.72, Math.sin(a) * 0.72, 0], [Math.cos(c) * 0.72, Math.sin(c) * 0.72, 0], "#fff0b0", "#ff9050", "#ff9050");
+      s.tri([0, 0, 0], [Math.cos(a) * 7.2, Math.sin(a) * 7.2, 0], [Math.cos(c) * 7.2, Math.sin(c) * 7.2, 0], "#fff0b0", "#ff9050", "#ff9050");
     }
   }, { shadow: false, mat: sunMat });
   for (const m of [halo, sun]) {
     m.frustumCulled = false;
     sky.layer.add(m);
   }
-  halo.renderOrder = 1;
-  sun.renderOrder = 2;
+  halo.renderOrder = -2;
+  sun.renderOrder = -1;
   sun.userData.beam = { colour: [1, 0.72, 0.42] };
   const ROAD = 44;
   const roadMat = kit.basic({ color: "#ffd089", transparent: true, opacity: 0.7, blending: 2, depthWrite: false });
   const road = many(-99, 12, (s) => s.quad([-0.5, 0, -0.5], [-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 0, -0.5], "#ffffff"), ROAD, { mat: roadMat });
   const dash = Array.from({ length: ROAD }, (_, i) => ({ d: 6 + (i / ROAD) * 22, o: pick(-1, 1), w: pick(0.5, 1.6), k: rand() * 6.28 }));
+  move(12, 13, () => world.water.first(false));
   move(-99, 12, (b, t) => {
     const f = world.focus, up = ease(b, -10, 0.5);
-    sky.place(0.56, 0.68 + up * 0.18, 20, sun.position);
+    sky.place(0.56, 0.68 + up * 0.18, AWAY, sun.position);
     halo.position.copy(sun.position);
+    behind(world, [sunMat, haloMat]);
     const seen = ease(b, -10, -4) * (1 - ease(b, 3, 8));
     sunMat.opacity = seen;
     haloMat.opacity = seen * 0.8;
+    sun.userData.beam.strength = seen;
     sun.visible = halo.visible = seen > 0.01;
     // The road runs out towards it, a little to the right of the way ahead
     const x = f.x + 14, z = f.z + 24;

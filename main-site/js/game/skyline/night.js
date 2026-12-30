@@ -6,11 +6,12 @@ import { Sculpt, shade } from "../sculpt.js";
 import { back, clamp01, ease, flown, heading, R, set } from "./kit.js";
 import { glow, skyLayer } from "./sea.js";
 
-const SEA = 14, FAR = 55;
+// The sky is as far off as can be, behind all the scenery. `BIG` makes up for the distance.
+const SEA = 14, FAR = 200, BIG = FAR / 55;
 const BAGS = ["#e2453c", "#ffd23a", "#2f9ca8", "#8a4fb0", "#ff8a5c", "#f4c0c8"];
 
 export function night(kit) {
-  const { world, level, rand, pick, any, beside, part, loose, move, many, model, free, hides, height, basic, flat } = kit;
+  const { world, level, rand, pick, any, beside, part, loose, move, many, model, free, hides, height, basic, flat, claim, square } = kit;
   const END = level.beats + 40;
   const light = (o) => basic({ vertexColors: true, transparent: true, blending: 2, depthWrite: false, fog: false, ...o });
   const tint = new Color();
@@ -101,7 +102,7 @@ export function night(kit) {
     [[372, 1, 14], [375.5, -1, 17], [380, -1, 12], [384, 1, 20], [391, -1, 19], [398, 1, 16]].forEach(([b, side, far], i) => {
       const w = 4.4 - i * 0.4, top = SEA + 10 - i * 1.3;
       const p = room(b, side, far, w / 2 + 0.5, top + 3);
-      if (!p) return;
+      if (!p || !claim(square(p.x, p.z, w + 0.6), 2)) return;
       const stone = "#b06a90";
       s.live({ arrive: Math.max(340.2, b - 30), deep: top, hub: [p.x, top, p.z] }, () => {
         s.at({ x: p.x, z: p.z, y: 4 }, () => s.box(w, top - 4, w, stone, stone, shade(stone, 0.7), true));
@@ -204,7 +205,7 @@ export function night(kit) {
   for (let b = 420, n = 0; b < 472; b += 4, n++) {
     const side = n % 2 ? 1 : -1, w = pick(2.8, 4.4), top = SEA + pick(5, 11);
     const p = room(b, side, pick(11, 20), w / 2 + 0.5, top + 3);
-    if (p) stands.push({ ...p, w, top, b });
+    if (p && claim(square(p.x, p.z, w + 0.6), 2)) stands.push({ ...p, w, top, b });
   }
   for (const [from, to] of [[420, 448], [448, 472]]) {
     part(from - 40, to + 20, (s) => {
@@ -259,14 +260,14 @@ export function night(kit) {
 
   // The sun sinking into the cloud
   const sunMat = flatMat({ vertexColors: true });
-  const sun = inSky(336, 424, (s) => disc(s, 2.9, "#fff0b8", "#ffb45a"), sunMat);
-  const sunGlow = inSky(336, 424, (s) => glow(s, 8, "#a0502c", false, 24), light({ opacity: 0.6 }));
+  const sun = inSky(336, 424, (s) => disc(s, 2.9 * BIG, "#fff0b8", "#ffb45a"), sunMat);
+  const sunGlow = inSky(336, 424, (s) => glow(s, 8 * BIG, "#a0502c", false, 24), light({ opacity: 0.6 }));
   sun.userData.beam = { colour: [1, 0.72, 0.42] };
   move(336, 424, (b) => {
     const down = ease(b, 352, 416);
-    place(0.66, 0.72 - down * 0.6, FAR, at);
+    place(0.66, 0.84 - down * 0.36, FAR, at);
     sun.position.copy(at);
-    sunGlow.position.copy(place(0.66, 0.72 - down * 0.6, FAR + 0.5, at));
+    sunGlow.position.copy(place(0.66, 0.84 - down * 0.36, FAR + 0.5, at));
     sunMat.color.setRGB(1, 1 - down * 0.45, 1 - down * 0.6);
     const seen = ease(b, 340, 350) * (1 - ease(b, 408, 420));
     sun.scale.setScalar(seen);
@@ -275,7 +276,7 @@ export function night(kit) {
 
   // First stars, then a sky full of them
   const STARS = 110;
-  const specks = Array.from({ length: STARS }, (_, i) => ({ u: pick(-1, 1), v: pick(0.3, 0.99), s: pick(0.08, 0.2) * (i % 11 ? 1 : 1.9), k: rand() * 6.28, on: 414 + (i < 14 ? i * 0.8 : 12 + rand() * 30) }));
+  const specks = Array.from({ length: STARS }, (_, i) => ({ u: pick(-1, 1), v: pick(0.3, 0.99), s: BIG * pick(0.08, 0.2) * (i % 11 ? 1 : 1.9), k: rand() * 6.28, on: 414 + (i < 14 ? i * 0.8 : 12 + rand() * 30) }));
   const stars = skyMany(408, END, (s) => glow(s, 1, "#ffffff", false, 4), STARS, flatMat({ color: "#eef2ff", transparent: true, depthWrite: false }));
   move(408, END, (b) => {
     specks.forEach((q, i) => {
@@ -289,12 +290,12 @@ export function night(kit) {
   // A big moon
   const moonMat = flatMat({ vertexColors: true });
   const moon = inSky(430, END, (s) => {
-    disc(s, 2.5, "#fffbe8", "#e8e4d8");
+    disc(s, 2.5 * BIG, "#fffbe8", "#e8e4d8");
     for (const [x, y, r] of [[-0.8, 0.6, 0.55], [0.6, -0.3, 0.75], [0.2, 1.3, 0.3], [-0.5, -1.2, 0.4], [1.3, 0.8, 0.28]]) {
-      s.at({ x, y, z: 0.03 }, () => disc(s, r, "#d8d4d0", "#e4e0d8", 14));
+      s.at({ x: x * BIG, y: y * BIG, z: 0.3 }, () => disc(s, r * BIG, "#d8d4d0", "#e4e0d8", 14));
     }
   }, moonMat);
-  const moonGlow = inSky(430, END, (s) => glow(s, 6.5, "#4a5a98", false, 28), light({ opacity: 0.8 }));
+  const moonGlow = inSky(430, END, (s) => glow(s, 6.5 * BIG, "#4a5a98", false, 28), light({ opacity: 0.8 }));
   moon.userData.beam = { colour: [0.6, 0.7, 1], strength: 0.6 };
   move(430, END, (b) => {
     const up = ease(b, 436, 470), in_ = ease(b, 436, 450);
@@ -343,7 +344,7 @@ export function night(kit) {
     { from: 456, u: 0.62, v: 0.45, pts: [[1.2, 0.25], [0.2, 0.05], [-1.1, -0.2], [-1.35, 0.4], [-0.35, -0.85], [-0.2, 0.9]], lines: [[0, 1], [1, 2], [2, 3], [1, 4], [4, 0], [1, 5], [5, 0]] },
     { from: 464, u: -0.54, v: 0.82, pts: [[-1.4, 0.5], [-0.7, 0.6], [0, 0], [0.7, 0.6], [1.4, 0.5], [0, -0.35]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [2, 5]] },
   ];
-  const WIDE = 3;
+  const WIDE = 3 * BIG;
   const dots = skyMany(444, END, (s) => {
     glow(s, 1, "#ffffff", false, 4);
   }, FIGURES.reduce((n, f) => n + f.pts.length, 0), flatMat({ color: "#fff6c8", transparent: true, depthWrite: false }));
@@ -353,13 +354,13 @@ export function night(kit) {
     for (const f of FIGURES) {
       place(f.u, f.v, FAR - 1, at);
       const cx = at.x, cy = at.y, z = at.z;
-      f.pts.forEach(([x, y], i) => set(dots, d++, cx + x * WIDE, cy + y * WIDE, z, 0, 0.36 * ease(b, f.from + i * 0.4, f.from + i * 0.4 + 1)));
+      f.pts.forEach(([x, y], i) => set(dots, d++, cx + x * WIDE, cy + y * WIDE, z, 0, 0.36 * BIG * ease(b, f.from + i * 0.4, f.from + i * 0.4 + 1)));
       f.lines.forEach(([p, q], i) => {
         const [x0, y0] = f.pts[p], [x1, y1] = f.pts[q];
         // One line after another, a bar and a half for each figure
         const grown = world.calm ? (b > f.from + 2 ? 1 : 0) : clamp01((b - f.from - 2 - i * 0.6) / 0.6);
         const long = Math.hypot(x1 - x0, y1 - y0) * WIDE * grown;
-        set(strokes, l++, cx + x0 * WIDE, cy + y0 * WIDE, z, 0, long, long ? 0.09 : 0, 1, 0, Math.atan2(y1 - y0, x1 - x0));
+        set(strokes, l++, cx + x0 * WIDE, cy + y0 * WIDE, z, 0, long, long ? 0.09 * BIG : 0, 1, 0, Math.atan2(y1 - y0, x1 - x0));
       });
     }
     dirty(dots, strokes);
@@ -374,7 +375,7 @@ export function night(kit) {
     else {
       const t = (b - f.at) / 1.8;
       place(f.u + f.way * t * 0.55, f.v - t * 0.2, FAR - 2, at);
-      set(streak, 0, at.x, at.y, at.z, 0, Math.sin(t * Math.PI), Math.sin(t * Math.PI), 1, 0, f.way > 0 ? -0.35 : Math.PI + 0.35);
+      set(streak, 0, at.x, at.y, at.z, 0, Math.sin(t * Math.PI) * BIG, Math.sin(t * Math.PI) * BIG, 1, 0, f.way > 0 ? -0.35 : Math.PI + 0.35);
     }
     dirty(streak);
   });

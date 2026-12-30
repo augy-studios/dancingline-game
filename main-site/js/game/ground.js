@@ -18,7 +18,7 @@ export const area = (p) => p.reduce((t, [x, z], i) => {
 }, 0);
 
 // The part of a convex outline on the near side of a line.
-function clip(poly, nx, nz, d) {
+export function clip(poly, nx, nz, d) {
   const out = [];
   poly.forEach((a, i) => {
     const b = poly[(i + 1) % poly.length];
