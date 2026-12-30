@@ -43,22 +43,22 @@ Everything asked for in one message, with the exact words where they matter. Tic
 
 ## Tap maps
 
-- [ ] "Every track that is uploaded to the site, it can also be accompanied by a tap map." A tap map is the times someone taps to the melody or rhythm of a track
-- [ ] It can be automatic ("most likely terrible") or tapped by the player. When a user uploads a track, the site asks if they also want to upload a tap map
-- [ ] It is sent in with the track, "so that it can be used for anyone who wants to create a custom level, or for me as the admin to create an official level". Custom levels can already be made official
-- [ ] It is called Tap Map, not Tab Map
+- [x] "Every track that is uploaded to the site, it can also be accompanied by a tap map." A tap map is the times someone taps to the melody or rhythm of a track
+- [x] It can be automatic ("most likely terrible") or tapped by the player. When a user uploads a track, the site asks if they also want to upload a tap map
+- [x] It is sent in with the track, "so that it can be used for anyone who wants to create a custom level, or for me as the admin to create an official level". Custom levels can already be made official
+- [x] It is called Tap Map, not Tab Map
 
 ## Paths tapped by an admin
 
-- [ ] In the admin page an admin can pick a level, flag its path, and tap to the melody: "I can tap to the melody that I want for you, then you can help me design the level around it for dazzling and skyline"
-- [ ] Pick only a certain section to fix. While tapping, see the level as it is now, "and then I can see a preview as to how the path can be changed live, but only the path changes in the draft itself"
-- [ ] Send it to the database. "Then you can take from the database later on and design the level around the path that I created"
+- [x] In the admin page an admin can pick a level, flag its path, and tap to the melody: "I can tap to the melody that I want for you, then you can help me design the level around it for dazzling and skyline"
+- [x] Pick only a certain section to fix. While tapping, see the level as it is now, "and then I can see a preview as to how the path can be changed live, but only the path changes in the draft itself"
+- [x] Send it to the database. "Then you can take from the database later on and design the level around the path that I created"
 
 ## Music sync
 
-- [ ] Like the Iatros Epic encounter in the Chambers of the `augy-studios/destiny-nostalgia` repository: "the auto sync that does the 4 beats thing, and then after 12 beats the synchronization will be automatic, and you will set the delay in terms of milliseconds"
-- [ ] A global sync in the settings page
-- [ ] A sync per level, from a button in the level itself before it starts, with "its own separate system for tapping"
+- [x] Like the Iatros Epic encounter in the Chambers of the `augy-studios/destiny-nostalgia` repository: "the auto sync that does the 4 beats thing, and then after 12 beats the synchronization will be automatic, and you will set the delay in terms of milliseconds"
+- [x] A global sync in the settings page
+- [x] A sync per level, from a button in the level itself before it starts, with "its own separate system for tapping"
 
 ## Design: solid parts follow pieces, and animated pieces
 
@@ -80,3 +80,5 @@ Answers (picker, 30 December):
 - [ ] **Open accounts** (user, after choosing "Maker approves first"): "That would mean everyone needs an account to be able to make a level, but to edit one they don't need an account. Or maybe everyone who wants to edit a level has to create an account. So I think the best is accounts don't need approval by default. Only admins are manually assigned."
   - Answer: **"To share and to send edits (Recommended)"**: anyone can open the editor and build on their device; sharing a level, uploading a song and sending changes through an edit link need an account. Levels belong to the account, so they can be managed from any device.
   - Answer: **`migrations/007`: "Yes, run it (Recommended)"** through the Supabase connector when the code is ready: waiting changes, the account a level belongs to, accounts approved from the start.
+- [ ] **Nothing pops into view, in any level**: "Objects in a level should not just appear it should not just appear in an instant. There should always be some sort of animation to make it appear, like it rising up, or I don't know, appearing from somewhere, because it doesn't make sense for some object to just magically in the blink of an eye just appear in front of the player. It is very random and weird."
+- [ ] **Lag spikes**: "The things that suddenly appear out of nowhere is kind of the main reason why sometimes I get lag spikes in the middle while playing a level."

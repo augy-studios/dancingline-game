@@ -12,7 +12,13 @@ Audio and video never go into the repo. The songs are in the private Supabase bu
 
 - `main` is the live site. Finished work goes there, and is then merged into this branch.
 - All official levels are live, The Indian Journey included.
-- Commits are by Augy, in the past tense, with no other attribution. `migrations/001` to `005` have been run: never edit them, add `006` and up.
+- Commits are by Augy, in the past tense, with no other attribution. `migrations/001` to `006` have been run on Supabase: never edit them. `007` (open accounts, edit links) is drafted in `wip/007_dancingline_edits.sql` and in the `accounts` patch; the owner said yes to running it through the Supabase connector once its code is ready.
+
+## Being built now (30 December, evening)
+
+- `patches/accounts.patch`: accounts open to everyone, levels belong to accounts, edit links where the maker approves each change.
+- `patches/air.patch`: each tap of a tap map is a turn, a tap in the air that sets something off, or not used, and the path follows.
+- Live already: music sync by tapping, tap maps, shared songs, path tapping for admins ("Paths" on the admin page; look in `dancingline_paths` for sections with status `new`, build the level around them, then set `done`).
 
 ## The Indian Journey
 
