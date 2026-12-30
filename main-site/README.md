@@ -14,6 +14,7 @@ The Dancing Line Fan-made PWA.
 | `js/admin/path-tool.js`, `path-view.js`, `path-strip.js`, `draft.js`, `css/paths.css`, `api/_lib/paths.js` | The Paths part of the admin page: tapping a new path for part of a level, see "Tapped paths" below |
 | `js/tray.js` | The menu tray at the right edge |
 | `js/update-bar.js`, `sw.js` | Offline support and the "new version" bar |
+| `js/patch-notes.js`, `patch-notes.json`, `css/patch-notes.css` | The Patch notes page, opened by the button under Settings in the edge tray and by "What's new" in the update bar. Newer versions stand at the top with a Reload button. `sw.js` fetches the JSON from the network first, because whoever sees the update bar still runs the old version |
 | `js/store.js` | Settings and records, saved on the device |
 | `js/loading.js` | The loading screen shown until a level is ready to play |
 | `js/sync.js` | Music sync by tapping: in Settings, and for one level before it starts |
@@ -98,6 +99,8 @@ The Dancing Line Fan-made PWA.
 ## Before each deploy
 
 Bump `VERSION` in `sw.js`. Without that, returning players keep the old version. Add any new file to `ASSETS` there too.
+
+Add the new version to `PATCHNOTES.md` in the project root, then run `node scripts/build-patch-notes.mjs`, which checks the format and writes `patch-notes.json` (never edit that by hand). The format is described at the top of the script. Versions marked `(small)` and lines that start with `Admin:` or `Behind the scenes:` stay off the page. `tests/patch-notes.test.mjs` fails if the version in `sw.js` has no entry.
 
 ## Controls
 

@@ -12,7 +12,7 @@ import {
 import { glow } from "./kit.js";
 
 const R = Math.SQRT1_2, TAU = Math.PI * 2;
-const CUT = 125.4995, GONE = 158;
+const CUT = 125.4995, GONE = 165;
 // Ground is painted over this stretch of the world: x from, z from, width, depth
 const X0 = 420, Z0 = 520, WIDE = 300, LONG = 320, SCALE = 6;
 // The street ends at the stepwell: this side of x, and short of this much up the screen
@@ -616,7 +616,9 @@ export function city(kit) {
       kit.cloud(134, 154, geo, basic({ color: c, side: 2 }), n ? 45 : 90, [44, 20, 44], (d, seconds, beat) => ({
         dx: Math.sin(beat * 0.8 + d.k * 20) * 1.2, dy: -beat * (1.4 + d.k), dz: Math.cos(beat * 0.6 + d.k * 31) * 1.2,
         rx: beat * 2 + d.i, rz: beat * 1.4 + d.k * 6,
-        sx: ease(beat, 134 + d.k * 2, 135 + d.k * 2), sz: ease(beat, 134 + d.k * 2, 135 + d.k * 2),
+        // each grows in, and later thins away
+        sx: ease(beat, 134 + d.k * 2, 135 + d.k * 2) * (1 - ease(beat, 151 + d.k * 2, 152 + d.k * 2)),
+        sz: ease(beat, 134 + d.k * 2, 135 + d.k * 2) * (1 - ease(beat, 151 + d.k * 2, 152 + d.k * 2)),
       }));
     });
     const throws = [[134.5, -1, 886, "pink"], [136.25, -1, 896, "yellow"], [137.75, 1, 906, "teal"], [139.75, -1, 918, "pink"],

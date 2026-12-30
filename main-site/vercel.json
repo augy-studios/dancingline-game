@@ -3,6 +3,10 @@
     "version": 2,
     "cleanUrls": true,
     "regions": ["sin1"],
+    "headers": [{
+        "source": "/patch-notes.json",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    }],
     "rewrites": [{
         "source": "/",
         "destination": "/"

@@ -1,0 +1,200 @@
+{
+  "smallVersions": [],
+  "versions": [
+    { "number": 70, "name": "v70", "changes": [
+      [{"text":"Patch notes","isBold":true},{"text":" have a page of their own. Its button is under Settings in the edge tray."}],
+      [{"text":"When there's a new version, press \"What's new\" beside the Reload button to see what you'll get before you reload."}],
+      [{"text":"The Indian Journey:","isBold":true},{"text":" nothing pops into view anymore. The harbour comes up out of the sea, cracks spread through the sand, and the garden rises out of the water."}]
+    ] },
+    { "number": 69, "name": "v69", "changes": [
+      [{"text":"Every level now opens with a loading screen. It gets the whole level ready first, so it runs smoothly while you play, then opens the level by itself."}],
+      [{"text":"Your "},{"text":"frame rate","isBold":true},{"text":" shows next to the back button while you play. You can turn it off in Settings."}],
+      [{"text":"Post-processing","isBold":true},{"text":" has a switch of its own in Settings, and works with any graphics setting."}],
+      [{"text":"Fixed the black outlines around lights, wakes in the water and the northern lights."}],
+      [{"text":"Skyline:","isBold":true},{"text":" nothing pops into view anymore. Houses, towers and bridges rise up, balloons come up out of the clouds and airships fly in."}]
+    ] },
+    { "number": 68, "name": "v68", "changes": [
+      [{"text":"Dazzling:","isBold":true},{"text":" nothing pops into view anymore. Things now rise, unfold or sink into place."}]
+    ] },
+    { "number": 67, "name": "v67", "changes": [
+      [{"text":"Skins","isBold":true},{"text":" have a page of their own now, opened from the edge tray."}],
+      [{"text":"Beads","isBold":true},{"text":" is now "},{"text":"Slither","isBold":true},{"text":", a snake of a set length whose body follows its head round the corners. It has its own way of dying too."}]
+    ] },
+    { "number": 66, "name": "v66", "changes": [
+      [{"text":"The Chaos","isBold":true},{"text":", "},{"text":"The Racing","isBold":true},{"text":" and "},{"text":"The Indian Journey","isBold":true},{"text":" have new paths, with the turns set by tapping along to the music."}],
+      [{"text":"Scenery in "},{"text":"The Chaos","isBold":true},{"text":" and "},{"text":"The Racing","isBold":true},{"text":" no longer pops in."}]
+    ] },
+    { "number": 65, "name": "v65", "changes": [
+      [{"text":"A new line skin, "},{"text":"Light","isBold":true},{"text":": a ball of rainbow light with a glowing trail."}],
+      [{"text":"The Journey","isBold":true},{"text":", "},{"text":"Dazzling","isBold":true},{"text":" and "},{"text":"Skyline","isBold":true},{"text":" have new paths, with the turns set by tapping along to the music."}],
+      [{"text":"Difficulty now goes from 1 to 10, worked out from how often a level asks you to tap."}],
+      [{"text":"Scenery in "},{"text":"The Piano","isBold":true},{"text":" and "},{"text":"First Steps","isBold":true},{"text":" no longer pops into view."}],
+      [{"text":"You can upload bigger songs for your own levels, up to 5 MB."}]
+    ] },
+    { "number": 64, "name": "v64", "changes": [
+      [{"text":"The app icon now has the game's crown and yellow gem."}]
+    ] },
+    { "number": 63, "name": "v63", "changes": [
+      [{"text":"The percentage plates sit properly with their numbers."}],
+      [{"text":"The Racing","isBold":true},{"text":" has bigger percentages, painted where no car drives over them."}]
+    ] },
+    { "number": 62, "name": "v62", "changes": [
+      [{"text":"Fixed the black boxes behind the painted percentages in "},{"text":"The Racing","isBold":true},{"text":"."}]
+    ] },
+    { "number": 61, "name": "v61", "changes": [
+      [{"text":"The Journey:","isBold":true},{"text":" the 20% marker now sits fully on its ice floe."}]
+    ] },
+    { "number": 60, "name": "v60", "changes": [
+      [{"text":"The percentage markers stay sharp and clear of the finish."}],
+      [{"text":"Removed the stripes from shadows on Ultra graphics."}]
+    ] },
+    { "number": 59, "name": "v59", "changes": [
+      [{"text":"The crown sound on the finish screen still plays with sound effects off."}]
+    ] },
+    { "number": 58, "name": "v58", "changes": [
+      [{"text":"Your screen now stays on while you play a level."}]
+    ] },
+    { "number": 57, "name": "v57", "changes": [
+      [{"text":"You still hear your line die when sound effects are off."}]
+    ] },
+    { "number": 56, "name": "v56", "changes": [
+      [{"text":"Level editor:","isBold":true},{"text":" choose what each tap does. It can turn the line, set something off while the line is in the air, or do nothing."}]
+    ] },
+    { "number": 55, "name": "v55", "changes": [
+      [{"text":"The Piano:","isBold":true},{"text":" every hammer now strikes a long string, and the strings shake more."}]
+    ] },
+    { "number": 54, "name": "v54", "changes": [
+      [{"text":"Anyone can make an account now. It's only needed for sharing levels and songs."}],
+      [{"text":"Your shared levels belong to your account, so you can change them from any device."}],
+      [{"text":"You can give someone an edit link to your level. Nothing changes until you accept what they send."}]
+    ] },
+    { "number": 53, "name": "v53", "changes": [
+      [{"text":"Long levels are lighter on your device, as scenery far behind the line is cleared away."}]
+    ] },
+    { "number": 52, "name": "v52", "changes": [
+      [{"text":"Every part of a level now loads before you play, so new scenery no longer causes lag."}]
+    ] },
+    { "number": 51, "name": "v51", "changes": [
+      [{"text":"The Indian Journey","isBold":true},{"text":" is rebuilt, with a clearer farm, a lighthouse to turn inside, container ships and a festival night."}],
+      [{"text":"Ultra graphics now have fuller shadows, soft glows, sunbeams and richer colour."}]
+    ] },
+    { "number": 50, "name": "v50", "changes": [
+      [{"text":"Sync","isBold":true},{"text":" now works by tapping along to the music, for your usual setting or for a single level."}],
+      [{"text":"Level editor:","isBold":true},{"text":" tap along to a song to make its path, and share your song and taps for others to use once approved."}]
+    ] },
+    { "number": 49, "name": "v49", "changes": [
+      [{"text":"Levels you edit now stay solid where you move the scenery, and you can animate the original scenery."}],
+      [{"text":"The Piano:","isBold":true},{"text":" every hammer now strikes a string."}]
+    ] },
+    { "number": 48, "name": "v48", "changes": [
+      [{"text":"The length shown on a level's card now includes its opening."}]
+    ] },
+    { "number": 47, "name": "v47", "changes": [
+      [{"text":"You can edit a copy of a built-in level's scenery piece by piece: move, turn, size, colour or delete it."}]
+    ] },
+    { "number": 46, "name": "v46", "changes": [
+      [{"text":"Fixed the missing music in "},{"text":"First Steps","isBold":true},{"text":"."}]
+    ] },
+    { "number": 45, "name": "v45", "changes": [
+      [{"text":"Skyline","isBold":true},{"text":" now plays the whole song, from a night sea before dawn to a starry sky above the clouds."}]
+    ] },
+    { "number": 44, "name": "v44", "changes": [
+      [{"text":"A new level, "},{"text":"The Indian Journey","isBold":true},{"text":": past farms and ships, through glowing caves and busy streets, to a white palace."}]
+    ] },
+    { "number": 43, "name": "v43", "changes": [
+      [{"text":"Dazzling","isBold":true},{"text":" now plays the whole song, with a new road to the fair at the start and a lake of lilies after the fireworks."}]
+    ] },
+    { "number": 42, "name": "v42", "changes": [
+      [{"text":"Dazzling:","isBold":true},{"text":" the lantern tunnel now leads straight into the fair, without the fade to black."}],
+      [{"text":"The percentage numbers are darker and easier to read on light ground."}],
+      [{"text":"A level can now open with a lead-in before the first beat."}]
+    ] },
+    { "number": 41, "name": "v41", "changes": [
+      [{"text":"Dazzling","isBold":true},{"text":" and "},{"text":"Skyline","isBold":true},{"text":" now turn on the notes of their lead tune."}],
+      [{"text":"Dazzling:","isBold":true},{"text":" the path lights flash on the beat."}],
+      [{"text":"The guides stay lit when the screen fades to black."}]
+    ] },
+    { "number": 40, "name": "v40", "changes": [
+      [{"text":"Skyline:","isBold":true},{"text":" the planes now fly nose first."}]
+    ] },
+    { "number": 39, "name": "v39", "changes": [
+      [{"text":"First Steps","isBold":true},{"text":" tells the story of a duckling walking home to its family."}],
+      [{"text":"The Journey","isBold":true},{"text":" is solid beside the path now, with opening flowers and open water between the ice."}],
+      [{"text":"Dazzling:","isBold":true},{"text":" the horse gallops."}]
+    ] },
+    { "number": 38, "name": "v38", "changes": [
+      [{"text":"Dazzling","isBold":true},{"text":" follows the tune, led by a red balloon, with smoother lanterns. The path stays hidden until the lights go out."}]
+    ] },
+    { "number": 37, "name": "v37", "changes": [
+      [{"text":"Skyline","isBold":true},{"text":" follows the tune, with gliding buildings and clouds, planes that face the way they fly and solid roofs."}]
+    ] },
+    { "number": 36, "name": "v36", "changes": [
+      [{"text":"There's solid ground beside some paths now, so straying a little isn't always the end."}],
+      [{"text":"Levels are listed from easiest to hardest."}],
+      [{"text":"Fixed settings that overlapped each other, and tidied some wording."}]
+    ] },
+    { "number": 33, "name": "v33", "changes": [
+      [{"text":"The "},{"text":"Level editor","isBold":true},{"text":" is here. Bring your own song, make a path, build a world around it and share it with a link."}],
+      [{"text":"You can remake any level as your own copy."}],
+      [{"text":"Official levels made by players now show on the home page."}],
+      [{"text":"The built-in levels are livelier and closer to the originals."}]
+    ] },
+    { "number": 30, "name": "v30", "changes": [
+      [{"text":"A new level, "},{"text":"Dazzling","isBold":true},{"text":", a funfair at night. It takes the place of "},{"text":"Lantern Garden","isBold":true},{"text":"."}]
+    ] },
+    { "number": 29, "name": "v29", "changes": [
+      [{"text":"A new level, "},{"text":"Skyline","isBold":true},{"text":", climbing from the harbour to above the clouds."}]
+    ] },
+    { "number": 27, "name": "v27", "changes": [
+      [{"text":"The Piano","isBold":true},{"text":" looks much closer to the original, with a new camera, hammers, a second keyboard, the lid and a fade at the end."}]
+    ] },
+    { "number": 26, "name": "v26", "changes": [
+      [{"text":"The Journey","isBold":true},{"text":" has rebuilt scenery and a wooden plank bridge."}]
+    ] },
+    { "number": 25, "name": "v25", "changes": [
+      [{"text":"The Racing","isBold":true},{"text":" comes alive with hopping speakers, swelling buildings, changing cars, rock walls, arches, palms, flags and a prize giving."}]
+    ] },
+    { "number": 24, "name": "v24", "changes": [
+      [{"text":"The Racing:","isBold":true},{"text":" the camera now glides along the road, and the sun sits where it should."}]
+    ] },
+    { "number": 23, "name": "v23", "changes": [
+      [{"text":"The Journey","isBold":true},{"text":" has a new camera, and its sun, shadows, water and lightning are closer to the original."}]
+    ] },
+    { "number": 22, "name": "v22", "changes": [
+      [{"text":"The Chaos:","isBold":true},{"text":" closed the holes in the path, which now falls into place in whole squares."}]
+    ] },
+    { "number": 21, "name": "v21", "changes": [
+      [{"text":"Fixed the guidance box not lighting up after extra taps."}]
+    ] },
+    { "number": 20, "name": "v20", "changes": [
+      [{"text":"The Chaos","isBold":true},{"text":" has a new camera, falling path, shadows and moving scenery, much closer to the original."}]
+    ] },
+    { "number": 19, "name": "v19", "changes": [
+      [{"text":"Music now starts at full volume."}]
+    ] },
+    { "number": 18, "name": "v18", "changes": [
+      [{"text":"A new level, "},{"text":"The Racing","isBold":true},{"text":"."}],
+      [{"text":"Your line no longer dies by hitting edges you can't see."}],
+      [{"text":"Guidance is easier to see on light ground and water."}]
+    ] },
+    { "number": 17, "name": "v17", "changes": [
+      [{"text":"A new level, "},{"text":"The Journey","isBold":true},{"text":"."}]
+    ] },
+    { "number": 16, "name": "v16", "changes": [
+      [{"text":"A new level, "},{"text":"The Chaos","isBold":true},{"text":"."}]
+    ] },
+    { "number": 15, "name": "v15", "changes": [
+      [{"text":"Your line now turns into the pyramid by itself at the last corner."}],
+      [{"text":"The "},{"text":"Stalagmite","isBold":true},{"text":" line is now led by a stalagmite, and the line descriptions are shorter."}],
+      [{"text":"Other players' lines no longer vanish on their way into the pyramid."}],
+      [{"text":"New sounds play without refreshing the page, and the placeholder crash, splash and crown sounds are gone."}]
+    ] },
+    { "number": 0, "name": "Before v15", "changes": [
+      [{"text":"The first version you could play, with "},{"text":"First Steps","isBold":true},{"text":", "},{"text":"Lantern Garden","isBold":true},{"text":" and "},{"text":"The Piano","isBold":true},{"text":"."}],
+      [{"text":"Pick your line: "},{"text":"Cube","isBold":true},{"text":", "},{"text":"Stalagmite","isBold":true},{"text":", "},{"text":"Beads","isBold":true},{"text":" or "},{"text":"Ribbon","isBold":true},{"text":"."}],
+      [{"text":"Race your friends, see others playing the same level and chat with them."}],
+      [{"text":"A leaderboard, gems to grab, crowns that save your place and guidance for the turns."}],
+      [{"text":"Light and dark themes, graphics settings and offline play."}]
+    ] }
+  ]
+}

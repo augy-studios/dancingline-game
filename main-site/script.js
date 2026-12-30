@@ -661,7 +661,7 @@ function drawRaceCount() {
 
 function wireRace() {
   race.addEventListener("load", ({ detail }) => {
-    ["chatModal", "raceModal", "settingsModal", "syncModal", "boardModal", "themeModal", "skinsModal"].forEach(closeModal);
+    ["chatModal", "raceModal", "settingsModal", "syncModal", "boardModal", "themeModal", "skinsModal", "notesModal"].forEach(closeModal);
     autoplay = false;
     race.run = () => game.position();
     openLevel(LEVELS.findIndex((l) => l.id === detail.level), true, detail.watch);

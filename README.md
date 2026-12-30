@@ -8,7 +8,9 @@ This is a fan project. It isn't affiliated with the makers of the official Danci
 |---|---|
 | `main-site/` | The website. Set this as Vercel's root directory. |
 | `migrations/` | SQL to run by hand in the Supabase SQL editor |
-| `tests/` | Checks the levels, races, live play and leaderboard without a browser |
+| `tests/` | Checks the levels, races, live play, leaderboard and patch notes without a browser |
+| `scripts/` | Makes the Patch notes page's data from `PATCHNOTES.md` |
+| `PATCHNOTES.md` | What changed in each version, for players |
 | `docs/` | Theme and feature specs, plus the reference templates |
 
 ## Run it

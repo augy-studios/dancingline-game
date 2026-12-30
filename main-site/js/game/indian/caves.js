@@ -214,9 +214,13 @@ export function heartCube(kit, from, to, x, y, z) {
   group.add(cube, core, shadow);
   parts.push({ from, to, meshes: [cube, core, shadow] });
   move(from, to, (beat) => {
+    // it swells into being and dwindles away
+    const size = ease(beat, from, from + 1) * (1 - ease(beat, to - 0.8, to));
     cube.rotation.set(0, beat * 1.3, 0);
+    cube.scale.setScalar(size);
     core.rotation.y = beat * -1.9;
-    core.scale.setScalar(1 + 0.12 * Math.max(0, Math.cos(beat * Math.PI * 2)));
+    core.scale.setScalar(size * (1 + 0.12 * Math.max(0, Math.cos(beat * Math.PI * 2))));
+    shadow.scale.setScalar(size);
   });
 }
 
@@ -422,7 +426,7 @@ export function caves(kit) {
     }
     bake(s);
     blueWalls(s, sides);
-    add(74, 117.25, meshOf(s));
+    add(64, 117.25, meshOf(s));
     // pale sky at the far mouth of the tunnel
     const sky = new BufferGeometry(), pos = [], col = [];
     const tri = (pts) => pts.forEach(([A, U, y, colour]) => {
@@ -477,8 +481,8 @@ export function caves(kit) {
     plinth(-51.8, 714.5, 1.8, 4.2);
     sit(-51.8, 715, 1.8, faceTo(-0.6, -1), 1.5);
     bake(s, 0, 1.12);
-    add(78, 117.25, meshOf(s));
-    add(81.5, 117.25, meshOf(niche));
+    add(66, 117.25, meshOf(s));
+    add(68, 117.25, meshOf(niche));
   }
 
   // Cyan spikes high on the walls, with their own light round them
@@ -495,7 +499,16 @@ export function caves(kit) {
         s.tri(P(...tip), P(...p), P(...q), low ? "#7fdcff" : "#9ae6ff", c, c);
         s.tri(P(A, U, foot + long), P(...q), P(...p), "#1c4ca8", c, c);
       });
-      add(from, to, meshOf(s, bright), ...glows([[A, U - 2, foot + long * 0.45, long * 0.75]], "#1d6cf0", 0.4));
+      const spike = meshOf(s, bright), [shine] = glows([[A, U - 2, foot + long * 0.45, long * 0.75]], "#1d6cf0", 0.4);
+      const root = new Vector3(X(A, U), foot + long, Z(A, U));
+      spike.geometry.translate(-root.x, -root.y, -root.z);
+      spike.position.copy(root);
+      add(from - 1, to, spike, shine);
+      move(from - 1, to, (beat) => {
+        const k = ease(beat, from - 1, from + 0.6) * (1 - ease(beat, to - 1.5, to));
+        spike.scale.set(0.3 + 0.7 * k, Math.max(0.001, k), 0.3 + 0.7 * k);
+        shine.material.opacity = 0.4 * k;
+      });
     }
   }
 
@@ -532,7 +545,7 @@ export function caves(kit) {
       const T = P(...tip), [p, q, r] = [P(...a), P(...b), P(...c)];
       s.tri(T, p, q, "#1c0c1e").tri(T, q, r, "#8a180c").tri(T, r, p, "#d42a06").tri(p, q, r, "#160814");
     }
-    add(90, 117.25, meshOf(s));
+    add(83, 117.25, meshOf(s));
   }
 
   // The blue cave's walls in soft gradients: crystal blue on the right, navy to maroon on the left
@@ -599,7 +612,7 @@ export function caves(kit) {
     bake(s, 0, 0.72);
     // the clump by the gap stays dark against the blue
     for (let i = 0; i < s.pos.length; i += 3) if ((s.pos[i] + s.pos[i + 2]) * R < 618) for (let c = 0; c < 3; c++) s.col[i + c] *= 0.5;
-    add(84, 117.25, meshOf(s));
+    add(68, 117.25, meshOf(s));
 
     // small stones hanging in the mouth light
     const stones = [[-72, 752, 12, 1.6], [-52, 748, 16, 1.2], [-69, 738, 9, 1.1], [-56, 759, 7, 1.4], [-75, 760, 4, 1], [-54, 736, 5, 0.9]];
@@ -615,6 +628,7 @@ export function caves(kit) {
       add(108, 117.25, mesh);
       move(108, 117.25, (beat, t) => {
         mesh.position.y = y + Math.sin(beat * 1.1 + i * 2) * 0.6 + Math.sin(t * 0.8 + i) * 0.2;
+        mesh.scale.setScalar(ease(beat, 108 + i * 0.15, 109.4 + i * 0.15));
         mesh.rotation.set(beat * 0.3 + i, beat * 0.22, i);
       });
     });

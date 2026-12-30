@@ -1,6 +1,6 @@
 // The harbour, beats 50 to 78: container ships under the path, the hollow lighthouse, boats, gulls and the sea.
 
-import { Color, IcosahedronGeometry, Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from "../../../vendor/three.min.js";
+import { Color, Group, IcosahedronGeometry, Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from "../../../vendor/three.min.js";
 import { Sculpt, mixed, painted, shade } from "../sculpt.js";
 import { FIRST } from "./kit.js";
 import { SHIFT } from "../../levels/the-indian-journey-ground.js";
@@ -8,6 +8,8 @@ import { SHIFT } from "../../levels/the-indian-journey-ground.js";
 const R = Math.SQRT1_2;
 // Drawn from just before the town's ground breaks until the cave has taken over
 const FROM = 50.3, TO = 86;
+// The sea lies under the sand before it breaks
+const SEAFROM = 49.9;
 const SEA = -2.6, DECK = 0.2, PATH = 0.5;
 // Past the lighthouse the path, and all beside it, sits this far further left than in the recording
 const LEFT = (SHIFT[0] - SHIFT[1]) * Math.SQRT1_2;
@@ -88,7 +90,7 @@ export function harbour(kit) {
   }
 
   // Reflections lie below the water but are depth tested as if painted on it
-  const mirrored = basic({ vertexColors: true, depthWrite: false });
+  const mirrored = basic({ vertexColors: true, depthWrite: false, transparent: true, opacity: 0 });
   mirrored.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
       vec3 ray = (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition;
@@ -480,9 +482,26 @@ export function harbour(kit) {
     trailing.push({ mesh: trail, x: wx, z: wz });
   };
 
+  // Everything here comes up out of the sea as the sand breaks, each a moment after the last
+  const rise = (from, start, deep) => {
+    const lift = new Group();
+    group.add(lift);
+    for (const p of parts.slice(from)) if (p.meshes.length) lift.add(...p.meshes);
+    move(-Infinity, TO, (b) => { lift.position.y = -deep * (1 - smooth(clamp01((b - start) / 1.15))); });
+    return lift;
+  };
+  // The sea drains off as the cave takes over, and its foam and reflections go with it
+  const drained = (b) => smooth(clamp01((b - 81.6) / 2.2));
+  move(-Infinity, TO, (b) => {
+    const left = 1 - smooth(clamp01((b - 81.2) / 1.6));
+    mirrored.opacity = smooth(clamp01((b - 51.3) / 1.2)) * left;
+    foamPaint.opacity = 0.6 * left;
+    wavePaint.opacity = 0.92 * left;
+  });
+
   const sky = { value: new Color() };
   const spinning = [], swaying = [], swinging = [], trailing = [], smoke = [];
-  SHIPS.forEach((def) => part(FROM, TO, (s) => {
+  const lifts = SHIPS.map((def, n) => (part(FROM, TO, (s) => {
     const under = new Sculpt(), soft = new Sculpt(), extra = [];
     if (!def.haze) {
       ship(s, under, soft, def, extra);
@@ -505,7 +524,7 @@ export function harbour(kit) {
       sky.value.copy(world.colours.sky).convertLinearToSRGB();
     });
     return [mesh, ...extra];
-  }));
+  }), rise(parts.length - 1, FROM + [0, 0.2, 0.35, 0.5][n], 22)));
 
   move(FROM, TO, (b) => {
     for (const m of spinning) m.rotation.y = b * 1.7;
@@ -524,20 +543,23 @@ export function harbour(kit) {
     const mat = basic({ color: new Color(...(Array.isArray(tone) ? tone : new Color(tone).toArray())), transparent: true, opacity: 0.45, depthWrite: false });
     const mesh = world.instanced(puffShape, mat, 6);
     mesh.frustumCulled = false;
-    group.add(mesh);
+    lifts[n].add(mesh);
     parts.push({ from: FROM, to: 78, meshes: [mesh] });
     move(FROM, 78, (b) => {
       for (let i = 0; i < 6; i++) {
         const k = ((((b * 0.3 + i / 6 + n * 0.37) % 1) + 1) % 1);
         at3.set(at[0] + (tail[0] - at[0]) * k, at[1] + 0.3 + k * 2.6 + Math.sin(k * 7 + i) * 0.2, at[2] + (tail[2] - at[2]) * k);
-        const r = (0.25 + k * 1.1) * Math.min(1, (1 - k) * 3);
+        // the funnels fall quiet before they are put away
+        const r = (0.25 + k * 1.1) * Math.min(1, (1 - k) * 3) * (1 - clamp01((b - 76.6) / 1.4));
         mesh.setMatrixAt(i, m4.compose(at3, q, size.set(r, r * 0.8, r)));
       }
       mesh.instanceMatrix.needsUpdate = true;
     });
   });
 
+  const before = parts.length;
   lighthouse();
+  rise(before, FROM + 0.35, 36);
 
   // The lighthouse in the water between the ships: hollow, with an arch for the line each way
   function lighthouse() {
@@ -737,6 +759,7 @@ export function harbour(kit) {
     }
     return [unlit(soft, foamPaint, -1)];
   });
+  rise(parts.length - 1, FROM, 22);
   for (const [beat, u, v] of [[55.25, 370, -9], [57.25, 379, -9]]) {
     const [x, z] = xz([u, v]);
     powder(beat, x, -1.8, z, "white", 5);
@@ -766,6 +789,7 @@ export function harbour(kit) {
     wash.scale.setScalar(size);
     group.add(boat, wash);
     parts.push({ from: FROM, to: TO, meshes: [boat, wash] });
+    rise(parts.length - 1, FROM + 0.45 + i * 0.15, 15);
     move(FROM, TO, (b, t) => {
       boat.position.y = SEA + 0.3 + Math.sin(t * 1.1 + i * 2) * 0.12;
       boat.rotation.x = Math.sin(t * 0.8 + i) * 0.05;
@@ -798,9 +822,9 @@ export function harbour(kit) {
     const keys = flown.map(([b, x, y, z]) => (b < 61 ? [b, x, y, z] : [b, x + SHIFT[0], y, z + SHIFT[1]]));
     const { mesh, wings } = gull();
     group.add(mesh);
-    parts.push({ from: 50.5, to: 78, meshes: [mesh] });
+    parts.push({ from: FROM, to: 78, meshes: [mesh] });
     const slope = (i, k) => (keys[Math.min(keys.length - 1, i + 1)][k] - keys[Math.max(0, i - 1)][k]) / (keys[Math.min(keys.length - 1, i + 1)][0] - keys[Math.max(0, i - 1)][0]);
-    move(50.5, 78, (b) => {
+    move(FROM, 78, (b) => {
       let i = 0;
       while (i < keys.length - 2 && b >= keys[i + 1][0]) i++;
       const A = keys[i], B = keys[i + 1], h = B[0] - A[0], f = Math.max(0, Math.min(1, (b - A[0]) / h));
@@ -811,7 +835,9 @@ export function harbour(kit) {
         at.push(A[k] + f * (m0 + f * (c2 + f * c3)));
         way.push(m0 + f * (2 * c2 + 3 * f * c3));
       }
-      mesh.position.set(at[0], at[1], at[2]);
+      // and at first they drop in from high up
+      const high = 1 - smooth(clamp01((b - FROM - n * 0.2) / 1.8));
+      mesh.position.set(at[0] + high * 25, at[1] + high * high * 70, at[2] + high * 25);
       mesh.rotation.set(0, -Math.atan2(way[2], way[0]), 0);
       // Long glides with a few beats of the wings
       const flap = Math.sin(b * 9 + n * 2) * Math.max(0.12, Math.sin(b * 1.3 + n * 2.1)) * 0.55 + 0.08;
@@ -869,9 +895,9 @@ export function harbour(kit) {
   water.renderOrder = -3;
   water.frustumCulled = false;
   group.add(water);
-  parts.push({ from: FROM, to: 84, meshes: [water] });
-  move(FROM, 84, (b, t) => {
-    water.position.set(world.focus.x, SEA, world.focus.z);
+  parts.push({ from: SEAFROM, to: 84, meshes: [water] });
+  move(SEAFROM, 84, (b, t) => {
+    water.position.set(world.focus.x, SEA - 34 * drained(b), world.focus.z);
     const u = sea.uniforms;
     u.uDeep.value = along(DEPTH, b);
     u.uTime.value = t;

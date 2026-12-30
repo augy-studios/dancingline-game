@@ -1,6 +1,6 @@
 // The town, beats 17 to 52, and the ground breaking apart. Places are world x and z.
 
-import { Mesh, PlaneGeometry, Vector3 } from "../../../vendor/three.min.js";
+import { BufferGeometry, Float32BufferAttribute, Group, Mesh, PlaneGeometry, Vector3 } from "../../../vendor/three.min.js";
 import { Sculpt, shade } from "../sculpt.js";
 import { apron, bake, EDGE, FARM_Y, lathe, potRows, shaded, TOWN_Y, wall } from "./farm.js";
 import { clamp01, ease, glow, slideAll } from "./kit.js";
@@ -112,11 +112,11 @@ const BURSTS = [[17.5,130,94,"pink"],[19,110,99,"green"],[20.25,99,112,"white"],
 export function town(kit) {
   // for what already stands on the line, or has been moved by hand
   const raw = kit.raw;
-  const { move, loose, rand, world, cubes, powder, basic, group, parts } = kit;
+  const { move, loose, rand, world, cubes, powder, basic, group, parts, owned } = kit;
   const part = shaded(kit);
 
-  // The raised ground, its broken edge toward the farm
-  kit.part(-Infinity, BREAK, (s) => {
+  // The raised ground, its broken edge toward the farm; it lies under the slabs until they part
+  kit.part(-Infinity, BREAK + 0.1, (s) => {
     apron(s, EDGE, G, 320, 320, SAND);
     for (let i = 0; i < EDGE.length - 1; i++) {
       const [ax, az] = EDGE[i], [bx, bz] = EDGE[i + 1];
@@ -125,8 +125,17 @@ export function town(kit) {
     }
   });
 
+  // What lies out on the sand goes down with it as it breaks
+  const falling = new Group();
+  group.add(falling);
+  const fall = () => falling.add(...parts.at(-1).meshes);
+  move(-Infinity, 52.6, (b) => {
+    const u = clamp01((b - 50.3) / 1.3);
+    falling.position.y = -u * u * 18;
+  });
+
   // The groove seems to run on over the sand, until the line leaps off it
-  shaded(raw)(-Infinity, BREAK + 0.25, (s) => {
+  shaded(raw)(-Infinity, 52.6, (s) => {
     for (let b = 50.25; b < 57; b += 0.25) {
       const p = kit.spot(b), q = kit.spot(b + 0.25);
       const x0 = Math.min(p.x, q.x), x1 = Math.max(p.x, q.x), z0 = Math.min(p.z, q.z), z1 = Math.max(p.z, q.z);
@@ -134,10 +143,11 @@ export function town(kit) {
       s.at({ x: (x0 + x1) / 2, y: G + 0.06, z: (z0 + z1) / 2 }, () => s.box(x1 - x0 + 0.9, 0.06, z1 - z0 + 0.9, "#b87e62"));
     }
   }, { shadow: false });
+  fall();
 
   // The first block: the house with its tank, the tall brown one, a tin roofed yard
   // there from the start, so the 10% lies on its step
-  part(-Infinity, 34, (s) => {
+  part(-Infinity, 37, (s) => {
     house(s, 121, 141, 71, 101, 7, MAUVE, rand);
     s.at({ x: 117, y: G, z: 96 }, () => s.box(8, 4.8, 9, "#c9abb0", "#b4949c", "#8a6a70", true));
     s.at({ x: 111, y: G, z: 95 }, () => s.box(4, 2.5, 7, "#c9abb0", "#b4949c", "#8a6a70", true));
@@ -157,8 +167,8 @@ export function town(kit) {
     for (const [x, z, ry] of [[128, 131, -1.57], [140, 112, -1.57]]) s.at({ x, y: G + 2.8, z, ry }, () => s.box(3.4, 0.6, 1, "#c65238"));
   });
 
-  // The middle of the town
-  part(-Infinity, 45, (s) => {
+  // The middle of the town, and further off the far end: drawn once the haze is near them
+  part(4, 45, (s) => {
     // the mauve house with the blue drum, and the dark red one
     house(s, 145.5, 163.3, 158.5, 182, 7.8, GREY, rand);
     drum(s, 151, 12.4, 174, "#1d62ac", 1.3);
@@ -176,7 +186,7 @@ export function town(kit) {
   });
 
   // The far end of town: these stay until the ground breaks
-  part(-Infinity, BREAK, (s) => {
+  part(6, BREAK, (s) => {
     // the sage house with its stair
     house(s, 173, 191.5, 179, 201, 8.8, SAGE, rand);
     house(s, 173, 184, 189, 201, 11.6, SAGE, rand);
@@ -188,7 +198,7 @@ export function town(kit) {
   });
   // The last houses sink with the ground under them
   const sinking = [];
-  const ride = (atX, atZ, draw) => part(-Infinity, 52.6, () => {
+  const ride = (atX, atZ, draw) => part(6, 52.6, () => {
     const s = new Sculpt();
     draw(s);
     bake(slideAll(s));
@@ -217,9 +227,10 @@ export function town(kit) {
   });
 
   // Clay pots beside the lane
-  part(-Infinity, BREAK, (s) => {
+  part(-Infinity, 52.6, (s) => {
     for (const [x, z] of [[115.5, 120], [159, 147.3], [220, 183], [205, 174.5], [204.4, 201.5], [203.6, 177.4], [205.4, 204.8]]) lathe(s, x, G, z, potRows(1.3));
   });
+  fall();
   // none left in the line's way: one too near is pushed out to the side
   const aside = ([x, z]) => {
     const [a, b] = slide(x, z);
@@ -231,7 +242,8 @@ export function town(kit) {
     const k = Math.max(1, 2.4 / (far || 0.1));
     return { x: p.x + (a - p.x) * k, z: p.z + (b - p.z) * k };
   };
-  raw.cubes(-Infinity, BREAK, CUBES.map((c) => ({ ...aside(c), y: G, size: 1.65, ry: rand() < 0.7 ? 0 : rand() * 2 })));
+  raw.cubes(-Infinity, 52.6, CUBES.map((c) => ({ ...aside(c), y: G, size: 1.65, ry: rand() < 0.7 ? 0 : rand() * 2 })));
+  fall();
     for (const [beat, x, z, colour] of BURSTS) powder(beat, x, 4.5, z, colour, 16);
 
   // The sand cracks into slabs that tilt, slide apart and sink into the sea
@@ -258,14 +270,51 @@ export function town(kit) {
         move(BREAK, 52.8, (b) => {
           const gap = ease(b, 50, 50.3), u = clamp01((b - start) / 1.3), slide = gap * 0.9 + away * u * u + (ahead ? u * 12 : u * 3);
           const side = ahead ? Math.sign(dx || 1) : 0;
-          mesh.position.set(x + (ahead ? side * slide : (dx / d) * slide), G - 0.004 * k - u * u * (ahead ? 13 : 10), z + (ahead ? slide * 0.15 : (dz / d) * slide));
+          // (the wide ones then go on down until their raised edges are under too)
+          mesh.position.set(x + (ahead ? side * slide : (dx / d) * slide), G - 0.004 * k - u * u * (ahead ? 13 : 10) - 45 * ease(b, start + 0.9, 52.8), z + (ahead ? slide * 0.15 : (dz / d) * slide));
           mesh.scale.set(1 - 0.012 * gap, 1, 1 - 0.012 * gap);
           mesh.rotation.set((dz / d) * tilt * u * 2.4, spin * u, -(dx / d) * tilt * u * 2.4);
-          mesh.visible = u < 1;
         });
         return [mesh];
       });
     }
+  }
+  // Hairline cracks run out from where the line will leap, then the slabs part along them
+  {
+    const edges = [];
+    for (let k = 1; k < rings.length - 1; k++) {
+      for (let i = 0; i < sides; i++) edges.push([points[k][i], points[k][(i + 1) % sides]], [points[k][i], points[k + 1][i]]);
+    }
+    for (let i = 0; i < sides; i++) edges.push([slide(...MID), points[1][i]]);
+    const [mx, mz] = slide(...MID), bits = [];
+    for (const [[ax, az], [bx, bz]] of edges) {
+      const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 2), wx = ((az - bz) / Math.hypot(bx - ax, bz - az)) * 0.07, wz = ((bx - ax) / Math.hypot(bx - ax, bz - az)) * 0.07;
+      for (let i = 0; i < n; i++) {
+        const at = (t) => [ax + (bx - ax) * t, az + (bz - az) * t];
+        const [px, pz] = at(i / n), [qx, qz] = at((i + 1) / n), y = G + 0.015;
+        bits.push({
+          far: Math.hypot((px + qx) / 2 - mx, (pz + qz) / 2 - mz),
+          pos: [px - wx, y, pz - wz, qx + wx, y, qz + wz, qx - wx, y, qz - wz, px - wx, y, pz - wz, px + wx, y, pz + wz, qx + wx, y, qz + wz],
+        });
+      }
+    }
+    bits.sort((a, b) => a.far - b.far);
+    const geo = new BufferGeometry();
+    geo.setAttribute("position", new Float32BufferAttribute(bits.flatMap((c) => c.pos), 3));
+    const mat = basic({ color: "#b98564", transparent: true, depthWrite: false, side: 2 });
+    const cracks = new Mesh(geo, mat);
+    cracks.frustumCulled = false;
+    group.add(cracks);
+    owned.push(geo);
+    parts.push({ from: 48.5, to: 50.3, meshes: [cracks] });
+    move(48.5, 50.3, (b) => {
+      const reach = 160 * ease(b, 48.6, 49.95) ** 1.5;
+      let n = 0;
+      while (n < bits.length && bits[n].far < reach) n++;
+      // all of them once the front has passed the last one in sight
+      geo.setDrawRange(0, b >= 49.95 ? bits.length * 6 : n * 6);
+      mat.opacity = 1 - ease(b, 50.02, 50.2);
+    });
   }
   move(-Infinity, 52.6, (b) => {
     for (const { mesh, x, z } of sinking) {
