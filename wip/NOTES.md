@@ -9,18 +9,18 @@ Audio and video never go into the repo. The songs are in the private Supabase bu
 ## How the branches work
 
 - `main` is the live site. Finished work goes there, and is then merged into this branch.
-- This branch also holds the unfinished level The Indian Journey, in place in `main-site`, and this folder.
+- All official levels are live, The Indian Journey included.
 - Commits are by Augy, in the past tense, with no other attribution. `migrations/001` to `005` have been run: never edit them, add `006` and up.
 
 ## The Indian Journey
 
 Brief: `INDIAN.md`. What the recording shows, beat by beat: `inventory.md`. Video beats start 2.813 beats after the level's own.
 
-Everything is joined in `main-site`: all sections, the solid ground and the preview picture. Left: the last checks, then it goes to `main` as the last level.
+Live since 30 December 2026. `walled` keeps the red cave's walls out of the view on narrow screens.
 
 ## Longer Dazzling and Skyline
 
-Both play from the song's own opening to its soft ending. `def.start` is the beat a level opens on (0 or before). Dazzling is live. Skyline's new path (`START = -32, END = 487`, 186.5 seconds) and new scenery (the sea before dawn, and new chapters from beat 350 to 487) are in `patches/p-skyline.patch`, made on `main` before the longer Dazzling. Its song needs `fade: 14`. After any change to its path or scenery, `skyline-ground.js` has to be made again.
+Both are live and play from the song's own opening to its soft ending. `def.start` is the beat a level opens on (0 or before). After any change to Skyline's path or scenery, `skyline-ground.js` has to be made again.
 
 ## Editing a built-in level's scenery
 
@@ -50,7 +50,7 @@ In `patches/p-scenery.patch`: when remaking a level, the player picks "Keep it a
 - [x] Dazzling: no fade to black, and the running lights strobe on the beat
 - [x] Percentage markers readable on light ground
 - [x] Dazzling opens and ends with the song
-- [ ] Skyline opens and ends with the song
+- [x] Skyline opens and ends with the song
 - [ ] The editor can start from the original scenery, piece by piece
 
 ## Tools
