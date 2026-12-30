@@ -2,7 +2,7 @@
 // A change says which with `holds` (names from nameOf) and where the piece rests with `home`: [x, y, z, half its height].
 
 import { area, hull } from "../game/ground.js";
-import { poseAt } from "./moves.js";
+import { gated, poseAt } from "./moves.js";
 
 const DEG = Math.PI / 180;
 const GONE = 0.04; // smaller than this holds nothing
@@ -94,8 +94,8 @@ function follow(list, held, shapeOf, back) {
       out.push(it);
       continue;
     }
-    const at = (beat) => {
-      const how = carrier(by.change, by.moves, beat);
+    const at = (beat, air) => {
+      const how = carrier(by.change, gated(by.moves, air), beat);
       return how && back(it, moved(shape, how));
     };
     if (!by.moves.length) {
@@ -103,9 +103,9 @@ function follow(list, held, shapeOf, back) {
       if (there) out.push(there);
       continue;
     }
-    let beat = null, shown = null;
-    out.push({ from: it.from, to: it.to, now(b) {
-      if (b !== beat) shown = at(beat = b);
+    let beat = null, seen, shown = null;
+    out.push({ from: it.from, to: it.to, now(b, air) {
+      if (b !== beat || air !== seen) shown = at(beat = b, seen = air);
       return shown;
     } });
   }
@@ -128,7 +128,7 @@ export function solidsNow(def, solids) {
   if (solids.cars) {
     out.cars = solids.cars.map((car, i) => {
       const by = held.get(`c${i}`);
-      return by ? { ...car, held: (beat) => carrier(by.change, by.moves, beat) } : car;
+      return by ? { ...car, held: (beat, air) => carrier(by.change, gated(by.moves, air), beat) } : car;
     });
   }
   return out;

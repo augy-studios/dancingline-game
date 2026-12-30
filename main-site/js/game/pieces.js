@@ -3,7 +3,7 @@
 
 import { BufferGeometry, Color, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, Quaternion, Vector3 } from "../../vendor/three.min.js";
 import { nameOf } from "../made/solid.js";
-import { poseAt } from "../made/moves.js";
+import { gated, poseAt } from "../made/moves.js";
 
 const DEG = Math.PI / 180;
 const CLUMP = 9; // widest thing put together from touching parts
@@ -528,7 +528,7 @@ export function makePieces(world, stage) {
     out.multiply(m4.makeTranslation(-x, -y, -z));
     if (!it?.moves.length || world.still) return out;
     // Something solid moves just as the rules have it.
-    const pose = poseAt({ id: it.key, at: [0, 0, 0], turn: [0, 0, 0], size: [1, 1, 1] }, world.calm && !change.holds ? it.once : it.moves, beatNow, it.pose);
+    const pose = poseAt({ id: it.key, at: [0, 0, 0], turn: [0, 0, 0], size: [1, 1, 1] }, gated(world.calm && !change.holds ? it.once : it.moves, world.air), beatNow, it.pose);
     const foot = [x + change.at[0], y + change.at[1] - ((main.box[4] - main.box[1]) / 2) * change.size[1], z + change.at[2]];
     q.setFromEuler(e.set(pose.turn[0] * DEG, pose.turn[1] * DEG, pose.turn[2] * DEG));
     walk.compose(p.fromArray(foot).add(s.fromArray(pose.at)), q, s.fromArray(pose.size));

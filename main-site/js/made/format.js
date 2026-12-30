@@ -15,14 +15,18 @@
 //   looks: [{ beat, over, sky, ground, path, line, pads, sun, gem }],
 //   cameras: [{ beat, over, kind, yaw, pitch, dist, lead }],
 //   things: [{ id, kind, at: [x, y, z], turn: [x, y, z], size: [x, y, z], colour }],  turn in degrees
-//   moves: [{ who: [thing ids], beat, over, at: [x, y, z], turn: [x, y, z], size, ease, every, back }],
+//   moves: [{ who: [thing ids], beat, over, at: [x, y, z], turn: [x, y, z], size, ease, every, back, tap? }],
+//                                        tap: id of an air tap the move waits for
+//   air: left out, or [{ id, beat, fx: ["sparks", "ring", "flash"] }]: taps made in the air
+//   parked: left out, or [{ b, wide, wall }]: turns a jump has taken away, to give back
 // }
 
 import { compileLevel } from "../game/level.js";
+import { FX } from "./air.js";
 import { Run } from "../game/run.js";
 import { LEVELS } from "../levels/index.js";
 
-export const MOST = { bytes: 200_000, track: 900, things: 500, moves: 400, looks: 40, cameras: 80, rise: 40, seconds: 600, pieces: 400, holds: 300 };
+export const MOST = { bytes: 200_000, track: 900, things: 500, moves: 400, looks: 40, cameras: 80, rise: 40, seconds: 600, pieces: 400, holds: 300, air: 300 };
 export const VIEWS = ["3d", "2d", "iso"];
 export const EASES = ["smooth", "straight", "bounce", "spring"];
 
@@ -129,6 +133,15 @@ export function clean(data) {
   if (!cameras.length && !base) cameras.push({ beat: start, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 34, lead: 5.5 });
   if (looks.length) looks[0].beat = start;
   if (cameras.length) cameras[0].beat = start;
+  const airIds = new Set();
+  const air = inOrder(list(data.air, MOST.air, "air taps").map((a) => {
+    const id = number(a?.id, 1, 1e9);
+    if (!Number.isInteger(id) || airIds.has(id)) bad("A part of this level is broken.");
+    airIds.add(id);
+    return { id, beat: number(a.beat, start, 5000), fx: FX.filter((k) => Array.isArray(a.fx) && a.fx.includes(k)) };
+  }));
+  const parked = list(data.parked, MOST.track, "turns under jumps")
+    .map((t) => ({ b: number(t?.b, start, 5000), wide: maybe(t?.wide, 1.2, 9), wall: Boolean(t?.wall) })).sort((a, b) => a.b - b.b);
   const pieces = base && data.pieces != null ? changed(data.pieces, data.moves) : null;
   for (const c of pieces ?? []) if (!c.gone) ids.add(c.key);
   const out = {
@@ -146,13 +159,13 @@ export function clean(data) {
     track,
     rise: list(data.rise, MOST.rise, "parts that come in").map((r) => ({ from: number(r?.from, start, 5000), to: number(r?.to, start, 5000), way: oneOf(r?.way, ["up", "down"]) })).filter((r) => r.to > r.from),
     ground: maybe(data.ground, -60, -0.6), water: maybe(data.water, -60, -0.6),
-    base, ...(pieces && { pieces }), looks, cameras, things,
+    base, ...(pieces && { pieces }), looks, cameras, things, ...(air.length && { air }), ...(parked.length && { parked }),
     moves: inOrder(list(data.moves, MOST.moves, "moves").map((m) => ({
       who: [...new Set(list(m?.who, MOST.things + MOST.pieces, "things in a move"))].filter((id) => ids.has(id)),
       beat: number(m?.beat, -16, 5000, 0), over: number(m?.over, 0, 256, 1),
       at: point(m?.at, -500, 500, 0), turn: point(m?.turn, -7200, 7200, 0), size: number(m?.size, 0.01, 100, 1),
-      ease: oneOf(m?.ease, EASES), every: number(m?.every, 0, 256, 0), back: Boolean(m?.back),
-    }))).filter((m) => m.who.length),
+      ease: oneOf(m?.ease, EASES), every: number(m?.every, 0, 256, 0), back: Boolean(m?.back), ...(m?.tap != null && { tap: m.tap }),
+    }))).filter((m) => m.who.length && (m.tap === undefined || airIds.has(m.tap))),
   };
   const beats = track.reduce((sum, s) => sum + (s.b ?? s), 0);
   if ((beats * 60) / out.song.bpm > MOST.seconds) bad("A level can last up to 10 minutes.");

@@ -1,6 +1,7 @@
 // The rules of one game session, with no drawing or sound.
 // Runs on a fixed tick, so the same taps always give the same result.
 
+import { WINDOW } from "../made/air.js";
 import { blocked, covers } from "./ground.js";
 import { DIRS, EXIT, GRAVITY } from "./level.js";
 
@@ -32,6 +33,8 @@ export class Run {
     this.used = new Set();
     this.spent = new Set();
     this.checkpoint = null;
+    // Replaced, never changed, so whoever draws can tell
+    this.air = this.level.airStart;
     this.flags = new Set(this.autoplay ? ["autoplay"] : []);
     this.legs = [];
     this.place(-1);
@@ -44,6 +47,7 @@ export class Run {
     this.used.add(c.index);
     this.spent = new Set(c.gems);
     this.gemsTaken = new Set();
+    this.air = c.air;
     this.place(c.index);
   }
 
@@ -128,6 +132,27 @@ export class Run {
     this.fx("turn", p);
   }
 
+  // A tap: a turn on the ground, or an air tap in the air
+  press() {
+    if (this.player.grounded) this.turn();
+    else this.airTap();
+  }
+
+  // Sets off the nearest air tap in reach. False when there is none.
+  airTap() {
+    const { level, time } = this;
+    let best = null;
+    for (const t of level.airTaps) {
+      const off = Math.abs(t.beat * level.spb - time);
+      if (off <= WINDOW + 1e-9 && this.air.get(t.id) === null && (!best || off < best.off)) best = { t, off };
+    }
+    if (!best || this.player.grounded) return false;
+    this.leg.taps.push(this.tick);
+    this.air = new Map(this.air).set(best.t.id, this.beat - best.t.beat);
+    this.fx("airTap", this.player, best.t);
+    return true;
+  }
+
   // At the final corner the line turns into the pyramid by itself.
   slant() {
     const p = this.player;
@@ -146,6 +171,9 @@ export class Run {
       if (exit !== null && exit <= dist / 2) this.slant();
       else if (axis !== null && Math.abs(axis) <= dist / 2) this.slant();
       else if (this.autoplay && left !== null && left <= dist / 2) this.turn();
+    } else if (this.autoplay) {
+      const due = this.level.airTaps.find((t) => this.air.get(t.id) === null && Math.abs(t.beat * this.level.spb - this.time) <= TICK / 2);
+      if (due) this.airTap();
     }
     this.tick += 1;
     this.time = this.startTime + this.tick * TICK;
@@ -179,7 +207,7 @@ export class Run {
     const { beat } = this;
     for (const it of this.level.tops) {
       if (beat < it.from || beat >= it.to) continue;
-      const g = it.now ? it.now(beat) : it;
+      const g = it.now ? it.now(beat, this.air) : it;
       if (g && g.top <= p.y + STEP && g.top > top && covers(g, p.x, p.z)) top = g.top;
     }
     return top;
@@ -251,7 +279,7 @@ export class Run {
       const { beat } = this;
       for (const it of level.tops) {
         if (beat < it.from || beat >= it.to) continue;
-        const g = it.now ? it.now(beat) : it;
+        const g = it.now ? it.now(beat, this.air) : it;
         if (g && p.y < g.top - STEP && p.y > g.bottom && covers(g, p.x, p.z)) return this.die("crash");
       }
     }
@@ -260,7 +288,7 @@ export class Run {
           p.x > w.x0 - HEAD && p.x < w.x1 + HEAD && p.z > w.z0 - HEAD && p.z < w.z1 + HEAD) return this.die("crash");
     }
 
-    if (level.openAt(this.beat) && p.dir !== EXIT && (blocked(level, this.beat, p.x, p.z) || this.atPyramid())) return this.die("crash");
+    if (level.openAt(this.beat) && p.dir !== EXIT && (blocked(level, this.beat, p.x, p.z, this.air) || this.atPyramid())) return this.die("crash");
 
     if (p.grounded) {
       for (const pad of level.pads) {
@@ -290,7 +318,7 @@ export class Run {
       const across = (p.x - l.x) * dz - (p.z - l.z) * dx;
       if (Math.abs(along) > 0.6 || Math.abs(across) > l.h + EDGE) return;
       this.lit.add(i);
-      this.checkpoint = { index: i, gems: new Set([...this.spent, ...this.gemsTaken]) };
+      this.checkpoint = { index: i, gems: new Set([...this.spent, ...this.gemsTaken]), air: this.air };
       this.fx("lantern", l, i);
     });
   }

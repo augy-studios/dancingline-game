@@ -54,10 +54,12 @@ The Dancing Line Fan-made PWA.
 | `api/levels.js`, `api/_lib/made.js` | Shared levels and their songs, see "Shared levels" below |
 | `js/made/taps.js`, `api/_lib/taps.js` | Tap maps: cleaning them, turning them into turns, and keeping them in the database. See "Tap maps" below |
 | `js/made/moves.js` | How things in a player-made level move: the pose at any beat, and ready-made moves |
+| `js/made/air.js` | Air taps: taps made while the line is off the ground, each setting something off |
 | `js/made/solid.js` | What the line stands on or bumps into, carried along when a player's copy moves, turns, sizes, animates or removes the scenery it belongs to |
 | `js/game/pieces.js` | A built-in level's scenery split into pieces, so a player's copy can move, turn, size, colour, animate and remove them |
 | `js/game/post.js` | Ultra graphics only: bloom, shade in corners, sunbeams and a light grade over the drawn scene |
 | `js/game/made.js`, `things.js` | Scenery for player-made levels, and the library of things a player can put in one |
+| `js/game/airfx.js` | The sparks, ring and flash an air tap can set off |
 | `js/game/sculpt.js` | Low-poly modelling: blocks, rocks and crystals |
 | `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |
 | `js/game/props.js` | Ready-made things to put in a scene: ship, bear, cactus, balloon, islands and more |
@@ -74,6 +76,7 @@ The Dancing Line Fan-made PWA.
 | `js/editor/timeline.js`, `panels.js`, `parts.js`, `palettes.js`, `gizmo.js` | The timeline, the tabs, what they are built from, ready colours, and the arrows that move things |
 | `js/editor/library.js` | Levels and songs kept on the device |
 | `js/editor/path.js` | A path as turns and marks, which is easier to edit than a level file |
+| `js/editor/uses.js`, `tappanel.js` | What each tap of the tap map does: turns, is made in the air or is not used, and the path that follows |
 | `js/editor/remake.js` | Turns a built-in level into one a player can change |
 | `js/editor/music.js`, `mp3-worker.js` | A player's own song: checks it, makes it an MP3 and gets it ready |
 | `js/editor/beats.js`, `beat-worker.js` | Finds the tempo, beats and notes of a song |

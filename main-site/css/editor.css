@@ -89,6 +89,12 @@
 .ed-time { grid-area: time; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
 .ed-play { display: grid; grid-template-columns: repeat(3, auto); gap: 5px; }
 .ed-time canvas { width: 100%; height: 106px; touch-action: none; border-radius: 10px; background: var(--surface); }
+.ed-time canvas.taps { height: 120px; }
+/* The three uses of a tap */
+.uses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.uses .btn { flex-direction: column; justify-content: center; gap: 2px; min-height: 60px; padding: 8px 4px; text-align: center; line-height: 1.15; }
+.uses small { font-size: 0.7rem; opacity: 0.8; }
+.uses .btn[aria-pressed="true"] { background: var(--brand-fill); color: var(--on-brand); }
 
 /* Accounts, edit links and sent changes */
 #sharedList { margin-top: 18px; }
@@ -122,6 +128,7 @@
   .ed-time { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px 8px; }
   .ed-play { grid-template-columns: repeat(6, auto); justify-content: center; }
   .ed-time canvas { height: 94px; }
+  .ed-time canvas.taps { height: 108px; }
 }
 /* A phone lying down */
 @media (max-height: 520px) and (min-width: 560px) {
@@ -136,6 +143,7 @@
   .ed-play { grid-template-columns: repeat(3, auto); gap: 3px; }
   .ed-play .icon-btn { width: 34px; height: 34px; }
   .ed-time canvas { height: 90px; }
+  .ed-time canvas.taps { height: 104px; }
 }
 @media (max-width: 480px) {
   .mine-row { flex-wrap: wrap; }
