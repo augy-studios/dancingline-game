@@ -88,14 +88,14 @@ export default {
   doors: [at(217.6), at(220.8)], // the palace doors
   // Percentages set on scenery instead of beside the path
   marks: {
-    1: near({ at: [116.5, 7.05, 96], turn: -Math.PI * 0.75, size: 5.5 }), // the step of the first house
-    4: past({ at: [347.4, 0.42, 413], turn: -Math.PI * 0.75, size: 2.4 }), // the pale rock at the cave mouth
+    1: near({ at: [116.5, 7.05, 96], turn: -Math.PI * 0.75, size: 4 }), // the step of the first house
+    4: past({ at: [346.4, 0.21, 413.4], on: [0.033, 0.999, 0.042], turn: -Math.PI * 0.75, size: 2 }), // the pale rock at the cave mouth
     5: past({ at: [443.36, 1.64, 543.2], turn: -2.6, size: 1.3 }), // the big statue's plinth
     6: past({ at: [543.6, 0.3, 652], turn: -1.57, size: 2.4, beat: at(130) }), // the street as the festival begins
     7: past({ at: [632.4, 0.3, 726], turn: -3.15, size: 3, beat: at(149) }),
     9: past({ at: [786, 0.14, 977.3], turn: Math.PI * 1.25, size: 2.2 }), // the garden terrace
   },
-  crownMarks: { 1: past({ at: [533.4, 0.3, 640.4], turn: 3.14, size: 0.9, beat: at(127.5) }) }, // the city street
+  crownMarks: { 1: past({ at: [533.4, 0.3, 640.4], turn: 3.14, size: 0.9, beat: at(127.5), from: at(125.4) }) }, // the city street
   slabs: [[at(149.8), 1.6], [at(188), null]], // thin over the stepwell
 
   // The harbour's sea, on past its last deck, and the channel in the garden. The stages draw both.

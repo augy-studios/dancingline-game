@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BEAR_TOP, BEAR_WALK, bearFeet, BEARS, ICE_KINDS, outline, water } from "../main-site/js/game/journey/shapes-ice.js";
+import { area } from "../main-site/js/game/ground.js";
 import { compileLevel } from "../main-site/js/game/level.js";
 import journey from "../main-site/js/levels/the-journey.js";
 
@@ -50,4 +51,12 @@ test("the marks painted on the ice still have ice or rock under them", () => {
     const [x, , z] = mark.at;
     assert.ok(level.solids.some((s) => inside(s, x, z)), `mark at ${mark.at}`);
   }
+});
+
+test("the first crown's mark lies on its own rock, which knows where it is so that it can rise", () => {
+  const rock = level.solids.find((s) => s.crown);
+  assert.ok(Number.isFinite(rock.x) && Number.isFinite(rock.z));
+  const [x, , z] = journey.crownMarks[0].at;
+  assert.ok(inside({ ...rock, way: Math.sign(area(rock.poly)) }, x, z));
+  assert.ok(level.solids.every((s) => Number.isFinite(s.x) && Number.isFinite(s.z)));
 });

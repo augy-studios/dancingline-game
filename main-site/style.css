@@ -240,6 +240,25 @@ body.playing { overflow: hidden; overscroll-behavior: none; }
   pointer-events: none;
 }
 .fps:empty, #game.starting .fps, body.modal-open .fps { display: none; }
+/* Who is signed in, at the bottom right before and during a run */
+.player-name {
+  position: absolute;
+  z-index: 1;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  max-width: min(220px, 32vw);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(40, 40, 40, 0.5);
+  color: #fff;
+  font-size: 0.85rem;
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.player-name:empty, body.modal-open .player-name { display: none; }
 
 /* The loading screen: the level's picture, darker towards the words at its foot */
 .loading {

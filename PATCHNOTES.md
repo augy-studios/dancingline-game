@@ -3,6 +3,11 @@ Everything that's changed in Dancing Line Fan-made, newest first.
 
 ## 30 December 2026
 
+### v76
+- No percentage or crown marker **floats in midair** anymore. Those beside the path hold on to it with two arms and slide out of its side, and the painted ones lie flat on something.
+- **The Journey:** the rock with the first crown on it is back in the sea.
+- Your **username** shows at the bottom right of a level while you're signed in, before and during a run.
+
 ### v75
 - **The Indian Journey:** the rake now waits until the line touches it before it flips, and its pole is what knocks the pot off the crate.
 - **The Indian Journey:** every snake at the farm hides in its vase and comes up out of it as the line gets near.

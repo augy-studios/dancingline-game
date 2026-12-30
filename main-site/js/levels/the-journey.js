@@ -65,22 +65,22 @@ export default {
     { beat: at(200), low: -30, high: -10, near: 60, far: 170 },
   ],
   sun: [27, 26, -9],
-  // Marks painted on the ice and rock beside the path: where, which way the surface faces, and the turn
+  // Marks painted on the ice and rock beside the path: where, which way the surface faces, the turn, and when it's there
   marks: {
     1: { at: [64.43, 0.95, 93.7], turn: -2.36, size: 1.6 },
     2: { at: [103.41, 0.99, 165.9], turn: -2.356, size: 1.6 },
     3: { at: [196.48, 1.3, 210.87], turn: -2.75, size: 1.3 },
-    4: { at: [259.2, 1.13, 256.4], turn: -2.55, size: 1.7 },
-    5: { at: [313.92, 4.64, 322.1], on: [-1, 0, 0], turn: -1.571, size: 1.5 },
-    6: { at: [368.5, 0.07, 365.47], on: [-0.998, 0.066, 0], turn: -1.571, size: 0.8 },
+    4: { at: [261.2, 1.15, 256.7], turn: -2.356, size: 1.3, from: at(99.5) },
+    5: { at: [321.3, -0.045, 330.6], turn: -2.356, size: 1.5 },
+    6: { at: [389.5, -0.05, 391], turn: -2.356, size: 1.2, from: at(161.5) },
     7: { at: [435.39, 0, 434.91], turn: -1.75, size: 2 },
     8: { at: [483.28, -0.06, 496.4], turn: -2.2, size: 1.7 },
     9: { at: [563.34, -55, 602.21], turn: -2.356, size: 6 },
   },
   crownMarks: [
-    { at: [257.11, 2.2, 232.09], turn: -2.083, size: 2 },
-    { at: [359.05, 1.03, 365.19], on: [0.035, 0.998, -0.05], turn: -2.356, size: 1.3 },
-    { at: [536.33, -0.46, 506.6], on: [0.055, 0.998, 0.005], turn: -2.356, size: 1.3 },
+    { at: [257.11, 2.2, 232.09], turn: -2.083, size: 2, from: at(91.9) },
+    { at: [356.6, -0.05, 357], turn: -2.356, size: 1.2, from: at(127) },
+    { at: [536.33, -0.46, 506.6], on: [0.055, 0.998, 0.005], turn: -2.356, size: 1.3, from: at(201) },
   ],
 
   scenes: [

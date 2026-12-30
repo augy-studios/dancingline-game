@@ -272,7 +272,7 @@ The rest of the file:
 - `camera`: angle, tilt, distance and optional `fov` and `lead`, eased over `over` beats. `kind` is `2d` for a flat view from above or `iso` for isometric, and 3D if left out. `tilt` is how far down it looks, if it isn't aimed at the line.
 - `flight`: the camera as a smooth curve, used instead of `camera`. Rows of `[beat, yaw, pitch, distance, lead]`. Two rows on the same beat make a cut.
 - `road`: beats where the camera starts over. It glides along the middle of the road in between.
-- `crownMarks`, `marks`: signs put in place by hand, as `{ at: [x, y, z], turn, size, on }`. `on` tilts it to lie on a slope.
+- `crownMarks`, `marks`: signs put in place by hand, as `{ at: [x, y, z], turn, size, on }`. `on` tilts it to lie on a slope, and `from` is the beat its surface is there. Every other sign is a plate held to the path by two arms.
 - `faces`: pyramid colours for each side, as `{ first, second, foot }`
 - `leave`: how far the camera pulls back after the end, `1.35` if left out
 - `landing`: half the width of the landing where a new keyboard starts

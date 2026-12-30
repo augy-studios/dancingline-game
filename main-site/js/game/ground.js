@@ -303,7 +303,7 @@ function journey(level) {
       });
     }),
     // The crown rock, left of the line
-    add("rock", { beat: 98, crown: true }, [[-3.4, -7], [0.8, -5.4], [3.4, 1], [1.8, 7.4], [-2.4, 8], [-4, 0.6]]
+    add("rock", { ...beside(98, 9, 0.5), beat: 98, crown: true }, [[-3.4, -7], [0.8, -5.4], [3.4, 1], [1.8, 7.4], [-2.4, 8], [-4, 0.6]]
       .map(([a, d]) => { const p = beside(98, 9 + a, 0.5 + d); return [p.x, p.z]; }), 2.2, 80, 126),
   ];
   return separate(out);

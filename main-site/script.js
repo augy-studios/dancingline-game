@@ -555,6 +555,7 @@ async function openLevel(index, inRace = false, watch = false) {
   game.company = inRace ? race : company;
   game.song = undefined;
   $("fps").textContent = "";
+  import("./js/session.js").then((m) => m.showName((name) => { $("playerName").textContent = name; }), () => {});
   game.show();
   const loading = game.getReady(all[index], settings.line, progress);
   meetOthers();

@@ -2,7 +2,7 @@
 
 import { ApiError, call } from "./api.js";
 
-const KEY = "dancingline.session";
+const KEY = "dancingline.session", NAME = "dancingline.username";
 const TEXTS = {
   offline: "You're offline. Try again when you're connected.",
   timeout: "That took too long. Try again.",
@@ -28,7 +28,10 @@ function keep(value) {
   token = value;
   try {
     if (value) localStorage.setItem(KEY, value);
-    else localStorage.removeItem(KEY);
+    else {
+      localStorage.removeItem(KEY);
+      localStorage.removeItem(NAME);
+    }
   } catch {
     // Signed in for this page view only.
   }
@@ -38,7 +41,35 @@ export const signedIn = () => Boolean(token);
 // Lets a signed-in admin use every uploaded song.
 export const authHeader = () => (token ? { Authorization: `Bearer ${token}` } : {});
 export const ask = (method, path, body) => call(method, path, body, token);
-export const whoAmI = async () => (await ask("GET", "/api/auth/me")).user;
+export const whoAmI = async () => remember((await ask("GET", "/api/auth/me")).user);
+
+// Keeps the username, so it can be shown before the server has answered.
+function remember(user) {
+  try {
+    localStorage.setItem(NAME, user.username);
+  } catch {
+    // It's asked for again next time.
+  }
+  return user;
+}
+
+// Shows who is signed in: the username last known at once, then what the server says. Empty when nobody is.
+export async function showName(show) {
+  if (!token) return show("");
+  try {
+    show(localStorage.getItem(NAME) ?? "");
+  } catch {
+    // Storage is blocked.
+  }
+  try {
+    show((await whoAmI()).username);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) {
+      keep(null);
+      show("");
+    }
+  }
+}
 
 export async function signOut() {
   const old = token;
@@ -94,6 +125,7 @@ export function signInForm(body, { during, say, onUser, reopen, tab = "signin" }
       // A new account works at once, and is signed in.
       const got = await call("POST", `/api/auth/${isNew ? "register" : "login"}`, { username: name.value, password: pass.value, remember: stay.checked });
       keep(got.token);
+      remember(got.user);
       // Safari and Firefox offer to save a password when a page load follows its form.
       if ((await offerToSave(got.user.username, pass.value)) && localStorage.getItem(KEY)) {
         if (reopen) sessionStorage.setItem(reopen, "1");
