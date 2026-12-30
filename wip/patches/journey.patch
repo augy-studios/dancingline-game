@@ -1,468 +1,198 @@
 diff --git a/PATCHNOTES.md b/PATCHNOTES.md
-index 3a385e9..1e3fe06 100644
+index 1e3fe06..fb078c4 100644
 --- a/PATCHNOTES.md
 +++ b/PATCHNOTES.md
-@@ -3,6 +3,11 @@ Everything that's changed in Dancing Line Fan-made, newest first.
+@@ -1,8 +1,11 @@
+ # Patch notes
+-Everything that's changed in Dancing Line Fan-made, newest first.
++Everything that's changed in UwU Line, newest first.
  
  ## 30 December 2026
  
-+### v76
-+- No percentage or crown marker **floats in midair** anymore. Those beside the path hold on to it with two arms and slide out of its side, and the painted ones lie flat on something.
-+- **The Journey:** the rock with the first crown on it is back in the sea.
-+- Your **username** shows at the bottom right of a level while you're signed in, before and during a run.
++### v77
++- The game has a new name: **UwU Line**. Your scores, levels and settings stay as they are.
 +
- ### v75
- - **The Indian Journey:** the rake now waits until the line touches it before it flips, and its pole is what knocks the pot off the crate.
- - **The Indian Journey:** every snake at the farm hides in its vase and comes up out of it as the line gets near.
+ ### v76
+ - No percentage or crown marker **floats in midair** anymore. Those beside the path hold on to it with two arms and slide out of its side, and the painted ones lie flat on something.
+ - **The Journey:** the rock with the first crown on it is back in the sea.
+diff --git a/README.md b/README.md
+index 60aa394..3d2e7c8 100644
+--- a/README.md
++++ b/README.md
+@@ -1,4 +1,4 @@
+-# Dancing Line Fan-made
++# UwU Line
+ 
+ A web version of the tap-to-turn rhythm game, built as a UwU Apps PWA. Plain HTML, CSS and JavaScript, no build step.
+ 
+diff --git a/main-site/404.html b/main-site/404.html
+index 9f1b2bc..e09f60f 100644
+--- a/main-site/404.html
++++ b/main-site/404.html
+@@ -27,7 +27,7 @@
+ 
+     <meta property="og:type" content="website">
+     <meta property="og:title" content="404" />
+-    <meta property="og:site_name" content="Dancing Line | UwU Apps" />
++    <meta property="og:site_name" content="UwU Line | UwU Apps" />
+ 
+     <!-- Embed Image -->
+     <link rel="apple-touch-icon" href="/DLF-192.png">
 diff --git a/main-site/README.md b/main-site/README.md
-index aa56122..3235592 100644
+index 3235592..722c707 100644
 --- a/main-site/README.md
 +++ b/main-site/README.md
-@@ -272,7 +272,7 @@ The rest of the file:
- - `camera`: angle, tilt, distance and optional `fov` and `lead`, eased over `over` beats. `kind` is `2d` for a flat view from above or `iso` for isometric, and 3D if left out. `tilt` is how far down it looks, if it isn't aimed at the line.
- - `flight`: the camera as a smooth curve, used instead of `camera`. Rows of `[beat, yaw, pitch, distance, lead]`. Two rows on the same beat make a cut.
- - `road`: beats where the camera starts over. It glides along the middle of the road in between.
--- `crownMarks`, `marks`: signs put in place by hand, as `{ at: [x, y, z], turn, size, on }`. `on` tilts it to lie on a slope.
-+- `crownMarks`, `marks`: signs put in place by hand, as `{ at: [x, y, z], turn, size, on }`. `on` tilts it to lie on a slope, and `from` is the beat its surface is there. Every other sign is a plate held to the path by two arms.
- - `faces`: pyramid colours for each side, as `{ first, second, foot }`
- - `leave`: how far the camera pulls back after the end, `1.35` if left out
- - `landing`: half the width of the landing where a new keyboard starts
+@@ -1,6 +1,6 @@
+ # main-site
+ 
+-The Dancing Line Fan-made PWA.
++The UwU Line PWA.
+ 
+ | Path | Purpose |
+ |---|---|
+diff --git a/main-site/admin.html b/main-site/admin.html
+index deedc45..3c6dcae 100644
+--- a/main-site/admin.html
++++ b/main-site/admin.html
+@@ -3,7 +3,7 @@
+ 
+ <head>
+     <meta charset="utf-8">
+-    <title>Admin | Dancing Line Fan-made</title>
++    <title>Admin | UwU Line</title>
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+     <meta name="robots" content="noindex">
+     <link rel="manifest" href="/manifest.json" />
+diff --git a/main-site/editor.html b/main-site/editor.html
+index a9ce030..fc47a18 100644
+--- a/main-site/editor.html
++++ b/main-site/editor.html
+@@ -3,9 +3,9 @@
+ 
+ <head>
+     <meta charset="utf-8">
+-    <title>Level editor | Dancing Line Fan-made</title>
++    <title>Level editor | UwU Line</title>
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+-    <meta name="description" content="Make your own Dancing Line level with your own song, and share it with a link.">
++    <meta name="description" content="Make your own UwU Line level with your own song, and share it with a link.">
+     <link rel="manifest" href="/manifest.json" />
+ 
+     <!-- Saved theme before first paint. Hours match LIGHT_FROM_HOUR and LIGHT_UNTIL_HOUR in js/theme.js -->
 diff --git a/main-site/index.html b/main-site/index.html
-index 5f74d7b..f9a4cce 100644
+index f9a4cce..50c291e 100644
 --- a/main-site/index.html
 +++ b/main-site/index.html
-@@ -154,6 +154,7 @@
-         <div class="chat-news" id="chatNews" role="log" aria-label="New messages"></div>
-         <p class="hint" id="hint" role="status"></p>
-         <p class="fps" id="fps" aria-hidden="true" hidden></p>
-+        <p class="player-name" id="playerName"></p>
-         <div class="count hidden" id="count" aria-hidden="true"></div>
-         <section class="loading hidden" id="loading" aria-labelledby="loadingName">
-             <img id="loadingPicture" alt="">
-diff --git a/main-site/js/game/ground.js b/main-site/js/game/ground.js
-index b86936f..8cd886f 100644
---- a/main-site/js/game/ground.js
-+++ b/main-site/js/game/ground.js
-@@ -303,7 +303,7 @@ function journey(level) {
-       });
-     }),
-     // The crown rock, left of the line
--    add("rock", { beat: 98, crown: true }, [[-3.4, -7], [0.8, -5.4], [3.4, 1], [1.8, 7.4], [-2.4, 8], [-4, 0.6]]
-+    add("rock", { ...beside(98, 9, 0.5), beat: 98, crown: true }, [[-3.4, -7], [0.8, -5.4], [3.4, 1], [1.8, 7.4], [-2.4, 8], [-4, 0.6]]
-       .map(([a, d]) => { const p = beside(98, 9 + a, 0.5 + d); return [p.x, p.z]; }), 2.2, 80, 126),
-   ];
-   return separate(out);
-diff --git a/main-site/js/game/world.js b/main-site/js/game/world.js
-index e3615ac..4d9b840 100644
---- a/main-site/js/game/world.js
-+++ b/main-site/js/game/world.js
-@@ -54,7 +54,10 @@ const WATER = { deep: "#0b4460", shallow: "#4fc3cf" };
- const CORNER_SPIKES = 5;
- const OPENS = 4; // seconds before the last corner when the pyramid starts to open
- const OPENING = 1.6;
-+// How far a piece that broke off has turned
-+const tipped = (fell, i) => fell * (i % 2 ? 0.5 : -0.4);
- const SIGN_GAP = 0.45; // between the path and the signs beside it
-+const CROWN_SIZE = 1.9; // a crown is as easy to read as a number this big
- const DIGIT = 0.55; // how tall a percentage's digits are, at size 1
- const RISING = 0.6; // seconds a percentage's plate takes to come up
- const FAINT = 2.5, CLEAR = 5; // how tall they must be in pixels to start to show, and to show fully
-@@ -906,10 +909,25 @@ export class World {
-         }
-       }
-     }
-+    if (best) this.onKey(best);
-     if (best) this.signs.push(best);
-     return best;
-   }
+@@ -20,14 +20,14 @@
+     <link rel="manifest" href="/manifest.json" />
  
-+  // Moves a number painted on a piano key in from its edges, so all of it lies on the key.
-+  onKey(spot) {
-+    const { def, keys } = this.level;
-+    const key = keys.find((k) => spot.x >= k.x0 - 0.1 && spot.x <= k.x1 + 0.1 && spot.z >= k.z0 - 0.1 && spot.z <= k.z1 + 0.1);
-+    if (!key) return;
-+    const size = def.markSize ?? 1, along = Math.abs(Math.cos(def.markTurn ?? spot.turn)) > 0.7;
-+    const wide = 1.12 * size, tall = 0.45 * size;
-+    for (const [axis, half] of [["x", along ? wide : tall], ["z", along ? tall : wide]]) {
-+      const low = key[`${axis}0`] + half, high = key[`${axis}1`] - half;
-+      const by = (low > high ? (low + high) / 2 : Math.min(high, Math.max(low, spot[axis]))) - spot[axis];
-+      for (const k of [axis, `${axis}0`, `${axis}1`]) spot[k] += by;
-+    }
-+  }
-+
-   // Every tenth of the level, and a mark for each crown, on plates beside the path.
-   planSigns() {
-     const { level } = this;
-@@ -935,7 +953,8 @@ export class World {
-   // A sign's group: the plate, with whatever is drawn on it added later.
-   sign(spot) {
-     const g = new Group();
--    g.position.set(spot.x, spot.y, spot.z);
-+    spot.home = new Vector3(spot.x, spot.y, spot.z);
-+    g.position.copy(spot.home);
-     // Lies on whatever it is painted on, tilted or upright
-     if (spot.on) g.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...spot.on));
-     if (!spot.bare) {
-@@ -944,11 +963,73 @@ export class World {
-       plate.position.y = -deep / 2;
-       plate.receiveShadow = plate.castShadow = true;
-       g.add(plate);
-+      if (this.level.def.stage) this.hold(spot, g, plate.material);
-     }
-     this.root.add(g);
-     return g;
-   }
+     <meta charset="utf-8">
+-    <title>Dancing Line Fan-made | UwU Apps</title>
++    <title>UwU Line | UwU Apps</title>
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+     <meta name="description" content="Tap to the beat to turn the line and keep it on the path.">
  
-+  // Two short arms hold a plate to the path beside it.
-+  hold(spot, group, mat) {
-+    let best = null;
-+    this.level.tiles.forEach((t) => {
-+      if (Math.abs(t.top - 0.2 - spot.y) > 0.7) return;
-+      for (const [axis, side, low, high] of [["x", "z", t.x1 - spot.x0, spot.x1 - t.x0], ["z", "x", t.z1 - spot.z0, spot.z1 - t.z0]]) {
-+        // How far the two lie side by side, and the gap between them
-+        const long = Math.min(low, high, spot[`${axis}1`] - spot[`${axis}0`]);
-+        const after = spot[`${side}0`] - t[`${side}1`], before = t[`${side}0`] - spot[`${side}1`], gap = Math.max(after, before);
-+        if (long < 0.5 || gap < -0.01 || gap > 0.9 || (best && long <= best.long)) continue;
-+        const from = Math.max(spot[`${axis}0`], t[`${axis}0`]), to = Math.min(spot[`${axis}1`], t[`${axis}1`]);
-+        best = { t, axis, side, long, gap, from, to, way: after > before ? -1 : 1 };
-+      }
-+    });
-+    if (!best) return;
-+    const { t, axis, side, gap, from, to, way } = best;
-+    const edge = (spot[`${side}1`] - spot[`${side}0`]) / 2, inset = Math.min(0.45, (to - from) / 2);
-+    for (const at of to - from < 1.4 ? [(from + to) / 2] : [from + inset, to - inset]) {
-+      const long = gap + 0.3, arm = new Mesh(new BoxGeometry(axis === "x" ? 0.26 : long, 0.22, axis === "x" ? long : 0.26), mat);
-+      arm.position[axis] = at - spot[axis];
-+      arm.position[side] = way * (edge + gap / 2);
-+      arm.position.y = -0.16;
-+      arm.receiveShadow = arm.castShadow = true;
-+      group.add(arm);
-+    }
-+    const reach = way * (edge + gap), x = axis === "x" ? (from + to) / 2 : spot.x + reach + way * 0.3, z = axis === "z" ? (from + to) / 2 : spot.z + reach + way * 0.3;
-+    spot.held = { side, reach, piece: this.laid.findIndex((p) => p.beat > t.beat - 0.02 && Math.abs(p.x - x) <= p.w / 2 + 0.05 && Math.abs(p.z - z) <= p.d / 2 + 0.05) };
-+  }
-+
-+  // A plate slides out of the side of the path once that has come, and falls with it if it breaks off.
-+  slideOut(sign, spot, up, beat) {
-+    const { held, home } = spot;
-+    if (!held) return;
-+    sign.scale.setScalar(1);
-+    sign.scale[held.side] = Math.max(up, 0.001);
-+    sign.position[held.side] = home[held.side] + held.reach * (1 - up);
-+    const p = this.laid[held.piece], fell = p ? Math.min(3, this.broken(p.beat, beat)) : 0;
-+    sign.quaternion.identity();
-+    if (!fell) return;
-+    // Turned about the middle of its piece, as that turns
-+    const tip = tipped(fell, held.piece);
-+    sign.quaternion.setFromEuler(euler.set(tip, 0, tip * 0.6));
-+    sign.position.sub(pos.set(p.x, p.y, p.z)).applyQuaternion(sign.quaternion).add(pos.set(p.x - fell * 2.4, p.y - 7 * fell * fell, p.z - fell * 2.4));
-+    if (fell >= 3) sign.visible = false;
-+  }
-+
-+  // How far out a sign is, from 0 to 1. It comes once it can be read and its path is there, and stays.
-+  comeOut(mark, beat, dt, seen) {
-+    const { spot } = mark;
-+    if (beat < mark.beat - 1 && !seen) mark.up = 0;
-+    mark.beat = beat;
-+    if (spot.bare || !this.frees) mark.up = 1;
-+    else if (mark.up || (seen > 0.3 && Math.abs(this.sunk(this.laid[spot.held?.piece]?.beat ?? spot.beat, beat)) < 0.02)) mark.up = Math.min(1, mark.up + dt / RISING);
-+    return smooth(mark.up);
-+  }
-+
-+  // What is painted on scenery that comes later shows only once that is there.
-+  there(spot, beat) {
-+    return spot.from === undefined ? 1 : smooth(clamp01(beat - spot.from));
-+  }
-+
-   // Signs move with whatever they lie on.
-   signHeight(spot, beat) {
-     return spot.y - this.sunk(spot.beat, beat) - (this.stage?.dip?.(spot, beat) ?? 0);
-@@ -958,7 +1039,7 @@ export class World {
-     if (!spot) return { at: null };
-     const sign = this.sign(spot);
-     const make = (filled) => this.decal(sign, crownTexture(filled), filled ? 0 : 0.01, 1.9 * (spot.size ?? 1), 1.9 * (spot.size ?? 1), spot.turn, "#ffffff");
--    return { fill: make(true), outline: make(false), sign, spot, at: null };
-+    return { fill: make(true), outline: make(false), sign, spot, at: null, up: 0, beat: 0 };
-   }
+     <link rel="canonical" href="https://dlf.uwuapps.org/" />
+     <meta property="og:type" content="website">
+     <meta property="og:url" content="https://dlf.uwuapps.org/" />
+-    <meta property="og:title" content="Dancing Line Fan-made | UwU Apps" />
++    <meta property="og:title" content="UwU Line | UwU Apps" />
+     <meta property="og:site_name" content="UwU Apps" />
+     <meta property="og:description" content="Tap to the beat to turn the line and keep it on the path." />
  
-   takeCrown(i) {
-@@ -970,17 +1051,21 @@ export class World {
-   }
+@@ -93,7 +93,7 @@
+     <div id="home">
+         <header class="brand">
+             <img src="/DLF-192.png" alt="" width="40" height="40">
+-            <h1 id="gameTitle">Dancing Line <small>Fan-made</small></h1>
++            <h1 id="gameTitle">UwU Line</h1>
+         </header>
  
-   // A crown gone back to is spent, so its mark is only an outline again.
--  drawCrowns(lit, used, spin, beat) {
-+  drawCrowns(lit, used, spin, beat, dt) {
-     this.crowns.forEach((c, i) => {
-       const got = lit.has(i);
-       if (!got) c.at = null;
-       c.group.visible = !got;
-       c.group.rotation.y = spin * 0.8;
-       if (!c.spot) return;
--      c.sign.position.y = this.signHeight(c.spot, beat);
-+      const y = this.signHeight(c.spot, beat), seen = this.legible(pos.set(c.spot.x, y, c.spot.z), cut.set(...(c.spot.on ?? [0, 1, 0])), CROWN_SIZE * (c.spot.size ?? 1));
-+      const up = this.comeOut(c, beat, dt, seen), there = this.there(c.spot, beat);
-+      this.standUp(c, up, y, beat);
-+      if (there <= 0) c.sign.visible = false;
-       const { wash, fill, settle } = got && !used.has(i) ? crownFill(c.at === null ? 9 : (performance.now() - c.at) / 1000) : crownFill(0);
-       c.fill.visible = fill > 0;
--      c.fill.material.opacity = fill;
-+      c.fill.material.opacity = fill * there;
-+      c.outline.material.opacity = there;
-       c.fill.material.color.set("#fff65a").lerp(new Color("#f3cd45"), settle);
-       const ink = this.inkOn(c.spot, c.outline.material.color);
-       if (settle < 1) ink.lerp(new Color("#fffbd0"), wash * (1 - settle));
-@@ -1011,18 +1096,17 @@ export class World {
-     const { mesh, sign, spot, size } = mark;
-     const y = this.signHeight(spot, beat);
-     const seen = this.legible(pos.set(spot.x, y, spot.z), cut.set(...(spot.on ?? [0, 1, 0])), size);
--    if (beat < mark.beat - 1 && !seen) mark.up = 0;
--    mark.beat = beat;
--    if (spot.bare || !this.frees) mark.up = 1;
--    else if (mark.up || seen > 0.3) mark.up = Math.min(1, mark.up + dt / RISING);
--    const up = smooth(mark.up);
--    // Off the ground if there is any, or else growing out of the air just below
--    const { stage } = this.level.def;
--    sign.scale.setScalar(stage ? Math.max(up, 0.001) : 1);
--    sign.position.y = y - (1 - up) * (stage ? 2.5 : spot.y - this.floor + 0.2);
--    sign.visible = up > 0;
-+    const up = this.comeOut(mark, beat, dt, seen);
-+    this.standUp(mark, up, y, beat);
-     this.inkOn(spot, mesh.material.color);
--    mesh.material.opacity = 0.9 * seen * up;
-+    mesh.material.opacity = 0.9 * seen * up * this.there(spot, beat);
-+  }
-+
-+  // Out of the path if that holds it, or else up out of the ground.
-+  standUp({ sign, spot }, up, y, beat) {
-+    sign.position.y = y - (spot.held ? 0 : (1 - up) * (spot.y - this.floor + 0.2));
-+    sign.visible = up > 0;
-+    this.slideOut(sign, spot, up, beat);
-   }
+         <main>
+@@ -516,7 +516,7 @@
+         </div>
+     </div>
  
-   // How far along the level you are, every tenth.
-@@ -1243,7 +1327,7 @@ export class World {
-       }
-       // Squares come from high up ahead, pieces that break off tip over backwards.
-       const on = down < 0 ? -down * 0.5 : -fell * 2.4;
--      const tip = down < 0 ? down * 0.02 * (i % 2 ? 1 : -1) : fell * (i % 2 ? 0.5 : -0.4);
-+      const tip = down < 0 ? down * 0.02 * (i % 2 ? 1 : -1) : tipped(fell, i);
-       // Pieces that roll turn over about their length on the way up.
-       const r = this.riseAt(p.beat), roll = r?.roll && down > 0 ? Math.cbrt(down / r.depth) * Math.PI : 0, alongX = p.w > p.d;
-       m4.compose(
-@@ -1593,7 +1677,7 @@ export class World {
- 
-     this.moveGuides(beat, Boolean(showGuides));
-     this.moveAirBoxes(beat, Boolean(showGuides));
--    this.drawCrowns(view.lit, view.used, spin, beat);
-+    this.drawCrowns(view.lit, view.used, spin, beat, dt);
-     for (const mark of this.marks) this.drawMark(mark, beat, dt);
-     for (const { mesh, size } of this.words) {
-       const { matrixWorld } = mesh;
-diff --git a/main-site/js/levels/the-indian-journey.js b/main-site/js/levels/the-indian-journey.js
-index 8cc602e..1ce9875 100644
---- a/main-site/js/levels/the-indian-journey.js
-+++ b/main-site/js/levels/the-indian-journey.js
-@@ -88,14 +88,14 @@ export default {
-   doors: [at(217.6), at(220.8)], // the palace doors
-   // Percentages set on scenery instead of beside the path
-   marks: {
--    1: near({ at: [116.5, 7.05, 96], turn: -Math.PI * 0.75, size: 5.5 }), // the step of the first house
--    4: past({ at: [347.4, 0.42, 413], turn: -Math.PI * 0.75, size: 2.4 }), // the pale rock at the cave mouth
-+    1: near({ at: [116.5, 7.05, 96], turn: -Math.PI * 0.75, size: 4 }), // the step of the first house
-+    4: past({ at: [346.4, 0.21, 413.4], on: [0.033, 0.999, 0.042], turn: -Math.PI * 0.75, size: 2 }), // the pale rock at the cave mouth
-     5: past({ at: [443.36, 1.64, 543.2], turn: -2.6, size: 1.3 }), // the big statue's plinth
-     6: past({ at: [543.6, 0.3, 652], turn: -1.57, size: 2.4, beat: at(130) }), // the street as the festival begins
-     7: past({ at: [632.4, 0.3, 726], turn: -3.15, size: 3, beat: at(149) }),
-     9: past({ at: [786, 0.14, 977.3], turn: Math.PI * 1.25, size: 2.2 }), // the garden terrace
-   },
--  crownMarks: { 1: past({ at: [533.4, 0.3, 640.4], turn: 3.14, size: 0.9, beat: at(127.5) }) }, // the city street
-+  crownMarks: { 1: past({ at: [533.4, 0.3, 640.4], turn: 3.14, size: 0.9, beat: at(127.5), from: at(125.4) }) }, // the city street
-   slabs: [[at(149.8), 1.6], [at(188), null]], // thin over the stepwell
- 
-   // The harbour's sea, on past its last deck, and the channel in the garden. The stages draw both.
-diff --git a/main-site/js/levels/the-journey.js b/main-site/js/levels/the-journey.js
-index a880960..6dbf7a8 100644
---- a/main-site/js/levels/the-journey.js
-+++ b/main-site/js/levels/the-journey.js
-@@ -65,22 +65,22 @@ export default {
-     { beat: at(200), low: -30, high: -10, near: 60, far: 170 },
-   ],
-   sun: [27, 26, -9],
--  // Marks painted on the ice and rock beside the path: where, which way the surface faces, and the turn
-+  // Marks painted on the ice and rock beside the path: where, which way the surface faces, the turn, and when it's there
-   marks: {
-     1: { at: [64.43, 0.95, 93.7], turn: -2.36, size: 1.6 },
-     2: { at: [103.41, 0.99, 165.9], turn: -2.356, size: 1.6 },
-     3: { at: [196.48, 1.3, 210.87], turn: -2.75, size: 1.3 },
--    4: { at: [259.2, 1.13, 256.4], turn: -2.55, size: 1.7 },
--    5: { at: [313.92, 4.64, 322.1], on: [-1, 0, 0], turn: -1.571, size: 1.5 },
--    6: { at: [368.5, 0.07, 365.47], on: [-0.998, 0.066, 0], turn: -1.571, size: 0.8 },
-+    4: { at: [261.2, 1.15, 256.7], turn: -2.356, size: 1.3, from: at(99.5) },
-+    5: { at: [321.3, -0.045, 330.6], turn: -2.356, size: 1.5 },
-+    6: { at: [389.5, -0.05, 391], turn: -2.356, size: 1.2, from: at(161.5) },
-     7: { at: [435.39, 0, 434.91], turn: -1.75, size: 2 },
-     8: { at: [483.28, -0.06, 496.4], turn: -2.2, size: 1.7 },
-     9: { at: [563.34, -55, 602.21], turn: -2.356, size: 6 },
-   },
-   crownMarks: [
--    { at: [257.11, 2.2, 232.09], turn: -2.083, size: 2 },
--    { at: [359.05, 1.03, 365.19], on: [0.035, 0.998, -0.05], turn: -2.356, size: 1.3 },
--    { at: [536.33, -0.46, 506.6], on: [0.055, 0.998, 0.005], turn: -2.356, size: 1.3 },
-+    { at: [257.11, 2.2, 232.09], turn: -2.083, size: 2, from: at(91.9) },
-+    { at: [356.6, -0.05, 357], turn: -2.356, size: 1.2, from: at(127) },
-+    { at: [536.33, -0.46, 506.6], on: [0.055, 0.998, 0.005], turn: -2.356, size: 1.3, from: at(201) },
-   ],
- 
-   scenes: [
-diff --git a/main-site/js/session.js b/main-site/js/session.js
-index a3bb8e6..e97fd4e 100644
---- a/main-site/js/session.js
-+++ b/main-site/js/session.js
-@@ -2,7 +2,7 @@
- 
- import { ApiError, call } from "./api.js";
- 
--const KEY = "dancingline.session";
-+const KEY = "dancingline.session", NAME = "dancingline.username";
- const TEXTS = {
-   offline: "You're offline. Try again when you're connected.",
-   timeout: "That took too long. Try again.",
-@@ -28,7 +28,10 @@ function keep(value) {
-   token = value;
-   try {
-     if (value) localStorage.setItem(KEY, value);
--    else localStorage.removeItem(KEY);
-+    else {
-+      localStorage.removeItem(KEY);
-+      localStorage.removeItem(NAME);
-+    }
-   } catch {
-     // Signed in for this page view only.
-   }
-@@ -38,7 +41,35 @@ export const signedIn = () => Boolean(token);
- // Lets a signed-in admin use every uploaded song.
- export const authHeader = () => (token ? { Authorization: `Bearer ${token}` } : {});
- export const ask = (method, path, body) => call(method, path, body, token);
--export const whoAmI = async () => (await ask("GET", "/api/auth/me")).user;
-+export const whoAmI = async () => remember((await ask("GET", "/api/auth/me")).user);
-+
-+// Keeps the username, so it can be shown before the server has answered.
-+function remember(user) {
-+  try {
-+    localStorage.setItem(NAME, user.username);
-+  } catch {
-+    // It's asked for again next time.
-+  }
-+  return user;
-+}
-+
-+// Shows who is signed in: the username last known at once, then what the server says. Empty when nobody is.
-+export async function showName(show) {
-+  if (!token) return show("");
-+  try {
-+    show(localStorage.getItem(NAME) ?? "");
-+  } catch {
-+    // Storage is blocked.
-+  }
-+  try {
-+    show((await whoAmI()).username);
-+  } catch (err) {
-+    if (err instanceof ApiError && err.status === 401) {
-+      keep(null);
-+      show("");
-+    }
-+  }
-+}
- 
- export async function signOut() {
-   const old = token;
-@@ -94,6 +125,7 @@ export function signInForm(body, { during, say, onUser, reopen, tab = "signin" }
-       // A new account works at once, and is signed in.
-       const got = await call("POST", `/api/auth/${isNew ? "register" : "login"}`, { username: name.value, password: pass.value, remember: stay.checked });
-       keep(got.token);
-+      remember(got.user);
-       // Safari and Firefox offer to save a password when a page load follows its form.
-       if ((await offerToSave(got.user.username, pass.value)) && localStorage.getItem(KEY)) {
-         if (reopen) sessionStorage.setItem(reopen, "1");
+-    <noscript>Dancing Line Fan-made needs JavaScript to run.</noscript>
++    <noscript>UwU Line needs JavaScript to run.</noscript>
+     <script type="module" src="/js/update-bar.js"></script>
+     <script type="module" src="/js/patch-notes.js"></script>
+     <script type="module" src="/script.js"></script>
+diff --git a/main-site/js/race/lobby.js b/main-site/js/race/lobby.js
+index 072b89f..2bd89e4 100644
+--- a/main-site/js/race/lobby.js
++++ b/main-site/js/race/lobby.js
+@@ -146,7 +146,7 @@ export function initLobby(session, list, given) {
+   $("raceModal").addEventListener("pointerdown", () => hooks.unlock());
+   $("raceCopy").addEventListener("click", async () => {
+     try {
+-      if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: "Dancing Line Fan-made race", url: link() });
++      if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: "UwU Line race", url: link() });
+       else {
+         await navigator.clipboard.writeText(link());
+         text("raceCopyText", "Link copied");
+diff --git a/main-site/js/update-bar.js b/main-site/js/update-bar.js
+index bb6e168..c6d8aa4 100644
+--- a/main-site/js/update-bar.js
++++ b/main-site/js/update-bar.js
+@@ -28,7 +28,7 @@ function render() {
+   bar.setAttribute("aria-label", "Update");
+   bar.innerHTML = `
+     <div class="update-notice-inner">
+-      <p>A new version of Dancing Line Fan-made is ready.</p>
++      <p>A new version of UwU Line is ready.</p>
+       ${whatsNew}
+       <button type="button" class="btn btn-primary btn-small" data-sw-update>Reload</button>
+       <button type="button" class="btn btn-small" data-sw-later>Not now</button>
+diff --git a/main-site/manifest.json b/main-site/manifest.json
+index 7b30f8c..4e8db4c 100644
+--- a/main-site/manifest.json
++++ b/main-site/manifest.json
+@@ -1,6 +1,6 @@
+ {
+-    "name": "Dancing Line Fan-made by UwU Apps",
+-    "short_name": "Dancing Line Fan-made",
++    "name": "UwU Line by UwU Apps",
++    "short_name": "UwU Line",
+     "description": "Tap to the beat to turn the line and keep it on the path.",
+     "icons": [{
+             "src": "/DLF-192.png",
 diff --git a/main-site/patch-notes.json b/main-site/patch-notes.json
-index dc7a99f..3e50082 100644
+index 3e50082..bc2961f 100644
 --- a/main-site/patch-notes.json
 +++ b/main-site/patch-notes.json
-@@ -1,6 +1,11 @@
+@@ -1,6 +1,9 @@
  {
    "smallVersions": [],
    "versions": [
-+    { "number": 76, "name": "v76", "changes": [
-+      [{"text":"No percentage or crown marker "},{"text":"floats in midair","isBold":true},{"text":" anymore. Those beside the path hold on to it with two arms and slide out of its side, and the painted ones lie flat on something."}],
-+      [{"text":"The Journey:","isBold":true},{"text":" the rock with the first crown on it is back in the sea."}],
-+      [{"text":"Your "},{"text":"username","isBold":true},{"text":" shows at the bottom right of a level while you're signed in, before and during a run."}]
++    { "number": 77, "name": "v77", "changes": [
++      [{"text":"The game has a new name: "},{"text":"UwU Line","isBold":true},{"text":". Your scores, levels and settings stay as they are."}]
 +    ] },
-     { "number": 75, "name": "v75", "changes": [
-       [{"text":"The Indian Journey:","isBold":true},{"text":" the rake now waits until the line touches it before it flips, and its pole is what knocks the pot off the crate."}],
-       [{"text":"The Indian Journey:","isBold":true},{"text":" every snake at the farm hides in its vase and comes up out of it as the line gets near."}],
+     { "number": 76, "name": "v76", "changes": [
+       [{"text":"No percentage or crown marker "},{"text":"floats in midair","isBold":true},{"text":" anymore. Those beside the path hold on to it with two arms and slide out of its side, and the painted ones lie flat on something."}],
+       [{"text":"The Journey:","isBold":true},{"text":" the rock with the first crown on it is back in the sea."}],
 diff --git a/main-site/script.js b/main-site/script.js
-index 57a7837..78539df 100644
+index 78539df..dde4303 100644
 --- a/main-site/script.js
 +++ b/main-site/script.js
-@@ -555,6 +555,7 @@ async function openLevel(index, inRace = false, watch = false) {
-   game.company = inRace ? race : company;
-   game.song = undefined;
-   $("fps").textContent = "";
-+  import("./js/session.js").then((m) => m.showName((name) => { $("playerName").textContent = name; }), () => {});
-   game.show();
-   const loading = game.getReady(all[index], settings.line, progress);
-   meetOthers();
+@@ -433,7 +433,7 @@ function celebrate(crowns, gems) {
+ }
+ 
+ function setShare(g, percent) {
+-  shareText = `I reached ${percent}% on ${g.level.def.name} in Dancing Line Fan-made`;
++  shareText = `I reached ${percent}% on ${g.level.def.name} in UwU Line`;
+ }
+ 
+ // Only a run that replays to the same result is kept.
 diff --git a/main-site/style.css b/main-site/style.css
-index 46d440c..788ea1d 100644
+index 788ea1d..51a0a6a 100644
 --- a/main-site/style.css
 +++ b/main-site/style.css
-@@ -240,6 +240,25 @@ body.playing { overflow: hidden; overscroll-behavior: none; }
-   pointer-events: none;
- }
- .fps:empty, #game.starting .fps, body.modal-open .fps { display: none; }
-+/* Who is signed in, at the bottom right before and during a run */
-+.player-name {
-+  position: absolute;
-+  z-index: 1;
-+  right: max(12px, env(safe-area-inset-right));
-+  bottom: max(12px, env(safe-area-inset-bottom));
-+  max-width: min(220px, 32vw);
-+  padding: 4px 10px;
-+  border-radius: 999px;
-+  background: rgba(40, 40, 40, 0.5);
-+  color: #fff;
-+  font-size: 0.85rem;
-+  line-height: 20px;
-+  overflow: hidden;
-+  text-overflow: ellipsis;
-+  white-space: nowrap;
-+  pointer-events: none;
-+}
-+.player-name:empty, body.modal-open .player-name { display: none; }
- 
- /* The loading screen: the level's picture, darker towards the words at its foot */
- .loading {
-diff --git a/tests/ice.test.mjs b/tests/ice.test.mjs
-index afdf706..2b9edd3 100644
---- a/tests/ice.test.mjs
-+++ b/tests/ice.test.mjs
-@@ -2,6 +2,7 @@
- import assert from "node:assert/strict";
- import { test } from "node:test";
- import { BEAR_TOP, BEAR_WALK, bearFeet, BEARS, ICE_KINDS, outline, water } from "../main-site/js/game/journey/shapes-ice.js";
-+import { area } from "../main-site/js/game/ground.js";
- import { compileLevel } from "../main-site/js/game/level.js";
- import journey from "../main-site/js/levels/the-journey.js";
- 
-@@ -51,3 +52,11 @@ test("the marks painted on the ice still have ice or rock under them", () => {
-     assert.ok(level.solids.some((s) => inside(s, x, z)), `mark at ${mark.at}`);
-   }
- });
-+
-+test("the first crown's mark lies on its own rock, which knows where it is so that it can rise", () => {
-+  const rock = level.solids.find((s) => s.crown);
-+  assert.ok(Number.isFinite(rock.x) && Number.isFinite(rock.z));
-+  const [x, , z] = journey.crownMarks[0].at;
-+  assert.ok(inside({ ...rock, way: Math.sign(area(rock.poly)) }, x, z));
-+  assert.ok(level.solids.every((s) => Number.isFinite(s.x) && Number.isFinite(s.z)));
-+});
+@@ -126,7 +126,6 @@ body.playing .hud-right { display: none; }
+ .brand { display: flex; align-items: center; gap: 10px; min-height: var(--glass-btn); }
+ .brand img { flex: none; border-radius: 10px; }
+ .brand h1 { font-size: 1.7rem; font-weight: 400; line-height: 1.1; color: var(--brand-ink); touch-action: manipulation; }
+-.brand h1 small { display: inline-block; font-size: 0.6em; color: var(--muted-strong); }
+ .intro { margin: 4px 0 20px; color: var(--muted); }
+ section { margin-bottom: 26px; }
+ section h2 { margin-bottom: 10px; font-size: 1.15rem; font-weight: 400; }

@@ -1,0 +1,198 @@
+diff --git a/PATCHNOTES.md b/PATCHNOTES.md
+index 1e3fe06..fb078c4 100644
+--- a/PATCHNOTES.md
++++ b/PATCHNOTES.md
+@@ -1,8 +1,11 @@
+ # Patch notes
+-Everything that's changed in Dancing Line Fan-made, newest first.
++Everything that's changed in UwU Line, newest first.
+ 
+ ## 30 December 2026
+ 
++### v77
++- The game has a new name: **UwU Line**. Your scores, levels and settings stay as they are.
++
+ ### v76
+ - No percentage or crown marker **floats in midair** anymore. Those beside the path hold on to it with two arms and slide out of its side, and the painted ones lie flat on something.
+ - **The Journey:** the rock with the first crown on it is back in the sea.
+diff --git a/README.md b/README.md
+index 60aa394..3d2e7c8 100644
+--- a/README.md
++++ b/README.md
+@@ -1,4 +1,4 @@
+-# Dancing Line Fan-made
++# UwU Line
+ 
+ A web version of the tap-to-turn rhythm game, built as a UwU Apps PWA. Plain HTML, CSS and JavaScript, no build step.
+ 
+diff --git a/main-site/404.html b/main-site/404.html
+index 9f1b2bc..e09f60f 100644
+--- a/main-site/404.html
++++ b/main-site/404.html
+@@ -27,7 +27,7 @@
+ 
+     <meta property="og:type" content="website">
+     <meta property="og:title" content="404" />
+-    <meta property="og:site_name" content="Dancing Line | UwU Apps" />
++    <meta property="og:site_name" content="UwU Line | UwU Apps" />
+ 
+     <!-- Embed Image -->
+     <link rel="apple-touch-icon" href="/DLF-192.png">
+diff --git a/main-site/README.md b/main-site/README.md
+index 3235592..722c707 100644
+--- a/main-site/README.md
++++ b/main-site/README.md
+@@ -1,6 +1,6 @@
+ # main-site
+ 
+-The Dancing Line Fan-made PWA.
++The UwU Line PWA.
+ 
+ | Path | Purpose |
+ |---|---|
+diff --git a/main-site/admin.html b/main-site/admin.html
+index deedc45..3c6dcae 100644
+--- a/main-site/admin.html
++++ b/main-site/admin.html
+@@ -3,7 +3,7 @@
+ 
+ <head>
+     <meta charset="utf-8">
+-    <title>Admin | Dancing Line Fan-made</title>
++    <title>Admin | UwU Line</title>
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+     <meta name="robots" content="noindex">
+     <link rel="manifest" href="/manifest.json" />
+diff --git a/main-site/editor.html b/main-site/editor.html
+index a9ce030..fc47a18 100644
+--- a/main-site/editor.html
++++ b/main-site/editor.html
+@@ -3,9 +3,9 @@
+ 
+ <head>
+     <meta charset="utf-8">
+-    <title>Level editor | Dancing Line Fan-made</title>
++    <title>Level editor | UwU Line</title>
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+-    <meta name="description" content="Make your own Dancing Line level with your own song, and share it with a link.">
++    <meta name="description" content="Make your own UwU Line level with your own song, and share it with a link.">
+     <link rel="manifest" href="/manifest.json" />
+ 
+     <!-- Saved theme before first paint. Hours match LIGHT_FROM_HOUR and LIGHT_UNTIL_HOUR in js/theme.js -->
+diff --git a/main-site/index.html b/main-site/index.html
+index f9a4cce..50c291e 100644
+--- a/main-site/index.html
++++ b/main-site/index.html
+@@ -20,14 +20,14 @@
+     <link rel="manifest" href="/manifest.json" />
+ 
+     <meta charset="utf-8">
+-    <title>Dancing Line Fan-made | UwU Apps</title>
++    <title>UwU Line | UwU Apps</title>
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+     <meta name="description" content="Tap to the beat to turn the line and keep it on the path.">
+ 
+     <link rel="canonical" href="https://dlf.uwuapps.org/" />
+     <meta property="og:type" content="website">
+     <meta property="og:url" content="https://dlf.uwuapps.org/" />
+-    <meta property="og:title" content="Dancing Line Fan-made | UwU Apps" />
++    <meta property="og:title" content="UwU Line | UwU Apps" />
+     <meta property="og:site_name" content="UwU Apps" />
+     <meta property="og:description" content="Tap to the beat to turn the line and keep it on the path." />
+ 
+@@ -93,7 +93,7 @@
+     <div id="home">
+         <header class="brand">
+             <img src="/DLF-192.png" alt="" width="40" height="40">
+-            <h1 id="gameTitle">Dancing Line <small>Fan-made</small></h1>
++            <h1 id="gameTitle">UwU Line</h1>
+         </header>
+ 
+         <main>
+@@ -516,7 +516,7 @@
+         </div>
+     </div>
+ 
+-    <noscript>Dancing Line Fan-made needs JavaScript to run.</noscript>
++    <noscript>UwU Line needs JavaScript to run.</noscript>
+     <script type="module" src="/js/update-bar.js"></script>
+     <script type="module" src="/js/patch-notes.js"></script>
+     <script type="module" src="/script.js"></script>
+diff --git a/main-site/js/race/lobby.js b/main-site/js/race/lobby.js
+index 072b89f..2bd89e4 100644
+--- a/main-site/js/race/lobby.js
++++ b/main-site/js/race/lobby.js
+@@ -146,7 +146,7 @@ export function initLobby(session, list, given) {
+   $("raceModal").addEventListener("pointerdown", () => hooks.unlock());
+   $("raceCopy").addEventListener("click", async () => {
+     try {
+-      if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: "Dancing Line Fan-made race", url: link() });
++      if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: "UwU Line race", url: link() });
+       else {
+         await navigator.clipboard.writeText(link());
+         text("raceCopyText", "Link copied");
+diff --git a/main-site/js/update-bar.js b/main-site/js/update-bar.js
+index bb6e168..c6d8aa4 100644
+--- a/main-site/js/update-bar.js
++++ b/main-site/js/update-bar.js
+@@ -28,7 +28,7 @@ function render() {
+   bar.setAttribute("aria-label", "Update");
+   bar.innerHTML = `
+     <div class="update-notice-inner">
+-      <p>A new version of Dancing Line Fan-made is ready.</p>
++      <p>A new version of UwU Line is ready.</p>
+       ${whatsNew}
+       <button type="button" class="btn btn-primary btn-small" data-sw-update>Reload</button>
+       <button type="button" class="btn btn-small" data-sw-later>Not now</button>
+diff --git a/main-site/manifest.json b/main-site/manifest.json
+index 7b30f8c..4e8db4c 100644
+--- a/main-site/manifest.json
++++ b/main-site/manifest.json
+@@ -1,6 +1,6 @@
+ {
+-    "name": "Dancing Line Fan-made by UwU Apps",
+-    "short_name": "Dancing Line Fan-made",
++    "name": "UwU Line by UwU Apps",
++    "short_name": "UwU Line",
+     "description": "Tap to the beat to turn the line and keep it on the path.",
+     "icons": [{
+             "src": "/DLF-192.png",
+diff --git a/main-site/patch-notes.json b/main-site/patch-notes.json
+index 3e50082..bc2961f 100644
+--- a/main-site/patch-notes.json
++++ b/main-site/patch-notes.json
+@@ -1,6 +1,9 @@
+ {
+   "smallVersions": [],
+   "versions": [
++    { "number": 77, "name": "v77", "changes": [
++      [{"text":"The game has a new name: "},{"text":"UwU Line","isBold":true},{"text":". Your scores, levels and settings stay as they are."}]
++    ] },
+     { "number": 76, "name": "v76", "changes": [
+       [{"text":"No percentage or crown marker "},{"text":"floats in midair","isBold":true},{"text":" anymore. Those beside the path hold on to it with two arms and slide out of its side, and the painted ones lie flat on something."}],
+       [{"text":"The Journey:","isBold":true},{"text":" the rock with the first crown on it is back in the sea."}],
+diff --git a/main-site/script.js b/main-site/script.js
+index 78539df..dde4303 100644
+--- a/main-site/script.js
++++ b/main-site/script.js
+@@ -433,7 +433,7 @@ function celebrate(crowns, gems) {
+ }
+ 
+ function setShare(g, percent) {
+-  shareText = `I reached ${percent}% on ${g.level.def.name} in Dancing Line Fan-made`;
++  shareText = `I reached ${percent}% on ${g.level.def.name} in UwU Line`;
+ }
+ 
+ // Only a run that replays to the same result is kept.
+diff --git a/main-site/style.css b/main-site/style.css
+index 788ea1d..51a0a6a 100644
+--- a/main-site/style.css
++++ b/main-site/style.css
+@@ -126,7 +126,6 @@ body.playing .hud-right { display: none; }
+ .brand { display: flex; align-items: center; gap: 10px; min-height: var(--glass-btn); }
+ .brand img { flex: none; border-radius: 10px; }
+ .brand h1 { font-size: 1.7rem; font-weight: 400; line-height: 1.1; color: var(--brand-ink); touch-action: manipulation; }
+-.brand h1 small { display: inline-block; font-size: 0.6em; color: var(--muted-strong); }
+ .intro { margin: 4px 0 20px; color: var(--muted); }
+ section { margin-bottom: 26px; }
+ section h2 { margin-bottom: 10px; font-size: 1.15rem; font-weight: 400; }
