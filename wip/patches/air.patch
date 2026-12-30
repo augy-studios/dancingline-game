@@ -1406,10 +1406,10 @@ index 6922918..b55cd70 100644
    "/js/game/pieces.js",
 diff --git a/tests/air.test.mjs b/tests/air.test.mjs
 new file mode 100644
-index 0000000..7ba4998
+index 0000000..9366620
 --- /dev/null
 +++ b/tests/air.test.mjs
-@@ -0,0 +1,193 @@
+@@ -0,0 +1,205 @@
 +// Tap uses and air taps. Run with: node --test tests/air.test.mjs
 +
 +import test from "node:test";
@@ -1421,6 +1421,7 @@ index 0000000..7ba4998
 +import { carry, settle, setUses, tapRows, WHY } from "../main-site/js/editor/uses.js";
 +import { clean, toDef, tryOut } from "../main-site/js/made/format.js";
 +import { gated, PRESETS } from "../main-site/js/made/moves.js";
++import { groundsNow, nameOf } from "../main-site/js/made/solid.js";
 +
 +// 120 a minute, so two beats a second, and a tap every second beat.
 +const info = { offset: 0 };
@@ -1602,4 +1603,15 @@ index 0000000..7ba4998
 +  assert.ok(run.air.get(1) !== null);
 +  run.toStart();
 +  assert.equal(run.air.get(1), null);
++});
++
++test("solid scenery moved by an air tap is solid where it is seen", () => {
++  const ground = { pts: [[0, 0], [2, 0], [2, 2], [0, 2]], top: 0, bottom: -1, from: 0, to: 99 };
++  const change = { key: "a.b", home: [1, 0, 1, 0.5], holds: [nameOf("g", ground.pts, ground.top)], at: [0, 0, 0], turn: [0, 0, 0], size: [1, 1, 1] };
++  const move = { who: ["a.b"], beat: 15, over: 1, at: [10, 0, 0], turn: [0, 0, 0], size: 1, ease: "straight", every: 0, back: false, tap: 1 };
++  const [top] = groundsNow({ made: { pieces: [change], moves: [move] } }, [ground]);
++  assert.equal(top.now(20, new Map([[1, null]])).pts[0][0], 0);
++  assert.equal(top.now(20, new Map([[1, 0]])).pts[0][0], 10);
++  // Made a beat late, it moves a beat late.
++  assert.equal(top.now(16, new Map([[1, 0.5]])).pts[0][0], 5);
 +});

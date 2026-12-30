@@ -22,7 +22,6 @@ To pick a job up: `git worktree add --detach <dir> <base commit>`, then `git app
 
 | Patch | What | Then |
 | --- | --- | --- |
-| `accounts` | Accounts open to everyone, levels belong to accounts, edit links the maker approves | Finished and reviewed, all tests pass. `007` has been run on Supabase. Merge with `main` and ship |
 | `air` | Each tap of a tap map is a turn, a tap in the air, or not used, and the path follows | Ship. It touches the editor as `accounts` does, so merge the two with care |
 | `pop-ice`, `pop-sky`, `pop-road`, `pop-india` | Nothing pops into view: Journey, Piano and First Steps; Dazzling and Skyline; Chaos and Racing; The Indian Journey | Only just begun. Rules and method in `POPS.md`, first lists in `tools/lists/pops-<level index>.txt` |
 

@@ -10,12 +10,13 @@ Worktree: S/wt/air (S = /tmp/claude-0/s/758853651028/scratchpad). Not committed.
 - Also: `js/made/air.js`, `moves.js` (gated), `format.js`, `solid.js`, `ground.js`, `level.js`, `game.js`, `made.js`, `pieces.js`, `panels.js`, `edit.js`, `view.js`, `timeline.js`, `css/editor.css`, `sw.js`, README, `tests/air.test.mjs`.
 
 ## Checks run
-- `tests/air.test.mjs` 11/11.
+- `tests/air.test.mjs` 12/12.
 - made, moves, pieces, taps, made-levels, path, paths, shelf, leaderboard: 81/81.
-- levels, race, live and others: running, log in S/air-levels.log.
+- levels, race, live, flip, ground, ice, journey-ground, music, sync, store, accounts: 144/144.
 - Browser at 390x844 and 1280x720 (S/pc/air.cjs): pick, Not used, undo, In the air, animate, slide to pick a stretch, hit and missed in play. All worked, no page errors.
 
 ## Left
+- Not tried in a browser: an original scenery piece animated by an air tap (the rules part has a test), a real phone, sharing such a level.
 - Merge with the accounts helper's changes (this job did not touch `editor/main.js` or `api/levels.js`).
 
 ## Choices
