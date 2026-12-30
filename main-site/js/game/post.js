@@ -212,13 +212,14 @@ export class Post {
       finish: pass(FINISH, { source: null, glowA: null, glowB: null, glowC: null, shade: null, rays: null, bloom: 0, shading: 0, beams: 0, grade: 1, aspect: 1, veil: 0, head: [0.5, 0.5] }),
     };
     this.targets = null;
+    this.warmed = false;
     this.broken = false;
     this.lights = new Map(); // what casts rays, and how far each has faded in
     this.seen = null; // the level's scenery the lights were gathered from
     this.clock = { last: 0, total: 0, frames: 0, wait: 2 };
     this.strength = { ...STRENGTH, grade: 1 };
     // Targets die with the context and are made again.
-    world.renderer.domElement.addEventListener("webglcontextrestored", () => { this.targets = null; });
+    world.renderer.domElement.addEventListener("webglcontextrestored", () => { this.targets = this.warmed = null; });
   }
 
   // The device has had to give up the whole finish.
@@ -341,6 +342,14 @@ export class Post {
       if (o) tone.value[i].set(...o.userData.beam.colour);
     }
     return best.length > 0;
+  }
+
+  // The rays are first needed midway through a level, so their shader is made ready before.
+  warm() {
+    if (this.warmed || this.off || !this.targets || !this.has("beams")) return;
+    this.warmed = true;
+    const t = this.targets;
+    this.run("rays", t.spareRays, { glow: t.glowA.texture, depth: t.main.depthTexture });
   }
 
   // Draws the scene with the finish. False if it has to be drawn straight.

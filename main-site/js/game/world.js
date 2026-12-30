@@ -231,6 +231,9 @@ export class World {
     this.focus = new Vector3();
     this.calm = false;
     this.sharp = 2;
+    this.sent = new WeakSet(); // meshes the graphics card has seen
+    this.size = [1, 1];
+    canvas.addEventListener("webglcontextrestored", () => this.forget());
     this.root = null;
     this.setGraphics("ultra");
   }
@@ -256,6 +259,12 @@ export class World {
     this.renderer.shadowMap.enabled = shadows;
     this.sun.castShadow = shadows;
     this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+    this.forget();
+  }
+
+  forget() {
+    this.sent = new WeakSet();
+    this.warmFor = null;
   }
 
   // Fits the sun's shadow box to all the camera sees, out to where the haze hides it.
@@ -296,11 +305,7 @@ export class World {
       if (need > box[i] || need < box[i] / SHADOW_STEP ** 1.5) box[i] = 24 * SHADOW_STEP ** Math.max(0, Math.ceil(Math.log(need / 24) / Math.log(SHADOW_STEP)));
     });
     const [wide, tall] = box;
-    // A finer map for a wide view
-    const widest = Math.max(wide, tall), shadow = sun.shadow;
-    let size = shadow.mapSize.x;
-    if (widest > 120 && this.renderer.capabilities.maxTextureSize >= 4096 && !this.post?.narrow) size = 4096;
-    else if (widest < 100 || this.post?.narrow) size = 2048;
+    const shadow = sun.shadow, size = this.shadowSize();
     if (size !== shadow.mapSize.x) {
       shadow.mapSize.set(size, size);
       shadow.map?.depthTexture?.dispose();
@@ -322,6 +327,55 @@ export class World {
     eye.updateProjectionMatrix();
     shadow.bias = -0.05 / eye.far;
     shadow.normalBias = Math.max(0.03, Math.max(tx, ty) * 0.6);
+  }
+
+  // One size for the whole level: making a new map midway would hold up a frame.
+  shadowSize() {
+    const { post, renderer, camera } = this;
+    const fine = renderer.capabilities.maxTextureSize >= 4096 && !post?.narrow && (post || camera.aspect > 1);
+    return fine ? 4096 : 2048;
+  }
+
+  /* Getting ready */
+
+  // Sends what the level has yet to show to the graphics card, a few milliseconds at a time.
+  // Without this, each new section stalls the frame it first appears in.
+  warm(budget) {
+    if (this.warmFor !== this.root || (this.warmWait -= 1) < 0) {
+      this.warmFor = this.root;
+      this.warmWait = 60; // scenery can arrive late
+      this.cold = [];
+      this.scene.traverse((o) => { if (o.isMesh && !this.sent.has(o)) this.cold.push(o); });
+    }
+    if (!this.cold.length) return;
+    const end = performance.now() + budget;
+    const { renderer, scene, camera, post } = this;
+    const target = post && !post.off ? post.targets?.main : null;
+    if (post && !post.off && !target) return; // made by the first frame
+    const was = [];
+    scene.traverse((o) => {
+      was.push([o, o.visible]);
+      o.visible = !o.isMesh;
+    });
+    renderer.setRenderTarget(target);
+    if (!target) renderer.setViewport(0, 0, 1, 1);
+    do {
+      const some = this.cold.splice(budget > 5 ? -20 : -4), culled = some.map((o) => o.frustumCulled);
+      for (const o of some) {
+        o.visible = true;
+        o.frustumCulled = false;
+        this.sent.add(o);
+      }
+      // A mesh in a mesh needs the outer one shown too.
+      for (const o of some) o.traverseAncestors((up) => { up.visible = true; });
+      renderer.render(scene, camera);
+      some.forEach((o, i) => { o.frustumCulled = culled[i]; });
+      for (const [o] of was) if (o.isMesh) o.visible = false;
+    } while (this.cold.length && performance.now() < end);
+    for (const [o, on] of was) o.visible = on;
+    renderer.setRenderTarget(null);
+    if (!target) renderer.setViewport(0, 0, ...this.size);
+    post?.warm();
   }
 
   // The colour over the whole picture at a beat, and how thick it is.
@@ -350,6 +404,7 @@ export class World {
   resize(w, h) {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.sharp));
     this.renderer.setSize(w, h, false);
+    this.size = [w, h];
     this.camera.aspect = w / h;
     // Narrow screens step back so upcoming corners stay in view.
     this.reach = Math.min(1.6, Math.max(1, 0.86 / (w / h)));
@@ -1414,6 +1469,7 @@ export class World {
 
   // Draws the frame, with Ultra's finish when the device keeps up with it.
   draw(dt = 0, playing = false) {
+    this.warm(playing ? 3 : 12);
     if (this.post?.render(dt, playing)) return;
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.scene, this.camera);
