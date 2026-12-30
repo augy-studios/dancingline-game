@@ -696,7 +696,7 @@ export class World {
     this.crowns.forEach((c, i) => {
       const got = lit.has(i);
       if (!got) c.at = null;
-      c.group.visible = !got;
+      c.group.visible = !got && !this.unshown(this.level.lanterns[i].beat, beat);
       c.group.rotation.y = spin * 0.8;
       if (!c.spot) return;
       c.sign.position.y = this.signHeight(c.spot, beat);
@@ -821,8 +821,15 @@ export class World {
     return this.level.def.rise?.find((q) => at >= q.from && at < q.to);
   }
 
+  // Path from `from` on that isn't there at all before the beat `until`.
+  unshown(at, beat) {
+    const u = this.level.def.unshown;
+    return Boolean(u) && at >= u.from && beat < u.until;
+  }
+
   // How far below its place a piece of path still is, or above it when it falls.
   sunk(at, beat) {
+    if (this.unshown(at, beat)) return 99;
     const r = this.riseAt(at);
     if (!r || this.calm) return 0;
     const k = clamp01((beat + r.ahead - at) / (r.over ?? 1));
@@ -854,6 +861,11 @@ export class World {
       if (down === (p.down ?? 0) && fell === (p.fell ?? 0)) return;
       p.down = down;
       p.fell = fell;
+      if (this.unshown(p.beat, beat)) {
+        p.mesh.setMatrixAt(p.i, HIDDEN);
+        touched.add(p.mesh);
+        return;
+      }
       // A level can give a piece its own way in: [dx, dy, dz, rx, ry, rz, size] for how far off it still is.
       const how = down > 0 && this.riseAt(p.beat)?.how;
       if (how) {
@@ -1204,6 +1216,7 @@ export class World {
     this.made?.update(beat, this.colours, dt);
     this.movePyramid(beat);
     this.raise(beat);
+    if (this.level.def.unshown) this.pads.count = this.level.pads.filter((p) => !this.unshown(p.beat, beat)).length;
     this.growStamps(dt);
     this.moveGhosts(view.ghosts);
     this.moveBits(dt);

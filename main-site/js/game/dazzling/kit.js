@@ -184,11 +184,12 @@ export function makeKit(world, stage) {
     mesh.renderOrder = 2;
     part(from, to, [mesh]);
     move(from, to, (beat) => {
-      const pulse = world.calm ? 0 : (1 - (((beat % 1) + 1) % 1)) ** 3;
       const c = world.camera.quaternion;
       list.forEach((h, i) => {
-        const on = h.wake === undefined ? 1 : smooth(clamp01((beat - h.wake + 4) / 1.5));
-        const k = h.size * on * (1 + pulse * 0.22);
+        const off = h.off === undefined || world.calm ? 0 : smooth(clamp01(beat - h.off));
+        const on = (h.wake === undefined ? 1 : smooth(clamp01((beat - h.wake + 4) / 1.5))) * (1 - off);
+        // breathing over two beats, or four for the slow ones
+        const k = h.size * on * (1 + (world.calm ? 0 : 0.07 * Math.sin((Math.PI * beat) / (h.slow ? 2 : 1))));
         m4.compose(at.set(h.x, h.y, h.z), c, size.set(k, k, k));
         mesh.setMatrixAt(i, m4);
       });
@@ -214,9 +215,10 @@ export function makeKit(world, stage) {
       const yaw = (world.rig(beat).yaw * Math.PI) / 180;
       const sx = Math.sin(yaw), sz = Math.cos(yaw);
       list.forEach((h, i) => {
-        const wide = h.wide * (1 + 0.2 * Math.sin(t * 5 + i * 2.1));
-        const long = h.long * (1 + 0.12 * Math.sin(t * 3 + i));
-        const on = h.wake === undefined ? 1 : clamp01((beat - h.wake + 4) / 1.5);
+        const wide = h.wide * (1 + 0.12 * Math.sin(t * (h.slow ? 1 : 2.4) + i * 2.1));
+        const long = h.long * (1 + 0.08 * Math.sin(t * (h.slow ? 0.7 : 1.6) + i));
+        const off = h.off === undefined || world.calm ? 0 : clamp01(beat - h.off);
+        const on = (h.wake === undefined ? 1 : clamp01((beat - h.wake + 4) / 1.5)) * (1 - off);
         put(mesh, i, h.x - (sx * long) / 2, sea.y + 0.2, h.z - (sz * long) / 2, wide * on, 1, long * on, yaw);
       });
       mesh.instanceMatrix.needsUpdate = true;
@@ -283,7 +285,7 @@ export function makeKit(world, stage) {
         const d = p.beat - beat;
         const hit = world.calm ? 0 : Math.max(0, 1 - Math.abs(d - wave) * 0.9) * (1 - wave / 10);
         const there = world.sunk(p.beat, beat) < 0.05;
-        put(mesh, i, p.x, p.y + hit * 0.25, p.z, there ? 0.12 + hit * 0.2 : 0, undefined, undefined, hit * 3);
+        put(mesh, i, p.x, p.y, p.z, there ? 0.12 + hit * 0.1 : 0);
         mesh.setColorAt(i, paint.copy(base[i]).multiplyScalar(d < 0 ? 0.95 : 0.55 + hit * 0.9));
       });
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
