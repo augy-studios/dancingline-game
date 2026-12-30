@@ -177,6 +177,23 @@ test("a level is saved, opened, updated by its maker only, and taken down", asyn
   for (const bad of ["../x", "ABCDEFG", undefined]) assert.equal((await get({ id: bad })).status, 404);
 });
 
+test("a level remade from a built-in one is shared without uploading a song", async () => {
+  const { remake, builtIn } = await import("../main-site/js/editor/remake.js");
+  const saved = await save(remake(builtIn("the-journey"), { maker: "Someone", length: 120 }));
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.data.base, "the-journey");
+  assert.equal(db.levels[0].song_id, null);
+  assert.equal((await get({ id: saved.body.id })).body.song_url, builtIn("the-journey").song.src);
+  // First Steps makes its own music, so there is no address.
+  const first = await save(remake(builtIn("first-steps")));
+  assert.equal((await get({ id: first.body.id })).body.song_url, null);
+  // A song that isn't one of ours still needs an upload.
+  const made = remake(builtIn("the-journey"));
+  assert.notEqual((await save({ ...made, song: { ...made.song, base: "nope" } })).status, 200);
+  assert.equal((await admin({ action: "delete", id: saved.body.id })).status, 200);
+  assert.equal(db.levels.length, 1);
+});
+
 test("broken levels and rude names are refused", async () => {
   const song = await addSong();
   assert.equal((await save({ v: 2 })).body.error, "bad_level");

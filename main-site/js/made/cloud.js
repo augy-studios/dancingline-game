@@ -79,6 +79,7 @@ export function savedOfficialLevels() {
 export async function officialLevels() {
   try {
     const { levels } = await send("GET", "/api/levels?official=1");
+    if (!Array.isArray(levels)) throw new Error("no list");
     write("official", levels);
     return levels;
   } catch (err) {
