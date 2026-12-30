@@ -1,6 +1,11 @@
 {
   "smallVersions": [],
   "versions": [
+    { "number": 76, "name": "v76", "changes": [
+      [{"text":"No percentage or crown marker "},{"text":"floats in midair","isBold":true},{"text":" anymore. Those beside the path hold on to it with two arms and slide out of its side, and the painted ones lie flat on something."}],
+      [{"text":"The Journey:","isBold":true},{"text":" the rock with the first crown on it is back in the sea."}],
+      [{"text":"Your "},{"text":"username","isBold":true},{"text":" shows at the bottom right of a level while you're signed in, before and during a run."}]
+    ] },
     { "number": 75, "name": "v75", "changes": [
       [{"text":"The Indian Journey:","isBold":true},{"text":" the rake now waits until the line touches it before it flips, and its pole is what knocks the pot off the crate."}],
       [{"text":"The Indian Journey:","isBold":true},{"text":" every snake at the farm hides in its vase and comes up out of it as the line gets near."}],

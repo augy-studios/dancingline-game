@@ -54,7 +54,10 @@ const WATER = { deep: "#0b4460", shallow: "#4fc3cf" };
 const CORNER_SPIKES = 5;
 const OPENS = 4; // seconds before the last corner when the pyramid starts to open
 const OPENING = 1.6;
+// How far a piece that broke off has turned
+const tipped = (fell, i) => fell * (i % 2 ? 0.5 : -0.4);
 const SIGN_GAP = 0.45; // between the path and the signs beside it
+const CROWN_SIZE = 1.9; // a crown is as easy to read as a number this big
 const DIGIT = 0.55; // how tall a percentage's digits are, at size 1
 const RISING = 0.6; // seconds a percentage's plate takes to come up
 const FAINT = 2.5, CLEAR = 5; // how tall they must be in pixels to start to show, and to show fully
@@ -906,8 +909,23 @@ export class World {
         }
       }
     }
+    if (best) this.onKey(best);
     if (best) this.signs.push(best);
     return best;
+  }
+
+  // Moves a number painted on a piano key in from its edges, so all of it lies on the key.
+  onKey(spot) {
+    const { def, keys } = this.level;
+    const key = keys.find((k) => spot.x >= k.x0 - 0.1 && spot.x <= k.x1 + 0.1 && spot.z >= k.z0 - 0.1 && spot.z <= k.z1 + 0.1);
+    if (!key) return;
+    const size = def.markSize ?? 1, along = Math.abs(Math.cos(def.markTurn ?? spot.turn)) > 0.7;
+    const wide = 1.12 * size, tall = 0.45 * size;
+    for (const [axis, half] of [["x", along ? wide : tall], ["z", along ? tall : wide]]) {
+      const low = key[`${axis}0`] + half, high = key[`${axis}1`] - half;
+      const by = (low > high ? (low + high) / 2 : Math.min(high, Math.max(low, spot[axis]))) - spot[axis];
+      for (const k of [axis, `${axis}0`, `${axis}1`]) spot[k] += by;
+    }
   }
 
   // Every tenth of the level, and a mark for each crown, on plates beside the path.
@@ -935,7 +953,8 @@ export class World {
   // A sign's group: the plate, with whatever is drawn on it added later.
   sign(spot) {
     const g = new Group();
-    g.position.set(spot.x, spot.y, spot.z);
+    spot.home = new Vector3(spot.x, spot.y, spot.z);
+    g.position.copy(spot.home);
     // Lies on whatever it is painted on, tilted or upright
     if (spot.on) g.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...spot.on));
     if (!spot.bare) {
@@ -944,9 +963,71 @@ export class World {
       plate.position.y = -deep / 2;
       plate.receiveShadow = plate.castShadow = true;
       g.add(plate);
+      if (this.level.def.stage) this.hold(spot, g, plate.material);
     }
     this.root.add(g);
     return g;
+  }
+
+  // Two short arms hold a plate to the path beside it.
+  hold(spot, group, mat) {
+    let best = null;
+    this.level.tiles.forEach((t) => {
+      if (Math.abs(t.top - 0.2 - spot.y) > 0.7) return;
+      for (const [axis, side, low, high] of [["x", "z", t.x1 - spot.x0, spot.x1 - t.x0], ["z", "x", t.z1 - spot.z0, spot.z1 - t.z0]]) {
+        // How far the two lie side by side, and the gap between them
+        const long = Math.min(low, high, spot[`${axis}1`] - spot[`${axis}0`]);
+        const after = spot[`${side}0`] - t[`${side}1`], before = t[`${side}0`] - spot[`${side}1`], gap = Math.max(after, before);
+        if (long < 0.5 || gap < -0.01 || gap > 0.9 || (best && long <= best.long)) continue;
+        const from = Math.max(spot[`${axis}0`], t[`${axis}0`]), to = Math.min(spot[`${axis}1`], t[`${axis}1`]);
+        best = { t, axis, side, long, gap, from, to, way: after > before ? -1 : 1 };
+      }
+    });
+    if (!best) return;
+    const { t, axis, side, gap, from, to, way } = best;
+    const edge = (spot[`${side}1`] - spot[`${side}0`]) / 2, inset = Math.min(0.45, (to - from) / 2);
+    for (const at of to - from < 1.4 ? [(from + to) / 2] : [from + inset, to - inset]) {
+      const long = gap + 0.3, arm = new Mesh(new BoxGeometry(axis === "x" ? 0.26 : long, 0.22, axis === "x" ? long : 0.26), mat);
+      arm.position[axis] = at - spot[axis];
+      arm.position[side] = way * (edge + gap / 2);
+      arm.position.y = -0.16;
+      arm.receiveShadow = arm.castShadow = true;
+      group.add(arm);
+    }
+    const reach = way * (edge + gap), x = axis === "x" ? (from + to) / 2 : spot.x + reach + way * 0.3, z = axis === "z" ? (from + to) / 2 : spot.z + reach + way * 0.3;
+    spot.held = { side, reach, piece: this.laid.findIndex((p) => p.beat > t.beat - 0.02 && Math.abs(p.x - x) <= p.w / 2 + 0.05 && Math.abs(p.z - z) <= p.d / 2 + 0.05) };
+  }
+
+  // A plate slides out of the side of the path once that has come, and falls with it if it breaks off.
+  slideOut(sign, spot, up, beat) {
+    const { held, home } = spot;
+    if (!held) return;
+    sign.scale.setScalar(1);
+    sign.scale[held.side] = Math.max(up, 0.001);
+    sign.position[held.side] = home[held.side] + held.reach * (1 - up);
+    const p = this.laid[held.piece], fell = p ? Math.min(3, this.broken(p.beat, beat)) : 0;
+    sign.quaternion.identity();
+    if (!fell) return;
+    // Turned about the middle of its piece, as that turns
+    const tip = tipped(fell, held.piece);
+    sign.quaternion.setFromEuler(euler.set(tip, 0, tip * 0.6));
+    sign.position.sub(pos.set(p.x, p.y, p.z)).applyQuaternion(sign.quaternion).add(pos.set(p.x - fell * 2.4, p.y - 7 * fell * fell, p.z - fell * 2.4));
+    if (fell >= 3) sign.visible = false;
+  }
+
+  // How far out a sign is, from 0 to 1. It comes once it can be read and its path is there, and stays.
+  comeOut(mark, beat, dt, seen) {
+    const { spot } = mark;
+    if (beat < mark.beat - 1 && !seen) mark.up = 0;
+    mark.beat = beat;
+    if (spot.bare || !this.frees) mark.up = 1;
+    else if (mark.up || (seen > 0.3 && Math.abs(this.sunk(this.laid[spot.held?.piece]?.beat ?? spot.beat, beat)) < 0.02)) mark.up = Math.min(1, mark.up + dt / RISING);
+    return smooth(mark.up);
+  }
+
+  // What is painted on scenery that comes later shows only once that is there.
+  there(spot, beat) {
+    return spot.from === undefined ? 1 : smooth(clamp01(beat - spot.from));
   }
 
   // Signs move with whatever they lie on.
@@ -958,7 +1039,7 @@ export class World {
     if (!spot) return { at: null };
     const sign = this.sign(spot);
     const make = (filled) => this.decal(sign, crownTexture(filled), filled ? 0 : 0.01, 1.9 * (spot.size ?? 1), 1.9 * (spot.size ?? 1), spot.turn, "#ffffff");
-    return { fill: make(true), outline: make(false), sign, spot, at: null };
+    return { fill: make(true), outline: make(false), sign, spot, at: null, up: 0, beat: 0 };
   }
 
   takeCrown(i) {
@@ -970,17 +1051,21 @@ export class World {
   }
 
   // A crown gone back to is spent, so its mark is only an outline again.
-  drawCrowns(lit, used, spin, beat) {
+  drawCrowns(lit, used, spin, beat, dt) {
     this.crowns.forEach((c, i) => {
       const got = lit.has(i);
       if (!got) c.at = null;
       c.group.visible = !got;
       c.group.rotation.y = spin * 0.8;
       if (!c.spot) return;
-      c.sign.position.y = this.signHeight(c.spot, beat);
+      const y = this.signHeight(c.spot, beat), seen = this.legible(pos.set(c.spot.x, y, c.spot.z), cut.set(...(c.spot.on ?? [0, 1, 0])), CROWN_SIZE * (c.spot.size ?? 1));
+      const up = this.comeOut(c, beat, dt, seen), there = this.there(c.spot, beat);
+      this.standUp(c, up, y, beat);
+      if (there <= 0) c.sign.visible = false;
       const { wash, fill, settle } = got && !used.has(i) ? crownFill(c.at === null ? 9 : (performance.now() - c.at) / 1000) : crownFill(0);
       c.fill.visible = fill > 0;
-      c.fill.material.opacity = fill;
+      c.fill.material.opacity = fill * there;
+      c.outline.material.opacity = there;
       c.fill.material.color.set("#fff65a").lerp(new Color("#f3cd45"), settle);
       const ink = this.inkOn(c.spot, c.outline.material.color);
       if (settle < 1) ink.lerp(new Color("#fffbd0"), wash * (1 - settle));
@@ -1011,18 +1096,17 @@ export class World {
     const { mesh, sign, spot, size } = mark;
     const y = this.signHeight(spot, beat);
     const seen = this.legible(pos.set(spot.x, y, spot.z), cut.set(...(spot.on ?? [0, 1, 0])), size);
-    if (beat < mark.beat - 1 && !seen) mark.up = 0;
-    mark.beat = beat;
-    if (spot.bare || !this.frees) mark.up = 1;
-    else if (mark.up || seen > 0.3) mark.up = Math.min(1, mark.up + dt / RISING);
-    const up = smooth(mark.up);
-    // Off the ground if there is any, or else growing out of the air just below
-    const { stage } = this.level.def;
-    sign.scale.setScalar(stage ? Math.max(up, 0.001) : 1);
-    sign.position.y = y - (1 - up) * (stage ? 2.5 : spot.y - this.floor + 0.2);
-    sign.visible = up > 0;
+    const up = this.comeOut(mark, beat, dt, seen);
+    this.standUp(mark, up, y, beat);
     this.inkOn(spot, mesh.material.color);
-    mesh.material.opacity = 0.9 * seen * up;
+    mesh.material.opacity = 0.9 * seen * up * this.there(spot, beat);
+  }
+
+  // Out of the path if that holds it, or else up out of the ground.
+  standUp({ sign, spot }, up, y, beat) {
+    sign.position.y = y - (spot.held ? 0 : (1 - up) * (spot.y - this.floor + 0.2));
+    sign.visible = up > 0;
+    this.slideOut(sign, spot, up, beat);
   }
 
   // How far along the level you are, every tenth.
@@ -1243,7 +1327,7 @@ export class World {
       }
       // Squares come from high up ahead, pieces that break off tip over backwards.
       const on = down < 0 ? -down * 0.5 : -fell * 2.4;
-      const tip = down < 0 ? down * 0.02 * (i % 2 ? 1 : -1) : fell * (i % 2 ? 0.5 : -0.4);
+      const tip = down < 0 ? down * 0.02 * (i % 2 ? 1 : -1) : tipped(fell, i);
       // Pieces that roll turn over about their length on the way up.
       const r = this.riseAt(p.beat), roll = r?.roll && down > 0 ? Math.cbrt(down / r.depth) * Math.PI : 0, alongX = p.w > p.d;
       m4.compose(
@@ -1593,7 +1677,7 @@ export class World {
 
     this.moveGuides(beat, Boolean(showGuides));
     this.moveAirBoxes(beat, Boolean(showGuides));
-    this.drawCrowns(view.lit, view.used, spin, beat);
+    this.drawCrowns(view.lit, view.used, spin, beat, dt);
     for (const mark of this.marks) this.drawMark(mark, beat, dt);
     for (const { mesh, size } of this.words) {
       const { matrixWorld } = mesh;
