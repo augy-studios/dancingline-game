@@ -6,6 +6,9 @@ import { RATE } from "./song.js";
 const LOAD_MS = 20000;
 const TAIL = 1.5; // seconds of a cut song after the last beat
 
+// A level without its functions
+export const plain = (def) => Object.fromEntries(Object.entries(def).filter(([, v]) => typeof v !== "function"));
+
 export class AudioEngine {
   constructor() {
     this.ctx = null;
@@ -89,7 +92,8 @@ export class AudioEngine {
         worker.terminate();
         reject(new Error(e.message || "song worker failed"));
       };
-      worker.postMessage(def);
+      // Functions can't be sent to a worker, and the song needs none of them.
+      worker.postMessage(plain(def));
     });
   }
 

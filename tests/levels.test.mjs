@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { LEVELS } from "../main-site/js/levels/index.js";
 import { blocked, covers } from "../main-site/js/game/ground.js";
+import { plain } from "../main-site/js/game/audio.js";
 import { compileLevel, DIRS, mulberry32, pointAt } from "../main-site/js/game/level.js";
 import { Run, TICK } from "../main-site/js/game/run.js";
 import { checkRun } from "../main-site/js/game/check-run.js";
@@ -310,4 +311,8 @@ test("solid things never touch the path itself", () => {
       for (const [dx, dz] of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) assert.ok(!blocked(level, b, p.x + dx, p.z + dz), `${def.id} beat ${b}`);
     }
   }
+});
+
+test("every level can be handed to the worker that makes songs", () => {
+  for (const def of LEVELS.filter((d) => !d.song?.src)) assert.doesNotThrow(() => structuredClone(plain(def)), def.id);
 });
