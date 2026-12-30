@@ -1,14 +1,17 @@
 // Suggests a path for a prepared song: turns on its strong notes, with gems, crowns and jumps.
 
 import { mulberry32 } from "../game/level.js";
+import { GAP, tapTurns } from "../made/taps.js";
 
 const SLOTS = 12; // steps in a beat, so both halves and thirds fit
 const BAR = SLOTS * 4;
 const LEAD = 2; // seconds before the first turn and after the last
 const TAIL = 2.5; // a longer run into the pyramid would pass it
+const TAPPED_LEAD = 1; // seconds before the first tapped turn
+const MOST_TURNS = 860; // a level holds 900 straights
+const LONGEST = 64; // beats in one straight
 
 // By difficulty 1 to 5
-const GAP = [0.85, 0.55, 0.35, 0.3, 0.25]; // least seconds between turns
 const RATE = [0.7, 1.1, 1.6, 2.1, 2.6]; // most turns a second
 const HEARD = [0.35, 0.28, 0.2, 0.14, 0.08]; // quietest note that gets a turn
 const PLACES = [[0], [0, 6], [0, 3, 6, 9], [0, 3, 4, 6, 8, 9], [0, 3, 4, 6, 8, 9]];
@@ -103,15 +106,27 @@ function chooseTurns(song, found, level, first, last, timeOf) {
   return out;
 }
 
+// A turn on each tap, spread thinner only when there are more than a level can hold.
+// The run into the pyramid has a set length, so the last corner falls on the beat `close`.
+function tappedTurns(taps, song, level, start, close) {
+  const how = { bpm: song.bpm, offset: song.offset, from: start + TAPPED_LEAD, to: close };
+  let gap = GAP[level], turns = tapTurns(taps, { ...how, gap });
+  while (turns.length > MOST_TURNS) turns = tapTurns(taps, { ...how, gap: (gap += 0.05) });
+  if (!turns.length) return turns;
+  while (turns.length && close - turns.at(-1) < GAP[level]) turns.pop();
+  return [...turns, close];
+}
+
 /*
  * song        what prepareSong() returned
  * difficulty  1 to 5
  * from, to    seconds of the song the level covers
+ * taps        a tap map to turn on, in seconds of the song
  *
  * Gives { bpm, speed, width, seed, difficulty, from, track }, the level file fields.
  * Beat 0 of the track is `from` seconds into the song.
  */
-export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration, seed = 1 } = {}) {
+export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration, seed = 1, taps = null } = {}) {
   const level = Math.max(0, Math.min(4, Math.round(difficulty) - 1));
   const rand = mulberry32(seed);
   const period = 60 / song.bpm, step = period / SLOTS;
@@ -123,7 +138,8 @@ export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration
   const found = candidates(song, period, level, rand);
   const first = Math.ceil((start + LEAD - song.offset) / step);
   const last = Math.floor((end - TAIL - song.offset) / period) * SLOTS;
-  let turns = chooseTurns(song, found, level, first, last, timeOf).map(timeOf);
+  const tapped = taps?.length ? tappedTurns(taps, song, level, start, timeOf(last)) : [];
+  let turns = tapped.length > 1 ? tapped : chooseTurns(song, found, level, first, last, timeOf).map(timeOf);
   const close = turns.at(-1);
   const opening = turns[0], span = close - opening;
 
@@ -153,6 +169,15 @@ export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration
     jumps.push(time);
     wanted -= 1;
   }
+
+  // A straight has a longest length, so a long quiet stretch gets a turn or two.
+  const marks = [start, ...turns, end];
+  const extra = [];
+  for (let i = 1; i < marks.length; i++) {
+    const parts = Math.ceil((marks[i] - marks[i - 1]) / period / LONGEST);
+    for (let k = 1; k < parts; k++) extra.push(marks[i - 1] + ((marks[i] - marks[i - 1]) * k) / parts);
+  }
+  turns = [...turns, ...extra].sort((a, b) => a - b);
 
   // Straights, in beats from `start`.
   const beatOf = (time) => tidy((time - start) / period);

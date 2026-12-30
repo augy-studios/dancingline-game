@@ -307,6 +307,30 @@ body.playing { overflow: hidden; overscroll-behavior: none; }
 }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 
+/* Music sync */
+.sync { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
+.sync-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.sync-head b { font-weight: 400; font-size: 1.25rem; color: var(--brand-ink); text-align: right; }
+.sync-parts, .sync-text { font-size: 0.88rem; line-height: 1.4; color: var(--muted-strong); }
+.sync-parts { margin-top: -6px; }
+.sync-play { display: grid; gap: 10px; }
+.sync-beat { display: flex; justify-content: center; gap: 10px; }
+.sync-beat i { width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--muted-strong); }
+.sync-beat i.on { background: var(--brand-ink); border-color: var(--brand-ink); }
+.sync-dots { position: relative; height: 22px; border-radius: 999px; background: var(--surface-strong); }
+.sync-dots::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
+.sync-dots i { position: absolute; top: 6px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--muted-strong); }
+.sync-dots i.new { background: var(--brand-ink); box-shadow: 0 0 0 2px var(--ink); }
+.sync-tap { display: grid; place-content: center; justify-items: center; gap: 4px; min-height: 120px; padding: 10px; border-radius: 18px; border: 2px solid var(--brand-ink); background: var(--brand-fill); color: var(--on-brand); font-size: 1.15rem; touch-action: none; }
+.sync-tap:active { transform: scale(0.98); }
+.sync-tap b { font-weight: 400; }
+.sync-tap span { font-size: 0.82rem; }
+.sync-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sync-row .btn { flex: 1 1 110px; min-height: 44px; }
+.sync .btn[aria-pressed="true"] { background: var(--brand-fill); color: var(--on-brand); }
+.sync-reset { justify-self: start; }
+@media (max-height: 480px) { .sync-tap { min-height: 72px; } }
+
 /* Race friends */
 .gone { display: none !important; }
 .race-open { width: 100%; margin-bottom: 22px; }
@@ -431,7 +455,7 @@ body.playing .update-notice { display: none; }
 .admin #adminBody > form, .admin #adminBody > .mode-toggle { max-width: 420px; }
 .admin .note.left { margin-top: 0; }
 .admin .account h2 { margin: 14px 0 0; }
-#adminTabs, .admin .account .mode-toggle { grid-template-columns: repeat(3, 1fr); }
+.admin .account .mode-toggle { grid-template-columns: repeat(3, 1fr); }
 .admin .level-list li > span { flex-basis: 100%; }
 
 /* Leaderboard */

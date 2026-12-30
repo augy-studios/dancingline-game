@@ -4,9 +4,12 @@ import { sizeOf } from "../game/things.js";
 import { icon } from "../icons.js";
 import { clean, LevelError, tryOut } from "../made/format.js";
 import { along, around } from "./gizmo.js";
-import { saveLevel } from "./library.js";
+import { saveLevel, saveSong } from "./library.js";
 import { panels, TABS } from "./panels.js";
 import { btn, el } from "./parts.js";
+import { suggestPath } from "./suggest.js";
+import { openTapper } from "./tapper.js";
+import { autoTaps } from "../made/taps.js";
 import { addMark, addTurn, recordOver, remove, shift, snapped, toScore, toTrack } from "./path.js";
 import { Timeline } from "./timeline.js";
 import { View } from "./view.js";
@@ -39,6 +42,7 @@ export class Editor {
   async open(entry, song) {
     this.entry = entry;
     this.info = song.info;
+    this.songRow = song;
     this.data = clean(entry.data);
     this.score = toScore(this.data.track, this.data.dir, this.data.start);
     this.past = [JSON.stringify(this.data)];
@@ -354,6 +358,35 @@ export class Editor {
       d.song.length = this.info.duration;
     });
     this.drawPanel();
+  }
+
+  /* The song's tap map */
+
+  async tapMap(auto = false) {
+    const row = this.songRow;
+    this.view.stop();
+    let made = auto ? { taps: autoTaps(this.info), source: "auto" } : null;
+    try {
+      made ??= await openTapper({ mp3: row.mp3, info: this.info, taps: row.taps, source: row.tapSource });
+      if (!made?.taps.length) return auto && this.toast("No clear notes were found in this song");
+      Object.assign(row, { taps: made.taps, tapSource: made.source });
+      await saveSong(row);
+    } catch (err) {
+      console.error(err);
+      return this.toast(err.message || "The tap map couldn't be saved");
+    }
+    this.drawPanel();
+    this.toast(auto ? "An automatic tap map is only a guess. Listen to it" : "Tap map saved");
+  }
+
+  pathFromTaps() {
+    const { from } = this.data.song;
+    try {
+      this.suggested(suggestPath(this.info, { difficulty: this.data.difficulty, from, to: from + (this.score.end * 60) / this.data.song.bpm, taps: this.songRow.taps }));
+      this.toast("The path now turns on your taps");
+    } catch (err) {
+      this.toast(err.message ?? "Couldn't make a path for this part");
+    }
   }
 
   record() {

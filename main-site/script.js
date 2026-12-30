@@ -4,7 +4,8 @@ import {
   COLOR_THEMES, applyColorTheme, applyMode, getModePreference, getStoredColorTheme, getStoredMode, initTheme,
 } from "./js/theme.js";
 import { closeModal, hydrateIcons, openModal, topModal } from "./js/ui.js";
-import { clearRecords, recordFor, saveRun, saveSettings, settings } from "./js/store.js";
+import { clearRecords, offsetFor, recordFor, saveRun, saveSettings, settings } from "./js/store.js";
+import { createSync } from "./js/sync.js";
 import { LEVELS } from "./js/levels/index.js";
 import { LINES } from "./js/game/lines.js";
 import { compileLevel } from "./js/game/level.js";
@@ -196,7 +197,7 @@ function applySettings() {
   if (!game) return;
   Object.assign(game.options, {
     guides: guidesOn(),
-    offset: settings.offset / 1000,
+    offset: offsetFor(all[current]?.id) / 1000,
   });
   if (game.graphics !== settings.graphics) {
     game.graphics = settings.graphics;
@@ -222,10 +223,22 @@ function drawSettings() {
     if (el.type === "checkbox") el.checked = v;
     else {
       el.value = v;
-      const text = el.dataset.setting === "offset" ? `${v > 0 ? "+" : ""}${v} ms` : `${v}%`;
-      el.closest("label").querySelector("output").textContent = text;
+      el.closest("label").querySelector("output").textContent = `${v}%`;
     }
   });
+}
+
+/* Music sync */
+
+const usualSync = createSync($("syncUsualCard"), { audio, onChange: applySettings });
+const levelSync = createSync($("syncLevelCard"), { audio, own: true, onChange: applySettings });
+
+function openLevelSync() {
+  if (!game?.running || game.race || game.song === undefined) return;
+  levelSync.open({ id: all[current].id, level: game.level, song: game.song });
+  openModal("syncModal");
+  $("syncModal").querySelector(".modal").scrollTop = 0;
+  syncStart();
 }
 
 /* Game screens */
@@ -237,7 +250,7 @@ function clearTimers() {
   $("count").classList.add("hidden");
 }
 function closeGameModals() {
-  ["pauseModal", "reviveModal", "deathModal", "completeModal", "raceQuitModal", "reportModal"].forEach(closeModal);
+  ["pauseModal", "reviveModal", "deathModal", "completeModal", "raceQuitModal", "reportModal", "syncModal"].forEach(closeModal);
 }
 
 let hintText = "";
@@ -524,12 +537,14 @@ const actions = {
   resume: resumeWithCount,
   settings() {
     drawSettings();
+    usualSync.open();
     resetNameForm();
     openModal("settingsModal");
     $("settingsModal").querySelector(".modal").scrollTop = 0;
     syncStart();
   },
   share,
+  sync: openLevelSync,
   home: goHome,
   next: () => openLevel(shelf.next(current)),
   report: () => openReport(all[current].id),
@@ -586,7 +601,7 @@ function drawRaceCount() {
 
 function wireRace() {
   race.addEventListener("load", ({ detail }) => {
-    ["chatModal", "raceModal", "settingsModal", "boardModal", "themeModal"].forEach(closeModal);
+    ["chatModal", "raceModal", "settingsModal", "syncModal", "boardModal", "themeModal"].forEach(closeModal);
     autoplay = false;
     race.run = () => game.position();
     openLevel(LEVELS.findIndex((l) => l.id === detail.level), true, detail.watch);
@@ -782,11 +797,6 @@ function wire() {
     if (e.detail) $("stage").focus({ preventScroll: true });
   });
   flip("guideBtn", () => { settings.guides = !guidesOn(); });
-  $("syncBtn").addEventListener("click", () => {
-    actions.settings();
-    $("setOffset").focus({ preventScroll: true });
-    $("setOffset").scrollIntoView({ block: "center" });
-  });
   $("themeBtn").addEventListener("click", () => openModal("themeModal"));
   const openAccount = () => {
     import("./js/account.js").then((m) => m.openAccount(), () => toast("Couldn't load that. Check your connection."));

@@ -1,6 +1,7 @@
 // Shared levels, for the pages: open, save, take down and report. The server does the checking.
 
 import { ApiError, call } from "../api.js";
+import { authHeader } from "../session.js";
 import { isLevelId, REASONS } from "./shared.js";
 
 export { REASONS };
@@ -59,7 +60,7 @@ function readable(err) {
 
 async function send(method, path, body, timeout) {
   try {
-    return await call(method, path, body, null, { headers: { "x-maker-key": makerKey() }, timeout });
+    return await call(method, path, body, null, { headers: { ...authHeader(), "x-maker-key": makerKey() }, timeout });
   } catch (err) {
     throw readable(err);
   }
@@ -159,6 +160,28 @@ export async function shareLevel({ id, data, mp3, agreed, onProgress = () => {} 
       }
     }
   }
+}
+
+/* Songs others may use, and tap maps */
+
+// { songs, tracks }: listed songs, and the site's tracks that have a tap map
+export const openSongs = () => send("GET", "/api/levels?songs=1");
+
+// The best tap map for a song or a track, or { taps: null }
+export const songTaps = (id) => send("GET", `/api/levels?taps=${encodeURIComponent(id)}`);
+export const trackTaps = (name) => send("GET", `/api/levels?track=${encodeURIComponent(name)}`);
+
+// The uploader's tap map goes up with their song.
+export const sendTaps = (song, { taps, source, name }) => send("POST", "/api/levels", { action: "taps", song, taps, source, name });
+
+// `open` true lets others use the song, once an admin approves it.
+export const setOpen = (song, { open, title, artist, seconds, bpm }) =>
+  send("POST", "/api/levels", { action: "open", song, open, agreed: open, title, artist, seconds, bpm });
+
+export async function songBlob(id) {
+  const res = await fetch(songUrl(id), { headers: { ...authHeader(), "x-maker-key": makerKey() } }).catch(() => null);
+  if (!res?.ok) throw readable(new ApiError(res?.status ?? 0, res ? "gone" : "offline", res ? "That song is gone." : ""));
+  return res.blob();
 }
 
 export async function takeDown(id) {

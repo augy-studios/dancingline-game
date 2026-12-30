@@ -3,16 +3,24 @@
 //
 // GET    ?id=          -> { id, data, maker, official, version, song_url }
 // GET    ?official=1   -> { levels: [{ id, data, maker, version }] }, oldest official first
-// GET    ?song=<id>    -> the MP3, when a level uses it or the key made it
+// GET    ?song=<id>    -> the MP3, when a level uses it, it is listed or the key made it
+// GET    ?songs=1      -> { songs: [{ id, title, artist, seconds, bpm, taps }], tracks: [name] with a tap map }
+// GET    ?taps=<id>    -> { taps, source } for a listed song, or one the key made
+// GET    ?track=<name> -> { taps, source } for one of the site's tracks
 // POST   { action: "song", bytes, agreed: true } -> { id, upload_url }, where the page then PUTs the MP3
 // POST   { action: "save", id?, data }           -> { id, version, data }
 // POST   { action: "report", id, reason, note }  -> { ok }
+// POST   { action: "taps", song, taps, source: "player" | "auto", name } -> { ok }, for the uploader
+// POST   { action: "open", song, open, agreed, title, artist, seconds, bpm } -> { open, approved }
+// A signed-in admin may use every uploaded song.
 // DELETE ?id=          -> { ok }, for the maker
 
 import { createHash, randomInt } from "node:crypto";
 import { endpoint, HttpError, limit } from "./_lib/http.js";
 import { cleanName } from "./_lib/names.js";
-import { BUCKET, dropSong, isSongId, songFile, songInUse } from "./_lib/made.js";
+import { BUCKET, dropSong, isListed, isSongId, songFile, songInUse } from "./_lib/made.js";
+import { checkedTaps, isTrack, mapsFor, needsTaps, replaceMap, songFilter, trackFilter } from "./_lib/taps.js";
+import { requireAdmin } from "./_lib/auth.js";
 import { readFile, rest, rpc, uploadAddress } from "./_lib/supabase.js";
 import { MAX_MP3, sniffType } from "../js/editor/music.js";
 import { clean, toDef, tryOut } from "../js/made/format.js";
@@ -41,6 +49,24 @@ function needKey(req) {
   const hash = keyOf(req);
   if (!hash) throw new HttpError(400, "no_key", "This device has no key for sharing. Reload the page and try again.");
   return hash;
+}
+
+// A signed-in admin's request.
+async function isAdmin(req) {
+  try {
+    await requireAdmin(req);
+    return true;
+  } catch (err) {
+    if (err instanceof HttpError) return false;
+    throw err;
+  }
+}
+
+async function ownSong(req, songId) {
+  const hash = keyOf(req);
+  if (!hash) return false;
+  const rows = await rest(`dancingline_songs?id=eq.${songId}&key_hash=eq.${hash}&select=id&limit=1`);
+  return Boolean(rows?.length);
 }
 
 // Adds a row under a new random id and returns the id.
@@ -95,11 +121,7 @@ async function sendSong(req, res) {
   const missing = new HttpError(404, "gone", "That song is gone.");
   if (!isSongId(id)) throw missing;
   const used = await songInUse(id);
-  if (!used) {
-    const hash = keyOf(req);
-    const rows = hash ? await rest(`dancingline_songs?id=eq.${id}&key_hash=eq.${hash}&select=id&limit=1`) : null;
-    if (!rows?.length) throw missing;
-  }
+  if (!used && !(await isListed(id)) && !(await ownSong(req, id)) && !(await isAdmin(req))) throw missing;
   const found = await readFile(BUCKET, songFile(id));
   if (!found) throw missing;
   res.setHeader("Content-Type", "audio/mpeg");
@@ -127,6 +149,89 @@ async function addSong(req, body) {
   return { id, upload_url: await uploadAddress(BUCKET, songFile(id), false) };
 }
 
+// The songs a new level can be made from.
+async function songList(req) {
+  return needsTaps(async () => {
+    const all = await isAdmin(req);
+    const which = all ? "ready=is.true&order=created_at.desc" : "open=is.true&ready=is.true&approved_at=not.is.null&order=approved_at.desc";
+    const rows = await rest(`dancingline_songs?${which}&select=id,title,artist,seconds,bpm,open,approved_at,maps:dancingline_tap_maps(source)&limit=200`);
+    const tracks = await rest("dancingline_tap_maps?track=not.is.null&source=eq.admin&select=track");
+    return {
+      songs: (rows ?? []).map(({ id, title, artist, seconds, bpm, open, approved_at, maps }) => ({
+        id, title, artist, seconds, bpm, taps: Boolean(maps?.length), ...(all && { listed: Boolean(open && approved_at) }),
+      })),
+      tracks: [...new Set((tracks ?? []).map((r) => r.track))],
+    };
+  });
+}
+
+async function sendTaps(req) {
+  const { taps: id, track } = req.query;
+  let filter;
+  if (track !== undefined) {
+    if (!isTrack(track)) throw new HttpError(404, "gone", "That track is gone.");
+    filter = trackFilter(track);
+  } else {
+    if (!isSongId(id) || !((await isListed(id)) || (await ownSong(req, id)) || (await isAdmin(req)))) {
+      throw new HttpError(404, "gone", "That song is gone.");
+    }
+    filter = songFilter(id);
+  }
+  const [map] = await mapsFor(filter);
+  return map ? { taps: map.taps, source: map.source } : { taps: null };
+}
+
+// The uploader's own song, or a 4xx.
+async function theirSong(req, id, columns) {
+  const key = needKey(req);
+  if (!isSongId(id)) throw noSong();
+  const rows = await needsTaps(() => rest(`dancingline_songs?id=eq.${id}&select=key_hash,ready,${columns}&limit=1`));
+  const song = rows?.[0];
+  if (!song || !song.ready) throw noSong();
+  if (song.key_hash !== key) throw new HttpError(403, "not_yours", "Only the device that uploaded the song can do that.");
+  return { key, song };
+}
+
+async function saveTaps(req, body) {
+  const { key, song } = await theirSong(req, body.song, "seconds");
+  const source = body.source === "auto" ? "auto" : "player";
+  const taps = checkedTaps(body.taps, song.seconds);
+  const tomorrow = "That's a lot of tap maps for one day. Try again tomorrow.";
+  await limit(req, "taps-key", 86400, 12, key, tomorrow);
+  await limit(req, "taps", 86400, 24, undefined, tomorrow);
+  let by = "";
+  try {
+    if (body.name) by = cleanName(String(body.name));
+  } catch {
+    // A name that isn't allowed is left out.
+  }
+  await replaceMap(`${songFilter(body.song)}&key_hash=eq.${key}`, { song_id: body.song, source, taps, by_name: by, key_hash: key });
+  return { ok: true };
+}
+
+const label = (value) => Array.from(String(value ?? "").slice(0, 400).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\p{Cs}]/gu, "").trim())
+  .slice(0, 60).join("").trim();
+const within = (v, low, high) => (Number.isFinite(v) && v >= low && v <= high ? v : null);
+
+// Lets others use a song, once an admin approves it, or stops that.
+async function setOpen(req, body) {
+  const { key, song } = await theirSong(req, body.song, "title,artist,open,approved_at");
+  await limit(req, "open-key", 86400, 20, key);
+  await limit(req, "open", 86400, 40);
+  let row = { open: false, approved_at: null };
+  if (body.open === true) {
+    if (body.agreed !== true) throw new HttpError(400, "not_agreed", "Tick the box to say others may use this song.");
+    const title = label(body.title), artist = label(body.artist);
+    if (!title) throw new HttpError(400, "no_title", "Give the song a title.");
+    if (hasRudeWord(title) || hasRudeWord(artist)) throw new HttpError(400, "rude_name", "Pick a different title or artist.");
+    // Approval stands while the words an admin saw do.
+    const same = song.open && song.title === title && song.artist === artist;
+    row = { open: true, title, artist, seconds: within(body.seconds, 1, 600.5), bpm: within(body.bpm, 30, 320), approved_at: same ? song.approved_at : null };
+  }
+  await needsTaps(() => rest(`dancingline_songs?id=eq.${body.song}&key_hash=eq.${key}`, { method: "PATCH", body: row }));
+  return { open: row.open, approved: Boolean(row.approved_at) };
+}
+
 // The level as it will be stored: cleaned, playable and politely named.
 function checkedLevel(value) {
   let data;
@@ -150,12 +255,12 @@ function checkedLevel(value) {
   return data;
 }
 
-// The song is in the bucket, is an MP3 of allowed size, and is this key's or already shared.
-async function checkSong(songId, key) {
+// The song is in the bucket, is an MP3 of allowed size, and is this key's, already shared or listed.
+async function checkSong(req, songId, key) {
   if (!isSongId(songId)) throw noSong();
   const rows = await rest(`dancingline_songs?id=eq.${songId}&select=key_hash,ready&limit=1`);
   const song = rows?.[0];
-  if (!song || (song.key_hash !== key && !(await songInUse(songId)))) throw noSong();
+  if (!song || (song.key_hash !== key && !(await songInUse(songId)) && !(await isListed(songId)) && !(await isAdmin(req)))) throw noSong();
   if (song.ready) return;
   const found = await readFile(BUCKET, songFile(songId));
   if (!found) throw noSong();
@@ -190,7 +295,7 @@ async function save(req, body) {
 
   const data = checkedLevel(body.data);
   // A built-in level's song needs no upload.
-  if (!data.song.base) await checkSong(data.song.id, key);
+  if (!data.song.base) await checkSong(req, data.song.id, key);
 
   const now = new Date().toISOString();
   const row = { data, name: data.name, maker: data.maker, song_id: data.song.id };
@@ -239,6 +344,8 @@ export default endpoint({
   async GET({ req, res }) {
     res.setHeader("Cache-Control", "no-store");
     if (req.query?.song !== undefined) return sendSong(req, res);
+    if (req.query?.songs !== undefined) return songList(req);
+    if (req.query?.taps !== undefined || req.query?.track !== undefined) return sendTaps(req);
     if (req.query?.official !== undefined) return officialList(res);
     return open(req);
   },
@@ -246,6 +353,8 @@ export default endpoint({
     if (body.action === "song") return addSong(req, body);
     if (body.action === "save") return save(req, body);
     if (body.action === "report") return report(req, body);
+    if (body.action === "taps") return saveTaps(req, body);
+    if (body.action === "open") return setOpen(req, body);
     throw new HttpError(400, "bad_action");
   },
   DELETE: ({ req }) => takeDown(req),

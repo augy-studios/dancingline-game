@@ -48,6 +48,16 @@ if (settings.line === "icicle") settings.line = "stalagmite"; // renamed line
 settings.name = typeof settings.name === "string" ? settings.name.trim().slice(0, 20) || null : null;
 // Adding runs automatically needs a name to add them under.
 settings.autoSubmit = Boolean(settings.name) && settings.autoSubmit === true;
+// What one level adds to the usual music timing (`offset`, in ms), by level id.
+const sync = read("sync", {});
+export const levelOffset = (id) => (Number.isFinite(sync[id]) ? sync[id] : null);
+export const offsetFor = (id) => settings.offset + (levelOffset(id) ?? 0);
+export function setLevelOffset(id, ms) {
+  if (ms === null) delete sync[id];
+  else sync[id] = ms;
+  write("sync", sync);
+}
+
 let records = provenRecords();
 let board = readBoard();
 

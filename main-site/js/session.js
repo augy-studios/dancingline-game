@@ -35,6 +35,8 @@ function keep(value) {
 }
 
 export const signedIn = () => Boolean(token);
+// Lets a signed-in admin use every uploaded song.
+export const authHeader = () => (token ? { Authorization: `Bearer ${token}` } : {});
 export const ask = (method, path, body) => call(method, path, body, token);
 export const whoAmI = async () => (await ask("GET", "/api/auth/me")).user;
 

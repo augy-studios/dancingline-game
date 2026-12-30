@@ -2,10 +2,16 @@
 // GET  ?show=reported|official|new -> { levels: [{ id, name, maker, opens, version, official,
 //        official_at, created_at, updated_at, opened_at, reports: [{ reason, note, created_at }] }] }
 // POST { id, action: "official" | "unofficial" | "keep" | "delete" } -> { ok }
+//
+// With ?paths=1, new paths for parts of official levels (see _lib/paths.js):
+// GET   -> { paths: [{ id, level, from_beat, to_beat, turns, taps, note, status, by_user, created_at }] }
+// POST  { level, from_beat, to_beat, turns, taps, note } -> { ok }
+// PATCH { id, status: "new" | "done" | "dropped" } -> { ok }
 
 import { endpoint, HttpError } from "../_lib/http.js";
 import { requireAdmin } from "../_lib/auth.js";
 import { dropSong, songInUse } from "../_lib/made.js";
+import { addPath, listPaths, setStatus } from "../_lib/paths.js";
 import { rest } from "../_lib/supabase.js";
 import { isLevelId } from "../../js/made/shared.js";
 
@@ -40,13 +46,15 @@ export default endpoint({
   async GET({ req, res }) {
     await requireAdmin(req);
     res.setHeader("Cache-Control", "no-store");
+    if (req.query?.paths) return listPaths();
     const show = req.query?.show ?? "reported";
     if (!Object.hasOwn(LISTS, show)) throw new HttpError(400, "bad_list");
     const rows = await rest(`dancingline_levels?select=${COLUMNS}&open_reports.closed_at=is.null&${LISTS[show]}&limit=200`);
     return { levels: rows.map(({ open_reports, ...level }) => ({ ...level, reports: open_reports ?? [] })) };
   },
   async POST({ req, body }) {
-    await requireAdmin(req);
+    const user = await requireAdmin(req);
+    if (req.query?.paths) return addPath(body, user);
     const { id, action } = body;
     if (!isLevelId(id)) throw new HttpError(400, "bad_id");
     if (!Object.hasOwn(ACTIONS, action)) throw new HttpError(400, "bad_action");
@@ -55,5 +63,10 @@ export default endpoint({
     if (!rows?.[0]) throw new HttpError(404, "gone", "That level is already gone.");
     await ACTIONS[action](path, rows[0], id);
     return { ok: true };
+  },
+  async PATCH({ req, body }) {
+    await requireAdmin(req);
+    if (!req.query?.paths) throw new HttpError(400, "bad_action");
+    return setStatus(body);
   },
 });

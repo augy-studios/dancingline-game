@@ -52,7 +52,7 @@ function path(ed) {
   ed.panelBeat = () => show(ed.beat);
   const again = (seed) => {
     try {
-      ed.suggested(suggestPath(ed.info, { difficulty: level, from: ed.data.song.from, to: ed.data.song.from + (ed.score.end * 60) / ed.data.song.bpm, seed }));
+      ed.suggested(suggestPath(ed.info, { difficulty: level, from: ed.data.song.from, to: ed.data.song.from + (ed.score.end * 60) / ed.data.song.bpm, seed, taps: ed.songRow.taps }));
     } catch (err) {
       ed.toast(err.message ?? "Couldn't make a path for this part");
     }
@@ -74,7 +74,7 @@ function path(ed) {
     set("Suggest a path from the music",
       slide("Difficulty", level, 1, 5, 1, (v) => { level = v; }),
       row(btn("Use it", () => again(1)), btn("Try another", () => again(1 + Math.floor(Math.random() * 1e6)))),
-      note("This replaces the whole path. Undo brings the old one back.")),
+      note(ed.songRow.taps ? "Turns follow your tap map. This replaces the whole path, and Undo brings the old one back." : "This replaces the whole path. Undo brings the old one back.")),
     comingIn(ed),
     btn(`End the level at ${at(Math.max(8, ed.beat))}`, () => ed.endHere(), { ico: "flag" }),
   ];
@@ -398,10 +398,19 @@ function whole(ed) {
       two(num("Beats a minute", data.song.bpm, (v) => song("bpm", v), { low: 30, high: 320, step: 0.1 }), num("Starts at (seconds)", data.song.from, (v) => song("from", v), { low: 0, high: Math.max(0, info.duration - 8), step: 0.01 })),
       row(btn("Half as many", () => { song("bpm", data.song.bpm / 2); ed.drawPanel(); }, { off: data.song.bpm < 60 }), btn("Twice as many", () => { song("bpm", data.song.bpm * 2); ed.drawPanel(); }, { off: data.song.bpm > 160 })),
       note(`Found ${Math.round(info.bpm * 10) / 10} beats a minute. Listen with the note button: the lines on the timeline should fall on the beat.`)),
+    tapSet(ed),
     set("How it holds up", ed.problem ? el("p", { className: "wrong", textContent: ed.problem }) : note("The line can get through from start to pyramid."),
       note(`${ed.score.turns.length} turns, ${ed.score.marks.filter((m) => m.kind === "gem").length} gems, ${ed.score.marks.filter((m) => m.kind === "crown").length} crowns, ${Math.round(((ed.score.end - ed.score.start) * 60) / data.song.bpm)} seconds.`)),
     keys(),
   ];
+}
+
+function tapSet(ed) {
+  const taps = ed.songRow.taps;
+  return set("Tap map",
+    note(taps ? `${taps.length} ${taps.length === 1 ? "tap" : "taps"}${ed.songRow.tapSource === "auto" ? ", made automatically" : ""}.` : "Tap along to the song, and the path can turn on your taps."),
+    row(btn(taps ? "Change it" : "Tap it now", () => ed.tapMap(), { ico: "pencil" }), !taps && btn("Make it for me", () => ed.tapMap(true))),
+    taps && btn("Make the path from it", () => ed.pathFromTaps()));
 }
 
 function keys() {
