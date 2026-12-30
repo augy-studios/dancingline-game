@@ -3,7 +3,8 @@
 import { Mesh, PlaneGeometry, Vector3 } from "../../../vendor/three.min.js";
 import { Sculpt, shade } from "../sculpt.js";
 import { apron, bake, EDGE, FARM_Y, lathe, potRows, shaded, TOWN_Y, wall } from "./farm.js";
-import { clamp01, ease, glow } from "./kit.js";
+import { clamp01, ease, glow, slideAll } from "./kit.js";
+import { slide } from "./festival-plan.js";
 
 const SAND = "#f1d3b6", CLIFF = "#dca987", DARK = "#3a1c18", WOOD = "#8a4a38";
 const BREAK = 49.9, G = TOWN_Y;
@@ -109,11 +110,13 @@ const BURSTS = [[17.5,130,94,"pink"],[19,110,99,"green"],[20.25,99,112,"white"],
   [37,180,172,"green"],[42.75,214,198,"green"],[44,223,225,"pink"],[46,235,210,"yellow"],[46.75,240,235,"teal"],[48,238,225,"pink"]];
 
 export function town(kit) {
+  // for what already stands on the line, or has been moved by hand
+  const raw = kit.raw;
   const { move, loose, rand, world, cubes, powder, basic, group, parts } = kit;
   const part = shaded(kit);
 
   // The raised ground, its broken edge toward the farm
-  kit.part(9, BREAK, (s) => {
+  kit.part(-Infinity, BREAK, (s) => {
     apron(s, EDGE, G, 320, 320, SAND);
     for (let i = 0; i < EDGE.length - 1; i++) {
       const [ax, az] = EDGE[i], [bx, bz] = EDGE[i + 1];
@@ -123,7 +126,7 @@ export function town(kit) {
   });
 
   // The groove seems to run on over the sand, until the line leaps off it
-  part(36, BREAK + 0.25, (s) => {
+  shaded(raw)(-Infinity, BREAK + 0.25, (s) => {
     for (let b = 50.25; b < 57; b += 0.25) {
       const p = kit.spot(b), q = kit.spot(b + 0.25);
       const x0 = Math.min(p.x, q.x), x1 = Math.max(p.x, q.x), z0 = Math.min(p.z, q.z), z1 = Math.max(p.z, q.z);
@@ -133,8 +136,8 @@ export function town(kit) {
   }, { shadow: false });
 
   // The first block: the house with its tank, the tall brown one, a tin roofed yard
-  // there from the start of the raised ground, so the 10% lies on its step
-  part(9, 34, (s) => {
+  // there from the start, so the 10% lies on its step
+  part(-Infinity, 34, (s) => {
     house(s, 121, 141, 71, 101, 7, MAUVE, rand);
     s.at({ x: 117, y: G, z: 96 }, () => s.box(8, 4.8, 9, "#c9abb0", "#b4949c", "#8a6a70", true));
     s.at({ x: 111, y: G, z: 95 }, () => s.box(4, 2.5, 7, "#c9abb0", "#b4949c", "#8a6a70", true));
@@ -149,13 +152,13 @@ export function town(kit) {
     laundry(s, rand, 107.5, 118.5, 95, 115);
     laundry(s, rand, 143, 118, 135, 99);
     // Low walls beside the lane
-    wall(s, [[126, 120], [128, 127], [128, 136]], G, 2.7, "#b4928c", "#d8b8b0");
+    wall(s, [[126.7, 123.5], [128, 127], [128, 136]], G, 2.7, "#b4928c", "#d8b8b0");
     wall(s, [[139, 120], [139, 134], [144, 143], [155, 143]], G, 2.7, "#b4928c", "#d8b8b0");
     for (const [x, z, ry] of [[128, 131, -1.57], [140, 112, -1.57]]) s.at({ x, y: G + 2.8, z, ry }, () => s.box(3.4, 0.6, 1, "#c65238"));
   });
 
   // The middle of the town
-  part(17, 45, (s) => {
+  part(-Infinity, 45, (s) => {
     // the mauve house with the blue drum, and the dark red one
     house(s, 145.5, 163.3, 158.5, 182, 7.8, GREY, rand);
     drum(s, 151, 12.4, 174, "#1d62ac", 1.3);
@@ -173,11 +176,11 @@ export function town(kit) {
   });
 
   // The far end of town: these stay until the ground breaks
-  part(26, BREAK, (s) => {
+  part(-Infinity, BREAK, (s) => {
     // the sage house with its stair
     house(s, 173, 191.5, 179, 201, 8.8, SAGE, rand);
     house(s, 173, 184, 189, 201, 11.6, SAGE, rand);
-    stairs(s, 191.5, 196.5, 178.5, 197, 11, "#696f60", "#b59a90");
+    stairs(s, 191.5, 196.5, 182.5, 197, 11, "#696f60", "#b59a90");
     wall(s, [[206.5, 164], [206.5, 172], [200, 172]], G, 3.2, "#b4928c", "#d8b8b0");
     s.at({ x: 206.5, y: G + 3.3, z: 168, ry: -1.57 }, () => s.box(3.4, 0.6, 1, "#c65238"));
     laundry(s, rand, 204, 190.5, 196, 207);
@@ -185,50 +188,62 @@ export function town(kit) {
   });
   // The last houses sink with the ground under them
   const sinking = [];
-  const ride = (from, x, z, draw) => part(from, 52.6, () => {
+  const ride = (atX, atZ, draw) => part(-Infinity, 52.6, () => {
     const s = new Sculpt();
     draw(s);
-    bake(s);
+    bake(slideAll(s));
+    const [x, z] = slide(atX, atZ);
     for (let i = 0; i < s.pos.length; i += 3) {
       s.pos[i] -= x;
       s.pos[i + 2] -= z;
     }
-    const mesh = loose(s, x, 0, z);
+    const mesh = raw.loose(s, x, 0, z);
     sinking.push({ mesh, x, z });
     return [mesh];
   });
-  ride(26, 218, 171, (s) => {
+  ride(218, 171, (s) => {
     tin(s, 205, 232, 160, 181, 8);
     house(s, 219, 229, 165, 178, 5.4, DEEP, rand);
   });
-  ride(30, 235, 191, (s) => {
+  ride(235, 191, (s) => {
     house(s, 219.5, 250, 180, 201, 14, ["#7a4a38", "#c6a486"], rand);
     stairs(s, 214.5, 219.5, 181, 200, 15, "#5a3328", "#b59a90");
     rack(s, 209.5, 212, 0.75, 4);
   });
-  ride(30, 219, 230, (s) => {
+  ride(219, 230, (s) => {
     house(s, 207, 233, 221.5, 240, 7.8, MAUVE, rand);
     s.at({ x: 212, y: G, z: 220 }, () => s.box(9, 3.4, 4, "#c3a0a8", "#b4949c", "#8a6a70", true));
     drum(s, 222, 12.4, 231, "#a8dede", 1.35);
   });
 
   // Clay pots beside the lane
-  part(16.5, BREAK, (s) => {
-    for (const [x, z] of [[118, 116], [159, 147.3], [220, 183], [205, 174.5], [204.4, 201.5], [203.6, 177.4], [205.4, 204.8]]) lathe(s, x, G, z, potRows(1.3));
+  part(-Infinity, BREAK, (s) => {
+    for (const [x, z] of [[115.5, 120], [159, 147.3], [220, 183], [205, 174.5], [204.4, 201.5], [203.6, 177.4], [205.4, 204.8]]) lathe(s, x, G, z, potRows(1.3));
   });
-  cubes(16, BREAK, CUBES.map(([x, z]) => ({ x, y: G, z, size: 1.65, ry: rand() < 0.7 ? 0 : rand() * 2 })));
+  // none left in the line's way: one too near is pushed out to the side
+  const aside = ([x, z]) => {
+    const [a, b] = slide(x, z);
+    let p, far = Infinity;
+    for (let t = 17; t < 50; t += 0.05) {
+      const q = kit.spot(t), d = Math.hypot(q.x - a, q.z - b);
+      if (d < far) [p, far] = [q, d];
+    }
+    const k = Math.max(1, 2.4 / (far || 0.1));
+    return { x: p.x + (a - p.x) * k, z: p.z + (b - p.z) * k };
+  };
+  raw.cubes(-Infinity, BREAK, CUBES.map((c) => ({ ...aside(c), y: G, size: 1.65, ry: rand() < 0.7 ? 0 : rand() * 2 })));
     for (const [beat, x, z, colour] of BURSTS) powder(beat, x, 4.5, z, colour, 16);
 
   // The sand cracks into slabs that tilt, slide apart and sink into the sea
   const rings = [0, 22, 50, 90, 145, 215], sides = 9;
   const points = rings.map((r, k) => Array.from({ length: sides }, (_, i) => {
     const t = ((i + (k % 2) * 0.4 + (rand() - 0.5) * 0.45) / sides) * Math.PI * 2, far = r * (0.82 + rand() * 0.36);
-    return [MID[0] + Math.cos(t) * far, MID[1] + Math.sin(t) * far];
+    return slide(MID[0] + Math.cos(t) * far, MID[1] + Math.sin(t) * far);
   }));
   for (let k = 0; k < rings.length - 1; k++) {
     for (let i = 0; i < sides; i++) {
       const j = (i + 1) % sides;
-      const poly = k ? [points[k][i], points[k][j], points[k + 1][j], points[k + 1][i]] : [MID, points[1][j], points[1][i]];
+      const poly = k ? [points[k][i], points[k][j], points[k + 1][j], points[k + 1][i]] : [slide(...MID), points[1][j], points[1][i]];
       const x = poly.reduce((t, p) => t + p[0], 0) / poly.length, z = poly.reduce((t, p) => t + p[1], 0) / poly.length;
       const local = poly.map(([a, b]) => [a - x, b - z]);
       const dx = x - MID[0], dz = z - MID[1], d = Math.hypot(dx, dz) || 1;
@@ -238,7 +253,7 @@ export function town(kit) {
       const tilt = (rand() < 0.5 ? -1 : 1) * (0.05 + rand() * (k < 2 ? 0.07 : 0.16));
       const spin = (rand() - 0.5) * 0.25, away = 5 + rand() * 8 + (ahead ? 14 : 0);
       part(BREAK, 52.8, () => {
-        const mesh = loose(new Sculpt().prism(local, -1.6, 0, { cap: SAND, high: "#b98564", low: "#8a5a48" }), x, G, z);
+        const mesh = raw.loose(new Sculpt().prism(local, -1.6, 0, { cap: SAND, high: "#b98564", low: "#8a5a48" }), x, G, z);
         mesh.receiveShadow = true;
         move(BREAK, 52.8, (b) => {
           const gap = ease(b, 50, 50.3), u = clamp01((b - start) / 1.3), slide = gap * 0.9 + away * u * u + (ahead ? u * 12 : u * 3);
@@ -252,7 +267,7 @@ export function town(kit) {
       });
     }
   }
-  move(BREAK, 52.6, (b) => {
+  move(-Infinity, 52.6, (b) => {
     for (const { mesh, x, z } of sinking) {
       const u = clamp01((b - 50.5 - Math.hypot(x - MID[0], z - MID[1]) * 0.002) / 1.2);
       mesh.position.y = -u * u * 30;

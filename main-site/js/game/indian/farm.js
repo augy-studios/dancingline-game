@@ -224,18 +224,18 @@ export function farm(kit) {
   });
 
   // The middle of the farm
-  part(-1, 24, (s) => {
+  part(-Infinity, 24, (s) => {
     for (const b of [[38.5, 44, 30, 37, 9.5], [44.5, 49.5, 35, 44, 5.5], [39.5, 44, 38.5, 44.5, 3.6], [46, 52, 30, 35, 11.5], [33, 38.5, 32, 36.5, 4.5],
       [50, 55.5, 40, 47.5, 6.5], [56, 62, 44, 51, 4.4]]) stack(s, rand, b);
     loft(s);
     hut(s, rand, 38.4, 70, 9.5, 14.5);
     trestle(s, [26.5, 58.5, 10.6], [23.5, 44, 12.5]);
     // The crate that holds the pot
-    stack(s, rand, [55.4, 60, 56.6, 60.4, 0.6]);
+    stack(s, rand, [56.2, 60.8, 56.6, 60.4, 0.6]);
   });
 
   // The far yard, seen as the line climbs out
-  part(2, 26, (s) => {
+  part(-Infinity, 26, (s) => {
     wall(s, [[76.4, 73], [77, 80], [79, 90], [81, 100], [80, 112], [43, 103], [42, 87], [45, 72], [61, 71], [76.4, 73]]);
     bricks(s, 50.5, 2.3, 71.7, 0.06);
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) stack(s, rand, [55 + i * 7, 60.8 + i * 7, 80 + j * 8.5, 87.5 + j * 8.5, 2.4 + ((i + j) % 2) * 1.4]);
@@ -245,9 +245,13 @@ export function farm(kit) {
     trestle(s, [81, 47, 11], [83, 33, 12]);
   });
 
-  // the near bales of the far yard, out of the way before the view swings low over them
-  part(2, 13.5, (s) => {
+  // the near bales of the far yard sink away before the view swings low over them
+  part(-Infinity, 13.5, () => {
+    const s = new Sculpt();
     for (const b of [[82, 88, 55, 61, 9], [76, 82, 54.5, 60, 6], [88, 94, 60, 66, 11.5], [83, 89, 62.5, 68, 5], [76, 81, 52, 57, 4]]) stack(s, rand, b);
+    const mesh = loose(bake(s), 0, 0, 0);
+    move(-Infinity, 13.5, (b) => { mesh.position.y = -13 * ease(b, 10.5, 13.4); });
+    return [mesh];
   });
   // A lane of straw that rises in small steps to the town's ground, with low bales beside it
   part(-Infinity, 30, (s) => {
@@ -294,15 +298,15 @@ export function farm(kit) {
 
   // The line runs into the rake, which flips over the tips of its tines
   part(-Infinity, 24, () => {
-    const mesh = loose(bake(new Sculpt().at({}, (r) => rake(r, 14.5))), 46.6, 0, 58.6);
+    const mesh = loose(bake(new Sculpt().at({}, (r) => rake(r, 14.5))), 46.6, 0, 58.6), z0 = mesh.position.z;
     move(-Infinity, 24, (b) => {
-      const k = clamp01((b - 8.4) / 0.38);
+      const k = clamp01((b - 7.95) / 0.4);
       // a small bounce as it lands
-      const bounce = b > 8.78 && b < 9.05 ? Math.sin(((b - 8.78) / 0.27) * Math.PI) * 0.07 : 0;
+      const bounce = b > 8.35 && b < 8.62 ? Math.sin(((b - 8.35) / 0.27) * Math.PI) * 0.07 : 0;
       const turn = k * k * (3 - 2 * k);
       // it lands flat, clear of the path
       mesh.rotation.z = -Math.PI * turn + bounce;
-      mesh.position.z = 58.6 - 4.8 * turn;
+      mesh.position.z = z0 - 4.8 * turn;
     });
     return [mesh];
   });
@@ -312,8 +316,10 @@ export function farm(kit) {
   });
 
   // The pot on the crate is knocked off, tumbles and breaks in two
-  part(-1, 24, () => {
+  part(-Infinity, 24, () => {
     const pot = loose(new Sculpt().at({}, (p) => lathe(p, 0, -1.5, 0, potRows(1))), 57.6, 2.1, 58.6);
+    // how far the pot was moved with the path, and so all its pieces
+    const dx = pot.position.x - 57.6, dz = pot.position.z - 58.6;
     const half = (turn) => new Sculpt().at({}, (p) => {
       // half a pot, lying open
       const rows = potRows(1.05), sides = 9;
@@ -325,16 +331,16 @@ export function farm(kit) {
         }
       }
     });
-    const shards = [[half(0), 60, 66.4, 2.5, 0.4], [half(4), 57.8, 68.8, -1.9, -0.7]].map(([h, x, z, rz, ry]) => ({ mesh: loose(h, x, 0.4, z), x, z, rz, ry }));
-    move(-1, 24, (b) => {
+    const shards = [[half(0), 60, 66.4, 2.5, 0.4], [half(4), 57.8, 68.8, -1.9, -0.7]].map(([h, x, z, rz, ry]) => ({ mesh: kit.loose(h, x + dx, 0.4, z + dz), x, z, rz, ry }));
+    move(-Infinity, 24, (b) => {
       pot.visible = b < 9.4;
       const u = clamp01((b - 8.8) / 0.6);
-      pot.position.set(57.6 + 1.4 * u, 2.1 + 2.2 * u - 3.2 * u * u, 58.6 + 8.4 * u);
+      pot.position.set(57.6 + dx + 1.4 * u, 2.1 + 2.2 * u - 3.2 * u * u, 58.6 + dz + 8.4 * u);
       pot.rotation.set(u * 4.2, 0, -u * 1.3);
       const v = clamp01((b - 9.4) / 0.3);
       for (const d of shards) {
         d.mesh.visible = b >= 9.4;
-        d.mesh.position.set(59 + (d.x - 59) * v, 0.6 + Math.sin(v * Math.PI) * 1.4, 67 + (d.z - 67) * v);
+        d.mesh.position.set(59 + dx + (d.x - 59) * v, 0.6 + Math.sin(v * Math.PI) * 1.4, 67 + dz + (d.z - 67) * v);
         d.mesh.rotation.set(0, d.ry * v, d.rz * v);
       }
     });

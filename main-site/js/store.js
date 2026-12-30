@@ -60,7 +60,7 @@ export function setLevelOffset(id, ms) {
 
 let records = provenRecords();
 // Goes up when a level's path is redone and its scores start afresh. What an older path earned is forgotten.
-const ROUNDS = { "the-journey": 1, dazzling: 1, skyline: 1, "the-chaos": 1, "the-racing": 1 };
+const ROUNDS = { "the-journey": 1, dazzling: 1, skyline: 1, "the-chaos": 1, "the-racing": 1, "the-indian-journey": 1 };
 let board = readBoard();
 
 export function saveSettings() {

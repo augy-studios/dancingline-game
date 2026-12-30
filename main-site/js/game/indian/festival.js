@@ -5,9 +5,10 @@ import {
   Color, Euler, Matrix4, OctahedronGeometry, PlaneGeometry, Quaternion, Vector3,
 } from "../../../vendor/three.min.js";
 import { Sculpt } from "../sculpt.js";
+import { drift } from "./festival-plan.js";
 
 const R = Math.SQRT1_2, TAU = Math.PI * 2;
-export const P = (a, t, y = 0) => [(a + t) * R, y, (t - a) * R];
+export const P = (a, t, y = 0) => [(a + drift(t) + t) * R, y, (t - a - drift(t)) * R];
 export const clamp01 = (v) => Math.max(0, Math.min(1, v));
 export const smooth = (v) => v * v * (3 - 2 * v);
 export const ease = (beat, from, to) => smooth(clamp01((beat - from) / (to - from)));
@@ -22,7 +23,7 @@ const m4 = new Matrix4(), local = new Matrix4(), q = new Quaternion(), e = new E
 const at = new Vector3(), size = new Vector3(), tint = new Color();
 // A place in the world, for things built along the street
 export function stand(out, a, t, y, turn = 0, sx = 1, sy = sx, sz = sx) {
-  return out.compose(at.set((a + t) * R, y, (t - a) * R), q.setFromEuler(e.set(0, Math.PI / 4 + turn, 0)), size.set(sx, sy, sz));
+  return out.compose(at.set(...P(a, t, y)), q.setFromEuler(e.set(0, Math.PI / 4 + turn, 0)), size.set(sx, sy, sz));
 }
 // A part hung on a parent: its joint at (x, y, z), turned about the joint
 export function joint(out, parent, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
@@ -365,7 +366,7 @@ export function lanterns(kit, add, mat, list, halo) {
       bulbs.setMatrixAt(i, m4);
       blend(bulbs, i, "#8a5878", BRIGHT_LAMPS[i % BRIGHT_LAMPS.length], lit);
       const k = pop * (1 + 0.1 * Math.sin(beat * Math.PI * 2 + i));
-      glows.setMatrixAt(i, m4.compose(where.set((l.a + sway + l.t) * R, l.y, (l.t - l.a - sway) * R), faces, one.setScalar(k)));
+      glows.setMatrixAt(i, m4.compose(where.set(...P(l.a + sway, l.t, l.y)), faces, one.setScalar(k)));
     });
     bulbs.instanceMatrix.needsUpdate = glows.instanceMatrix.needsUpdate = true;
     bulbs.instanceColor.needsUpdate = true;

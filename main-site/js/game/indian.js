@@ -1,21 +1,21 @@
 // Scenery for The Indian Journey: a farm, a town, ships, two caves, a station, a city, a stepwell and a palace garden.
 
 import { Group, Vector3 } from "../../vendor/three.min.js";
-import { SHIFT } from "../levels/the-indian-journey-ground.js";
+import { HARBOUR, SHIFT } from "../levels/the-indian-journey-ground.js";
 import { caves } from "./indian/caves.js";
 import { city } from "./indian/city.js";
 import { farm } from "./indian/farm.js";
 import { garden } from "./indian/garden.js";
 import { harbour } from "./indian/harbour.js";
-import { FIRST, indianKit } from "./indian/kit.js";
+import { FIRST, indianKit, slid } from "./indian/kit.js";
 import { station } from "./indian/station.js";
 import { stepwell } from "./indian/stepwell.js";
 import { town } from "./indian/town.js";
 import { painted } from "./sculpt.js";
 
-// The world as a section sees it if the path had never moved over
-function unmoved(world) {
-  const [dx, dz] = SHIFT, level = Object.create(world.level);
+// The world as a section sees it if the path had never moved over by dx and dz
+function unmoved(world, [dx, dz]) {
+  const level = Object.create(world.level);
   const back = (p) => p && { ...p, x: p.x - dx, z: p.z - dz };
   const box = (b) => ({ ...b, x0: b.x0 - dx, x1: b.x1 - dx, z0: b.z0 - dz, z1: b.z1 - dz });
   level.segments = world.level.segments.map((s) => ({ ...back(s), end: back(s.end) }));
@@ -34,16 +34,23 @@ export function buildIndian(world) {
   // Parts are drawn only around their own beats; movers are { from, to, move(beat, seconds) }.
   const stage = { group: new Group(), solid, flat, owned: [solid, flat], parts: [], movers: [] };
   const powder = indianKit(world, stage, 0).powder;
-  const near = [farm, town, harbour], far = [caves, station, city, stepwell, garden];
-  near.forEach((build, i) => build({ ...indianKit(world, stage, (i + 1) * 101), powder: powder.puff }));
+  const near = [farm, town], far = [caves, station, city, stepwell, garden];
+  near.forEach((build, i) => build(slid({ ...indianKit(world, stage, (i + 1) * 101), powder: powder.puff })));
 
-  // Past the lighthouse, the sections build where they first stood and are moved over as one
-  const [dx, dz] = SHIFT, moved = new Group();
-  moved.position.set(dx, 0, dz);
-  stage.group.add(moved);
-  const then = unmoved(world), there = { ...stage, group: moved };
-  const puff = (beat, x, y, z, ...rest) => powder.puff(beat, x + dx, y, z + dz, ...rest);
-  const ends = far.map((build, i) => build({ ...indianKit(then, there, (near.length + i + 1) * 101), powder: puff }));
+  // A section built where the scenery first stood and moved over as one
+  const movedBy = (by) => {
+    const group = new Group();
+    group.position.set(by[0], 0, by[1]);
+    stage.group.add(group);
+    const puff = (beat, x, y, z, ...rest) => powder.puff(beat, x + by[0], y, z + by[1], ...rest);
+    const then = unmoved(world, by), there = { ...stage, group };
+    return (build, salt) => build({ ...indianKit(then, there, salt), powder: puff });
+  };
+  const over = HARBOUR * Math.SQRT1_2;
+  movedBy([over, -over])(harbour, 3 * 101);
+  // past the lighthouse the path turns twice more than the recording's, further left
+  const past = movedBy(SHIFT), [dx, dz] = SHIFT;
+  const ends = far.map((build, i) => past(build, (i + 4) * 101));
   powder.build();
 
   let seconds = 0;
