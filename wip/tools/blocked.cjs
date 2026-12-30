@@ -19,7 +19,7 @@ const root=process.env.ROOT||'/home/user/dancingline-game/main-site';const T={'.
   const run=new Run(level);run.setAutoplay(true);run.fx=(n,p,d)=>{try{g.fx.call(Object.assign(g,{player:run.player}),n,p,d)}catch(e){console.error(n+' '+e.stack)}};run.state='playing';
   world.trailStart?.(run.player.x,run.player.y,run.player.z);
   const R=world.renderer,real=R.render.bind(R);R.render=()=>{};
-  let t=0;const now=performance.now.bind(performance);performance.now=()=>t*1000;
+  let t=level.begin||0;const now=performance.now.bind(performance);performance.now=()=>t*1000;
   window.G2={world,level};window.SH=+(new URLSearchParams(location.search).get('s')||0);window.go=(beat)=>{const s=beat*level.spb;while(t<s){t+=1/60;while(run.state==='playing'&&run.time<t)run.step();
     world.update(1/60,{player:run.player,beat:run.time/level.spb,state:run.state,gemsTaken:run.gemsTaken,gemsSpent:new Set(),used:new Set(),lit:run.lit,showGuides:guides==="1",showBoxes:guides==="1",ghosts:[],others:[],company:[]});}
     world.camera.updateMatrixWorld();return [run.state,run.gemsTaken.size,run.lit.size]};

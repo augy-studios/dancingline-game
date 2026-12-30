@@ -2,7 +2,7 @@
 import re,sys
 for i in sys.argv[1:]:
     rows=[]
-    for l in open(f'pops-{i}.txt'):
+    for l in open(f'{__import__("os").path.dirname(__import__("os").path.abspath(__file__))}/pops-{i}.txt'):
         m=re.match(r'(-?[\d.]+) ([\d.]+)% (\d+),(\d+),(\d+),(\d+) (.*)',l)
         if m: rows.append((float(m[1]),float(m[2]),tuple(map(int,m.group(3,4,5,6))),m[7]))
     hit=lambda a,b:a[0]<b[2] and b[0]<a[2] and a[1]<b[3] and b[1]<a[3]

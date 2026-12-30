@@ -12,7 +12,7 @@ const root=process.env.ROOT||'/home/user/dancingline-game/main-site';const T={'.
   const {LEVELS}=await import('/js/levels/index.js');const {compileLevel}=await import('/js/game/level.js');const {World}=await import('/js/game/world.js');const {Run}=await import('/js/game/run.js');
   const level=compileLevel(LEVELS[lvl]);const world=new World(document.getElementById('c'));world.setGraphics('low');world.build(level,'cube');world.resize(320,180);
   const run=new Run(level);run.setAutoplay(true);run.fx=()=>{};run.state='playing';world.renderer.render=()=>{};
-  let t=0;performance.now=()=>t*1000;const out=[];
+  let t=level.begin||0;performance.now=()=>t*1000;const out=[];
   while(t<level.beats*level.spb){t+=1/60;while(run.state==='playing'&&run.time<t)run.step();
    world.update(1/60,{player:run.player,beat:run.time/level.spb,state:run.state,gemsTaken:run.gemsTaken,gemsSpent:new Set(),used:new Set(),lit:run.lit,showGuides:false,showBoxes:false,ghosts:[],others:[],company:[]});
    const c=world.camera,e=c.matrixWorld.elements;c.updateMatrixWorld();const h=run.player,v=c.position.clone().set(h.x,h.y,h.z).project(c);

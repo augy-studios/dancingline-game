@@ -1032,10 +1032,10 @@ index 2e80bc4..17ff5e6 100644
        ]));
 diff --git a/main-site/js/editor/changes.js b/main-site/js/editor/changes.js
 new file mode 100644
-index 0000000..9ca4227
+index 0000000..9716670
 --- /dev/null
 +++ b/main-site/js/editor/changes.js
-@@ -0,0 +1,288 @@
+@@ -0,0 +1,294 @@
 +// Edit links: the maker's link and the changes waiting, and someone else's level being changed and sent.
 +
 +import { clean, tryOut } from "../made/format.js";
@@ -1298,7 +1298,13 @@ index 0000000..9ca4227
 +    }
 +  }, { ico: "send", kind: "btn-primary" });
 +
-+  const behind = found.version !== entry.edit.version;
++  let behind = found.version !== entry.edit.version;
++  // Their version is this copy already, as after accepting it.
++  if (behind && JSON.stringify(clean(found.data)) === JSON.stringify(clean(ed.data))) {
++    entry.edit = { ...entry.edit, version: found.version, loaded: JSON.stringify(clean(found.data)) };
++    await ed.save();
++    behind = false;
++  }
 +  const theirs = behind && btn("Get their newer version", async () => {
 +    theirs.disabled = true;
 +    try {
@@ -2266,10 +2272,10 @@ index 8c6d6cd..e4ea3e8 100644
    assert.equal(helper.is_admin, true);
 diff --git a/tests/edits.test.mjs b/tests/edits.test.mjs
 new file mode 100644
-index 0000000..102292a
+index 0000000..9312614
 --- /dev/null
 +++ b/tests/edits.test.mjs
-@@ -0,0 +1,248 @@
+@@ -0,0 +1,252 @@
 +// Accounts' levels, edit links and sent changes, with a small stand-in for Supabase.
 +// Run with: node --test tests/edits.test.mjs
 +
@@ -2349,6 +2355,8 @@ index 0000000..102292a
 +    }
 +    const select = url.searchParams.get("select") ?? "";
 +    const names = Object.fromEntries(Object.values(users).map((u) => [u.id, u.username]));
++    // Newest first, where asked: rows are kept in the order they were made.
++    if (url.searchParams.get("order")?.startsWith("created_at.desc")) rows.reverse();
 +    return send(rows.map((r) => ({
 +      ...r,
 +      ...(select.includes("dancingline_users") && { user: { username: names[r.user_id] } }),
@@ -2487,6 +2495,8 @@ index 0000000..102292a
 +  // Sending again after that makes a new one.
 +  await send(id, secret, { name: "Again" });
 +  assert.deepEqual(db.edits.map((e) => e.status), ["declined", "waiting"]);
++  assert.equal((await get({ edit: id }, HELPER, secret)).body.sent.status, "waiting");
++  assert.deepEqual((await get({ mine: "1" }, HELPER)).body.sent.map((s) => s.status), ["waiting"]);
 +});
 +
 +test("an official level has no edit link and takes no changes", async () => {
