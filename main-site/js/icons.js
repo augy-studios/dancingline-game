@@ -53,6 +53,7 @@ export const icons = {
   zoomin: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M11 8.5v5M8.5 11h5"/>'),
   zoomout: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M8.5 11h5"/>'),
   flag: svg('<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>'),
+  light: svg('<circle cx="16.5" cy="7.5" r="4"/><path d="m12.4 11.6-3.6 3.6M7 17l-.8.8M4.2 19.8l-.2.2M11 7.5 8 10.5M16.5 13l-3 3"/>'),
   ribbon: svg('<path d="M3 14h12v-4h5v5h-5"/>'),
 };
 

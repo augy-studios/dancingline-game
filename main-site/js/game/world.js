@@ -9,6 +9,7 @@ import {
 import { crossing, DIRS, EXIT, mulberry32, pointAt } from "./level.js";
 import { CROWN_COLOUR, GEM_COLOUR, LOOKS, LOOK_COLOURS } from "./looks.js";
 import { lineById } from "./lines.js";
+import { Light } from "./light.js";
 import { BOX_FILL, boxTexture, crownTexture, textTexture } from "./decals.js";
 import { Effects, crownFill } from "./effects.js";
 import { AirFx } from "./airfx.js";
@@ -1211,16 +1212,25 @@ export class World {
     if (this.lineGroup) {
       this.scene.remove(this.lineGroup);
       this.lineGroup.traverse((o) => o.geometry?.dispose());
+      this.light?.dispose();
     }
     const skin = (this.skin = lineById(id));
     this.lineGroup = new Group();
+    this.spikes = this.light = null;
+    if (skin.trail === "light") {
+      this.light = new Light();
+      this.head = this.light.head;
+      this.trail = null;
+      this.lineGroup.add(this.head, this.light.glow);
+      this.scene.add(this.lineGroup);
+      return this.clearTrail();
+    }
     this.head = new Mesh(skin.head(), this.mat.line);
     this.head.castShadow = true;
     const stamps = skin.trail === "stamps";
     this.trail = this.instanced(stamps ? skin.stamp() : new BoxGeometry(1, 1, 1), this.mat.line, stamps ? STAMP_MAX : TRAIL_MAX);
     this.trail.castShadow = this.trail.receiveShadow = true;
     this.lineGroup.add(this.head, this.trail);
-    this.spikes = null;
     if (skin.spike) {
       this.spikes = this.instanced(skin.spike(), this.mat.line, STAMP_MAX);
       this.spikes.castShadow = this.spikes.receiveShadow = true;
@@ -1238,6 +1248,7 @@ export class World {
     this.live = null;
     this.stamps = [];
     this.sinceStamp = 0;
+    this.light?.clear();
     for (const mesh of [this.trail, this.spikes]) {
       if (!mesh) continue;
       for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, HIDDEN);
@@ -1256,6 +1267,7 @@ export class World {
   // `up` is -1 while the line hangs under the path.
   trailTo(x, y, z, moved, up = 1) {
     const { skin } = this;
+    if (this.light) return this.light.lay(x, y + up * skin.lift, z);
     if (skin.trail === "box") {
       if (!this.live) this.trailStart(x, y, z);
       const s = this.live;
@@ -1620,6 +1632,7 @@ export class World {
     this.stage?.water?.(this.water);
 
     this.drawVeil(beat);
+    this.light?.update(dt, this.camera, this.calm);
     this.effects.calm = this.calm;
     this.effects.update(dt, this.camera);
     this.airFx.update(beat);

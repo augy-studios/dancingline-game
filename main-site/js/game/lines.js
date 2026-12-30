@@ -1,5 +1,5 @@
-// The playable lines. `trail` is "box" for one solid tail,
-// or "stamps" for a row of repeated shapes. `life` is how many seconds a shape lasts,
+// The playable lines. `trail` is "box" for one solid tail, "stamps" for a row of repeated shapes,
+// or "light" for the ball of light in light.js. `life` is how many seconds a shape lasts,
 // and `floats` keeps the trail going through the air.
 
 import {
@@ -54,6 +54,7 @@ export const LINES = [
     trail: "box", size: 0.55, height: 0.14,
     head: () => new BoxGeometry(0.7, 0.7, 0.7), lift: 0.35,
   },
+  { id: "light", name: "Light", note: "Rainbow glow", trail: "light", lift: 0.36, floats: true },
 ];
 
 export const lineById = (id) => LINES.find((l) => l.id === id) || LINES[0];

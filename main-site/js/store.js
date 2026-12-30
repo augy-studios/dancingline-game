@@ -59,6 +59,8 @@ export function setLevelOffset(id, ms) {
 }
 
 let records = provenRecords();
+// Goes up when a level's path is redone and its scores start afresh. What an older path earned is forgotten.
+const ROUNDS = { "the-journey": 1, dazzling: 1, skyline: 1, "the-chaos": 1, "the-racing": 1 };
 let board = readBoard();
 
 export function saveSettings() {
@@ -93,7 +95,7 @@ export function saveRun(id, run, report) {
 export function clearRecords() {
   records = {};
   write("records", records);
-  board = { waiting: {}, sent: {} };
+  board = { waiting: {}, sent: {}, rounds: ROUNDS };
   write("board", board);
 }
 
@@ -101,14 +103,15 @@ export function clearRecords() {
 
 function readBoard() {
   const saved = read("board", {});
-  const out = { waiting: {}, sent: {} };
+  const out = { waiting: {}, sent: {}, rounds: ROUNDS };
+  const old = (level) => (ROUNDS[level] || 0) !== (saved.rounds?.[level] || 0);
   for (const [level, run] of Object.entries(saved.waiting || {})) {
-    if (run?.report && Number.isFinite(run.points)) {
+    if (!old(level) && run?.report && Number.isFinite(run.points)) {
       out.waiting[level] = { level, report: run.report, points: run.points, at: run.at };
     }
   }
   for (const [level, points] of Object.entries(saved.sent || {})) {
-    if (Number.isFinite(points)) out.sent[level] = points;
+    if (!old(level) && Number.isFinite(points)) out.sent[level] = points;
   }
   return out;
 }
