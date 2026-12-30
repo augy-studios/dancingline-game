@@ -92,55 +92,62 @@ const CRYSTALS = [
 ];
 
 export function canyon(kit) {
-  const { world, level, rand, pick, any, basic, part, move } = kit;
+  const { world, level, rand, pick, any, basic, part, move, reach, rising, piece } = kit;
   const flat = basic({ vertexColors: true, side: 2 });
+  // Pieces come up out of the haze, each some beats before the line draws level with it (and by `last`), and may sink again.
+  const raise = (from, to, items, { make = (s) => s.mesh(kit.solid), lead = 10, last, go = Infinity } = {}) => part(from, to, () => {
+    const s = new Sculpt(), list = [];
+    for (const { at: [x, , z], top = 0, draw, come, rise } of items) {
+      const due = come ?? Math.max(from, Math.min(reach(x, z) - lead, last)) + ((((x * 0.37 + z * 0.61) % 1) + 1) % 1) * 0.5;
+      piece(s, list, () => draw(s), due, rise ?? top + 45, go, 70, go < Infinity ? 2.5 : 2);
+    }
+    const mesh = make(s);
+    rising(mesh, list, from, to);
+    return [mesh];
+  });
+  const middle = (list) => [0, 1, 2].map((i) => list.reduce((t, p) => t + p[i], 0) / list.length);
+  const rock = (ring, draw) => ({ at: middle(ring.map(([a, c, y]) => P(a, c, y))), top: Math.max(...ring.map((p) => p[2])), draw });
+  const cube = (b, draw) => ({ at: [b.x, b.y, b.z], top: b.y + b.h / 2, draw });
+  const post = (c) => {
+    const { high, ring } = c.lengths[0], [x, z] = ring(high)[0];
+    return { at: P(x, z, 0), top: high, draw: (s) => column(s, c) };
+  };
   const unlit = (s) => new Mesh(s.geometry(), flat);
   const shapes = canyonShapes(level);
 
-  // The canyon: fused slabs with glowing cracks, and the crystals over them
-  part(...SPAN.floor, (s) => {
-    for (const { ring, bottom, foot, red } of shapes.floor) lump(s, ring, bottom, any(CAP), red ? "#a32c4c" : SIDE, red ? "#6e3a4d" : DEEP, foot);
-  });
-  // These come in with the camera cut
-  part(169.5, SPAN.floor[1], () => {
-    const lit = new Sculpt();
-    faces(lit, shapes.glow);
-    faces(lit, shapes.leftwall);
-    faces(lit, shapes.haze);
-    for (const [tip, base, r] of CRYSTALS) crystal(lit, rand, tip, base, r * 1.15);
-    return [unlit(lit)];
-  });
+  // The canyon: fused slabs with glowing cracks, and the crystals over them. All of it is at rest once the rules count it as ground.
+  raise(162, SPAN.floor[1], shapes.floor.map(({ ring, bottom, foot, red }) => rock(ring, (s) => (
+    lump(s, ring, bottom, any(CAP), red ? "#a32c4c" : SIDE, red ? "#6e3a4d" : DEEP, foot)))), { last: 165 });
+  // The glowing veins come up with the floor, and the crystals down from above
+  raise(162, SPAN.floor[1], [
+    ...[...shapes.glow, ...shapes.leftwall, ...shapes.haze].map((face) => ({ at: middle(face[1]), top: Math.max(...face[1].map((p) => p[1])), draw: (s) => faces(s, [face]) })),
+    ...CRYSTALS.map(([tip, base, r], i) => ({ at: P(...tip), come: 167.6 + (i % 4) * 0.3, rise: -45, draw: (s) => crystal(s, rand, tip, base, r * 1.15) })),
+  ], { make: unlit, last: 165 });
 
   // The way crosses on beams, each corner on a ragged leg
   const block = (s, b, cap, side, low) => s.at({ x: b.x, y: b.y, z: b.z, ry: b.ry }, () => s.box(b.w, b.h, b.d, cap, side, low));
-  part(...SPAN.beams, (s) => {
-    for (const b of shapes.beams) {
-      if (b.leg) block(s, b, SIDE, "#464f79", mixed(DEEP, SKY, Math.max(0, -(b.y - b.h / 2) - 14) / 18));
-      else block(s, b, "#59649a", SIDE, DEEP);
-    }
-    const far = new Sculpt();
-    for (const c of shapes.columns) column(far, c);
-    return [unlit(far)];
-  });
+  raise(170, SPAN.beams[1], shapes.beams.map((b) => cube(b, (s) => {
+    if (b.leg) block(s, b, SIDE, "#464f79", mixed(DEEP, SKY, Math.max(0, -(b.y - b.h / 2) - 14) / 18));
+    else block(s, b, "#59649a", SIDE, DEEP);
+  })), { last: 176.5 });
+  raise(170, SPAN.beams[1], shapes.columns.map(post), { make: unlit, last: 176.5 });
 
-  for (const [to, list] of [[SPAN.passed[1], shapes.passed], [197.2, shapes.stacks]]) {
-    part(181.3, to, () => {
-      const s = new Sculpt();
-      for (const c of list) column(s, c);
-      return [unlit(s)];
-    });
+  // Columns that sink away once they are passed
+  for (const [end, list] of [[SPAN.passed[1], shapes.passed], [197.2, shapes.stacks]]) {
+    raise(174, end + 2.8, list.map(post), { make: unlit, last: 179, go: end });
   }
 
   // The cliff on the right of the chasm, which melts into the haze once it is passed
   const thin = world.haze.add(painted({ transparent: true }));
   kit.owned.push(thin);
   let wall;
-  part(...SPAN.cliff, () => {
-    const s = new Sculpt();
-    for (const { ring, bottom, foot } of shapes.cliff) lump(s, ring, bottom, any(CAP), "#4a5380", "#343b62", foot);
-    wall = s.mesh(kit.solid);
-    wall.userData.also = thin;
-    return [wall];
+  raise(174, SPAN.cliff[1], shapes.cliff.map(({ ring, bottom, foot }) => rock(ring, (s) => lump(s, ring, bottom, any(CAP), "#4a5380", "#343b62", foot))), {
+    last: 178.5,
+    make: (s) => {
+      wall = s.mesh(kit.solid);
+      wall.userData.also = thin;
+      return wall;
+    },
   });
   move(...SPAN.cliff, (b) => {
     const gone = ease(b, SPAN.cliff[1] - 2.5, SPAN.cliff[1]);
@@ -149,22 +156,23 @@ export function canyon(kit) {
   });
 
   // The great rock that carries the path to the rope bridge
-  part(...SPAN.great, (s) => {
-    for (const { ring, bottom, foot, inner, lumpy, wall } of shapes.great) {
+  raise(180, SPAN.great[1] + 2.8, [
+    ...shapes.great.map(({ ring, bottom, foot, inner, lumpy, wall }) => rock(ring, (s) => {
       if (lumpy) lump(s, ring, bottom, any(CAP), "#4a5380", "#2f3555", foot);
       else if (wall) lump(s, ring, bottom, CAP[0], "#47507c", "#3a4268", foot);
       else lump(s, ring, bottom, inner ? CAP[0] : any(CAP));
-    }
-    for (const b of shapes.chunks) block(s, b, any(CAP), SIDE, DEEP);
-  });
+    })),
+    ...shapes.chunks.map((b) => cube(b, (s) => block(s, b, any(CAP), SIDE, DEEP))),
+  ], { last: 186, go: SPAN.great[1] });
 
   // Raised rock at the far end of the canyon
-  part(...SPAN.raised, (s) => {
-    for (const { ring, bottom } of shapes.raised) lump(s, ring, bottom, any(CAP));
-  });
+  raise(171, SPAN.raised[1], shapes.raised.map(({ ring, bottom }) => rock(ring, (s) => lump(s, ring, bottom, any(CAP)))), { last: 173.5 });
 
   // Blocks breaking off and falling into the chasm, close to the camera
-  for (const [n, keys] of BLOCKS.entries()) {
+  for (const [n, list] of BLOCKS.entries()) {
+    // Each drops in from above the screen, and shrinks away over a little longer
+    const last = list[list.length - 1];
+    const keys = [[list[0][0] - 0.35, list[0][1], -110, list[0][3]], ...list.slice(0, -1), [last[0] + 0.3, last[1], last[2] + 12, 0]];
     const from = keys[0][0], to = keys[keys.length - 1][0];
     let mesh;
     part(from, to, () => {
@@ -179,8 +187,8 @@ export function canyon(kit) {
       while (i < keys.length - 1 && keys[i][0] < b) i++;
       const p = keys[i - 1], q = keys[i], k = Math.max(0, Math.min(1, (b - p[0]) / (q[0] - p[0])));
       const at = (j) => p[j] + (q[j] - p[j]) * k;
-      const cam = world.camera;
-      mesh.position.set((at(1) / 192 - 1) * TAN * (16 / 9) * DEEP_IN, (1 - at(2) / 108) * TAN * DEEP_IN, -DEEP_IN).applyMatrix4(cam.matrixWorld);
+      const cam = world.camera, tall = Math.max(1, 1 / (cam.projectionMatrix.elements[5] * TAN)); // phones see further up and down
+      mesh.position.set((at(1) / 192 - 1) * TAN * (16 / 9) * DEEP_IN, (1 - at(2) / 108) * TAN * tall * DEEP_IN, -DEEP_IN).applyMatrix4(cam.matrixWorld);
       mesh.scale.setScalar(((at(3) / 108) * TAN * DEEP_IN) / 1.25);
       mesh.rotation.set((b - from) * 1.6 + n, 0.5 + (b - from) * 1.1, 0.15);
     });

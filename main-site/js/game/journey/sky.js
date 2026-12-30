@@ -63,7 +63,7 @@ function paint(size, draw) {
 }
 
 export function sky(kit) {
-  const { world, level, rand, pick, any, spot: along, beside, group, solid, flat, owned, basic, part, parts, move, loose, cloud } = kit;
+  const { world, level, rand, pick, any, reach, rising: lift, piece, spot: along, beside, group, solid, flat, owned, basic, part, parts, move, loose, cloud } = kit;
   const shapes = skyShapes(level);
 
   // World [x, z] of a place given from beat `b`
@@ -183,15 +183,31 @@ export function sky(kit) {
   };
   for (const [from, to, { chunks, floors }] of [[204, 248, shapes.near], [244, 300, shapes.far]]) {
     const s = new Sculpt();
-    for (const c of chunks) chunk(s, c);
-    for (const f of floors) floor(s, f.ring, f.y, GRASS);
+    // The far ones rise out of the mist ahead of the line.
+    const start = from < 210 ? from : 236, list = [];
+    const up = (ring, top, draw) => {
+      if (from < 210) return draw();
+      const x = ring.reduce((t, p) => t + p[0], 0) / ring.length, z = ring.reduce((t, p) => t + p[1], 0) / ring.length;
+      piece(s, list, draw, Math.max(start, reach(x, z) - 10) + rand() * 0.6, top + 45, Infinity, 0, 2.5);
+    };
+    for (const c of chunks) up(c.ring, c.top, () => chunk(s, c));
+    for (const f of floors) up(f.ring, f.y, () => floor(s, f.ring, f.y, GRASS));
     const mesh = s.mesh(solid);
-    addPart(from, to, [mesh]);
+    addPart(start, to, [mesh]);
     if (from < 210) emerge([mesh], from, 209.3, hazed());
+    else lift(mesh, list, start, to);
   }
   // The lawn, once the slats have made it
-  part(233.2, 300, (s) => {
+  part(233.2, 300, () => {
+    const s = new Sculpt();
     s.prism(shapes.lawn, -1.5, LAWN.top, { cap: "#d0ef76", high: "#8fae55", low: "#77855f" });
+    const mesh = s.mesh(solid);
+    // It starts thin, hidden inside the flat slats, and thickens as they melt into it.
+    move(233.2, 300, (b) => {
+      mesh.scale.y = 0.6 + 0.4 * ease(b, 233.3, 234.2);
+      mesh.position.y = LAWN.top * (1 - mesh.scale.y) - 0.01;
+    });
+    return [mesh];
   });
 
   /* Yellow slats that untwist into the lawn */
@@ -205,16 +221,17 @@ export function sky(kit) {
     const where = Array.from({ length: COUNT }, (_, i) => beside(236, 0, LAWN.from + (i + 0.5) * LAWN.slat));
     const yaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 4), roll = new Quaternion();
     const axis = new Vector3(R, 0, R), at = new Vector3(), size = new Vector3(), m = new Matrix4();
-    addPart(222.5, 233.2, [slats]);
-    move(222.5, 233.2, (b) => {
+    addPart(222.5, 234.7, [slats]);
+    move(222.5, 234.7, (b) => {
       for (let i = 0; i < COUNT; i++) {
         const flatten = ease(b, ...slatFlat(i));
         // Each a little further round than the last, so together they make a twist
         const turn = (1 - flatten) * (((0.5 + i * 0.44 + b * 0.35) % Math.PI) - Math.PI / 2);
         const grow = ease(b, 222.5 + i * 0.045, 223.3 + i * 0.045);
+        const melt = ease(b, 233.7, 234.6); // sinks into the lawn, which has grown round it by then
         roll.setFromAxisAngle(axis, turn).multiply(yaw);
-        at.set(where[i].x, LAWN.top - 0.475, where[i].z);
-        const narrow = grow * (0.68 + 0.82 * flatten); // as wide as the lawn once flat
+        at.set(where[i].x + melt * 0.35, LAWN.top - 0.475 - melt * 0.06, where[i].z + melt * 0.35);
+        const narrow = grow * (0.68 + 0.82 * flatten) * (1 - melt * 0.02); // as wide as the lawn once flat
         m.compose(at, roll, size.set(narrow, grow, grow * (0.6 + 0.86 * flatten)));
         slats.setMatrixAt(i, m);
         slats.setColorAt(i, tint.copy(yellow).lerp(green, ease(b, 229 + i * 0.05, 233)));
@@ -361,7 +378,7 @@ export function sky(kit) {
     const hinge = new Matrix4().makeTranslation(0.2, 0.1, 0), unhinge = new Matrix4().makeTranslation(-0.2, -0.1, 0);
     const round = Array.from({ length: PETALS }, (_, i) => new Matrix4().makeRotationY((i / PETALS) * 6.2832));
     const up = new Vector3(0, 1, 0), turned = new Quaternion(), at = new Vector3(), wide = new Vector3();
-    const lay = (list) => {
+    const lay = (list, born) => {
       const petals = world.instanced(petalGeo, petalMat, list.length * PETALS), hearts = world.instanced(heartGeo, petalMat, list.length);
       petals.castShadow = hearts.castShadow = true;
       const was = list.map(() => -1);
@@ -369,10 +386,13 @@ export function sky(kit) {
         let changed = false;
         list.forEach((q, n) => {
           const open = ease(b, q.opens, q.opens + 1.5);
-          if (open === was[n]) return;
-          was[n] = open;
+          // The bud grows out of the ground first.
+          const due = Math.max(born, reach(q.x, q.z) - 7) + (q.turn % 1);
+          const sprout = ease(b, due, due + 1);
+          if (open + sprout === was[n]) return;
+          was[n] = open + sprout;
           changed = true;
-          const k = q.k * (0.85 + 0.15 * open);
+          const k = q.k * (0.85 + 0.15 * open) * sprout;
           base.compose(at.set(q.x, q.y, q.z), turned.setFromAxisAngle(up, q.turn + open * 0.8), wide.set(k, k, k));
           // Closed, the petals stand up and meet over the middle.
           lift.multiplyMatrices(hinge, m.makeRotationZ((1 - open) * 1.35)).multiply(unhinge);
@@ -388,7 +408,7 @@ export function sky(kit) {
       show(0);
       return { meshes: [petals, hearts], show };
     };
-    const lawn = lay(spots.slice(0, fixed)), island = lay(spots.slice(fixed));
+    const lawn = lay(spots.slice(0, fixed), 232), island = lay(spots.slice(fixed), 246);
     addPart(231.5, 400, lawn.meshes);
     addPart(246, 400, island.meshes);
     move(231.5, 400, (b) => lawn.show(b));
@@ -552,14 +572,19 @@ export function sky(kit) {
     ["#f8930c", [[267.6, 330, 240, 36], [268, 232, 176, 42], [268.3, 120, 168, 38], [268.9, -60, 150, 38]]],
   ];
   const DEEP = 9, spot = [0, 0, 0], tilt = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 1.15), lean = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.4);
-  for (const [colour, rows] of CROSS) {
+  // Each carries on a little past both ends of its path, so it flies in and out.
+  const past = (a, b, when) => [when, ...a.slice(1, 3).map((v, i) => v + (v - b[i + 1]) * 1.5), 0];
+  for (const [colour, path] of CROSS) {
+    const end = path.length - 1;
+    const rows = [past(path[0], path[1], path[0][0] - 0.8), ...path, past(path[end], path[end - 1], path[end][0] + 0.8)];
     const from = rows[0][0], to = rows[rows.length - 1][0];
     const mesh = new Mesh(wingGeo, basic({ color: colour, vertexColors: true, side: 2 }));
     mesh.frustumCulled = false;
     addPart(from, to, [mesh]);
     move(from, to, (b, t) => {
       const [u, v, wide] = track(rows, b, spot), cam = world.camera;
-      mesh.position.set((u / 384 - 1) * TAN * WIDE * DEEP, (1 - v / 216) * TAN * DEEP, -DEEP).applyMatrix4(cam.matrixWorld);
+      const tall = Math.max(1, 1 / (cam.projectionMatrix.elements[5] * TAN)); // phones see further up and down
+      mesh.position.set((u / 384 - 1) * TAN * WIDE * DEEP, (1 - v / 216) * TAN * tall * DEEP, -DEEP).applyMatrix4(cam.matrixWorld);
       mesh.quaternion.copy(cam.quaternion).multiply(lean).multiply(tilt);
       const k = ((wide / 216) * TAN * DEEP) / 1.64;
       mesh.scale.set(k * (0.45 + 0.55 * Math.abs(Math.sin(t * 13))), k, k);
@@ -588,6 +613,7 @@ export function sky(kit) {
     });
     addPart(207, 400, [mist]);
     move(207, 400, (b, t) => {
+      mist.material.opacity = 0.7 * ease(b, 207, 210);
       bits.forEach((d, i) => {
         const k = 1 + Math.sin(t * 0.4 + d.phase) * 0.14;
         world.place(mist, i, d.x + Math.sin(t * 0.22 + d.phase) * 2.5, d.y + Math.sin(t * 0.31 + i) * 0.8, d.z + Math.cos(t * 0.17 + i) * 2.5, d.w * k, 1, d.w * 0.8 * k);

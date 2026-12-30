@@ -126,7 +126,7 @@ export function desert(kit) {
 
   /* The ruins */
 
-  part(123.5, 146, (s) => {
+  part(123.5, 152, (s) => {
     const stand = (b, across, ahead, ry, fn, y = groundAt(across)) => s.at({ ...beside(b, across, ahead), y, ry }, () => fn());
     const DIAG = -Math.PI / 4; // along the way ahead
     const eight = (r) => Array.from({ length: 8 }, (_, i) => [Math.cos((i / 8) * 6.2832) * r, Math.sin((i / 8) * 6.2832) * r]);
@@ -358,7 +358,7 @@ export function desert(kit) {
         tri(p, back[i], back[j], TONES[tone]);
         tri(p, back[j], front[j], TONES[tone]);
       });
-      list.push([from, s.pos.length, 144 + (n % 5) * 0.6, 27, 170 + (n % 4) * 0.2, 80, 2.6]);
+      list.push([from, s.pos.length, 144 + (n % 5) * 0.6, 60, 170 + (n % 4) * 0.2, 80, 2.6]);
     });
     // Lost in a sandy haze until it is near
     const mesh = s.mesh(solid, false);

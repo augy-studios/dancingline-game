@@ -186,7 +186,8 @@ export function ice(kit) {
   });
 
   // A polar bear and her cub, walking along the floe
-  part(...BEAR_WALK, () => {
+  // They are there as long as the floes are, and stand still before and after.
+  part(-20, 64, () => {
     const meshes = [];
     BEARS.forEach(([across, ahead, size, phase, face]) => {
       const bear = [new Sculpt(), ...Array.from({ length: WALKERS - 1 }, () => new Sculpt())];
@@ -196,10 +197,12 @@ export function ice(kit) {
       meshes.push(...made);
       const p = at(across, ahead);
       const fx = Math.cos(face), fz = -Math.sin(face);
-      move(...BEAR_WALK, (b, t) => {
-        const gone = (b - 24) * BEAR_SPEED;
+      move(-20, 64, (b, t) => {
+        const [start, stop] = BEAR_WALK;
+        const gone = (Math.max(start, Math.min(stop, b)) - 24) * BEAR_SPEED;
+        const stride = ease(b, start - 1, start + 1) * (1 - ease(b, stop - 1, stop + 1));
         const X = p.x + fx * gone, Z = p.z + fz * gone;
-        made[0].position.set(X, BEAR_TOP + Math.sin(t * 2.6 + phase) ** 2 * 0.06 * size, Z);
+        made[0].position.set(X, BEAR_TOP + Math.sin(t * 2.6 + phase) ** 2 * 0.06 * size * stride, Z);
         made[0].rotation.y = face;
         made[0].scale.setScalar(size);
         [[1.4, 0.7], [1.4, -0.7], [-1.5, 0.7], [-1.5, -0.7]].forEach(([lx, lz], i) => {
@@ -207,7 +210,7 @@ export function ice(kit) {
           leg.position.set(X + (fx * lx + fz * lz) * size, BEAR_TOP + 1.5 * size, Z + (fz * lx - fx * lz) * size);
           leg.rotation.order = "YXZ";
           leg.rotation.y = face;
-          leg.rotation.z = Math.sin(t * 2.6 + phase + (i % 3 === 0 ? 0 : Math.PI)) * 0.32;
+          leg.rotation.z = Math.sin(t * 2.6 + phase + (i % 3 === 0 ? 0 : Math.PI)) * 0.32 * stride;
           leg.scale.setScalar(size);
         });
       });
@@ -217,7 +220,7 @@ export function ice(kit) {
 
   /* Open sea */
 
-  part(52, 108, (s) => {
+  part(36, 122, (s) => {
     // Thick floes on deep blue ice, and pale shallows
     for (const c of of("drift")) snowy(s, c.poly, c.top);
     const shallow = basic({ map: glow("#a9d1ac", "#b9dcb6"), transparent: true, opacity: 0.8, depthWrite: false });
@@ -227,12 +230,12 @@ export function ice(kit) {
       mesh.position.set(p.x, -0.2, p.z);
       return mesh;
     });
-    return [...meshes, sunk(52, 108, of("drift"))];
+    return [...meshes, sunk(36, 122, of("drift"))];
   });
 
   // Pale columns of ice far off in the fog, with low rocks before them
   const faint = basic({ vertexColors: true, fog: false });
-  part(70, 97, () => {
+  part(64, 97, () => {
     const s = new Sculpt();
     const column = (across, ahead, r, tall, cap, high, low) => {
       const p = at(across, ahead);
@@ -246,14 +249,16 @@ export function ice(kit) {
   });
 
   // Two sailing ships making way beside the line
-  SHIPS.forEach((way, i) => part(...SHIP_BEATS, () => {
+  // They are drawn well before they sail, to be there already when first seen.
+  const seen = [-20, SHIP_BEATS[1]];
+  SHIPS.forEach((way, i) => part(...seen, () => {
     const s = new Sculpt();
     props.ship(s, rand);
     const [x, z] = shipAt(way, way.there);
     const mesh = loose(s, x, -0.9, z, SHIP_TURN);
     mesh.rotation.order = "YXZ";
-    bob(mesh, ...SHIP_BEATS, -0.9, i * 2);
-    move(...SHIP_BEATS, (b) => {
+    bob(mesh, ...seen, -0.9, i * 2);
+    move(...seen, (b) => {
       const [X, Z] = shipAt(way, b);
       mesh.position.x = X;
       mesh.position.z = Z;
