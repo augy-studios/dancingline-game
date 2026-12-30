@@ -8,4 +8,4 @@ import theRacing from "./the-racing.js";
 import thePiano from "./the-piano.js";
 import skyline from "./skyline.js";
 
-export const LEVELS = [firstSteps, dazzling, thePiano, theJourney, skyline, theChaos, theRacing];
+export const LEVELS = [firstSteps, thePiano, theJourney, dazzling, skyline, theChaos, theRacing];

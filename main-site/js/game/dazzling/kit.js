@@ -268,25 +268,25 @@ export function makeKit(world, stage) {
     const warm = ["#ffd27a", "#ff7aa8", "#7fe6ff"];
     for (let from = 0; from < level.beats; from += 24) {
       const list = spots.filter((p) => p.beat >= from && p.beat < from + 24);
-      if (list.length) runners(from - 14, from + 36, list, list.map((p) => (p.beat < 205 ? "#ffd58a" : warm[p.n % 3])));
+      if (list.length) strobes(from - 14, from + 36, list, list.map((p) => (p.beat < 205 ? "#ffd58a" : warm[p.n % 3])));
     }
   };
 
-  // Lamps on the path's edges: a wave leaves the line on every beat and runs ahead,
-  // and each one only shows once its piece of path is in place.
-  const runners = (from, to, list, colours) => {
+  // Lamps on the path's edges: they all flash as one on every beat, hardest on the first of the bar,
+  // and are dim between. Each only shows once its piece of path is in place.
+  const WHITE = new Color("#ffffff");
+  const strobes = (from, to, list, colours) => {
     const mesh = world.instanced(new OctahedronGeometry(1), bulbMat, list.length);
     const base = colours.map((c) => new Color(c));
     list.forEach((p, i) => mesh.setColorAt(i, base[i]));
     part(from, to, [mesh]);
     move(from, to, (beat) => {
-      const wave = (beat - Math.floor(beat)) * 8;
+      const on = ((beat % 1) + 1) % 1, first = ((Math.floor(beat) % 4) + 4) % 4 === 0;
+      const flash = world.calm ? 0.35 : (on < 0.14 ? 1 : (1 - clamp01((on - 0.14) / 0.3)) ** 2) * (first ? 1 : 0.8);
       list.forEach((p, i) => {
-        const d = p.beat - beat;
-        const hit = world.calm ? 0 : Math.max(0, 1 - Math.abs(d - wave) * 0.9) * (1 - wave / 10);
         const there = world.sunk(p.beat, beat) < 0.05;
-        put(mesh, i, p.x, p.y, p.z, there ? 0.12 + hit * 0.1 : 0);
-        mesh.setColorAt(i, paint.copy(base[i]).multiplyScalar(d < 0 ? 0.95 : 0.55 + hit * 0.9));
+        put(mesh, i, p.x, p.y, p.z, there ? 0.11 + flash * 0.13 : 0);
+        mesh.setColorAt(i, paint.copy(base[i]).lerp(WHITE, flash * 0.6).multiplyScalar(0.22 + flash));
       });
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
     });
