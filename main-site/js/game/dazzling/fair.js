@@ -255,7 +255,7 @@ export function fair(kit) {
   strongmen(kit, [[154, 9], [162, -9]]);
   teacups(kit, 19, -12, 2, 44);
   teacups(kit, 37, 13, 18, 56);
-  teacups(kit, 158, 16, 140, 184);
+  teacups(kit, 158, 16, 122, 184);
   runaway(kit);
   cannon(kit, 49, -12, 36, 62);
   cannon(kit, 208, 13, 196, 226);

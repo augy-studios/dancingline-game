@@ -202,7 +202,7 @@ function settle(song, name) {
       const { mp3, ...info } = song;
       const data = clean({
         v: 1, name: plan.name, maker, difficulty: path.difficulty, seed: path.seed,
-        song: { id: null, bpm: path.bpm, from: path.start, length: song.duration },
+        song: { id: null, bpm: path.bpm, from: path.from, length: song.duration },
         speed: path.speed, width: path.width, dir: 0, thick: 1.2, track: path.track, ground: -7, water: null,
         rise: [], looks: [], cameras: [{ beat: 0, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 42, lead: 7 }], things: [], moves: [],
       });

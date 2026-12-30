@@ -53,7 +53,7 @@ export class Run {
       ? { x: l.x, y: l.y, z: l.z, up: l.up, dir: l.dir, turn: l.segment }
       : { x: 0, y: 0, z: 0, up: 1, dir: this.level.segments[0].dir, turn: 0 };
     this.player = { ...at, vy: 0, grounded: true, crashed: false };
-    this.startTime = l ? l.beat * this.level.spb : 0;
+    this.startTime = l ? l.beat * this.level.spb : this.level.begin;
     this.time = this.startTime;
     this.tick = 0;
     this.leg = { from, taps: [], ms: 0 };
@@ -79,7 +79,7 @@ export class Run {
   get score() {
     const done = this.state === "done";
     return {
-      best: done ? 100 : Math.floor(Math.min(0.99, this.time / this.level.duration) * 100),
+      best: done ? 100 : Math.floor(Math.min(0.99, Math.max(0, this.time - this.level.begin) / this.level.length) * 100),
       gems: this.gemsTaken.size,
       lanterns: [...this.lit].filter((i) => !this.used.has(i)).length,
     };

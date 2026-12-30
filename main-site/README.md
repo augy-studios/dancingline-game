@@ -177,7 +177,7 @@ The rest of the file:
 - `rise` entries with `squares: true` bring the path in one square at a time.
 - `rise` entries with `how(u, i)` give the path their own way in: `[dx, dy, dz, rx, ry, rz, size]` for how far off piece `i` still is, with `u` going from 1 to 0.
 - `rise` entries with `roll: true` turn each piece over about its length as it comes up.
-- `unshown`: `{ from, until }` keeps the path from beat `from` on out of sight until beat `until`, to bring it in under a `veil`
+- `start`: the beat the level opens on, 0 or before, for a level whose song has an opening. `song.from` is still where beat 0 is.
 - `crumble`: parts of the path that break away once the line has passed, as `{ from, to, when }`
 - `tint`: `[from beat, colour]`, another path colour from that beat on
 - `shade`: how dark the shadows are, from 0 to 1
@@ -194,7 +194,7 @@ The rest of the file:
 - `railGap`: how far the `rails` stand from the path
 - `bed`: solid ground under the path, `{ y, from, to }`. Falling onto it crashes the line.
 - `veil`: `[beat, colour, 0 to 1]` over the whole screen, for lightning or a fade
-- `water`: `{ y, from, to }`, the height of the water, or a function of the level that returns it. Falling in ends the run with a splash.
+- `water`: `{ y, from, to }`, the height of the water, or a function of the level that returns it. Falling in ends the run with a splash. With `ebb` it sinks away over that many beats before `to`.
 - `fog`: where the haze starts and ends, counted from the camera's distance
 - `stage`: scenery with its own file, `first`, `piano`, `chaos`, `journey`, `racing`, `dazzling`, `skyline` or `made`. Leave out `scenery` then.
 - `teaches`: `true` turns Guidance on until the player chooses otherwise

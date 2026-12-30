@@ -40,7 +40,7 @@ export class Editor {
     this.entry = entry;
     this.info = song.info;
     this.data = clean(entry.data);
-    this.score = toScore(this.data.track, this.data.dir);
+    this.score = toScore(this.data.track, this.data.dir, this.data.start);
     this.past = [JSON.stringify(this.data)];
     this.now = 0;
     this.item = null;
@@ -49,12 +49,12 @@ export class Editor {
     this.playing.on = false;
     await this.view.setSong(song.mp3);
     this.view.show();
-    this.view.beat = 0;
+    this.view.beat = this.data.start;
     this.view.free = false;
     this.view.world.eye = null;
     this.rebuild();
-    this.time.scroll = -1;
-    this.time.setBeat(0);
+    this.time.scroll = this.data.start - 1;
+    this.time.setBeat(this.data.start);
     this.setTab("path");
     this.setTool("move");
     this.drawPlay();
@@ -115,7 +115,7 @@ export class Editor {
 
   restore(text) {
     this.data = JSON.parse(text);
-    this.score = toScore(this.data.track, this.data.dir);
+    this.score = toScore(this.data.track, this.data.dir, this.data.start);
     this.item = null;
     this.ids = this.ids.filter((id) => this.data.things.some((t) => t.id === id));
   }
@@ -298,9 +298,9 @@ export class Editor {
     this.score = toScore(path.track, 0);
     this.item = null;
     this.change("path", (d) => {
-      Object.assign(d, { speed: path.speed, width: path.width, seed: path.seed, difficulty: path.difficulty });
+      Object.assign(d, { start: 0, speed: path.speed, width: path.width, seed: path.seed, difficulty: path.difficulty });
       d.song.bpm = path.bpm;
-      d.song.from = path.start;
+      d.song.from = path.from;
       d.song.length = this.info.duration;
     });
     this.drawPanel();
@@ -373,7 +373,7 @@ export class Editor {
     }
     if (name === "pick") {
       const { kind, item, b } = a;
-      this.view.setBeat(Math.max(0, b));
+      this.view.setBeat(b);
       this.time.setBeat(this.view.beat, false);
       this.select(kind === "move" ? item.who : [], item);
       this.setTab(kind === "look" ? "look" : kind === "camera" ? "camera" : kind === "move" ? "moves" : "path");
@@ -491,7 +491,7 @@ export class Editor {
       b("notes", "Listen from here (Space)", () => (busy ? this.view.stop() : this.view.listen())),
       b("zoomout", "Show more of the song", () => this.time.setZoom(this.time.zoom / 1.5)),
       b("zoomin", "Show less of the song", () => this.time.setZoom(this.time.zoom * 1.5)),
-      b("restart", "Play from the start", () => this.play(0)),
+      b("restart", "Play from the start", () => this.play(this.data.start)),
     );
   }
 

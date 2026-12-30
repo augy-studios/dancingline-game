@@ -158,7 +158,7 @@ test("suggested paths compile and finish at every difficulty", () => {
 test("a suggested path can cover part of a song, and the seed fixes it", () => {
   const options = { difficulty: 3, from: 10, to: 40, seed: 2 };
   const { def, level } = checkPath(SONG, options, 0.35);
-  assert.equal(def.start, 10);
+  assert.equal(def.from, 10);
   near(level.duration, 30, 0.01, "duration");
   assert.deepEqual(suggestPath({ duration: 80, ...SONG }, options), def);
   assert.throws(() => suggestPath({ duration: 80, ...SONG }, { from: 10, to: 15 }), { code: "too-short" });

@@ -2,7 +2,7 @@
 // Has no browser code, so the server runs exactly the same check.
 //
 // {
-//   v: 1, name, maker, difficulty: 1-5, seed,
+//   v: 1, name, maker, difficulty: 1-5, seed, start: the beat it begins on, 0 or before,
 //   song: { id, base, bpm, from, length },  id of the shared song, or null while it is only on the device;
 //                                        base: id of the built-in level whose song it is, or null
 //   speed, width, dir, thick,            thick: how deep the path is, or null for down to the floor
@@ -96,26 +96,27 @@ export function clean(data) {
       id, kind: t.kind, at: point(t.at, -5000, 5000, 0), turn: point(t.turn, -3600, 3600, 0), size: point(t.size, 0.05, 40, 1), colour: colour(t.colour, null),
     };
   });
+  const start = number(data.start, -64, 0, 0);
   const looks = inOrder(list(data.looks, MOST.looks, "looks").map((l) => ({
-    beat: number(l?.beat, 0, 5000, 0), over: number(l?.over, 0, 64, 0),
+    beat: number(l?.beat, start, 5000, start), over: number(l?.over, 0, 64, 0),
     ...Object.fromEntries(Object.entries(PLAIN_LOOK).map(([k, plain]) => [k, colour(l?.[k], plain)])),
   })));
   // Without its own, a level made from a built-in one keeps that one's colours and camera.
   const base = builtIn(data.base)?.id ?? null, songBase = builtIn(data.song?.base)?.id ?? null;
-  if (!looks.length && !base) looks.push({ beat: 0, over: 0, ...PLAIN_LOOK });
+  if (!looks.length && !base) looks.push({ beat: start, over: 0, ...PLAIN_LOOK });
   const cameras = inOrder(list(data.cameras, MOST.cameras, "camera points").map((c) => ({
-    beat: number(c?.beat, 0, 5000, 0), over: number(c?.over, 0, 64, 0), kind: oneOf(c?.kind, VIEWS),
+    beat: number(c?.beat, start, 5000, start), over: number(c?.over, 0, 64, 0), kind: oneOf(c?.kind, VIEWS),
     yaw: number(c?.yaw, -720, 720, 45), pitch: number(c?.pitch, 5, 90, 48), dist: number(c?.dist, 8, 90, 34), lead: number(c?.lead, -10, 30, 5.5),
   })));
-  if (!cameras.length && !base) cameras.push({ beat: 0, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 34, lead: 5.5 });
-  if (looks.length) looks[0].beat = 0;
-  if (cameras.length) cameras[0].beat = 0;
+  if (!cameras.length && !base) cameras.push({ beat: start, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 34, lead: 5.5 });
+  if (looks.length) looks[0].beat = start;
+  if (cameras.length) cameras[0].beat = start;
   const out = {
     v: 1,
     name: text(data.name, 40) || "My level",
     maker: text(data.maker, 20),
     difficulty: Math.round(number(data.difficulty, 1, 5, 3)),
-    seed: Math.round(number(data.seed, 0, 2 ** 31, 1)),
+    seed: Math.round(number(data.seed, 0, 2 ** 31, 1)), start,
     song: {
       id: !songBase && typeof data.song?.id === "string" && /^[a-z0-9]{6,20}$/.test(data.song.id) ? data.song.id : null,
       base: songBase,
@@ -123,7 +124,7 @@ export function clean(data) {
     },
     speed: number(data.speed, 5, 22, 12), width: number(data.width, 1.2, 9, 2.7), dir: data.dir ? 1 : 0, thick: maybe(data.thick, 0.3, 30),
     track,
-    rise: list(data.rise, MOST.rise, "parts that come in").map((r) => ({ from: number(r?.from, 0, 5000), to: number(r?.to, 0, 5000), way: oneOf(r?.way, ["up", "down"]) })).filter((r) => r.to > r.from),
+    rise: list(data.rise, MOST.rise, "parts that come in").map((r) => ({ from: number(r?.from, start, 5000), to: number(r?.to, start, 5000), way: oneOf(r?.way, ["up", "down"]) })).filter((r) => r.to > r.from),
     ground: maybe(data.ground, -60, -0.6), water: maybe(data.water, -60, -0.6),
     base, looks, cameras, things,
     moves: inOrder(list(data.moves, MOST.moves, "moves").map((m) => ({
@@ -148,7 +149,7 @@ export function toDef(data, { id = "made", src = null } = {}) {
   const said = {
     id, name: data.name, maker: data.maker, difficulty: data.difficulty,
     blurb: data.maker ? `by ${data.maker}` : "A level made by a player.",
-    bpm: song.bpm, speed: data.speed, width: data.width, seed: data.seed, dir: data.dir, made: data, hints: [],
+    bpm: song.bpm, speed: data.speed, width: data.width, seed: data.seed, start: data.start ?? 0, dir: data.dir, made: data, hints: [],
     song: tune ? { ...tune, from: song.from, fade: tune.fade ?? 3 } : { src, from: song.from, fade: 3 },
     track: data.track,
   };
@@ -188,12 +189,12 @@ export function tryOut(data) {
   } catch {
     bad("The path has a part the game can't build.");
   }
-  if (level.duration < 5) bad("Make the path at least 5 seconds long.");
+  if (level.length < 5) bad("Make the path at least 5 seconds long.");
   if (level.segments.at(-1).up < 0) bad("The line is under the path at the end. Add another reverse gravity before the pyramid.", tidy(level.beats));
   const run = new Run(level);
   run.setAutoplay(true);
   run.state = "playing";
-  const most = (level.duration + 5) * 240;
+  const most = (level.length + 5) * 240;
   while (run.state === "playing" && run.tick < most) run.step();
   if (run.state !== "done") bad("The line can't get past this part of the path.", tidy(run.beat));
   return { ok: true, level };

@@ -22,6 +22,9 @@ import { buildSkyline } from "./skyline.js";
 import { buildPiano } from "./piano.js";
 import { Water } from "./water.js";
 
+// Contrast a mark needs, and how bright a colour looks
+const READABLE = 9, WHITE = new Color("#ffffff");
+const bright = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const NO_VEIL = { much: 0 }, GUIDE_INK = new Color();
 const FLOOR = -4.5;
 const DEEP_FLOOR = -46;
@@ -144,8 +147,8 @@ function fly(points, beat) {
 const EACH = 0.25, WIDTH = 5;
 function middle(level, cuts) {
   const out = [];
-  for (let b = 0; b <= level.beats; b += EACH) {
-    const from = cuts.findLast((c) => c <= b) ?? 0, to = cuts.find((c) => c > b) ?? level.beats;
+  for (let b = level.start; b <= level.beats; b += EACH) {
+    const from = cuts.findLast((c) => c <= b) ?? level.start, to = cuts.find((c) => c > b) ?? level.beats;
     // A straight line through the beats around it, the nearest counting most
     let n = 0, t = 0, tt = 0, x = 0, z = 0, tx = 0, tz = 0;
     for (let q = Math.max(from, b - 12); q <= Math.min(to, b + 12); q += EACH) {
@@ -156,8 +159,8 @@ function middle(level, cuts) {
     out.push({ x: (x * tt - tx * t) / k, z: (z * tt - tz * t) / k });
   }
   return (beat) => {
-    const i = Math.max(0, Math.min(out.length - 1.001, beat / EACH)), a = Math.floor(i);
-    const cut = cuts.some((c) => c > a * EACH && c <= (a + 1) * EACH);
+    const i = Math.max(0, Math.min(out.length - 1.001, (beat - level.start) / EACH)), a = Math.floor(i);
+    const cut = cuts.some((c) => c > level.start + a * EACH && c <= level.start + (a + 1) * EACH);
     const p = out[a], q = cut ? p : out[a + 1], f = i - a;
     return { x: p.x + (q.x - p.x) * f, z: p.z + (q.z - p.z) * f };
   };
@@ -516,10 +519,10 @@ export class World {
       this.signs.every((t) => x < t.x0 - r || x > t.x1 + r || z < t.z0 - r || z > t.z1 + r) &&
       this.props.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + r - 0.4);
 
-    for (let beat = -1; beat < level.beats + 7; beat += 0.5) {
+    for (let beat = level.start - 1; beat < level.beats + 7; beat += 0.5) {
       let set = def.scenery[0].set;
       for (const s of def.scenery) if (s.beat <= beat) set = s.set;
-      const p = pointAt(level, Math.min(Math.max(beat, 0), level.beats + 7));
+      const p = pointAt(level, Math.min(Math.max(beat, level.start), level.beats + 7));
       for (const side of [-1, 1]) {
         for (let n = 0; n < 2; n++) {
           const kind = SETS[set][Math.floor(rand() * SETS[set].length)];
@@ -643,7 +646,7 @@ export class World {
     const { level } = this;
     this.signs = [];
     this.crownSpots = level.lanterns.map((l, i) => this.placed(level.def.crownMarks?.[i]) ?? this.roomFor(l.beat + 2.4 / level.upb, 2.1, 2.1));
-    this.markSpots = Array.from({ length: 9 }, (_, i) => this.placed(level.def.marks?.[i + 1]) ?? this.roomFor(((i + 1) / 10) * level.beats, 2.7, 1.35));
+    this.markSpots = Array.from({ length: 9 }, (_, i) => this.placed(level.def.marks?.[i + 1]) ?? this.roomFor(level.part((i + 1) / 10), 2.7, 1.35));
   }
 
   // A mark put beside the road by hand, read from the other side of it.
@@ -701,7 +704,7 @@ export class World {
     this.crowns.forEach((c, i) => {
       const got = lit.has(i);
       if (!got) c.at = null;
-      c.group.visible = !got && !this.unshown(this.level.lanterns[i].beat, beat);
+      c.group.visible = !got;
       c.group.rotation.y = spin * 0.8;
       if (!c.spot) return;
       c.sign.position.y = this.signHeight(c.spot, beat);
@@ -709,9 +712,18 @@ export class World {
       c.fill.visible = fill > 0;
       c.fill.material.opacity = fill;
       c.fill.material.color.set("#fff65a").lerp(new Color("#f3cd45"), settle);
-      const ink = c.outline.material.color.copy(this.ink);
+      const ink = this.inkOn(c.spot, c.outline.material.color);
       if (settle < 1) ink.lerp(new Color("#fffbd0"), wash * (1 - settle));
     });
+  }
+
+  // The ink for a mark, made darker on something light (or lighter on something dark) until it can be read.
+  inkOn(spot, into) {
+    const { path, ground } = this.colours;
+    const under = bright(spot.bare ? ground : path), ink = bright(into.copy(this.ink));
+    if (under > 0.3 && (under + 0.05) / (ink + 0.05) < READABLE) into.multiplyScalar(((under + 0.05) / READABLE - 0.05) / Math.max(ink, 0.001));
+    else if (!spot.bare && under < 0.12 && (ink + 0.05) / (under + 0.05) < READABLE) into.lerp(WHITE, 0.8);
+    return into;
   }
 
   // How far along the level you are, every tenth.
@@ -841,15 +853,8 @@ export class World {
     return this.level.def.rise?.find((q) => at >= q.from && at < q.to);
   }
 
-  // Path from `from` on that isn't there at all before the beat `until`.
-  unshown(at, beat) {
-    const u = this.level.def.unshown;
-    return Boolean(u) && at >= u.from && beat < u.until;
-  }
-
   // How far below its place a piece of path still is, or above it when it falls.
   sunk(at, beat) {
-    if (this.unshown(at, beat)) return 99;
     const r = this.riseAt(at);
     if (!r || this.calm) return 0;
     const k = clamp01((beat + r.ahead - at) / (r.over ?? 1));
@@ -881,11 +886,6 @@ export class World {
       if (down === (p.down ?? 0) && fell === (p.fell ?? 0)) return;
       p.down = down;
       p.fell = fell;
-      if (this.unshown(p.beat, beat)) {
-        p.mesh.setMatrixAt(p.i, HIDDEN);
-        touched.add(p.mesh);
-        return;
-      }
       // A level can give a piece its own way in: [dx, dy, dz, rx, ry, rz, size] for how far off it still is.
       const how = down > 0 && this.riseAt(p.beat)?.how;
       if (how) {
@@ -1228,15 +1228,14 @@ export class World {
     this.moveGuides(beat, Boolean(showGuides));
     this.drawCrowns(view.lit, view.used, spin, beat);
     for (const { mesh, sign, spot } of this.marks) {
-      mesh.material.color.copy(this.ink);
-      mesh.material.opacity = 0.75;
+      this.inkOn(spot, mesh.material.color);
+      mesh.material.opacity = 0.9;
       sign.position.y = this.signHeight(spot, beat);
     }
     this.stage?.update(beat, this.colours, dt, view);
     this.made?.update(beat, this.colours, dt);
     this.movePyramid(beat);
     this.raise(beat);
-    if (this.level.def.unshown) this.pads.count = this.level.pads.filter((p) => !this.unshown(p.beat, beat)).length;
     this.growStamps(dt);
     this.moveGhosts(view.ghosts);
     this.moveBits(dt);
@@ -1308,8 +1307,10 @@ export class World {
     const sea = this.level.waterAt(beat);
     this.water.show(Boolean(sea));
     if (sea) {
+      // Sinks away over its last beats, if the level asks.
+      const ebb = sea.ebb ? smooth(clamp01((beat - sea.to) / sea.ebb + 1)) : 0;
       this.water.update(dt, {
-        y: sea.y, focus: this.focus, colours: this.colours, fog: this.scene.fog, calm: this.calm, swell: sea.swell, glint: sea.glint,
+        y: sea.y - ebb * 0.6, focus: this.focus, colours: this.colours, fog: this.scene.fog, calm: this.calm, swell: sea.swell, glint: sea.glint,
         sun: this.sun.position.clone().sub(this.sun.target.position),
       });
     }

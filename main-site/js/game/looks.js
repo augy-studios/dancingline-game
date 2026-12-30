@@ -177,11 +177,11 @@ Object.assign(LOOKS, {
 
   // Dazzling: from the last of the sun to the fireworks
   fairsun: {
-    sky: "#ff8f86", ground: "#9a5f86", path: "#fff2dc", line: "#e01f5f", ink: "#fff2dc", fog: [22, 95],
+    sky: "#ff8f86", ground: "#9a5f86", path: "#fff2dc", line: "#e01f5f", ink: "#fff2dc", guide: "#8a2f5c", fog: [22, 95],
     a: "#ff5d73", b: "#ffd27a", c: "#5a3566", sun: "#ffc79a", light: 2.3, sky2: 1.5, air: "#ffd9d0",
   },
   fairrose: {
-    sky: "#b8558f", ground: "#6c4078", path: "#ffeedd", line: "#e01f5f", ink: "#ffeedd", fog: [20, 85],
+    sky: "#b8558f", ground: "#6c4078", path: "#ffeedd", line: "#e01f5f", ink: "#ffeedd", guide: "#7a2a5c", fog: [20, 85],
     a: "#ff5d73", b: "#ffd27a", c: "#47295c", sun: "#ffb6a0", light: 2.0, sky2: 1.5, air: "#ecc4e4",
   },
   fairlake: {

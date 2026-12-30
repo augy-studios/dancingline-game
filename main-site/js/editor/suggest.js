@@ -108,8 +108,8 @@ function chooseTurns(song, found, level, first, last, timeOf) {
  * difficulty  1 to 5
  * from, to    seconds of the song the level covers
  *
- * Gives { bpm, speed, width, seed, difficulty, start, track }, the level file fields.
- * Beat 0 of the track is `start` seconds into the song.
+ * Gives { bpm, speed, width, seed, difficulty, from, track }, the level file fields.
+ * Beat 0 of the track is `from` seconds into the song.
  */
 export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration, seed = 1 } = {}) {
   const level = Math.max(0, Math.min(4, Math.round(difficulty) - 1));
@@ -181,7 +181,7 @@ export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration
   }
 
   return {
-    bpm: song.bpm, speed, width, seed, difficulty: level + 1, start,
+    bpm: song.bpm, speed, width, seed, difficulty: level + 1, from: start,
     track: track.map((s) => (s.gem == null && s.jump == null && s.lantern == null ? s.b : s)),
   };
 }

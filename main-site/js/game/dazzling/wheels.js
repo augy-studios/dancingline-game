@@ -177,7 +177,7 @@ export function wheels(kit) {
   wheel(kit, first, 13, 13, 44, 84, true);
   // The great wheel itself, which the climb goes up beside
   const great = kit.beside(194, 26, 10);
-  wheel(kit, great, 17, 17, 140, 208.3, false, 196, 152);
+  wheel(kit, great, 17, 17, 122, 208.3, false, 196, 152);
   spray(kit, Array.from({ length: 12 }, (_, i) => {
     const gone = i < 2 ? i * i * 1.4 : (i - 2) * 5.6 + 5.6;
     return { beat: 196 + i, x: great.x + gone * 0.79, y: -0.4, z: great.z + gone * 0.61, colour: ["#ffd27a", "#ffffff", "#b98cff"], speed: 7, up: 7, fall: 14, size: 0.36 };
@@ -185,8 +185,8 @@ export function wheels(kit) {
   hoops(kit, [182, 190, 198, 206]);
   const { draw, cloth, pick, rand } = kit;
   const near = [], stand = [], flags = [];
-  draw(143.55, 208.3, (s) => trestle(kit, s, 176, 207, -0.7), cloth, false);
-  draw(140, 208.3, (s) => {
+  draw(122, 208.3, (s) => trestle(kit, s, 176, 207, -0.7), cloth, false);
+  draw(122, 208.3, (s) => {
     for (const [beat, across, r, style] of [
       [150, 11, 3.2, 0], [153, -12, 3, 1], [160, 14, 4, 2], [164, -10, 2.8, 3], [172, -14, 3.8, 0], [176, 13, 3, 1],
       [184, -12, 3, 2], [194, -15, 4, 3], [202, -11, 3, 0], [206, 15, 3.6, 2],
@@ -223,13 +223,13 @@ export function wheels(kit) {
       }
     }
   }, cloth, false);
-  pitch(kit, stand, 140, 208.3);
-  unroll(kit, flags, 140, 180);
-  kit.light(140, 208.3);
-  kit.bulbs(140, 208.3, near);
+  pitch(kit, stand, 122, 208.3);
+  unroll(kit, flags, 122, 180);
+  kit.light(122, 208.3);
+  kit.bulbs(122, 208.3, near);
   beams(kit, [[176, 26], [184, -20], [196, -24], [204, 30], [212, -22]].map(([b, across], i) => ({ ...kit.beside(b, across, 10), colour: COLOURS[i % 4] })), 168, 208.3);
 
-  carousel(kit, 166, -12, 144, 192, 160);
+  carousel(kit, 166, -12, 122, 192, 160);
   carousel(kit, 199, -13, 172, 208.3, 193);
 
   const last = kit.beside(248, 26, 20);
