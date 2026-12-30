@@ -460,7 +460,7 @@ index 0f7cb30..d8786c9 100644
    };
    return { puff, build };
 diff --git a/main-site/js/game/indian/town.js b/main-site/js/game/indian/town.js
-index 07a5ca2..1a9fd03 100644
+index 07a5ca2..05abdc4 100644
 --- a/main-site/js/game/indian/town.js
 +++ b/main-site/js/game/indian/town.js
 @@ -1,3 +1,288 @@
@@ -629,7 +629,7 @@ index 07a5ca2..1a9fd03 100644
 +    house(s, 168, 188, 126, 144.5, 9, MAROON, rand);
 +    laundry(s, rand, 163.5, 151, 180, 139.5);
 +    // the bright red roof
-+    house(s, 172, 188, 145.5, 159.5, 6.8, RED, rand);
++    house(s, 173, 188, 145.5, 158, 5.4, RED, rand);
 +    tin(s, 142, 167, 121, 137, 8, true);
 +    house(s, 158, 165, 123, 134, 5, MAUVE, rand, { windows: false });
 +    tin(s, 149, 169, 181, 202, 8);
@@ -773,7 +773,7 @@ index 22d5cfd..e81aa7d 100644
    },
    harbour: {
 diff --git a/main-site/js/levels/the-indian-journey.js b/main-site/js/levels/the-indian-journey.js
-index 74af29c..b7880d0 100644
+index 74af29c..47ca52c 100644
 --- a/main-site/js/levels/the-indian-journey.js
 +++ b/main-site/js/levels/the-indian-journey.js
 @@ -64,6 +64,9 @@ export default {
@@ -782,7 +782,7 @@ index 74af29c..b7880d0 100644
    stage: "indian",
 +  sun: [20, 26, -7],
 +  // 10% lies on the step of the first house
-+  marks: { 1: { at: [116.5, 7.05, 96], turn: -Math.PI * 0.75, size: 4.5 } },
++  marks: { 1: { at: [116.5, 7.05, 96], turn: -Math.PI * 0.75, size: 5.5 } },
  
    water: [
      { y: -2.6, from: at(51), to: at(77.6), swell: 0.2, glint: 0.1 },

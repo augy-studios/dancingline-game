@@ -1268,7 +1268,8 @@ export class World {
     this.ground.position.set(this.focus.x, this.level.def.ground ?? FLOOR, this.focus.z);
     const haze = this.level.def.haze?.findLast((q) => q.beat <= beat) ?? null;
     this.haze.set(haze, this.focus, this.colours);
-    const [sx, sy, sz] = this.level.def.sun || SUN;
+    const { sun } = this.level.def;
+    const [sx, sy, sz] = (Array.isArray(sun?.[0]) ? sun.findLast(([from]) => beat >= from)?.[1] : sun) || SUN;
     this.sun.position.set(this.focus.x + sx, this.focus.y + sy, this.focus.z + sz);
     this.sun.target.position.set(this.focus.x + 4, this.focus.y, this.focus.z + 4);
 

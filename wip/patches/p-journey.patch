@@ -1,0 +1,392 @@
+diff --git a/main-site/README.md b/main-site/README.md
+index dd85c38..4b06a1e 100644
+--- a/main-site/README.md
++++ b/main-site/README.md
+@@ -183,6 +183,7 @@ The rest of the file:
+ - `checks`: `true` for a black and white pyramid
+ - `gem`: colour of the gems
+ - `open`: `[from beat, to beat]` pairs where the ground beside the path holds the line too. It can go its own way there, and only solid things stop it. `js/game/ground.js` lists those for each `stage`.
++- `grounds`: flat tops of scenery that hold the line up beside the path, and whose sides stop it: `{ pts: [[x, z], ...], top, bottom, from, to }` in units and beats, or a function of the level that returns them. Anything that looks solid belongs here, drawn from the same shapes.
+ - `bare`: `[from beat, to beat]` pairs where the path isn't drawn, such as when the line runs on water
+ - `railGap`: how far the `rails` stand from the path
+ - `bed`: solid ground under the path, `{ y, from, to }`. Falling onto it crashes the line.
+diff --git a/main-site/css/theme.css b/main-site/css/theme.css
+index 2f104a4..db1866d 100644
+--- a/main-site/css/theme.css
++++ b/main-site/css/theme.css
+@@ -163,6 +163,8 @@ body {
+   transform: translateY(0) scale(1);
+   transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease;
+ }
++/* Rows keep their height, and the dialog scrolls */
++.modal > * { flex-shrink: 0; }
+ .modal-backdrop.hidden .modal {
+   opacity: 0;
+   transform: translateY(14px) scale(0.97);
+diff --git a/main-site/index.html b/main-site/index.html
+index 2b24a33..47a4b27 100644
+--- a/main-site/index.html
++++ b/main-site/index.html
+@@ -24,9 +24,9 @@
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+     <meta name="description" content="Tap to the beat to turn the line and keep it on the path.">
+ 
+-    <link rel="canonical" href="https://dancingline.uwuapps.org/" />
++    <link rel="canonical" href="https://dlf.uwuapps.org/" />
+     <meta property="og:type" content="website">
+-    <meta property="og:url" content="https://dancingline.uwuapps.org/" />
++    <meta property="og:url" content="https://dlf.uwuapps.org/" />
+     <meta property="og:title" content="Dancing Line Fan-made | UwU Apps" />
+     <meta property="og:site_name" content="UwU Apps" />
+     <meta property="og:description" content="Tap to the beat to turn the line and keep it on the path." />
+@@ -64,8 +64,8 @@
+     <link rel="icon" href="/favicon.ico">
+     <link rel="shortcut icon" href="/favicon.ico">
+     <meta name="twitter:card" content="summary">
+-    <meta name="twitter:image:src" content="https://dancingline.uwuapps.org/DLF-512.png">
+-    <meta property="og:image" content="https://dancingline.uwuapps.org/DLF-512.png" />
++    <meta name="twitter:image:src" content="https://dlf.uwuapps.org/DLF-512.png">
++    <meta property="og:image" content="https://dlf.uwuapps.org/DLF-512.png" />
+ 
+     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+     <script defer="" src="https://use.fontawesome.com/releases/v6.5.2/js/all.js"></script>
+@@ -94,7 +94,7 @@
+         </header>
+ 
+         <main>
+-            <p class="intro">Tap to turn. Stay on the path. Every note is a corner.</p>
++            <p class="intro">Tap to turn and stay on the path.</p>
+ 
+             <p class="made-note glass" id="madeNote" role="status" hidden></p>
+ 
+diff --git a/main-site/js/game/ground.js b/main-site/js/game/ground.js
+index b5133b1..334ec16 100644
+--- a/main-site/js/game/ground.js
++++ b/main-site/js/game/ground.js
+@@ -483,6 +483,25 @@ function racing(level) {
+ const SOLIDS = { journey, racing };
+ 
+ // Everything solid beside the path of a level: a list, with `cars` for the ones that move.
++export const groundsOf = (def, level) => (typeof def.grounds === "function" ? def.grounds(level) : def.grounds ?? []).map((g) => {
++  const xs = g.pts.map((p) => p[0]), zs = g.pts.map((p) => p[1]);
++  return {
++    from: -Infinity, to: Infinity, bottom: g.top - 3, ...g,
++    x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs),
++  };
++});
++
++// Whether a piece of scenery reaches under a spot
++export function covers(g, x, z) {
++  if (x < g.x0 || x > g.x1 || z < g.z0 || z > g.z1) return false;
++  let odd = false;
++  g.pts.forEach(([ax, az], i) => {
++    const [bx, bz] = g.pts[(i + 1) % g.pts.length];
++    if (az > z !== bz > z && x < ax + ((z - az) / (bz - az)) * (bx - ax)) odd = !odd;
++  });
++  return odd;
++}
++
+ export const solidsOf = (level) => SOLIDS[level.def.stage]?.(level) ?? [];
+ 
+ // Whether a point is in something solid at a beat.
+diff --git a/main-site/js/game/level.js b/main-site/js/game/level.js
+index c437d4d..0852686 100644
+--- a/main-site/js/game/level.js
++++ b/main-site/js/game/level.js
+@@ -1,6 +1,6 @@
+ // Turns a short level definition into tiles, items and turn times.
+ 
+-import { solidsOf } from "./ground.js";
++import { groundsOf, solidsOf } from "./ground.js";
+ 
+ export const GRAVITY = 48;
+ // Two headings the player switches between, then the slant into the pyramid.
+@@ -234,6 +234,9 @@ export function compileLevel(def) {
+   out.openAt = (b) => (def.open ?? []).some(([from, to]) => b >= from && b < to);
+   let solids = null;
+   Object.defineProperty(out, "solids", { get: () => (solids ??= solidsOf(out)) });
++  // Flat tops of scenery that hold the line up: { pts: [[x, z], ...], top, bottom, from, to }, or a function that makes them.
++  let grounds = null;
++  Object.defineProperty(out, "grounds", { get: () => (grounds ??= groundsOf(def, out)) });
+   // How low a piece of path reaches, and the beat it is in place by.
+   for (const t of out.tiles) {
+     const depth = def.slabs?.findLast(([from]) => t.beat >= from)?.[1];
+diff --git a/main-site/js/game/piano.js b/main-site/js/game/piano.js
+index d30087d..af13183 100644
+--- a/main-site/js/game/piano.js
++++ b/main-site/js/game/piano.js
+@@ -59,7 +59,6 @@ export function buildPiano(world) {
+   const group = new Group();
+   const mat = {
+     white: new MeshLambertMaterial({ color: "#ffffff", emissive: "#32363f" }),
+-    gap: new MeshLambertMaterial({ color: "#85857e" }),
+     black: new MeshLambertMaterial({ color: "#34342f", emissive: "#0c0d0e" }),
+     wood: new MeshLambertMaterial({ color: "#fbe3b6" }),
+     string: new MeshLambertMaterial({ color: "#63483a" }),
+@@ -91,17 +90,6 @@ export function buildPiano(world) {
+   const fitted = keys.map((k) => (k.dir === 0
+     ? { ...k, x0: k.x0 + GAP, x1: k.x1 - GAP } : { ...k, z0: k.z0 + GAP, z1: k.z1 - GAP }));
+   fitted.forEach((k, i) => put(whites, i, k));
+-  // What shows between two keys: a dark strip a little below their tops
+-  const gaps = world.instanced(box(), mat.gap, Math.max(1, keys.length));
+-  keys.forEach((k, i) => {
+-    const s = { ...k, top: k.top - 0.5, bottom: k.bottom + 0.1 };
+-    const [edge, start] = k.dir === 0 ? ["x", "z"] : ["z", "x"];
+-    s[`${edge}0`] = k[`${edge}1`] - GAP * 1.5;
+-    s[`${edge}1`] = k[`${edge}1`] + GAP * 1.5;
+-    s[`${start}0`] += 0.4;
+-    put(gaps, i, s);
+-  });
+-
+   // At each corner the line strikes the key it was heading for.
+   const struck = new Map();
+   level.turns.forEach((t, i) => {
+@@ -165,7 +153,7 @@ export function buildPiano(world) {
+       turned ? long : wide, b.top - b.bottom, turned ? wide : long, turned ? Math.PI / 2 : 0);
+   });
+   for (const m of [whites, black]) m.castShadow = m.receiveShadow = true;
+-  group.add(whites, gaps, black);
++  group.add(whites, black);
+ 
+   /* The two wooden beds the keys stand on */
+ 
+diff --git a/main-site/js/game/run.js b/main-site/js/game/run.js
+index ceb0777..3dc6e8c 100644
+--- a/main-site/js/game/run.js
++++ b/main-site/js/game/run.js
+@@ -1,12 +1,13 @@
+ // The rules of one game session, with no drawing or sound.
+ // Runs on a fixed tick, so the same taps always give the same result.
+ 
+-import { blocked } from "./ground.js";
++import { blocked, covers } from "./ground.js";
+ import { DIRS, EXIT, GRAVITY } from "./level.js";
+ 
+ export const TICK = 1 / 240;
+ const EDGE = 0.15;
+ const HEAD = 0.3;
++const STEP = 0.25; // how high a bump in the scenery the line can run up
+ 
+ const within = (dx, dz, r) => dx * dx + dz * dz <= r * r;
+ 
+@@ -173,9 +174,18 @@ export class Run {
+       if (p.x < t.x0 - EDGE || p.x > t.x1 + EDGE || p.z < t.z0 - EDGE || p.z > t.z1 + EDGE) continue;
+       if (t.top <= p.y + 0.02 && t.top > top) top = t.top;
+     }
++    if (top >= p.y - 0.02) return top;
++    const { beat } = this;
++    for (const g of this.level.grounds) {
++      if (g.top <= p.y + STEP && g.top > top && beat >= g.from && beat < g.to && covers(g, p.x, p.z)) top = g.top;
++    }
+     return top;
+   }
+ 
++  onTile(p) {
++    return this.level.tiles.some((t) => Math.abs(t.top - p.y) < 0.03 && p.x >= t.x0 - EDGE && p.x <= t.x1 + EDGE && p.z >= t.z0 - EDGE && p.z <= t.z1 + EDGE);
++  }
++
+   // The underside the line hangs from
+   roofAt(p) {
+     let low = Infinity;
+@@ -194,7 +204,10 @@ export class Run {
+   vertical() {
+     const p = this.player;
+     if (p.grounded) {
+-      if (this.held(p)) return;
++      if (this.held(p)) {
++        if (p.up > 0) p.y = Math.max(p.y, this.floorAt(p));
++        return;
++      }
+       p.grounded = false;
+       p.vy = 0;
+       p.g = this.level.pads.find((pad) => pad.edge && pad.dir === p.dir && Math.hypot(pad.x - p.x, pad.z - p.z) < pad.h + 0.6)?.g;
+@@ -230,6 +243,13 @@ export class Run {
+     for (const t of level.tiles) {
+       if (p.x > t.x0 && p.x < t.x1 && p.z > t.z0 && p.z < t.z1 && p.y < t.top - 0.25 * p.up && p.y > t.bottom + (t.under ? 0.05 + 0.2 * (p.up < 0) : 0) && this.beat >= t.ready) return this.die("crash");
+     }
++    // The side of scenery, when the line is up against it and not on a path that runs through
++    if (level.grounds.length && !(p.grounded && this.onTile(p))) {
++      const { beat } = this;
++      for (const g of level.grounds) {
++        if (p.y < g.top - STEP && p.y > g.bottom && beat >= g.from && beat < g.to && covers(g, p.x, p.z)) return this.die("crash");
++      }
++    }
+     for (const w of level.walls) {
+       if (p.y < w.top && p.y > w.bottom - 1 &&
+           p.x > w.x0 - HEAD && p.x < w.x1 + HEAD && p.z > w.z0 - HEAD && p.z < w.z1 + HEAD) return this.die("crash");
+diff --git a/main-site/js/levels/dazzling.js b/main-site/js/levels/dazzling.js
+index 1663b2f..d366768 100644
+--- a/main-site/js/levels/dazzling.js
++++ b/main-site/js/levels/dazzling.js
+@@ -71,7 +71,7 @@ const at = (beat) => ({ beat });
+ export default {
+   id: "dazzling",
+   name: "Dazzling",
+-  blurb: "A funfair from the last pink sun into a night of fireworks.",
++  blurb: "A funfair into a night of fireworks.",
+   difficulty: 3,
+   seed: 418,
+   bpm: BPM,
+diff --git a/main-site/js/levels/first-steps.js b/main-site/js/levels/first-steps.js
+index 7cef333..5c0ff95 100644
+--- a/main-site/js/levels/first-steps.js
++++ b/main-site/js/levels/first-steps.js
+@@ -3,7 +3,7 @@
+ export default {
+   id: "first-steps",
+   name: "First Steps",
+-  blurb: "A slow walk to learn the beat.",
++  blurb: "A tutorial level.",
+   difficulty: 1,
+   seed: 11,
+   bpm: 100,
+@@ -23,8 +23,8 @@ export default {
+   hints: [
+     { beat: 0, until: 7, text: "Tap to turn at each corner" },
+     { beat: 8, until: 15, text: "Every note of the tune is a turn" },
+-    { beat: 24, until: 27, text: "Crowns save your place" },
+-    { beat: 32, until: 35, text: "Orange pads jump for you" },
++    { beat: 24, until: 27, text: "Collecting crowns saves your checkpoint" },
++    { beat: 32, until: 35, text: "Orange pads make you jump" },
+   ],
+ 
+   scenes: [
+diff --git a/main-site/js/levels/index.js b/main-site/js/levels/index.js
+index 20a1b29..ed617e9 100644
+--- a/main-site/js/levels/index.js
++++ b/main-site/js/levels/index.js
+@@ -1,4 +1,4 @@
+-// Order here is the order on the home screen.
++// Order here is the order on the home screen: easiest first.
+ 
+ import firstSteps from "./first-steps.js";
+ import dazzling from "./dazzling.js";
+@@ -8,4 +8,4 @@ import theRacing from "./the-racing.js";
+ import thePiano from "./the-piano.js";
+ import skyline from "./skyline.js";
+ 
+-export const LEVELS = [firstSteps, dazzling, thePiano, theChaos, theJourney, theRacing, skyline];
++export const LEVELS = [firstSteps, dazzling, thePiano, theJourney, skyline, theChaos, theRacing];
+diff --git a/main-site/js/levels/the-chaos.js b/main-site/js/levels/the-chaos.js
+index 30dfb4d..6a2bae8 100644
+--- a/main-site/js/levels/the-chaos.js
++++ b/main-site/js/levels/the-chaos.js
+@@ -39,7 +39,7 @@ const within = (list, a, b) => list.filter((v) => v >= a && v < b).map((v) => v
+ export default {
+   id: "the-chaos",
+   name: "The Chaos",
+-  blurb: "Blocks, beams and cliffs, all of them on the move.",
++  blurb: "Chaos.",
+   difficulty: 5,
+   seed: 91,
+   bpm: 102,
+diff --git a/main-site/js/made/shelf.js b/main-site/js/made/shelf.js
+index 9e0e348..b657dd6 100644
+--- a/main-site/js/made/shelf.js
++++ b/main-site/js/made/shelf.js
+@@ -45,7 +45,8 @@ export function createShelf(builtIn) {
+   }
+ 
+   const mark = () => official.map((id) => `${id}:${all[find(id)].version}`).join();
+-  const order = () => [...builtIn.keys(), ...official.map(find)];
++  // Easiest first
++  const order = () => [...builtIn.keys(), ...official.map(find)].sort((a, b) => (all[a].difficulty ?? 3) - (all[b].difficulty ?? 3));
+ 
+   // The level after this one on the home page, or null.
+   function next(i) {
+diff --git a/main-site/script.js b/main-site/script.js
+index eedc591..b7bdf22 100644
+--- a/main-site/script.js
++++ b/main-site/script.js
+@@ -287,7 +287,7 @@ function drawResult(id, g, percent, kept, gems) {
+ let shareText = "";
+ async function share() {
+   const def = all[current];
+-  const url = `https://dancingline.uwuapps.org/${def?.made ? `?made=${def.id}` : ""}`;
++  const url = `https://dlf.uwuapps.org/${def?.made ? `?made=${def.id}` : ""}`;
+   if (navigator.share) {
+     try {
+       return await navigator.share({ text: shareText, url });
+@@ -341,13 +341,12 @@ function keepRun(g) {
+   const report = g.report();
+   const check = checkRun(g.level, report);
+   const beaten = check.ok && saveRun(g.level.def.id, check.score, report);
+-  const note = check.ok ? "" : check.reason === "autoplay"
+-    ? "Autoplay was used in this run, so it doesn't count."
+-    : "This run couldn't be verified, so it doesn't count.";
++  const quiet = check.reason === "autoplay";
++  const note = check.ok || quiet ? "" : "This run couldn't be verified, so it doesn't count.";
+   const points = check.ok ? pointsFor(g.level.def, check.score) : 0;
+   if (check.ok && onBoard(g.level.def)) runFinished(g.level.def, report, points);
+   else clearRun();
+-  return { ...g.score, beaten, note, points };
++  return { ...g.score, beaten, note, quiet, points };
+ }
+ 
+ const events = {
+@@ -373,7 +372,7 @@ const events = {
+     drawResult("deathModal", g, run.best, kept, run.gems);
+     drawResult("reviveModal", g, run.best, kept);
+     setShare(g, run.best);
+-    $("deathNote").textContent = run.note ? run.note
++    $("deathNote").textContent = run.note || run.quiet ? run.note
+       : run.beaten ? "That's your best run yet." : `Your best is ${best}%.`;
+     if (g.checkpoint) {
+       const beat = g.level.lanterns[g.checkpoint.index].beat;
+@@ -391,8 +390,8 @@ const events = {
+     $("completeCause").textContent = "Level complete";
+     drawResult("completeModal", g, 100, kept, run.gems);
+     setShare(g, 100);
+-    $("completeNote").textContent = run.note ? run.note
+-      : run.gems === l.gems.length && run.lanterns === l.lanterns.length ? "A perfect run. Every gem, every crown."
++    $("completeNote").textContent = run.note || run.quiet ? run.note
++      : run.gems === l.gems.length && run.lanterns === l.lanterns.length ? "A perfect run."
+       : run.beaten ? "That's your best run yet." : "";
+     // With no next level, replay takes the wide spot.
+     const last = shelf.next(current) === null;
+diff --git a/main-site/sw.js b/main-site/sw.js
+index 24c0453..bae9a9e 100644
+--- a/main-site/sw.js
++++ b/main-site/sw.js
+@@ -1,5 +1,5 @@
+ // Bump VERSION on every deploy that changes a file below.
+-const VERSION = "dancingline-v35";
++const VERSION = "dancingline-v36";
+ const FONTS = "dancingline-fonts";
+ const SOUNDS = "dancingline-sounds";
+ 
+diff --git a/tests/shelf.test.mjs b/tests/shelf.test.mjs
+index 32f5bc9..dde67ac 100644
+--- a/tests/shelf.test.mjs
++++ b/tests/shelf.test.mjs
+@@ -13,21 +13,25 @@ const data = (name = "Test") => clean({
+ });
+ const row = (id, extra = {}) => ({ id, data: data(), maker: "Someone", version: 1, ...extra });
+ 
+-test("official levels follow the built-in ones, which keep their places", () => {
++const easiestFirst = (shelf, ids) => ids.toSorted((a, b) => shelf.all[a].difficulty - shelf.all[b].difficulty);
++
++test("levels go from easy to hard, and built-in ones keep their index", () => {
+   const shelf = createShelf(LEVELS);
+   const n = LEVELS.length;
+   assert.equal(shelf.setOfficial([row("aaaaaaa"), row("bbbbbbb")]), true);
+-  assert.deepEqual(shelf.order(), [...LEVELS.keys(), n, n + 1]);
++  assert.deepEqual(shelf.order(), easiestFirst(shelf, [...LEVELS.keys(), n, n + 1]));
++  assert.equal(shelf.order()[0], 0);
+   assert.equal(shelf.all[n].id, "aaaaaaa");
+   assert.equal(shelf.all[n].song.src, "/api/levels?song=abcdefghij");
+   assert.equal(shelf.all[n].blurb, "by Someone");
+-  assert.equal(shelf.next(n - 1), n);
+-  assert.equal(shelf.next(n + 1), null);
++  const list = shelf.order();
++  assert.equal(shelf.next(list[0]), list[1]);
++  assert.equal(shelf.next(list.at(-1)), null);
+   assert.equal(shelf.setOfficial([row("aaaaaaa"), row("bbbbbbb")]), false);
+ 
+   // One leaves the list: the other keeps its index
+   assert.equal(shelf.setOfficial([row("bbbbbbb")]), true);
+-  assert.deepEqual(shelf.order(), [...LEVELS.keys(), n + 1]);
++  assert.deepEqual(shelf.order(), easiestFirst(shelf, [...LEVELS.keys(), n + 1]));
+   assert.equal(onBoard(shelf.all[n]), false);
+   assert.equal(onBoard(shelf.all[n + 1]), true);
+   assert.equal(onBoard(LEVELS[0]), true);

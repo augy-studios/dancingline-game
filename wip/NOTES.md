@@ -16,8 +16,8 @@ Audio and video never go into the repo. The songs are in the private Supabase bu
 
 Brief: `INDIAN.md`. What the recording shows, beat by beat: `inventory.md`. Video beats start 2.813 beats after the level's own.
 
-Joined here so far: harbour, caves and station (before their camera pass), garden and palace.
-Still in patches: farm and town, city and stepwell, and the camera pass of the caves.
+Joined here so far: farm and town, harbour, caves and station (before their camera pass), garden and palace.
+Still in patches: city and stepwell, and the camera pass of the caves. Fixes from the phone round are in `patches/p-*.patch`, on top of `main`; their brief is `PHONE.md`.
 
 `patches/i-*.patch` hold each section's latest state. To open one: check out `790c8fa`, apply `patches/ind-base.patch`, then the section's patch. When joining, keep one `marks` list in the level file and only the `flight` rows each section owns:
 
@@ -31,7 +31,7 @@ Left after joining: compare the whole level with the recording, check nothing hi
 
 ## Feedback from playing on a phone
 
-- [ ] The Piano: no thin dark walls beside white keys, only empty gaps
+- [x] The Piano: no thin dark walls beside white keys, only empty gaps
 - [ ] The Journey, about 76%: the line falls through solid ground. Anything that looks solid must hold the line, also off the path
 - [ ] The Journey, same part: animations look off
 - [ ] The Journey, about 80%: rock reaches under the line before the bridge
@@ -43,11 +43,11 @@ Left after joining: compare the whole level with the recording, check nothing hi
 - [ ] Skyline: the plane at the end faces the way it flies
 - [ ] Dazzling: lanterns swing smoothly, and the path after them stays hidden until the fade to black
 - [ ] Every level tells a story from start to finish, like Skyline
-- [ ] Levels listed by difficulty
-- [ ] Site address is dlf.uwuapps.org
-- [ ] Settings: text overlaps on phones
-- [ ] New wording for the intro, First Steps, Dazzling, The Chaos, the hints and a perfect run
-- [ ] No score and no message after a run that can't count
+- [x] Levels listed by difficulty
+- [x] Site address is dlf.uwuapps.org
+- [x] Settings: text overlaps on phones
+- [x] New wording for the intro, First Steps, Dazzling, The Chaos, the hints and a perfect run
+- [x] No score and no message after a run that can't count
 
 ## Tools
 

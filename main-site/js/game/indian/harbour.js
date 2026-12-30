@@ -6,7 +6,7 @@ import { FIRST } from "./kit.js";
 
 const R = Math.SQRT1_2;
 // Drawn from just before the town's ground breaks until the cave has taken over
-const FROM = 49.9, TO = 86;
+const FROM = 50.3, TO = 86;
 const SEA = -2.6, DECK = 0.2, PATH = 0.5;
 
 const DECKC = "#5d485b", HULL = "#4e455c", BOWC = "#6e5a7c", LIP = "#8a7090", LOWER = "#84595c", KEEL = "#5c4152";

@@ -207,11 +207,11 @@ Object.assign(LOOKS, {
 
   // The Indian Journey
   farm: {
-    sky: "#fdf6ee", ground: "#e3b283", path: "#b97f5f", line: "#6a3020", ink: "#3a2a30", air: "#f4e6d0", fog: [30, 150],
+    sky: "#fdf6ee", ground: "#f2c69c", path: "#b97f5f", line: "#6a3020", ink: "#3a2a30", air: "#f4e6d0", fog: [10, 56],
     a: "#6a3020", b: "#ffffff", c: "#7a4a34", sun: "#ffe9cf", light: 2.2, sky2: 1.4,
   },
   village: {
-    sky: "#eacfb6", ground: "#dfb88a", path: "#b47d60", line: "#6a3020", ink: "#3a2a30", air: "#eacfb6", fog: [30, 150],
+    sky: "#eacfb6", ground: "#efc8a0", path: "#b47d60", line: "#6a3020", ink: "#3a2a30", air: "#eacfb6", fog: [10, 60],
     a: "#6a3020", b: "#ffffff", c: "#7a4a34", sun: "#ffe6c8", light: 2.2, sky2: 1.4,
   },
   harbour: {
