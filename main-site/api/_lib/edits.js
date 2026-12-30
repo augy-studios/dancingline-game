@@ -134,7 +134,7 @@ export async function sendChange(req, body) {
   const data = checkedLevel({ ...body.data, maker: level.data.maker });
   await claim(req, user);
   if (!data.song.base) await checkSong(req, data.song.id, user);
-  if (stable(data) === stable(level.data)) throw new HttpError(400, "no_change", "Nothing is different from the shared level yet.");
+  if (stable(data) === stable(clean(level.data))) throw new HttpError(400, "no_change", "Nothing is different from the shared level yet.");
 
   const words = String(body.note ?? "").slice(0, 2000).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\p{Cs}]+/gu, " ").trim();
   const row = {

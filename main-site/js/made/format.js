@@ -2,7 +2,7 @@
 // Has no browser code, so the server runs exactly the same check.
 //
 // {
-//   v: 1, name, maker, difficulty: 1-5, seed, start: the beat it begins on, 0 or before,
+//   v: 1, name, maker, seed, start: the beat it begins on, 0 or before,
 //   song: { id, base, bpm, from, length },  id of the shared song, or null while it is only on the device;
 //                                        base: id of the built-in level whose song it is, or null
 //   speed, width, dir, thick,            thick: how deep the path is, or null for down to the floor
@@ -148,7 +148,6 @@ export function clean(data) {
     v: 1,
     name: text(data.name, 40) || "My level",
     maker: text(data.maker, 20),
-    difficulty: Math.round(number(data.difficulty, 1, 5, 3)),
     seed: Math.round(number(data.seed, 0, 2 ** 31, 1)), start,
     song: {
       id: !songBase && typeof data.song?.id === "string" && /^[a-z0-9]{6,20}$/.test(data.song.id) ? data.song.id : null,
@@ -180,7 +179,7 @@ export function toDef(data, { id = "made", src = null } = {}) {
   const { song, looks, ground, water, thick } = data;
   const first = builtIn(data.base), tune = builtIn(song.base)?.song;
   const said = {
-    id, name: data.name, maker: data.maker, difficulty: data.difficulty,
+    id, name: data.name, maker: data.maker,
     blurb: data.maker ? `by ${data.maker}` : "A level made by a player.",
     bpm: song.bpm, speed: data.speed, width: data.width, seed: data.seed, start: data.start ?? 0, dir: data.dir, made: data, hints: [],
     song: tune ? { ...tune, from: song.from, fade: tune.fade ?? 3 } : { src, from: song.from, fade: 3 },

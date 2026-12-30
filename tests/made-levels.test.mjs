@@ -11,6 +11,7 @@ import { isLevelId } from "../main-site/js/made/shared.js";
 import { compileLevel } from "../main-site/js/game/level.js";
 import { Run, TICK } from "../main-site/js/game/run.js";
 import { clean, toDef } from "../main-site/js/made/format.js";
+import { difficultyOf, tapsPerSecond } from "../main-site/js/game/points.js";
 
 const KEY = "k".repeat(43);
 const OTHER = "o".repeat(43);
@@ -423,4 +424,14 @@ test("what a device shared before accounts is taken over at the next signed-in s
   assert.equal((await save(level(song), { key: OTHER, oldKey: "k".repeat(44) }, id)).body.error, "not_yours", "the key counts no more");
   assert.equal((await save(level(song), { key: KEY }, id)).body.version, 3, "from any device");
   assert.equal((await call(levels, "DELETE", undefined, { key: KEY, query: { id } })).status, 200);
+});
+
+test("a difficulty saved before is dropped, and it is worked out from the path", () => {
+  const data = clean(level("abcdefghij", { difficulty: 5 }));
+  assert.equal(data.difficulty, undefined);
+  assert.deepEqual(clean(data), data);
+  const def = toDef(data);
+  const compiled = compileLevel(def);
+  assert.equal(tapsPerSecond(def), compiled.turns.length / compiled.length);
+  assert.equal(difficultyOf(def), difficultyOf(toDef(clean(level("abcdefghij", { difficulty: 1 })))));
 });

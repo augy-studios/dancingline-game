@@ -65,7 +65,6 @@ export default {
   id: "the-indian-journey",
   name: "The Indian Journey",
   blurb: "Past farms and ships, through glowing caves and busy streets, to a white palace.",
-  difficulty: 5,
   seed: 80,
   bpm: 80,
   speed: 12,

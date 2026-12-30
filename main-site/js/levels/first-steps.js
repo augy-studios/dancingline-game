@@ -7,7 +7,6 @@ export default {
   id: "first-steps",
   name: "First Steps",
   blurb: "A tutorial level.",
-  difficulty: 1,
   seed: 11,
   bpm: 100,
   speed: 10,

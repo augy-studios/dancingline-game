@@ -249,6 +249,6 @@ test("the summary names what differs, whatever order the database gives the keys
   };
   assert.deepEqual(summary(old, changed), [
     "Path turns: 1 changed, 1 added", "On the path: gems changed", "Things: 1 changed, 1 added, 1 removed", "Animations: 1 added",
-    "Colours changed", "The song changed", "Difficulty: 3 becomes 4", "Other settings changed",
+    "Colours changed", "The song changed", "Other settings changed",
   ]);
 });

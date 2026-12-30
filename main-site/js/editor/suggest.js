@@ -11,13 +11,21 @@ const TAPPED_LEAD = 1; // seconds before the first tapped turn
 const MOST_TURNS = 860; // a level holds 900 straights
 const LONGEST = 64; // beats in one straight
 
-// By difficulty 1 to 5
-const RATE = [0.7, 1.1, 1.6, 2.1, 2.6]; // most turns a second
-const HEARD = [0.35, 0.28, 0.2, 0.14, 0.08]; // quietest note that gets a turn
-const PLACES = [[0], [0, 6], [0, 3, 6, 9], [0, 3, 4, 6, 8, 9], [0, 3, 4, 6, 8, 9]];
-const SPEED = [10, 11, 12, 12, 12.5];
-const WIDTH = [3.4, 3, 2.7, 2.5, 2.4];
-const JUMPS = [0, 0, 1.5, 3, 4.5]; // a minute
+// Five values spread evenly over difficulty 1 to 10, the ends kept
+const tenSteps = (five) => Array.from({ length: 10 }, (_, i) => {
+  const at = (i * 4) / 9, low = Math.floor(at);
+  return Math.round((five[low] + (five[Math.ceil(at)] - five[low]) * (at - low)) * 1000) / 1000;
+});
+
+// By difficulty 1 to 10. PACE aims at the taps a second that show as that difficulty.
+const PACE = [0.7, 0.9, 1.25, 1.5, 1.8, 2.05, 2.35, 2.75, 3.1, 3.5];
+const HEARD = tenSteps([0.35, 0.25, 0.15, 0.08, 0.03]); // quietest note that gets a turn
+const HALVES = [0, 6], FOURTHS = [0, 3, 6, 9], ALL = [0, 3, 4, 6, 8, 9];
+const PLACES = [[0], HALVES, HALVES, FOURTHS, FOURTHS, ALL, ALL, ALL, ALL, ALL];
+const SPEED = tenSteps([10, 11, 12, 12, 12.5]);
+const WIDTH = tenSteps([3.4, 3, 2.7, 2.5, 2.4]);
+const JUMPS = tenSteps([0, 0, 1.5, 3, 4.5]); // a minute
+const HARDER = [1, 1.3, 1.7, 2.2, 3, 4]; // tried in turn while a song gives too few turns
 
 const tidy = (v) => Math.round(v * 10000) / 10000;
 
@@ -54,7 +62,7 @@ function alike(a, b) {
 }
 
 // The grid steps that turn, bar by bar. A bar that sounds like an earlier one gets the same rhythm.
-function chooseTurns(song, found, level, first, last, timeOf) {
+function chooseTurns(song, found, level, first, last, timeOf, more) {
   const period = 60 / song.bpm, step = period / SLOTS;
   const start = barStart(found) - BAR;
   const chosen = [], known = [];
@@ -65,7 +73,7 @@ function chooseTurns(song, found, level, first, last, timeOf) {
     const energy = song.sections.find((s) => middle >= s.from && middle < s.to)?.energy ?? 1;
     const quiet = energy < 0.45;
     const gap = GAP[level] * (quiet ? 1.8 : 1);
-    const heard = HEARD[level] + (quiet ? 0.15 : 0);
+    const heard = (HEARD[level] + (quiet ? 0.15 : 0)) / more;
     const shape = Array.from({ length: BAR }, (_, i) => found.get(from + i)?.strength ?? 0);
     const usable = (slot) => slot >= first && slot <= last && free(slot, gap);
 
@@ -74,7 +82,7 @@ function chooseTurns(song, found, level, first, last, timeOf) {
       for (const i of same.rhythm) if (usable(from + i)) chosen.push(from + i);
       continue;
     }
-    let most = Math.max(1, Math.round(RATE[level] * period * 4 * (quiet ? 0.5 : 0.6 + 0.4 * energy)));
+    let most = Math.max(1, Math.round(PACE[level] * more * period * 4 * (quiet ? 0.5 : 0.6 + 0.4 * energy)));
     const rhythm = [];
     const notes = shape.map((_, i) => found.get(from + i)).filter((c) => c && c.strength + 0.5 * c.low >= heard);
     for (const c of notes.sort((a, b) => b.weight - a.weight)) {
@@ -106,6 +114,23 @@ function chooseTurns(song, found, level, first, last, timeOf) {
   return out;
 }
 
+// Where the notes run out, the widest straights are halved on the beat grid until there are enough turns.
+function fillIn(turns, want, gap, song) {
+  const quarter = 15 / song.bpm, out = [...turns];
+  while (out.length < want) {
+    let at = -1, widest = 2 * Math.max(gap, quarter) - 0.001, time = 0;
+    for (let i = 1; i < out.length; i++) {
+      const wide = out[i] - out[i - 1];
+      if (wide <= widest) continue;
+      const mid = song.offset + Math.round(((out[i] + out[i - 1]) / 2 - song.offset) / quarter) * quarter;
+      if (Math.min(mid - out[i - 1], out[i] - mid) >= gap - 0.001) [at, widest, time] = [i, wide, mid];
+    }
+    if (at < 0) break;
+    out.splice(at, 0, time);
+  }
+  return out;
+}
+
 // A turn on each tap, spread thinner only when there are more than a level can hold.
 // The run into the pyramid has a set length, so the last corner falls on the beat `close`.
 function tappedTurns(taps, song, level, start, close) {
@@ -119,15 +144,15 @@ function tappedTurns(taps, song, level, start, close) {
 
 /*
  * song        what prepareSong() returned
- * difficulty  1 to 5
+ * difficulty  1 to 10
  * from, to    seconds of the song the level covers
  * taps        a tap map to turn on, in seconds of the song
  *
  * Gives { bpm, speed, width, seed, difficulty, from, track }, the level file fields.
  * Beat 0 of the track is `from` seconds into the song.
  */
-export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration, seed = 1, taps = null } = {}) {
-  const level = Math.max(0, Math.min(4, Math.round(difficulty) - 1));
+export function suggestPath(song, { difficulty = 5, from = 0, to = song.duration, seed = 1, taps = null } = {}) {
+  const level = Math.max(0, Math.min(9, Math.round(difficulty) - 1));
   const rand = mulberry32(seed);
   const period = 60 / song.bpm, step = period / SLOTS;
   const start = Math.max(0, from), end = Math.min(song.duration, to);
@@ -139,7 +164,14 @@ export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration
   const first = Math.ceil((start + LEAD - song.offset) / step);
   const last = Math.floor((end - TAIL - song.offset) / period) * SLOTS;
   const tapped = taps?.length ? tappedTurns(taps, song, level, start, timeOf(last)) : [];
-  let turns = tapped.length > 1 ? tapped : chooseTurns(song, found, level, first, last, timeOf).map(timeOf);
+  let turns = tapped;
+  if (tapped.length <= 1) {
+    for (const more of HARDER) {
+      turns = chooseTurns(song, found, level, first, last, timeOf, more).map(timeOf);
+      if (turns.length >= Math.min(MOST_TURNS, PACE[level] * (end - start))) break;
+    }
+    turns = fillIn(turns, Math.min(MOST_TURNS, PACE[level] * (end - start)), GAP[level], song);
+  }
   const close = turns.at(-1);
   const opening = turns[0], span = close - opening;
 
@@ -177,7 +209,7 @@ export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration
     const parts = Math.ceil((marks[i] - marks[i - 1]) / period / LONGEST);
     for (let k = 1; k < parts; k++) extra.push(marks[i - 1] + ((marks[i] - marks[i - 1]) * k) / parts);
   }
-  turns = [...turns, ...extra].sort((a, b) => a - b);
+  turns = [...turns, ...extra].sort((a, b) => a - b).slice(0, MOST_TURNS);
 
   // Straights, in beats from `start`.
   const beatOf = (time) => tidy((time - start) / period);

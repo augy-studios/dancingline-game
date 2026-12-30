@@ -60,7 +60,6 @@ export default {
   id: "skyline",
   name: "Skyline",
   blurb: "From the fishing boats at dawn, up over the roofs to the top of the clouds.",
-  difficulty: 5,
   seed: 409,
   bpm: 167,
   speed: 11,

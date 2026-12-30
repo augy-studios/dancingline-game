@@ -2,7 +2,8 @@
 
 import { GROUPS, THINGS } from "../game/things.js";
 import { PRESET_GROUPS, PRESETS } from "../made/moves.js";
-import { MOST } from "../made/format.js";
+import { difficultyOf, tapsPerSecond } from "../game/points.js";
+import { MOST, toDef } from "../made/format.js";
 import { PALETTES } from "./palettes.js";
 import { btn, colour, el, note, num, pick, picture, row, set, slide, three, tick, two, words, xyz } from "./parts.js";
 import { shift } from "./path.js";
@@ -18,7 +19,7 @@ const EASE_NAMES = [["smooth", "Smooth"], ["straight", "Steady"], ["bounce", "Bo
 const at = (b) => `beat ${Math.round(b * 100) / 100}`;
 
 // Colours and pictures move with the sliders, so the panel isn't drawn again on every change.
-let group = GROUPS[0], presetGroup = PRESET_GROUPS[0], presetLong = 0, level = 3;
+let group = GROUPS[0], presetGroup = PRESET_GROUPS[0], presetLong = 0, level = 5;
 
 /* Path */
 
@@ -74,7 +75,8 @@ function path(ed) {
       p.on && btn(ed.beat > 0 ? `Play from ${at(ed.view.beat)}` : "Play from the start", () => ed.record(), { ico: "play", kind: "btn-primary" }),
       p.on && note("Tap to turn. Keys: Space turns, J jumps, U flips under, G drops a gem, C a crown, Esc stops. Only the part you play is replaced.")),
     set("Suggest a path from the music",
-      slide("Difficulty", level, 1, 5, 1, (v) => { level = v; }),
+      slide("Difficulty", level, 1, 10, 1, (v) => { level = v; }),
+      note("How close together the turns are: 1 is the easiest and 10 the hardest."),
       row(btn("Use it", () => again(1)), btn("Try another", () => again(1 + Math.floor(Math.random() * 1e6)))),
       note(ed.songRow.taps ? "Turns follow your tap map. This replaces the whole path, and Undo brings the old one back." : "This replaces the whole path. Undo brings the old one back.")),
     comingIn(ed),
@@ -390,9 +392,17 @@ function whole(ed) {
   const start = builtIn(data.base), from = builtIn(data.song.base);
   const song = (key, v) => ed.change("path", (d) => { d.song[key] = v; }, key);
   const now = !start ? "out" : data.pieces ? "pieces" : "keep";
+  // Follows the path, so it is worked out again after every change
+  const difficulty = note("");
+  const rate = () => {
+    const def = toDef(ed.data);
+    difficulty.textContent = `Difficulty ${difficultyOf(def)} of 10 (${tapsPerSecond(def).toFixed(1)} taps a second)`;
+  };
+  rate();
+  ed.panelLevel = rate;
   return [
     set("Name", words("Level name", data.name, 40, (v) => { if (v.trim()) change("none", "name", v); }), words("Made by", data.maker, 20, (v) => { ed.keepMaker?.(v); change("none", "maker", v); }, "Your name, if you like"),
-      slide("Difficulty shown", data.difficulty, 1, 5, 1, (v) => change("none", "difficulty", v))),
+      difficulty),
     from && set(`Made from ${from.name}`,
       el("div", { className: "stack" }, ...SCENERY.map(([way, text]) => btn(text, () => scenery(ed, from, way), { press: way === now }))),
       note(SCENERY.find(([way]) => way === now)[2]),

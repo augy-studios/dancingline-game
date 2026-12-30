@@ -69,7 +69,7 @@ The Dancing Line Fan-made PWA.
 | `js/game/water.js` | The sea |
 | `js/game/song.js`, `song-worker.js`, `audio.js` | Music and sound |
 | `js/sound-files.js`, `api/audio.js` | Recorded songs and effects from the private bucket |
-| `js/game/points.js` | Points for a run |
+| `js/game/points.js` | Difficulty from taps a second, and points for a run |
 | `js/levels/` | One file per level, see "Level files" below |
 | `editor.html`, `css/editor.css`, `js/editor/main.js` | The level editor at `/editor`: your own levels, new ones, sharing, and shared links at `/l/<id>` |
 | `js/editor/edit.js`, `view.js`, `recorder.js` | Editing a level, the picture of it, and making a path by playing |
@@ -117,7 +117,7 @@ Only checked runs become records, and each record keeps the run that earned it. 
 | Best | Each player's single best run |
 | Total | Each player's best run on every level, added up |
 
-Points: 10 for each percent, 50 for a gem, 100 for a crown kept and 500 for finishing, times the level's difficulty. Runs made offline are kept on the device and sent later. Players have no accounts, so anyone who picks the same name shares its entry.
+Points: 10 for each percent, 50 for a gem, 100 for a crown kept and 500 for finishing, times 1 to 2 by the level's difficulty. Difficulty runs from 1 to 10 and is worked out from the taps a second the path asks for. Runs made offline are kept on the device and sent later. Players have no accounts, so anyone who picks the same name shares its entry.
 
 ## Shared levels
 

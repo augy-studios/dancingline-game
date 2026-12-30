@@ -30,7 +30,6 @@ export default {
   id: "the-journey",
   name: "The Journey",
   blurb: "From the ice, over the sea and the sand, up to a garden in the sky.",
-  difficulty: 4,
   seed: 137,
   bpm: 135,
   speed: 10,

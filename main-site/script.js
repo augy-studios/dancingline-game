@@ -16,7 +16,7 @@ import { COLOURS, Race } from "./js/race/race.js";
 import { forgetChat, hearChat, initChat, openChat, setChannels } from "./js/chat-box.js";
 import { createLiveLevel } from "./js/live/live-level.js";
 import { drawOrder, initLobby, openRace } from "./js/race/lobby.js";
-import { pointsFor } from "./js/game/points.js";
+import { difficultyOf, pointsFor } from "./js/game/points.js";
 import { clearRun, initLeaderboard, resetNameForm, runFinished } from "./js/leaderboard.js";
 import { officialLevels, openLevel as fetchLevel, savedOfficialLevels } from "./js/made/cloud.js";
 import { cached, pictureOf } from "./js/made/picture.js";
@@ -90,7 +90,7 @@ function card(i) {
       <span class="level-body">
         <strong>${escape(def.name)}</strong>
         <small>${escape(def.blurb)}</small>
-        <small>Difficulty ${def.difficulty} of 5, ${Math.round(def.bpm)} BPM, ${clock(l.length)}</small>
+        <small>Difficulty ${difficultyOf(def)} of 10, ${Math.round(def.bpm)} BPM, ${clock(l.length)}</small>
         <span class="level-stats">
           <span>Best ${r.best}%</span>
           <span><i data-icon="gem"></i>${r.gems}/${l.gems.length}</span>

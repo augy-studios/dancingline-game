@@ -392,7 +392,7 @@ async function startBuiltIn(def) {
 function settle(song, name, more = {}) {
   working = null;
   const from = Math.min(more.from ?? 0, Math.max(0, song.duration - 8));
-  const plan = { name, difficulty: 3, from, to: Math.min(song.duration, from + 180), mine: false };
+  const plan = { name, difficulty: 5, from, to: Math.min(song.duration, from + 180), mine: false };
   const wrong = el("p", { className: "wrong", role: "alert" });
   const start = btn("Start editing", async () => {
     start.disabled = true;
@@ -400,7 +400,7 @@ function settle(song, name, more = {}) {
       const path = suggestPath(song, { difficulty: plan.difficulty, from: plan.from, to: plan.to, taps: more.taps });
       const { mp3, ...info } = song;
       const data = clean({
-        v: 1, name: plan.name, maker, difficulty: path.difficulty, seed: path.seed,
+        v: 1, name: plan.name, maker, seed: path.seed,
         song: { id: more.id ?? null, base: more.base ?? null, bpm: path.bpm, from: path.from, length: song.duration },
         speed: path.speed, width: path.width, dir: 0, thick: 1.2, track: path.track, ground: -7, water: null,
         rise: [], looks: [], cameras: [{ beat: 0, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 42, lead: 7 }], things: [], moves: [],
@@ -427,7 +427,8 @@ function settle(song, name, more = {}) {
     more.taps && note(`Tap map: ${more.taps.length} taps. The path turns on them, and difficulty sets how close together they can be.`),
     words("Level name", name, 40, (v) => { plan.name = v; }),
     two(num("From (seconds)", plan.from, (v) => { plan.from = v; }, { low: 0, high: song.duration - 8 }), num("To (seconds)", plan.to, (v) => { plan.to = v; }, { low: 8, high: song.duration })),
-    slide("Difficulty of the suggested path", 3, 1, 5, 1, (v) => { plan.difficulty = v; }),
+    slide("Difficulty of the suggested path", 5, 1, 10, 1, (v) => { plan.difficulty = v; }),
+    note("How close together the turns are: 1 is the easiest and 10 the hardest."),
     tick("Make the path by playing", false, (on) => { plan.mine = on; }, "You'll still get a suggested path to play over"),
     wrong, start].filter(Boolean));
   hydrateIcons($("songBody"));

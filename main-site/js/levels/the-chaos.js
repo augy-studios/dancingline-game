@@ -40,7 +40,6 @@ export default {
   id: "the-chaos",
   name: "The Chaos",
   blurb: "Chaos.",
-  difficulty: 5,
   seed: 91,
   bpm: 102,
   speed: 10,

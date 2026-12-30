@@ -10,7 +10,7 @@ export const builtIn = (id) => LEVELS.find((l) => l.id === id) ?? null;
 // It keeps the built-in level's scenery, colours and camera until they are changed.
 export function remake(def, { maker = "", length = 0 } = {}) {
   return clean({
-    v: 1, name: `My ${def.name.replace(/^The /, "")}`.slice(0, 40), maker, difficulty: def.difficulty, seed: def.seed, base: def.id,
+    v: 1, name: `My ${def.name.replace(/^The /, "")}`.slice(0, 40), maker, seed: def.seed, base: def.id,
     song: { id: null, base: def.id, bpm: def.bpm, from: def.song.from ?? 0, length },
     speed: def.speed, width: def.width, start: def.start ?? 0, dir: def.dir ?? 0, thick: null, track: def.track,
     rise: [], ground: null, water: null, looks: [], cameras: [], things: [], moves: [],

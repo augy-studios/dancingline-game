@@ -51,7 +51,6 @@ export default {
   id: "the-racing",
   name: "The Racing",
   blurb: "Flat out, from the desert road to the finish line.",
-  difficulty: 5,
   seed: 110,
   bpm: 110,
   speed: 10,

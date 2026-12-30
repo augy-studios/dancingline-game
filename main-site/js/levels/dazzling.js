@@ -90,7 +90,6 @@ export default {
   id: "dazzling",
   name: "Dazzling",
   blurb: "A funfair into a night of fireworks.",
-  difficulty: 4,
   seed: 418,
   bpm: BPM,
   speed: 11.5,
