@@ -1,6 +1,6 @@
 # main-site
 
-The Dancing Line Fan-made PWA.
+The UwU Line PWA.
 
 | Path | Purpose |
 |---|---|

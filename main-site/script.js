@@ -433,7 +433,7 @@ function celebrate(crowns, gems) {
 }
 
 function setShare(g, percent) {
-  shareText = `I reached ${percent}% on ${g.level.def.name} in Dancing Line Fan-made`;
+  shareText = `I reached ${percent}% on ${g.level.def.name} in UwU Line`;
 }
 
 // Only a run that replays to the same result is kept.

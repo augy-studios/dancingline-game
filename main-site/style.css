@@ -126,7 +126,6 @@ body.playing .hud-right { display: none; }
 .brand { display: flex; align-items: center; gap: 10px; min-height: var(--glass-btn); }
 .brand img { flex: none; border-radius: 10px; }
 .brand h1 { font-size: 1.7rem; font-weight: 400; line-height: 1.1; color: var(--brand-ink); touch-action: manipulation; }
-.brand h1 small { display: inline-block; font-size: 0.6em; color: var(--muted-strong); }
 .intro { margin: 4px 0 20px; color: var(--muted); }
 section { margin-bottom: 26px; }
 section h2 { margin-bottom: 10px; font-size: 1.15rem; font-weight: 400; }

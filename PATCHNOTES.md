@@ -1,7 +1,10 @@
 # Patch notes
-Everything that's changed in Dancing Line Fan-made, newest first.
+Everything that's changed in UwU Line, newest first.
 
 ## 30 December 2026
+
+### v77
+- The game has a new name: **UwU Line**. Your scores, levels and settings stay as they are.
 
 ### v76
 - No percentage or crown marker **floats in midair** anymore. Those beside the path hold on to it with two arms and slide out of its side, and the painted ones lie flat on something.
