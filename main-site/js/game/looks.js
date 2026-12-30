@@ -212,6 +212,56 @@ Object.assign(LOOKS, {
     sky: "#090a26", ground: "#181a44", path: "#f4ecff", line: "#f0286e", ink: "#f4ecff", guide: "#4a2a80", air: "#dcd6ff", fog: [30, 120],
     a: "#59d6e6", b: "#ffd27a", c: "#171440", sun: "#d6ccff", light: 1.6, sky2: 1.85, deep: "#04051a", shallow: "#14164a",
   },
+
+  // The Indian Journey
+  farm: {
+    sky: "#fdf6ee", ground: "#f2c69c", path: "#b97f5f", line: "#6a3020", ink: "#3a2a30", air: "#f4e6d0", fog: [10, 56],
+    a: "#6a3020", b: "#ffffff", c: "#7a4a34", sun: "#ffe9cf", light: 2.2, sky2: 1.4,
+  },
+  village: {
+    sky: "#eacfb6", ground: "#efc8a0", path: "#b47d60", line: "#6a3020", ink: "#3a2a30", air: "#eacfb6", fog: [10, 60],
+    a: "#6a3020", b: "#ffffff", c: "#7a4a34", sun: "#ffe6c8", light: 2.2, sky2: 1.4,
+  },
+  harbour: {
+    sky: "#f9f7f2", ground: "#cfc3c8", path: "#4a3850", line: "#c07448", ink: "#3a2a30", air: "#f9f7f2", fog: [28, 122], deep: "#8d7f92", shallow: "#cfc6d0",
+    a: "#c07448", b: "#ffffff", c: "#54405c", sun: "#fff4ea", light: 2.2, sky2: 1.4,
+  },
+  cavedusk: {
+    sky: "#b89e99", ground: "#8a7488", path: "#5e4c68", line: "#c07448", ink: "#3a2a30", air: "#b8a4a8", fog: [29, 135],
+    a: "#c07448", b: "#ffffff", c: "#48365a", sun: "#f0dcd8", light: 2.2, sky2: 1.4,
+  },
+  cavemouth: {
+    sky: "#5e4242", ground: "#4a3c58", path: "#54466c", line: "#c07a4c", ink: "#e8e0f0", air: "#40323c", fog: [30, 145],
+    a: "#c07a4c", b: "#ffffff", c: "#332a52", sun: "#c0b4e0", light: 2.2, sky2: 1.4,
+  },
+  bluecave: {
+    sky: "#08050c", ground: "#2b2e5e", path: "#4a4c78", line: "#c08050", ink: "#e8e0f0", air: "#0a0812", fog: [30, 150],
+    a: "#c08050", b: "#ffffff", c: "#232748", sun: "#9fb4ff", light: 2.2, sky2: 1.4,
+  },
+  redcave: {
+    sky: "#1b070f", ground: "#6f1a16", path: "#4c2634", line: "#e2603a", ink: "#e8e0f0", air: "#2a0a10", fog: [30, 150],
+    a: "#e2603a", b: "#ffffff", c: "#3a1620", sun: "#ff9a70", light: 2.2, sky2: 1.4,
+  },
+  embers: {
+    sky: "#160a0c", ground: "#7a3326", path: "#c07a68", line: "#4a2018", ink: "#e8e0f0", air: "#2c100e", fog: [30, 150],
+    a: "#4a2018", b: "#ffffff", c: "#4a1e18", sun: "#ffb090", light: 2.2, sky2: 1.4,
+  },
+  station: {
+    sky: "#f0ece9", ground: "#dcd4d5", path: "#cfc6c8", line: "#b0764e", ink: "#3a2a30", air: "#f0ece9", fog: [30, 150],
+    a: "#b0764e", b: "#ffffff", c: "#8a7882", sun: "#fff4ee", light: 2.2, sky2: 1.4,
+  },
+  city: {
+    sky: "#f9f9fa", ground: "#d4d3d6", path: "#43373f", line: "#cf9870", ink: "#3a2a30", air: "#f4f3f5", fog: [10, 100],
+    a: "#cf9870", b: "#ffffff", c: "#6a5a66", sun: "#fff6f0", light: 2.2, sky2: 1.4,
+  },
+  stepwell: {
+    sky: "#fafaf8", ground: "#e0d4b8", path: "#8f5a52", line: "#d29a6c", ink: "#3a2a30", air: "#fafaf8", fog: [8, 80], deep: "#9fb4b0", shallow: "#e4e9e5",
+    a: "#d29a6c", b: "#ffffff", c: "#745a52", sun: "#fff2da", light: 2.2, sky2: 1.4,
+  },
+  palace: {
+    sky: "#fafaf8", ground: "#e4dcc6", path: "#9a6a5c", line: "#d29a6c", ink: "#3a2a30", air: "#f9f6ec", fog: [30, 150],
+    a: "#d29a6c", b: "#ffffff", c: "#8a7a60", sun: "#fff4dc", light: 2.2, sky2: 1.4,
+  },
 });
 
 export const LOOK_COLOURS = ["sky", "ground", "path", "line", "a", "b", "c", "sun"];

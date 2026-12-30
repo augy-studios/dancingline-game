@@ -20,8 +20,10 @@ The Dancing Line Fan-made PWA.
 | `js/game/decals.js`, `effects.js` | Percentages and crowns on the path, glows, puffs and splashes |
 | `js/game/piano.js`, `chaos.js`, `journey.js`, `racing.js` | Scenery for The Piano, The Chaos, The Journey and The Racing |
 | `js/game/journey/` | The Journey's sections, one file each, `kit.js`, which they all build with, and `shapes-ice.js` and `shapes.js`, the ice, sand, rock and grass that hold the line up |
+| `js/game/indian.js`, `js/game/indian/` | Scenery for The Indian Journey, one file for each section. They build with The Journey's `kit.js` and their own |
 | `js/game/skyline.js`, `js/game/skyline/` | Scenery for Skyline: its sections, `show.js` for what bursts and flies all the way through, `kit.js`, which they build with, `live.js`, which moves buildings in the vertex shader, and `models.js`, which loads its models |
 | `js/levels/skyline-ground.js` | The flat tops of Skyline's scenery that hold the line up beside the path |
+| `js/levels/the-indian-journey-ground.js` | The same for The Indian Journey, with the sides that stop the line |
 | `models/skyline/kit.bin` | Boats, trains and a plane for Skyline, see "Models" below |
 | `js/game/dazzling.js` | Scenery for Dazzling |
 | `js/game/first.js` | Scenery for First Steps: a meadow at dawn and the duckling that walks with the line |
@@ -181,6 +183,9 @@ The rest of the file:
 - `crumble`: parts of the path that break away once the line has passed, as `{ from, to, when }`
 - `tint`: `[from beat, colour]`, another path colour from that beat on
 - `shade`: how dark the shadows are, from 0 to 1
+- `walled`: `[from beat, to beat]` where walls stand close, as in a cave. A narrow screen's camera steps back, and here it leaves out what is between it and its usual place.
+- `apron`: `false` when the scenery draws the ground under the pyramid itself.
+- `sun`: `[x, y, z]`, the side the light comes from, or a list of `[beat, [x, y, z]]` when it moves.
 - `slabs`: `[from beat, thickness]` pairs. `null` runs the path down to the floor.
 - `haze`: a glow over low things, by beat: the height where it covers all (`low`), where it starts (`high`), and how far out it fades (`near`, `far`)
 - `ground`: height of a flat floor below everything

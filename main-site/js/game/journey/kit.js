@@ -1,4 +1,4 @@
-// What every section of The Journey builds with. Beats count from the first corner.
+// What every section of The Journey and The Indian Journey builds with. Beats count from the first corner.
 
 import { CanvasTexture, Euler, Matrix4, MeshBasicMaterial, Quaternion, SRGBColorSpace, Vector3 } from "../../../vendor/three.min.js";
 import { mulberry32 } from "../level.js";
@@ -32,12 +32,12 @@ export const hanging = (b) => {
 };
 
 // `salt` gives each section its own run of chance, so one never changes another.
-export function makeKit(world, stage, salt) {
+export function makeKit(world, stage, salt, first = FIRST) {
   const { level } = world;
   const rand = mulberry32(level.def.seed + salt);
   const pick = (a, b) => a + rand() * (b - a);
   const any = (list) => list[Math.floor(rand() * list.length)];
-  const { spot, centre, beside } = around(level, FIRST);
+  const { spot, centre, beside } = around(level, first);
   const { group, solid, flat, owned, parts, movers } = stage;
   const basic = (o) => {
     const m = new MeshBasicMaterial(o);
@@ -54,7 +54,7 @@ export function makeKit(world, stage, salt) {
     parts.push({ from, to, meshes });
   };
   // The end beats also catch everything beyond them, so those pieces are dropped.
-  const cut = (from, to, o) => pieces(level, { first: FIRST, from, to, size: 9, reach: 26, gap: 0.6, rand, ...o })
+  const cut = (from, to, o) => pieces(level, { first, from, to, size: 9, reach: 26, gap: 0.6, rand, ...o })
     .filter((c) => c.beat > from && c.beat < to);
   // The solid shapes the rules know about
   const of = (kind) => level.solids.filter((s) => s.kind === kind);
@@ -66,7 +66,7 @@ export function makeKit(world, stage, salt) {
   // Whether something this wide and tall would stand between the camera and the line
   const hides = (x, z, wide, tall, from, to) => {
     for (let b = from; b < to; b += 0.5) {
-      const p = spot(b), r = world.rig(b + FIRST);
+      const p = spot(b), r = world.rig(b + first);
       const yaw = (r.yaw * Math.PI) / 180, pitch = (r.pitch * Math.PI) / 180;
       const cx = -Math.sin(yaw) * Math.cos(pitch) * r.dist, cz = -Math.cos(yaw) * Math.cos(pitch) * r.dist;
       for (let k = 0.1; k < 1.05; k += 0.1) {

@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v43";
+const VERSION = "dancingline-v44";
 const FONTS = "dancingline-fonts";
 const SOUNDS = "dancingline-sounds";
 
@@ -75,6 +75,16 @@ const ASSETS = [
   "/js/game/game.js",
   "/js/game/ground.js",
   "/js/game/haze.js",
+  "/js/game/indian.js",
+  "/js/game/indian/caves.js",
+  "/js/game/indian/city.js",
+  "/js/game/indian/farm.js",
+  "/js/game/indian/garden.js",
+  "/js/game/indian/harbour.js",
+  "/js/game/indian/kit.js",
+  "/js/game/indian/station.js",
+  "/js/game/indian/stepwell.js",
+  "/js/game/indian/town.js",
   "/js/game/journey.js",
   "/js/game/journey/canyon.js",
   "/js/game/journey/desert.js",
@@ -141,12 +151,15 @@ const ASSETS = [
   "/js/levels/skyline.js",
   "/models/skyline/kit.bin",
   "/images/levels/skyline.webp",
+  "/js/levels/the-indian-journey.js",
+  "/js/levels/the-indian-journey-ground.js",
   "/images/levels/first-steps.webp",
   "/images/levels/dazzling.webp",
   "/images/levels/the-piano.webp",
   "/images/levels/the-chaos.webp",
   "/images/levels/the-journey.webp",
   "/images/levels/the-racing.webp",
+  "/images/levels/the-indian-journey.webp",
   "/vendor/three.min.js",
   "/vendor/mp3-encoder/WasmMediaEncoder.min.js",
   "/vendor/mp3-encoder/mp3.wasm",

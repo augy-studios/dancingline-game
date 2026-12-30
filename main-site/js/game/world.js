@@ -18,6 +18,7 @@ import { Haze } from "./haze.js";
 import { buildJourney } from "./journey.js";
 import { buildMade } from "./made.js";
 import { buildRacing } from "./racing.js";
+import { buildIndian } from "./indian.js";
 import { buildSkyline } from "./skyline.js";
 import { buildPiano } from "./piano.js";
 import { Water } from "./water.js";
@@ -28,7 +29,7 @@ const bright = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const NO_VEIL = { much: 0 }, GUIDE_INK = new Color();
 const FLOOR = -4.5;
 const DEEP_FLOOR = -46;
-const STAGES = { first: buildFirst, piano: buildPiano, chaos: buildChaos, journey: buildJourney, racing: buildRacing, dazzling: buildDazzling, skyline: buildSkyline };
+const STAGES = { first: buildFirst, piano: buildPiano, chaos: buildChaos, journey: buildJourney, racing: buildRacing, dazzling: buildDazzling, skyline: buildSkyline, indian: buildIndian };
 const TRAIL_MAX = 320;
 const STAMP_MAX = 520;
 const BIT_MAX = 90;
@@ -478,7 +479,8 @@ export class World {
     const left = (corner - beat) * this.level.spb;
     const doors = this.level.def.doors;
     const k = doors ? (beat - doors[0]) / (doors[1] - doors[0]) : (OPENS - left) / OPENING;
-    const open = smooth(clamp01(k)) * slit * Math.SQRT1_2;
+    this.open = smooth(clamp01(k)); // for stages that end in something else
+    const open = this.open * slit * Math.SQRT1_2;
     const away = this.stage?.away?.(beat) ?? 0;
     for (const { mesh, side } of this.halves) {
       mesh.position.x = x - side * open + away;
@@ -510,6 +512,7 @@ export class World {
       }
       return;
     }
+    if (!def.scenery) return;
 
     const peak = level.pyramid;
     const clear = (x, z, r) =>
@@ -800,7 +803,8 @@ export class World {
   }
 
   drawGuide(b, i) {
-    const bold = this.level.waterAt(b.beat) || this.look(b.beat).path.getHSL({}).l > 0.62 ? 2.2 : 1;
+    const sea = this.level.waterAt(b.beat);
+    const bold = (sea && !sea.plain) || this.look(b.beat).path.getHSL({}).l > 0.62 ? 2.2 : 1;
     place(this.guides, i, b.x, b.y + 0.045 * b.up, b.z, b.w, 1, b.d * bold, b.turn);
   }
 
@@ -1151,7 +1155,8 @@ export class World {
     this.mat.pyramid.color.copy(c[this.level.def.pyramid || "path"]);
     // Light ground and water need stronger markings.
     const light = c.path.getHSL({}).l > 0.62;
-    this.pale = light || Boolean(this.level.waterAt(beat));
+    const wet = this.level.waterAt(beat);
+    this.pale = light || Boolean(wet && !wet.plain);
     this.ink.set(c.ink ?? this.level.def.ink ?? (light ? "#33291d" : "#ffffff"));
     this.mat.guide.color.copy(c.guide ?? this.ink);
     this.mat.b.emissive.copy(c.b).multiplyScalar(0.25);
@@ -1269,7 +1274,10 @@ export class World {
     const half = (deg) => Math.tan((deg * Math.PI) / 360);
     const dist = r.dist * this.reach * this.zoom * (half(r.fov) / half(fov));
     const lead = r.lead * Math.min(1.3, this.reach);
-    const nearest = r.long ? Math.max(1, dist - 110) : 1;
+    // Between walls, a camera that stepped back sees nothing from before its usual place.
+    const [wallsFrom, wallsTo] = this.level.def.walled ?? [Infinity, -Infinity];
+    const inside = beat < wallsTo ? Math.min(1, Math.max(0, (beat - wallsFrom) / 2)) : 0;
+    const nearest = r.long ? Math.max(1, dist - 110) : 1 + r.dist * (this.reach - 1) * this.zoom * inside;
     if (Math.abs(this.camera.fov - fov) > 0.01 || Math.abs(this.camera.near - nearest) > 0.01) {
       this.camera.fov = fov;
       this.camera.near = nearest;
@@ -1290,22 +1298,23 @@ export class World {
       const { x, y, z } = this.camera.position;
       this.camera.lookAt(x + fx * Math.cos(tilt), y - Math.sin(tilt), z + fz * Math.cos(tilt));
     }
-    if (this.stage?.after) this.stage.after(state === "done" ? beat : 0, this.camera);
+    const over = this.stage?.after?.(state === "done" ? beat : 0, this.camera);
     // The editor's own view, which says how far away it is.
     const away = this.eye?.(this.camera) ?? dist;
-    const [near, far] = this.colours.fog;
+    const [near, far] = over?.fog ?? this.colours.fog;
     this.scene.fog.near = away + near;
     this.scene.fog.far = away + far;
 
     this.ground.position.set(this.focus.x, this.level.def.ground ?? FLOOR, this.focus.z);
     const haze = this.level.def.haze?.findLast((q) => q.beat <= beat) ?? null;
     this.haze.set(haze, this.focus, this.colours);
-    const [sx, sy, sz] = this.level.def.sun || SUN;
+    const { sun } = this.level.def;
+    const [sx, sy, sz] = (Array.isArray(sun?.[0]) ? sun.findLast(([from]) => beat >= from)?.[1] : sun) || SUN;
     this.sun.position.set(this.focus.x + sx, this.focus.y + sy, this.focus.z + sz);
     this.sun.target.position.set(this.focus.x + 4, this.focus.y, this.focus.z + 4);
 
     const sea = this.level.waterAt(beat);
-    this.water.show(Boolean(sea));
+    this.water.show(Boolean(sea) && !sea.hidden);
     if (sea) {
       // Sinks away over its last beats, if the level asks.
       const ebb = sea.ebb ? smooth(clamp01((beat - sea.to) / sea.ebb + 1)) : 0;
