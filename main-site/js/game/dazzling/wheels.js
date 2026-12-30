@@ -4,13 +4,14 @@ import { CanvasTexture, CylinderGeometry, Group, MeshBasicMaterial, OctahedronGe
 import { Sculpt } from "../sculpt.js";
 import { COLOURS, put, R } from "./kit.js";
 import { trestle } from "./coaster.js";
-import { eaves, festoon, tent } from "./gear.js";
+import { ease, pop, spray, thump } from "./anim.js";
+import { eaves, festoon, pitch, unroll } from "./gear.js";
 import { carousel } from "./gate.js";
 
 const CARS = 12;
 
 // Faces back down the way, its middle `high` above the ground. `from` and `to` are the beats it is shown.
-export function wheel(kit, at, radius, high, from, to, sea) {
+export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity) {
   const { world, own, part, move, cloth, lit, bulbMat, rand } = kit;
   const foot = -3;
   const still = new Sculpt();
@@ -55,11 +56,21 @@ export function wheel(kit, at, radius, high, from, to, sea) {
   let shown = NaN;
   move(from, to, (b) => {
     const beat = Math.floor(b), k = b - beat;
-    const turn = world.calm ? 0 : (beat + 1 - (1 - k) ** 3) * 0.055;
+    // Once it is off: a hop, a half turn to face its way, then away down the fair.
+    const off = world.calm ? 0 : Math.max(0, b - roll);
+    const gone = off < 2 ? off * off * 1.4 : (off - 2) * 5.6 + 5.6;
+    const ry = (Math.PI / 4) * (1 - ease(off, 0, 1.5));
+    // faster than the line, and a little out from it
+    const ax = gone * 0.79, az = gone * 0.61;
+    const hop = Math.sin(Math.min(1, off) * Math.PI) * 3 + (off > 1 ? Math.abs(Math.sin((off - 1) * Math.PI)) * 0.8 : 0);
+    const turn = (world.calm ? 0 : (beat + 1 - (1 - k) ** 3) * 0.055) - gone / radius;
     rim.rotation.z = turn;
+    const x0 = at.x + ax, z0 = at.z + az, y0 = high + hop, cos = Math.cos(ry), sin = Math.sin(ry);
+    frame.position.set(x0, y0, z0);
+    frame.rotation.y = ry;
     for (let i = 0; i < CARS; i++) {
       const a = turn + (i / CARS) * Math.PI * 2, x = Math.cos(a) * radius;
-      put(cars, i, at.x + x * R, high + Math.sin(a) * radius, at.z - x * R, 1, 1, 1, Math.PI / 4);
+      put(cars, i, x0 + x * cos, y0 + Math.sin(a) * radius, z0 - x * sin, 1, 1, 1, ry);
     }
     cars.instanceMatrix.needsUpdate = true;
     const step = Math.floor(b * 2);
@@ -85,7 +96,16 @@ export function wheel(kit, at, radius, high, from, to, sea) {
   }
 }
 
-// Searchlights standing by the fair, sweeping round to a new place on every other beat.
+// How a searchlight leans in each figure: all together, a fan opening and shutting, crossing, then circling.
+function lean(figure, b, i, count, out) {
+  const k = (((figure % 4) + 4) % 4), mid = i - (count - 1) / 2;
+  const s = Math.sin((Math.PI * b) / 4), a = (Math.PI * b) / 4 + (i / count) * Math.PI * 2;
+  out[0] = k === 0 ? 0.2 : k === 1 ? 0.12 : k === 2 ? 0.15 + 0.2 * s : Math.sin(a) * 0.45 + 0.1;
+  out[1] = k === 0 ? s * 0.6 : k === 1 ? mid * 0.17 * (0.35 + Math.abs(s)) : k === 2 ? (i % 2 ? 1 : -1) * s * 0.55 : Math.cos(a) * 0.45;
+  return out;
+}
+
+// Searchlights standing by the fair, moving in formation.
 export function beams(kit, spots, from, to, strength = 0.2) {
   const { world, own, part, move } = kit;
   const mat = own(new MeshBasicMaterial({ transparent: true, blending: 2, depthWrite: false, fog: false, map: fade() }));
@@ -94,11 +114,15 @@ export function beams(kit, spots, from, to, strength = 0.2) {
   spots.forEach((p, i) => mesh.setColorAt(i, colour.set(p.colour).multiplyScalar(strength)));
   mesh.renderOrder = 3;
   part(from, to, [mesh]);
+  const was = [0, 0], now = [0, 0];
   move(from, to, (b) => {
-    const beat = Math.floor(b / 2), k = b / 2 - beat, step = beat + 1 - (1 - Math.min(1, k * 2)) ** 3;
+    // A new figure every two bars, turning into the next over a beat.
+    const n = Math.floor(b / 8), blend = ease(b, n * 8, 1);
     spots.forEach((p, i) => {
-      const s = world.calm ? i : step * 1.9 + i * 2.3;
-      put(mesh, i, p.x, -0.6, p.z, 1, 1, 1, 0, Math.sin(s) * 0.5 + 0.12, Math.cos(s * 0.8 + i) * 0.5);
+      const a = lean(n - 1, b, i, spots.length, was), z = lean(n, b, i, spots.length, now);
+      const rx = world.calm ? 0.12 : a[0] + (z[0] - a[0]) * blend;
+      const rz = world.calm ? (i - spots.length / 2) * 0.12 : a[1] + (z[1] - a[1]) * blend;
+      put(mesh, i, p.x, -0.6, p.z, 1, 1, 1, 0, rx, rz);
     });
     mesh.instanceMatrix.needsUpdate = true;
   });
@@ -118,31 +142,33 @@ function fade() {
   return new CanvasTexture(c);
 }
 
-// Hoops of lamps standing round the path, which the line runs through.
+// Hoops of lamps that spring up round the path just ahead, which the line runs through.
 function hoops(kit, beats) {
-  const { line, draw, lit, cloth } = kit;
-  const lamps = [], glows = [];
-  draw(170, 208.3, (s) => {
-    beats.forEach((beat, n) => {
-      const p = line(beat), r = 6.4;
-      // Open at the top, so nothing crosses in front of the line.
-      const point = (i) => {
-        const a = Math.PI / 2 + 0.55 + (i / 30) * (Math.PI * 2 - 1.1);
-        return [p.x + Math.cos(a) * r * R, p.y + 2 + Math.sin(a) * r, p.z - Math.cos(a) * r * R];
-      };
-      for (let i = 0; i < 30; i++) {
-        s.pole(point(i), point(i + 1), 0.16, n % 2 ? "#8a5ad8" : "#d8508a", 0.16, 4);
-        const q = point(i);
-        lamps.push({ x: q[0] - 0.14, y: q[1], z: q[2] - 0.14, colour: COLOURS[(n + 1) % 4], wake: beat - 2, size: 0.26, n: i });
-      }
-      for (const i of [0, 30]) {
-        const q = point(i);
-        glows.push({ x: q[0], y: q[1], z: q[2], colour: COLOURS[(n + 1) % 4], size: 1.8, wake: beat - 2 });
-      }
+  const { world, line, part, move, lit, cloth } = kit;
+  beats.forEach((beat, n) => {
+    const p = line(beat), r = 6.4;
+    const ring = new Sculpt(), lamps = new Sculpt();
+    // Open at the top, so nothing crosses in front of the line.
+    const point = (i, k = r) => {
+      const a = Math.PI / 2 + 0.55 + (i / 30) * (Math.PI * 2 - 1.1);
+      return [Math.cos(a) * k * R, Math.sin(a) * k, -Math.cos(a) * k * R];
+    };
+    for (let i = 0; i <= 30; i++) {
+      if (i < 30) ring.pole(point(i), point(i + 1), 0.16, n % 2 ? "#8a5ad8" : "#d8508a", 0.16, 4);
+      const [x, y, z] = point(i);
+      const size = i % 30 === 0 ? 0.55 : 0.3;
+      lamps.at({ x: x - 0.16, y, z: z - 0.16 }, () => lamps.box(size, size, size, i % 2 ? COLOURS[(n + 1) % 4] : "#fff2c8"));
+    }
+    const hoop = ring.mesh(cloth, false);
+    hoop.add(lamps.mesh(lit, false));
+    part(beat - 14, Math.min(beat + 6, 208.3), [hoop]);
+    move(beat - 14, Math.min(beat + 6, 208.3), (b) => {
+      const k = world.calm ? 1 : pop(b, beat - 9, 1.8);
+      const knock = world.calm ? 0 : thump(b) * 0.05;
+      hoop.position.set(p.x, p.y + 2 - (1 - k) * 11, p.z);
+      hoop.scale.setScalar(Math.max(0.01, k + knock));
     });
-  }, cloth, false);
-  kit.bulbs(170, 208.3, lamps);
-  kit.halos(170, 208.3, glows);
+  });
 }
 
 export function wheels(kit) {
@@ -151,10 +177,14 @@ export function wheels(kit) {
   wheel(kit, first, 13, 13, 44, 84, true);
   // The great wheel itself, which the climb goes up beside
   const great = kit.beside(194, 26, 10);
-  wheel(kit, great, 17, 17, 140, 208.3, false);
+  wheel(kit, great, 17, 17, 140, 208.3, false, 196);
+  spray(kit, Array.from({ length: 12 }, (_, i) => {
+    const gone = i < 2 ? i * i * 1.4 : (i - 2) * 5.6 + 5.6;
+    return { beat: 196 + i, x: great.x + gone * 0.79, y: -0.4, z: great.z + gone * 0.61, colour: ["#ffd27a", "#ffffff", "#b98cff"], speed: 7, up: 7, fall: 14, size: 0.36 };
+  }), { per: 20, life: 0.8 });
   hoops(kit, [182, 190, 198, 206]);
   const { draw, cloth, pick, rand } = kit;
-  const near = [];
+  const near = [], stand = [], flags = [];
   draw(140, 208.3, (s) => {
     trestle(kit, s, 176, 207, -0.7);
     for (const [beat, across, r, style] of [
@@ -163,17 +193,22 @@ export function wheels(kit) {
     ]) {
       const p = kit.room(beat, across, r * 1.25, r * 2);
       if (!p) continue;
-      tent(s, p.x, p.z, r, -0.65, style);
+      stand.push({ x: p.x, z: p.z, r, cloth: style, up: beat - 9 });
+      const from = near.length;
       eaves(near, p.x, p.z, r, -0.65, beat - 4);
+      for (let n = from; n < near.length; n++) near[n].up = beat - 9;
     }
     for (let i = 0; i < 70; i++) {
       const p = kit.beside(pick(146, 212), (rand() > 0.5 ? 1 : -1) * pick(27, 55), pick(-6, 8)), r = pick(1.8, 4);
       if (!kit.clear(p.x, p.z, r) || Math.hypot(p.x - great.x, p.z - great.z) < 14) continue;
-      tent(s, p.x, p.z, r, -0.65, i);
-      near.push({ x: p.x - r, y: r * 0.6, z: p.z - r, colour: COLOURS[i % 2], size: 0.24 });
+      // Ones in the way of the rolling wheel duck out of it just before it arrives.
+      const dx = p.x - great.x, dz = p.z - great.z, along = dx * 0.79 + dz * 0.61;
+      const off = along > -4 && Math.abs(dx * 0.61 - dz * 0.79) < 10 ? 195.5 + Math.max(0, along - 5.6) / 5.6 : undefined;
+      stand.push({ x: p.x, z: p.z, r, cloth: i, off, up: 146 + Math.max(0, (p.x + p.z) * R - (kit.centre(146).x + kit.centre(146).z) * R) * 0.04 + (i % 5) * 0.4 });
+      if (off === undefined) near.push({ x: p.x - r, y: r * 0.6, z: p.z - r, colour: COLOURS[i % 2], size: 0.24 });
     }
     for (const across of [7, -7]) {
-      const got = festoon(kit, s, 146, 172, across, { every: 4, tall: 2.6, flags: true });
+      const got = festoon(kit, s, 146, 172, across, { every: 4, tall: 2.6, flags });
       near.push(...got.list);
     }
     // Paving, and lamp posts down both sides
@@ -188,12 +223,14 @@ export function wheels(kit) {
       }
     }
   }, cloth, false);
+  pitch(kit, stand, 140, 208.3);
+  unroll(kit, flags, 140, 180);
   kit.light(140, 208.3);
   kit.bulbs(140, 208.3, near);
   beams(kit, [[176, 26], [184, -20], [196, -24], [204, 30], [212, -22]].map(([b, across], i) => ({ ...kit.beside(b, across, 10), colour: COLOURS[i % 4] })), 168, 208.3);
 
-  carousel(kit, 166, -12, 144, 190);
-  carousel(kit, 199, -13, 172, 208.3);
+  carousel(kit, 166, -12, 144, 192, 160);
+  carousel(kit, 199, -13, 172, 208.3, 193);
 
   const last = kit.beside(248, 26, 20);
   wheel(kit, last, 13, 13, 214, 262, true);

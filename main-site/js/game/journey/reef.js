@@ -98,18 +98,29 @@ export function reef(kit) {
     parts.push({ from: 80, to: 126, meshes });
   }
 
-  // Flat spars side by side, crossing high over the way. Each turns see-through while the line is under it.
+  // Long pointed spars of rock crossing high over the way. Each turns see-through while the line is under it.
   [
-    [[105.8, 7, 1.5, 4.5], [103, -9, 0, 4], 4, 104.4, 106.1],
-    [[103.5, 10, 0, 3], [107.3, -9, -1, 7], 4, 105.5, 107.2],
-    [[111.5, -10, 1, 6], [110, 8, 2, 8], 3, 111.3, 113],
+    [[105.8, 7, 1.5, 4.5], [103, -9, 0, 4], 2, 104.4, 106.1],
+    [[103.5, 10, 0, 3], [107.3, -9, -1, 7], 2, 105.5, 107.2],
+    [[111.5, -10, 1, 6], [110, 8, 2, 8], 1, 111.3, 113],
   ].forEach(([from, to, n, under, past]) => {
     const s = new Sculpt();
     const p = beside(from[0], from[1], from[2]), q = beside(to[0], to[1], to[2]);
     for (let i = 0; i < n; i++) {
-      const o = i * 1.1, slip = pick(-1.5, 1.5);
-      beam(s, [p.x + o * R + slip, from[3] + pick(-0.4, 0.4), p.z + o * R], [q.x + o * R, to[3] + pick(-0.6, 0.6), q.z + o * R - slip],
-        pick(0.85, 1.25), 0.55, i % 2 ? "#3f5162" : "#4a5d6e", "#27323f", 0.6);
+      // A tip at each end and a four sided waist, thickest a third of the way along
+      const o = i * 1.9, wide = i ? 0.7 : 1.5;
+      const a = [p.x + o * R, from[3], p.z + o * R], b = [q.x + o * R, to[3] - i * 0.6, q.z + o * R];
+      const long = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, sx = -(b[2] - a[2]) / long, sz = (b[0] - a[0]) / long;
+      const waist = [0.35, 0.72].map((t, k) => {
+        const [x, y, z] = a.map((v, j) => v + (b[j] - v) * t), w = wide * (k ? 0.75 : 1);
+        return [[x + sx * w, y, z + sz * w], [x, y + w * 0.55, z], [x - sx * w, y, z - sz * w], [x, y - w * 0.55, z]];
+      });
+      const tone = ["#4a5d6e", "#3f5162", "#27323f", "#2f3c4a"];
+      for (let j = 0; j < 4; j++) {
+        const k = (j + 1) % 4;
+        s.tri(a, waist[0][k], waist[0][j], tone[j]).tri(b, waist[1][j], waist[1][k], tone[j]);
+        s.quad(waist[0][j], waist[0][k], waist[1][k], waist[1][j], tone[j]);
+      }
     }
     const glass = basic({ vertexColors: true, transparent: true });
     const mesh = s.mesh(glass, false);

@@ -161,11 +161,13 @@ export function makeKit(world, stage) {
     part(from, to, [mesh]);
     let shown = NaN;
     move(from, to, (beat) => {
-      const step = Math.floor(beat * 2);
+      const step = world.calm ? 0 : Math.floor(beat);
       if (step === shown) return;
       shown = step;
       list.forEach((b, i) => {
         const on = b.wake === undefined || beat >= b.wake - 3;
+        if (b.up !== undefined) put(mesh, i, b.x, b.y, b.z, (beat >= b.up + 1 || world.calm) && !(beat > b.off) ? b.size ?? 0.16 : 0);
+        mesh.instanceMatrix.needsUpdate = true;
         const k = !on ? 0.16 : (((b.n ?? i) - step) % 3 + 3) % 3 === 0 ? 1.15 : 0.62;
         mesh.setColorAt(i, paint.copy(base[i]).multiplyScalar(k));
       });
@@ -264,8 +266,28 @@ export function makeKit(world, stage) {
     const warm = ["#ffd27a", "#ff7aa8", "#7fe6ff"];
     for (let from = 0; from < level.beats; from += 24) {
       const list = spots.filter((p) => p.beat >= from && p.beat < from + 24);
-      bulbs(from - 14, from + 36, list.map((p) => ({ ...p, colour: p.beat < 205 ? "#ffd58a" : warm[p.n % 3] })));
+      if (list.length) runners(from - 14, from + 36, list, list.map((p) => (p.beat < 205 ? "#ffd58a" : warm[p.n % 3])));
     }
+  };
+
+  // Lamps on the path's edges: a wave leaves the line on every beat and runs ahead,
+  // and each one only shows once its piece of path is in place.
+  const runners = (from, to, list, colours) => {
+    const mesh = world.instanced(new OctahedronGeometry(1), bulbMat, list.length);
+    const base = colours.map((c) => new Color(c));
+    list.forEach((p, i) => mesh.setColorAt(i, base[i]));
+    part(from, to, [mesh]);
+    move(from, to, (beat) => {
+      const wave = (beat - Math.floor(beat)) * 8;
+      list.forEach((p, i) => {
+        const d = p.beat - beat;
+        const hit = world.calm ? 0 : Math.max(0, 1 - Math.abs(d - wave) * 0.9) * (1 - wave / 10);
+        const there = world.sunk(p.beat, beat) < 0.05;
+        put(mesh, i, p.x, p.y + hit * 0.25, p.z, there ? 0.12 + hit * 0.2 : 0, undefined, undefined, hit * 3);
+        mesh.setColorAt(i, paint.copy(base[i]).multiplyScalar(d < 0 ? 0.95 : 0.55 + hit * 0.9));
+      });
+      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+    });
   };
 
   return {

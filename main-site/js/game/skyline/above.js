@@ -3,7 +3,8 @@
 import { Color } from "../../../vendor/three.min.js";
 import { painted, shade } from "../sculpt.js";
 import { puff } from "./blocks.js";
-import { clamp01, ease, R, set, thump } from "./kit.js";
+import { back, clamp01, ease, R, set, thump } from "./kit.js";
+import { DROP } from "./live.js";
 
 const SEA = 14;
 const STONE = ["#c98d9c", "#b87f9a", "#d29a98"];
@@ -11,7 +12,7 @@ const GOLD = "#ffc648", DOME = ["#d96c6c", "#4f9a9c", "#8a5c9c", "#e89a4f"];
 const KITES = ["#e2453c", "#ffd23a", "#2f9ca8", "#8a4fb0", "#ff8a5c"];
 
 export function above(kit) {
-  const { level, rand, pick, any, beside, part, loose, move, many, model, tiles, free, hides, height, spot, flat } = kit;
+  const { world, level, rand, pick, any, beside, part, loose, move, many, model, shower, twin, tiles, free, hides, height, spot, flat } = kit;
   const END = level.beats + 30;
   const soft = kit.world.haze.add(painted({ emissive: "#4c3452" }));
   kit.owned.push(soft);
@@ -21,11 +22,13 @@ export function above(kit) {
   // A tapering white tower under the path, down into the cloud
   const column = (s, t, foot, stone, band) => {
     const w = t.x1 - t.x0, d = t.z1 - t.z0, x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2;
+    s.live(twin(t), () => {
     s.at({ x, z, y: t.top - 0.78 }, () => s.box(w + 0.14, 0.26, d + 0.14, band, band, band, true));
     s.at({ x, z, y: t.top - 3.2 }, () => s.box(w - 0.1, 2.7, d - 0.1, stone, stone, shade(stone, 0.8), true));
     s.at({ x, z, y: t.top - 3.5 }, () => s.box(w + 0.1, 0.3, d + 0.1, band, band, band, true));
     const nx = Math.min(w, 2.4), nz = Math.min(d, 2.4);
     s.at({ x, z, y: foot }, () => s.box(nx, t.top - 3.5 - foot, nz, shade(stone, 0.9), shade(stone, 0.86), shade(stone, 0.6), true));
+    });
   };
   part(228, 296, (s) => { for (const t of tiles(256, 288)) column(s, t, -34, "#e8e4f2", "#ffffff"); });
   part(254, 340, (s) => { for (const t of tiles(288, 320)) column(s, t, 4, "#9a5f8a", GOLD); });
@@ -39,14 +42,20 @@ export function above(kit) {
       const p = beside(b + pick(-1, 1), side * pick(8, 30 - thick * 12), pick(-4, 4));
       const s = pick(1.6, 3.6);
       const y = height(b) + pick(-11, -3) + thick * pick(0, 4);
-      if (free(p.x, p.z, s * 1.2) && !hides(p.x, p.z, s, y + s * 0.7, b - 6, b + 6)) rising.push({ x: p.x, y, z: p.z, s, k: rand() * 6 });
+      if (free(p.x, p.z, s * 1.2) && !hides(p.x, p.z, s, y + s * 0.7, b - 6, b + 6)) rising.push({ x: p.x, y, z: p.z, s, k: rand() * 6, b, side });
     }
   }
-  const climb = many(228, 300, (s) => puff(s, rand, "#ffffff", "#c9c2e4"), rising.length, { mat: soft });
+  const climb = many(228, 300, (s) => {
+    s.rock(rand, 2, 1.3, 2, "#ffffff", { low: "#c9c2e4", rough: 0.16 });
+    s.at({ x: 0.7, z: 0.25 }, () => s.rock(rand, 1.3, 0.95, 1.3, "#ffffff", { low: "#c9c2e4", rough: 0.18, detail: 0 }));
+  }, rising.length, { mat: soft });
   move(228, 300, (b, t) => {
     rising.forEach((c, i) => {
-      const k = c.s * (1 + thump(b + c.k, 4) * 0.06);
-      set(climb, i, c.x + Math.sin(t * 0.3 + c.k) * 0.8, c.y + Math.sin(t * 0.5 + c.k) * 0.3, c.z - Math.sin(t * 0.3 + c.k) * 0.8, c.k, k, k * 0.8, k);
+      // Crowding the way, then swept apart as the line comes through
+      const open = world.calm ? 1 : back(clamp01((b - c.b + 6) / 2.5));
+      const off = c.side * (open * 9 - 6);
+      const k = c.s * (1 + thump(b + c.k, 4) * 0.22);
+      set(climb, i, c.x + off * R + Math.sin(t * 0.3 + c.k) * 0.8, c.y + Math.sin(t * 0.5 + c.k) * 0.3 + (1 - clamp01(open)) * 2, c.z - off * R - Math.sin(t * 0.3 + c.k) * 0.8, c.k + off * 0.2, k, k * 0.8, k);
     });
     climb.instanceMatrix.needsUpdate = true;
   });
@@ -61,9 +70,9 @@ export function above(kit) {
       sea.push({ x: (u + v) * R, z: (u - v) * R, u, v, s: pick(5, 7.6), k: rand() * 6.28, y: SEA + pick(-1.6, 0.6) + (Math.abs(v) > 40 ? pick(-0.5, 2.5) : 0) });
     }
   }
-  const NEAR = 320;
+  const NEAR = 220;
   const waves = many(262, END, (s) => {
-    s.rock(() => 0.4, 2, 1.3, 2, "#ffd9d4", { low: "#b97aa6", rough: 0.08 });
+    s.rock(() => 0.4, 2.15, 1.35, 2.15, "#ffd9d4", { low: "#b97aa6", rough: 0.08 });
     s.at({ x: 0.75, z: 0.2 }, () => s.rock(() => 0.4, 1.2, 0.95, 1.2, "#ffd9d4", { low: "#b97aa6", rough: 0.1, detail: 0 }));
   }, NEAR, { mat: soft });
   let from = -1;
@@ -78,7 +87,9 @@ export function above(kit) {
     for (let i = from; i < sea.length && n < NEAR; i++) {
       const c = sea[i];
       if (Math.abs(c.v) > 92 && c.u < here + 30) continue;
-      const lift = Math.sin(t * 0.55 + c.k + c.u * 0.07) * 0.6 + thump(b + c.u * 0.06, 4) * 0.45;
+      // A swell that runs towards the line each bar
+      const wave = world.calm ? 0 : Math.max(0, Math.sin((b / 4 + c.u * 0.022) * Math.PI * 2)) ** 6;
+      const lift = Math.sin(t * 0.55 + c.k + c.u * 0.07) * 0.6 + wave * 2.1 * ease(b, 290, 294);
       set(waves, n++, c.x, c.y + lift + rise, c.z, c.k, c.s, c.s * 0.42, c.s);
     }
     for (; n < NEAR; n++) set(waves, n, 0, -99, 0, 0, 0);
@@ -99,6 +110,8 @@ export function above(kit) {
         while (top > SEA + 1 && hides(p.x, p.z, w / 2 + 0.5, top + 5, b - 9, b + 9)) top -= 1.5;
         if (top <= SEA + 1) continue;
         const stone = any(STONE), roof = any(DOME);
+        const rise = { kind: DROP, when: Math.floor((b - 9 + (side > 0 ? 0.5 : 0)) * 2) / 2, over: 2.4, amt: -18, hub: [p.x, top, p.z] };
+        s.live(rise, () => {
         s.at({ x: p.x, z: p.z, y: 4 }, () => s.box(w, top - 4, w, stone, stone, shade(stone, 0.7), true));
         s.at({ x: p.x, z: p.z, y: top }, () => s.box(w + 0.6, 0.4, w + 0.6, GOLD, GOLD, GOLD, true));
         for (let y = top - 1.8; y > SEA - 1; y -= 2) {
@@ -108,6 +121,8 @@ export function above(kit) {
           }
         }
         const kind = rand();
+        // The tops jump off and settle, in a wave going away
+        s.live({ ...rise, hop: 1.1 }, () => {
         if (kind < 0.4) {
           // A dome
           for (let i = 0; i < 4; i++) {
@@ -121,8 +136,10 @@ export function above(kit) {
         } else {
           s.at({ x: p.x, z: p.z, y: top + 0.4 }, () => s.box(w * 0.6, 1.4, w * 0.6, stone, stone, stone, true));
           s.pole([p.x, top + 1.8, p.z], [p.x, top + 4.4, p.z], 0.07, "#6a4a66", 0.04, 4);
-          flags.push({ x: p.x, y: top + 4.2, z: p.z, colour: any(KITES), k: rand() });
+          flags.push({ x: p.x, y: top + 4.2, z: p.z, colour: any(KITES), k: rand(), b: rise.when });
         }
+        });
+        });
       }
     }
   });
@@ -133,7 +150,7 @@ export function above(kit) {
   }, flags.length, { mat: flat });
   flags.forEach((f, i) => banners.setColorAt(i, tint(f.colour)));
   move(250, END, (b, t) => {
-    flags.forEach((f, i) => set(banners, i, f.x, f.y, f.z, -0.4 + Math.sin(t * 2.2 + f.k * 6) * 0.3 + thump(b + f.k, 2) * 0.4, 1 + thump(b, 1) * 0.12, 1, 1));
+    flags.forEach((f, i) => set(banners, i, f.x, f.y, f.z, -0.4 + Math.sin(t * 2.2 + f.k * 6) * 0.3 + thump(b + f.k, 2) * 0.9, world.calm || b > f.b + 2 ? 1 + thump(b, 1) * 0.35 : 0, 1, 1));
     banners.instanceMatrix.needsUpdate = true;
   });
 
@@ -181,7 +198,10 @@ export function above(kit) {
   move(250, END, (b, t) => {
     for (const s of ships) {
       if (b < s.show[0] || b > s.show[1]) continue;
-      s.ship.position.y = s.y + Math.sin(t * 0.6 + s.k * 2) * 0.5 + thump(b, 4) * 0.35;
+      // A barrel roll as each phrase turns, one ship after another
+      const spin = world.calm ? 0 : ease((((b - 304 - s.k * 2) % 16) + 16) % 16, 0, 3);
+      s.ship.rotation.x = b > 303 ? spin * Math.PI * 2 : 0;
+      s.ship.position.y = s.y + Math.sin(t * 0.6 + s.k * 2) * 0.5 + thump(b, 4) * 1.1;
       s.ship.rotation.z = Math.sin(t * 0.4 + s.k) * 0.02 + thump(b, 4) * 0.015;
       s.screws.forEach((screw) => { screw.rotation.x = t * 11; });
     }
@@ -215,7 +235,8 @@ export function above(kit) {
       const dip = thump(b + (i % 2), 2);
       const x = k.x + Math.sin(t * 0.9 + k.k) * 0.9, y = k.y + Math.sin(t * 1.3 + k.k) * 0.4 + dip * 0.7, z = k.z + Math.cos(t * 0.8 + k.k) * 0.6;
       const lean = Math.sin(t * 1.1 + k.k) * 0.25 + dip * 0.25 * k.side;
-      set(sails, i, x, y, z, -Math.PI / 4, k.size, k.size, k.size, -0.3, lean);
+      const loop = world.calm ? 0 : ease((((b - k.k * 2) % 8) + 8) % 8, 0, 2) * Math.PI * 2;
+      set(sails, i, x + Math.sin(loop) * 1.8 * k.side, y + (1 - Math.cos(loop)) * 1.8, z - Math.sin(loop) * 1.8 * k.side, -Math.PI / 4, k.size, k.size, k.size, -0.3, lean + loop * k.side);
       for (let j = 0; j < 7; j++) {
         const u = j + 1;
         set(tails, i * 7 + j, x + Math.sin(t * 3 - u * 0.8 + k.k) * u * 0.09 + u * 0.18 * k.side, y - 1.4 * k.size - u * 0.42, z - u * 0.14, -Math.PI / 4, 0.8, 0.8, 0.8, 0, Math.sin(t * 3 - u + k.k) * 0.6);
@@ -244,7 +265,11 @@ export function above(kit) {
     balloons.push({ mesh, y, k: balloons.length });
   }
   move(262, END, (b, t) => {
-    for (const q of balloons) q.mesh.position.y = q.y + Math.sin(t * 0.4 + q.k * 1.7) * 1.1 + thump(b, 8) * 0.4;
+    for (const q of balloons) {
+      const puffed = thump(b + q.k, 4);
+      q.mesh.position.y = q.y + Math.sin(t * 0.4 + q.k * 1.7) * 1.1 + puffed * 1.4;
+      q.mesh.scale.set(1 + puffed * 0.14, 1 - puffed * 0.08, 1 + puffed * 0.14);
+    }
   });
 
   // Planes crossing ahead on the phrases, leaving a trail of puffs
@@ -288,6 +313,47 @@ export function above(kit) {
       set(gulls, i * 2 + 1, x, d.y, z, -Math.PI / 4, 1, 1, -1, flap);
     });
     gulls.instanceMatrix.needsUpdate = true;
+  });
+
+  // Great whales leaping out of the cloud beside the way
+  const breaches = [[292, 1], [304, -1], [320, 1], [336, -1]].map(([at, side]) => {
+    let p = beside(at + 7, side * 17, 0);
+    for (const far of [15, 18, 21, 25]) {
+      p = beside(at + 7, side * far, 0);
+      if (free(p.x, p.z, 7)) break;
+    }
+    return { at, side, x: p.x, z: p.z };
+  });
+  for (const w of breaches) {
+    const whale = loose(w.at - 6, w.at + 8, w.x, -99, w.z, (s) => {
+      s.rock(() => 0.2, 11, 4.6, 4.4, "#7f8fd0", { low: "#f4e4f0" });
+      s.at({ x: -6, y: 0.4 }, () => s.rock(() => 0.2, 5, 2, 2, "#7f8fd0", { low: "#e8d4ea" }));
+      for (const z of [-1, 1]) {
+        s.tri([-7.8, 0.5, 0], [-10.6, 0.9, z * 3.2], [-9.6, 0.5, 0], "#6676b8").tri([-9.6, 0.5, 0], [-10.6, 0.9, z * 3.2], [-7.8, 0.5, 0], "#6676b8");
+        s.tri([1.6, -1, z * 1.9], [-0.8, -2.2, z * 4.6], [-0.4, -1.1, z * 1.8], "#6676b8").tri([-0.4, -1.1, z * 1.8], [-0.8, -2.2, z * 4.6], [1.6, -1, z * 1.9], "#6676b8");
+        s.at({ x: 3.6, y: 0.4, z: z * 1.75 }, () => s.rock(() => 0, 0.55, 0.55, 0.4, "#2a2448", { detail: 0 }));
+      }
+    }, { shadow: false, mat: flat });
+    whale.rotation.order = "YXZ";
+    whale.scale.setScalar(1.3);
+    move(w.at - 6, w.at + 8, (b) => {
+      // Up out of the sea on the beat, over in an arc and back under
+      const u = (b - w.at + 1) / 8;
+      whale.visible = !world.calm && u > 0 && u < 1;
+      whale.position.set(w.x + (u - 0.5) * 13 * R, SEA - 5 + Math.sin(u * Math.PI) * 12, w.z - (u - 0.5) * 13 * R);
+      whale.rotation.set((u - 0.5) * 0.9 * w.side, Math.PI / 4, Math.cos(u * Math.PI) * 0.95);
+    });
+  }
+  shower(286, END, {
+    events: breaches.flatMap((w) => [{ ...w, at: w.at - 0.6, off: -5.5 }, { ...w, at: w.at + 5.6, off: 5.5 }]), n: 22, life: 3.4, live: 4, mat: soft,
+    draw: (s) => s.rock(() => 0.3, 1, 1, 1, "#ffe4e0", { low: "#d8a8c4", detail: 0 }),
+    put(ev, j, t, o) {
+      const u = t / 3.4, a = (j / 22) * 6.283, out = 1 + (j % 3) + u * 4;
+      o.x = ev.x + ev.off * R + Math.cos(a) * out;
+      o.z = ev.z - ev.off * R + Math.sin(a) * out;
+      o.y = SEA + Math.sin(u * Math.PI) * (2 + (j % 4) * 1.3);
+      o.sx = o.sy = o.sz = (1 - u) * (1.2 + (j % 3) * 0.5);
+    },
   });
 
   // The sun going down behind it all

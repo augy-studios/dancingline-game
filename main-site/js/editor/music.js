@@ -186,6 +186,8 @@ export async function prepareSong(file, { onStep = () => {}, signal, maxBytes = 
     return { mp3, duration: sound.duration, bitrate, ...found };
   } catch (error) {
     if (signal?.aborted) throw problem("cancelled");
-    throw MESSAGES[error?.code] ? error : problem("failed");
+    if (MESSAGES[error?.code]) throw error;
+    console.error(error);
+    throw problem("failed");
   }
 }

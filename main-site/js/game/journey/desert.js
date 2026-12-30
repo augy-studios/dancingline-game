@@ -324,7 +324,9 @@ export function desert(kit) {
     const shapes = [0, 1].map(() => {
       const s = new Sculpt();
       props.cactus(s, rand, 6);
-      return s.geometry();
+      const g = s.geometry(), col = g.attributes.color;
+      for (let i = 0; i < col.array.length; i++) col.array[i] = Math.min(1, col.array[i] * [1.2, 1.32, 1][i % 3]);
+      return g;
     });
     const meshes = shapes.map((g, k) => world.instanced(g, solid, Math.ceil(CACTI.length / 2)));
     const cacti = CACTI.map(([b, across, ahead, tall, la, lh, born], i) => {
@@ -332,7 +334,7 @@ export function desert(kit) {
       const dir = new Vector3((lh + la) * R, 1, (lh - la) * R).normalize();
       const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), dir)
         .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), rand() * 6.28));
-      return { at, turn, born, k: -1, size: tall / 8, mesh: meshes[i % 2], n: i >> 1 };
+      return { at, turn, born, k: -1, size: tall / 7.4, mesh: meshes[i % 2], n: i >> 1 };
     });
     const m = new Matrix4(), size = new Vector3();
     meshes.forEach((mesh) => {

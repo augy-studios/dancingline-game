@@ -1,7 +1,8 @@
 // Scenery for The Chaos: a field of blocks, a walled tunnel, beams over a glow, then cliffs.
 // Everything drifts, turns or slides into place as the line comes near.
 
-import { BoxGeometry, Euler, Group, Matrix4, Mesh, MeshLambertMaterial, Quaternion, Vector3 } from "../../vendor/three.min.js";
+import { BoxGeometry, Euler, Group, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, Quaternion, Vector3 } from "../../vendor/three.min.js";
+import { glow } from "./journey/kit.js";
 import { mulberry32, pointAt } from "./level.js";
 
 const FIRST = 1.625;
@@ -46,9 +47,16 @@ export function buildChaos(world) {
     mesh.setMatrixAt(i, m.compose(at.set(x, y, z), turn, size.set(w, h, d)));
     mesh.instanceMatrix.needsUpdate = true;
   };
+  // A box whose far end along x is pinched: the long pointed beams.
+  const tapered = (end) => {
+    const g = new BoxGeometry(1, 1, 1), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getX(i) > 0) p.setXYZ(i, p.getX(i), p.getY(i) * end, p.getZ(i) * end);
+    g.computeVertexNormals();
+    return g;
+  };
   // Many boxes of one colour. `list` items are { x, y, z, w, h, d, ... } with optional motion.
-  const boxes = (list, mat, shadows = false) => {
-    const mesh = world.instanced(new BoxGeometry(1, 1, 1), mat, Math.max(1, list.length));
+  const boxes = (list, mat, shadows = false, shape = new BoxGeometry(1, 1, 1)) => {
+    const mesh = world.instanced(shape, mat, Math.max(1, list.length));
     mesh.castShadow = mesh.receiveShadow = shadows;
     group.add(mesh);
     list.forEach((b, i) => {
@@ -186,6 +194,9 @@ export function buildChaos(world) {
   for (const [beat, side, y, length, x] of [[81, 24, -2, 18, 0], [90, -22, -7, 16, 1], [94, -26, -8, 16, 1], [93, 19, -4, 12, 0]]) {
     bars.push({ ...beside(beat, side), y, w: x ? length : 2.2, h: 1.4, d: x ? 2.2 : length, from: beat - 22, to: beat + 9, beat, dy: 1, sway: 0.4 });
   }
+  for (const [beat, side, y, length, x] of [[89, 9.5, 0, 26, 0], [101, 11, 1, 30, 0]]) {
+    beams.push({ ...beside(beat, side, -5), y, w: x ? length : 2.6, h: 2.6, d: x ? 2.6 : length, from: beat - 22, to: beat + 9, beat, early: -1, over: 6, far: 20, dx: 0, dz: 1, sway: 0.5 });
+  }
   boxes(beams, brown);
   boxes(bars, tan);
 
@@ -194,22 +205,24 @@ export function buildChaos(world) {
   const cliffs = [[], [], []];
   const cliff = (list, x0, z0, x1, z1, wide, top, beat, up, leave, lean) => list.push({
     x: (x0 + x1) / 2, y: (top + DEEP) / 2, z: (z0 + z1) / 2, w: Math.abs(x1 - x0) + wide, h: top - DEEP, d: Math.abs(z1 - z0) + wide,
-    from: beat - 46, to: beat + 22, beat, early: 16, over: 14, far: up, dy: -1, leave, lean,
+    from: beat - 52, to: beat + 22, beat, early: 22, over: 14, far: up, dy: -1, leave, lean,
   });
-  for (const [side, top] of [[6.5, -4], [-6.5, -5], [12, -10]]) {
+  // Outer walls climb in steps and drop again, which reads as a row of pointed fins.
+  const fin = (beat, period) => ((beat / period) % 1) * 8 - 8;
+  for (const [side, top] of [[6.5, -4], [-6.5, -5]]) {
     for (const s of level.segments) {
       const beat = s.beat - FIRST;
       if (beat < 114.5 || beat > 133.5) continue;
       const o = side * R;
-      cliff(cliffs[side > 0 ? 1 : 2], s.x + o, s.z - o, s.end.x + o, s.end.z - o, 1.7, top, beat, 16, Math.abs(side) > 10 ? 130 : 0, 0.3);
+      cliff(cliffs[side > 0 ? 1 : 2], s.x + o, s.z - o, s.end.x + o, s.end.z - o, 1.5, top, beat, 16, 0, 0.3);
     }
   }
-  for (const [side, top, wide, list, step] of [[20, -1.5, 3.4, 1, 1.9], [-17, -0.5, 2.4, 0, 1.5], [-34, -4, 4, 1, 2.6], [38, -5, 5, 0, 2.4]]) {
+  for (const [side, top, wide, list, step] of [[18, -7, 1.6, 1, 1.9], [-17, -6, 1.3, 0, 1.5], [-34, -12, 2.4, 1, 2.6], [38, -13, 2.6, 0, 2.4]]) {
     let p = beside(113, side), left = side > 0;
     for (let beat = 113; beat < 132; beat += step) {
       const len = pick(0.75, 1.25) * step * level.upb;
       const q = { x: p.x + (left ? len : 0), z: p.z + (left ? 0 : len) };
-      cliff(cliffs[list], p.x, p.z, q.x, q.z, wide, top, beat, 24, 129.5 + rand(), left ? -0.35 : 0.35);
+      cliff(cliffs[list], p.x, p.z, q.x, q.z, wide, top + fin(beat + Math.abs(side), 6.5) + 4, beat, 24, 129.5 + rand(), left ? -0.35 : 0.35);
       p = q;
       left = !left;
     }
@@ -230,12 +243,12 @@ export function buildChaos(world) {
   /* Long blocks that float past the last cliffs */
 
   const floats = [[], []];
-  for (let i = 0; i < 20; i++) {
-    const beat = 135 + i * 2.3;
-    const side = (i % 2 ? 1 : -1) * pick(20, 40);
+  for (let i = 0; i < 18; i++) {
+    const beat = 141 + i * 2.1;
+    const side = (i % 2 ? 1 : -1) * pick(20, 40) * (i < 3 ? 1.35 : 1);
     const length = pick(30, 46), size = pick(4.4, 7);
     // Most point in at the path.
-    const yaw = -Math.PI / 4 + pick(-0.5, 0.5);
+    const yaw = -Math.PI / 4 + pick(-0.5, 0.5) + (side > 0 ? 0 : Math.PI);
     floats[rand() < 0.7 ? 0 : 1].push({
       ...beside(beat, side), y: Math.abs(side) < 27 ? -pick(11, 20) : -pick(4, 14), w: length, h: size, d: size, rx: pick(-0.4, 0.4), ry: yaw, rz: pick(-0.25, 0.25),
       from: beat - 24, to: beat + 12, beat, early: 3, over: 9, far: pick(8, 26), dx: Math.sign(side) * R, dz: -Math.sign(side) * R,
@@ -252,7 +265,7 @@ export function buildChaos(world) {
     [179.2, 16, 9, -5, 32, 4.4, -0.25, 44, 0.6],
   ]) {
     floats[size > 4.8 ? 1 : 0].push({
-      ...beside(beat, side, on), y, w: length, h: size * 0.8, d: size, ry: -Math.PI / 4 + turned,
+      ...beside(beat, side, on), y, w: length, h: size * 0.8, d: size, ry: -Math.PI / 4 + turned + (side > 0 ? 0 : Math.PI),
       from: beat - 3, to: beat + 12, beat, early: 0, over, far, dx: R, dz: -R,
     });
   }
@@ -260,14 +273,14 @@ export function buildChaos(world) {
   const heart = level.pyramid, middleX = heart.x + heart.size / 2, middleZ = heart.z + heart.size / 2;
   for (let i = 0; i < 9; i++) {
     const a = Math.PI / 4 - 2.1 + (i / 8) * 4.2; // none on the side the line comes from
-    floats[i % 3 === 1 ? 1 : 0].push({ x: 0, y: -200, z: 0, w: 34, h: 3.6, d: 4.6, from: 172, to: 230, beat: 180, fan: a, low: -pick(3, 9) });
+    floats[i % 3 === 1 ? 1 : 0].push({ x: 0, y: -200, z: 0, w: 44, h: 4.6, d: 6.4, from: 172, to: 230, beat: 180, fan: a, low: -pick(3, 9) });
   }
-  const fan = [boxes(floats[0], orange), boxes(floats[1], brown)];
+  const fan = [boxes(floats[0], orange, false, tapered(0.4)), boxes(floats[1], brown, false, tapered(0.4))];
   movers.push({ from: 172, to: 230, move(beat) {
     floats.forEach((list, k) => list.forEach((b, i) => {
       if (b.fan === undefined) return;
-      const a = b.fan + (beat - 180) * 0.035, away = 52 - 13 * ease(beat, 174, 181) - 9 * ease(beat, 181, 193);
-      pose(fan[k], i, middleX + Math.sin(a) * away, b.low, middleZ + Math.cos(a) * away, b.w, b.h, b.d, 0, a - Math.PI / 2, 0.08);
+      const a = b.fan + (beat - 180) * 0.035, away = 49 - 14 * ease(beat, 174, 181) - 10 * ease(beat, 181, 193);
+      pose(fan[k], i, middleX + Math.sin(a) * away, b.low, middleZ + Math.cos(a) * away, b.w, b.h, b.d, 0, a + Math.PI / 2, -0.08);
     }));
   } });
 
@@ -282,11 +295,55 @@ export function buildChaos(world) {
     comb.forEach((o, i) => pose(teeth, i, combAt.x + Math.cos(a) * o * 2.9, -30 + up * 26 - drop * 40, combAt.z - Math.sin(a) * o * 2.9, 1.9, 1.9, 34, 0, a, 0));
   } });
 
+  // The post the line starts on, pointed at the bottom
+  const post = new Mesh(tapered(0.15), brown);
+  post.position.set(level.start?.x ?? spot(-FIRST).x, -11.2, level.start?.z ?? spot(-FIRST).z);
+  post.rotation.z = -Math.PI / 2;
+  post.scale.set(21, 2.4, 2.4);
+  group.add(post);
+
+  /* Flares: a ball of light across the screen. Rows are [beat, x, y, size, strength] on a 768 by 432 view. */
+
+  const TAN = Math.tan((40 * Math.PI) / 180), FAR = 8;
+  const card = new PlaneGeometry(1, 1);
+  const flares = [
+    ["#ffa024", [[63.8, 250, 225, 40, 0], [64, 250, 225, 66, 1], [64.5, 190, 290, 54, 0.8], [65.1, 130, 370, 36, 0]]],
+    ["#ffb040", [[79.8, 500, 210, 36, 0], [80.2, 495, 120, 90, 1], [80.7, 470, 40, 130, 1], [81.3, 455, -30, 100, 0]]],
+    ["#ffc860", [[110.9, 330, 190, 18, 0], [111.1, 322, 180, 34, 1], [111.6, 220, 140, 26, 0.8], [112.2, 110, 90, 18, 0]]],
+  ].map(([colour, rows]) => {
+    const mat = new MeshBasicMaterial({ map: glow(colour, "#fffef0"), transparent: true, depthTest: false, depthWrite: false, fog: false, blending: 2 });
+    mats.push(mat);
+    const mesh = new Mesh(card, mat);
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 8;
+    group.add(mesh);
+    return { mesh, rows };
+  });
+  const flash = (b) => {
+    for (const { mesh, rows } of flares) {
+      const last = rows.length - 1;
+      mesh.visible = b > rows[0][0] && b < rows[last][0];
+      if (!mesh.visible) continue;
+      let i = 1;
+      while (i < last && rows[i][0] < b) i++;
+      const p = rows[i - 1], q = rows[i], k = (b - p[0]) / (q[0] - p[0]);
+      const [, x, y, wide, strong] = p.map((v, j) => v + (q[j] - v) * k);
+      const cam = world.camera, aspect = cam.aspect;
+      mesh.position.set((x / 384 - 1) * TAN * aspect * FAR, (1 - y / 216) * TAN * FAR, -FAR).applyMatrix4(cam.matrixWorld);
+      mesh.quaternion.copy(cam.quaternion);
+      mesh.scale.setScalar(((wide * 1.6) / 216) * TAN * FAR);
+      mesh.material.opacity = world.calm ? 0 : strong;
+    }
+  };
+
   return {
     group,
     update(beat) {
       const b = beat - FIRST;
       for (const it of movers) if (b > it.from && b < it.to) it.move(b);
+      flash(b);
+      post.visible = b < 12;
       tunnel.visible = b > 42 && b < 86;
       // Until then it is a small box that keeps its distance, then comes up and tips level.
       const open = ease(b, 64.8, 67.8), come = ease(b, 60.5, 66.4), near = ease(b, 43, 55);

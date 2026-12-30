@@ -15,6 +15,7 @@ import { buildChaos } from "./chaos.js";
 import { buildDazzling } from "./dazzling.js";
 import { Haze } from "./haze.js";
 import { buildJourney } from "./journey.js";
+import { buildMade } from "./made.js";
 import { buildRacing } from "./racing.js";
 import { buildSkyline } from "./skyline.js";
 import { buildPiano } from "./piano.js";
@@ -309,7 +310,8 @@ export class World {
     });
     this.shaded?.dispose();
     this.stage?.dispose();
-    this.stage = null;
+    this.made?.dispose();
+    this.stage = this.made = null;
     this.root = null;
   }
 
@@ -356,7 +358,7 @@ export class World {
     this.spells = glassSpells(this.level);
     // Another colour from a beat on
     if (this.tinted) {
-      const base = new Color(LOOKS[this.level.def.scenes[0].look].path), to = this.tinted.mat.color;
+      const base = new Color((LOOKS[this.level.def.scenes[0].look] ?? this.level.def.scenes[0].look).path), to = this.tinted.mat.color;
       const mix = new Color(to.r / base.r, to.g / base.g, to.b / base.b), plain = new Color(1, 1, 1);
       for (const p of this.laid) p.mesh.setColorAt(p.i, p.beat >= this.tinted.from - 0.01 ? mix : plain);
     }
@@ -480,9 +482,21 @@ export class World {
     const rand = mulberry32(def.seed * 7 + 1);
     this.props = [];
     this.propMesh = {};
+    // What a player put in, on its own or on top of a built-in level's scenery
+    if (def.made) {
+      this.made = buildMade(this);
+      this.root.add(this.made.group);
+      if (def.stage === "made") return;
+    }
     if (def.stage) {
-      this.stage = STAGES[def.stage](this);
-      this.root.add(this.stage.group);
+      try {
+        this.stage = STAGES[def.stage](this);
+        this.root.add(this.stage.group);
+      } catch (err) {
+        // A player may have changed the path past what the scenery can follow.
+        if (!def.made) throw err;
+        console.warn("scenery left out:", err);
+      }
       return;
     }
 
@@ -544,7 +558,8 @@ export class World {
     const gem = this.level.def.gem ?? GEM_COLOUR;
     this.mat.gem.color.set(gem);
     this.mat.gem.emissive.set(gem).multiplyScalar(0.35);
-    this.gems = this.instanced(new IcosahedronGeometry(0.62, 0), this.mat.gem, Math.max(1, gems.length));
+    const stone = this.level.def.gemShape === "coin" ? new CylinderGeometry(0.6, 0.5, 0.45, 6) : new IcosahedronGeometry(0.62, 0);
+    this.gems = this.instanced(stone, this.mat.gem, Math.max(1, gems.length));
     this.gems.castShadow = true;
     this.root.add(this.gems);
 
@@ -694,9 +709,10 @@ export class World {
   // How far along the level you are, every tenth.
   buildMarks() {
     this.marks = this.markSpots.flatMap((spot, i) => {
-      if (!spot) return [];
+      if (!spot || spot.off) return [];
       const sign = this.sign(spot);
-      return [{ sign, spot, mesh: this.decal(sign, textTexture(`${(i + 1) * 10}%`), 0, 2.6 * (spot.size ?? 1), 1.3 * (spot.size ?? 1), spot.turn, "#ffffff") }];
+      const size = (spot.size ?? 1) * ((spot.bare && this.level.def.markSize) || 1), turn = this.level.def.markTurn ?? spot.turn;
+      return [{ sign, spot, mesh: this.decal(sign, textTexture(`${(i + 1) * 10}%`), 0, 2.6 * size, 1.3 * size, turn, "#ffffff") }];
     });
   }
 
@@ -835,12 +851,23 @@ export class World {
       if (down === (p.down ?? 0) && fell === (p.fell ?? 0)) return;
       p.down = down;
       p.fell = fell;
+      // A level can give a piece its own way in: [dx, dy, dz, rx, ry, rz, size] for how far off it still is.
+      const how = down > 0 && this.riseAt(p.beat)?.how;
+      if (how) {
+        const [dx, dy, dz, rx, ry, rz, k = 1] = how(Math.cbrt(down / (this.riseAt(p.beat).depth ?? 30)), i);
+        m4.compose(pos.set(p.x + dx, p.y + dy, p.z + dz), quat.setFromEuler(euler.set(rx, ry, rz)), scl.set(p.w * k, p.h * k, p.d * k));
+        p.mesh.setMatrixAt(p.i, m4);
+        touched.add(p.mesh);
+        return;
+      }
       // Squares come from high up ahead, pieces that break off tip over backwards.
       const on = down < 0 ? -down * 0.5 : -fell * 2.4;
       const tip = down < 0 ? down * 0.02 * (i % 2 ? 1 : -1) : fell * (i % 2 ? 0.5 : -0.4);
+      // Pieces that roll turn over about their length on the way up.
+      const r = this.riseAt(p.beat), roll = r?.roll && down > 0 ? Math.cbrt(down / r.depth) * Math.PI : 0, alongX = p.w > p.d;
       m4.compose(
         pos.set(p.x + on, p.y - down - 7 * fell * fell, p.z + on),
-        quat.setFromEuler(euler.set(tip, 0, tip * 0.6)),
+        quat.setFromEuler(euler.set(tip + (alongX ? roll : 0), 0, tip * 0.6 + (alongX ? 0 : roll))),
         scl.set(p.w, p.h, p.d).multiplyScalar(fell < 3 ? 1 : 0),
       );
       p.mesh.setMatrixAt(p.i, m4);
@@ -1170,7 +1197,8 @@ export class World {
       mesh.material.opacity = 0.75;
       sign.position.y = this.signHeight(spot, beat);
     }
-    this.stage?.update(beat, this.colours, dt);
+    this.stage?.update(beat, this.colours, dt, view);
+    this.made?.update(beat, this.colours, dt);
     this.movePyramid(beat);
     this.raise(beat);
     this.growStamps(dt);

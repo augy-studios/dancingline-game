@@ -17,10 +17,16 @@ import { createLiveLevel } from "./js/live/live-level.js";
 import { drawOrder, initLobby, openRace } from "./js/race/lobby.js";
 import { pointsFor } from "./js/game/points.js";
 import { clearRun, initLeaderboard, resetNameForm, runFinished } from "./js/leaderboard.js";
+import { officialLevels, openLevel as fetchLevel, savedOfficialLevels } from "./js/made/cloud.js";
+import { cached, pictureOf } from "./js/made/picture.js";
+import { initReport, openReport } from "./js/made/report.js";
+import { createShelf, onBoard } from "./js/made/shelf.js";
 
 const $ = (id) => document.getElementById(id);
 const audio = new AudioEngine();
 const race = new Race(LEVELS);
+const shelf = createShelf(LEVELS);
+const { all, compiled } = shelf;
 let game = null;
 let current = null;
 let timers = [];
@@ -70,19 +76,20 @@ function buildThemeModal() {
 
 /* Home */
 
-const compiled = LEVELS.map((def) => compileLevel(def));
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const escape = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function drawLevels() {
-  $("levelList").innerHTML = LEVELS.map((def, i) => {
-    const r = recordFor(def.id);
-    const l = compiled[i];
-    return `<button class="level-card glass" type="button" data-level="${i}">
-      <img src="/images/levels/${def.id}.webp" alt="" width="640" height="480">
+function card(i) {
+  const def = all[i], l = compiled[i];
+  const r = recordFor(def.id);
+  // A made level's picture is drawn after the page is up, over its sky colour.
+  const src = def.made ? cached(def) : `/images/levels/${def.id}.webp`;
+  return `<button class="level-card glass" type="button" data-level="${i}">
+      <img ${src ? `src="${src}"` : `data-picture="${i}" style="background:${def.made.looks[0].sky}"`} alt="" width="640" height="480">
       <span class="level-body">
-        <strong>${def.name}</strong>
-        <small>${def.blurb}</small>
-        <small>Difficulty ${def.difficulty} of 5, ${def.bpm} BPM, ${clock(l.duration)}</small>
+        <strong>${escape(def.name)}</strong>
+        <small>${escape(def.blurb)}</small>
+        <small>Difficulty ${def.difficulty} of 5, ${Math.round(def.bpm)} BPM, ${clock(l.duration)}</small>
         <span class="level-stats">
           <span>Best ${r.best}%</span>
           <span><i data-icon="gem"></i>${r.gems}/${l.gems.length}</span>
@@ -91,8 +98,80 @@ function drawLevels() {
         <span class="meter"><i style="width:${r.best}%"></i></span>
       </span>
     </button>`;
-  }).join("");
+}
+
+function drawLevels() {
+  $("levelList").innerHTML = shelf.order().map(card).join("");
   hydrateIcons($("levelList"));
+  paintPictures();
+}
+
+// One picture at a time, so the page stays quick to the touch.
+let painting = false;
+function paintPictures() {
+  if (painting) return;
+  painting = true;
+  const step = () => {
+    const img = $("levelList").querySelector("img[data-picture]");
+    painting = Boolean(img);
+    if (!img) return;
+    try {
+      img.src = pictureOf(compiled[Number(img.dataset.picture)]);
+      img.style.background = "";
+    } catch (err) {
+      console.warn("no picture:", err);
+    }
+    delete img.dataset.picture;
+    setTimeout(step, 0);
+  };
+  requestAnimationFrame(() => setTimeout(step, 0));
+}
+
+/* Official made levels */
+
+function showOfficial(rows) {
+  if (!shelf.setOfficial(rows)) return;
+  const at = document.activeElement?.closest("#levelList [data-level]")?.dataset.level;
+  drawLevels();
+  if (at !== undefined) document.querySelector(`[data-level="${at}"]`)?.focus({ preventScroll: true });
+}
+
+function loadOfficial() {
+  officialLevels().then(showOfficial, () => {});
+}
+
+/* A level opened by its link, /?made=<id> */
+
+let asked = 0; // moves on when the player goes somewhere else
+
+const linkedId = () => new URLSearchParams(location.search).get("made");
+function cleanAddress() {
+  if (linkedId() !== null) history.replaceState(null, "", location.pathname);
+}
+
+function madeNote(text) {
+  $("madeNote").textContent = text;
+  $("madeNote").hidden = !text;
+}
+
+async function openLinked(id) {
+  const ticket = ++asked;
+  enterGame();
+  hint("Loading");
+  let index = -1;
+  let problem = "This level can't be opened here. Reload the page to get the latest version.";
+  try {
+    index = shelf.put(await fetchLevel(id));
+  } catch (err) {
+    // An official level on the saved list still opens offline.
+    const saved = err.status !== 404 && savedOfficialLevels().find((row) => row.id === id);
+    if (saved) index = shelf.put(saved, true);
+    else problem = err.message;
+  }
+  if (ticket !== asked) return;
+  if (index >= 0) return openLevel(index);
+  goHome();
+  madeNote(problem);
 }
 
 function drawLines() {
@@ -110,7 +189,7 @@ const GRAPHICS_NOTES = {
   high: "Detailed water, no shadows.",
   low: "Simple water and fewer pixels, for slower devices.",
 };
-const guidesOn = () => settings.guides ?? Boolean(LEVELS[current]?.teaches);
+const guidesOn = () => settings.guides ?? Boolean(all[current]?.teaches);
 
 function applySettings() {
   audio.setVolumes(settings.music / 100, settings.effects ? settings.sfx / 100 : 0);
@@ -127,6 +206,8 @@ function applySettings() {
 }
 
 function drawSettings() {
+  // Only from inside a level, and not in a race
+  $("remakeBtn").hidden = !game?.running || Boolean(game.race);
   $("setSfx").disabled = !settings.effects;
   $("guideBtn").setAttribute("aria-pressed", String(guidesOn()));
   $("guideState").textContent = guidesOn() ? "ON" : "OFF";
@@ -156,7 +237,7 @@ function clearTimers() {
   $("count").classList.add("hidden");
 }
 function closeGameModals() {
-  ["pauseModal", "reviveModal", "deathModal", "completeModal", "raceQuitModal"].forEach(closeModal);
+  ["pauseModal", "reviveModal", "deathModal", "completeModal", "raceQuitModal", "reportModal"].forEach(closeModal);
 }
 
 let hintText = "";
@@ -192,6 +273,7 @@ function drawResult(id, g, percent, kept, gems) {
   const l = g.level;
   const part = (name) => $(id).querySelector(`[data-r="${name}"]`);
   part("name").textContent = l.def.name;
+  part("by").textContent = l.def.maker ? `by ${l.def.maker}` : "";
   part("crowns").innerHTML = l.lanterns.map((_, i) => `<i data-icon="crown"${kept.has(i) ? ' class="kept"' : ""}></i>`).join("");
   part("crowns").setAttribute("aria-label", `${kept.size} of ${l.lanterns.length} crowns kept`);
   part("percent").textContent = `${percent}%`;
@@ -204,7 +286,8 @@ function drawResult(id, g, percent, kept, gems) {
 
 let shareText = "";
 async function share() {
-  const url = "https://dancingline.uwuapps.org/";
+  const def = all[current];
+  const url = `https://dancingline.uwuapps.org/${def?.made ? `?made=${def.id}` : ""}`;
   if (navigator.share) {
     try {
       return await navigator.share({ text: shareText, url });
@@ -262,7 +345,7 @@ function keepRun(g) {
     ? "Autoplay was used in this run, so it doesn't count."
     : "This run couldn't be verified, so it doesn't count.";
   const points = check.ok ? pointsFor(g.level.def, check.score) : 0;
-  if (check.ok) runFinished(g.level.def, report, points);
+  if (check.ok && onBoard(g.level.def)) runFinished(g.level.def, report, points);
   else clearRun();
   return { ...g.score, beaten, note, points };
 }
@@ -312,7 +395,7 @@ const events = {
       : run.gems === l.gems.length && run.lanterns === l.lanterns.length ? "A perfect run. Every gem, every crown."
       : run.beaten ? "That's your best run yet." : "";
     // With no next level, replay takes the wide spot.
-    const last = current + 1 >= LEVELS.length;
+    const last = shelf.next(current) === null;
     $("nextBtn").hidden = last;
     $("replayBtn").classList.toggle("wide", last);
     later(() => { openModal("completeModal"); celebrate(kept.size, run.gems); }, 1900);
@@ -323,13 +406,33 @@ function fit() {
   if (game?.running) game.world.resize(window.innerWidth, window.innerHeight);
 }
 
-async function openLevel(index, inRace = false, watch = false) {
-  clearTimers();
-  closeGameModals();
-  current = index;
+function enterGame() {
   document.body.classList.add("playing");
   $("home").inert = true;
   $("game").classList.remove("hidden");
+}
+
+// The parts only a made level has
+function drawMade(def) {
+  const made = Boolean(def.made);
+  $("startMade").hidden = !made;
+  $("startMade").querySelector("strong").textContent = made ? def.name : "";
+  $("startMade").querySelector("span").textContent = made && def.maker ? `by ${def.maker}` : "";
+  document.querySelectorAll("[data-made]").forEach((el) => { el.hidden = !made; });
+  // Any level can be the start of the player's own.
+  const remake = made ? `/l/${def.id}` : `/editor?from=${def.id}`;
+  document.querySelectorAll("[data-remake]").forEach((el) => { el.href = remake; });
+}
+
+async function openLevel(index, inRace = false, watch = false) {
+  asked += 1;
+  clearTimers();
+  closeGameModals();
+  current = index;
+  if (linkedId() !== all[index].id) cleanAddress();
+  madeNote("");
+  drawMade(all[index]);
+  enterGame();
   hint("Loading");
 
   if (!game) {
@@ -351,7 +454,7 @@ async function openLevel(index, inRace = false, watch = false) {
   game.race = inRace ? race : null;
   game.company = inRace ? race : company;
   game.song = undefined;
-  const loading = game.load(LEVELS[index], settings.line);
+  const loading = game.load(all[index], settings.line);
   game.show();
   meetOthers();
   fit();
@@ -369,6 +472,8 @@ async function openLevel(index, inRace = false, watch = false) {
 }
 
 function goHome() {
+  asked += 1;
+  cleanAddress();
   clearTimers();
   closeGameModals();
   hint();
@@ -415,7 +520,8 @@ const actions = {
   },
   share,
   home: goHome,
-  next: () => openLevel(current + 1),
+  next: () => openLevel(shelf.next(current)),
+  report: () => openReport(all[current].id),
   restart() {
     clearTimers();
     closeGameModals();
@@ -524,7 +630,7 @@ function meetOthers() {
   const here = settings.live && game?.running && !game.race && !document.hidden;
   if (here) {
     lastTap = performance.now();
-    live.join(LEVELS[current].id);
+    live.join(all[current].id, all[current]);
   } else {
     live.leave();
     forgetChat("local");
@@ -728,6 +834,8 @@ function wire() {
 initTheme();
 hydrateIcons();
 buildThemeModal();
+// The last official list this device got, so the page doesn't move when the new one comes.
+shelf.setOfficial(savedOfficialLevels());
 drawLevels();
 drawLines();
 drawSettings();
@@ -736,6 +844,11 @@ wireTitle();
 initLeaderboard();
 wireRace();
 wireLive();
+initReport();
+// The official list is asked for once the page is drawn.
+requestAnimationFrame(() => setTimeout(loadOfficial, 0));
+window.addEventListener("online", loadOfficial);
+if (linkedId() !== null) openLinked(linkedId());
 
 // Local testing only; the live site keeps the running game private.
 if (location.hostname === "localhost") window.dancingLine = { race, get game() { return game; } };

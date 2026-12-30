@@ -876,8 +876,9 @@ export function createLiveLevel(callbacks, testParts) {
 
   return {
     // Goes to a level (leaving the one before). The same one again is fine.
-    join(levelId) {
-      const next = LEVELS.find((one) => one.id === levelId) ?? null;
+    // `made` is the level itself when it isn't a built-in one.
+    join(levelId, made = null) {
+      const next = LEVELS.find((one) => one.id === levelId) ?? made;
       if (isDisposed || (next !== null && level === next)) {
         return;
       }

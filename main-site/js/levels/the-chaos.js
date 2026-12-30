@@ -65,6 +65,7 @@ export default {
   ground: -34,
   ink: "#3b2a16",
   pyramid: "a",
+  peak: [24, 24],
   slabs: [[0, 0.5], [at(66), 1.6], [at(114.5), null]],
   rails: [[at(67), at(77.4)]],
   rise: [

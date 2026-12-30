@@ -1,15 +1,21 @@
 // What every section of Skyline builds with. Beats are the level's own.
 
-import { Euler, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from "../../../vendor/three.min.js";
+import { Color, Euler, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from "../../../vendor/three.min.js";
 import { mulberry32 } from "../level.js";
 import { around, pieces, Sculpt } from "../sculpt.js";
+import { liveMaterial, Living, TWIN } from "./live.js";
 import { geometry, loadModels } from "./models.js";
 
 export const clamp01 = (v) => Math.max(0, Math.min(1, v));
 export const smooth = (v) => v * v * (3 - 2 * v);
 export const ease = (t, a, b) => smooth(clamp01((t - a) / (b - a)));
+// Reduced motion keeps everything still
+let calm = false;
+export const setCalm = (v) => { calm = v; };
+// A little past the end and back
+export const back = (t) => { const c = clamp01(t) - 1; return 1 + 2.7 * c * c * c + 1.7 * c * c; };
 // 1 on the beat, gone before the next
-export const thump = (b, every = 1) => Math.pow(1 - ((((b / every) % 1) + 1) % 1), 3);
+export const thump = (b, every = 1) => calm ? 0 : Math.pow(1 - ((((b / every) % 1) + 1) % 1), 3);
 export const R = Math.SQRT1_2;
 
 const m4 = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, "YXZ"), at = new Vector3(), size = new Vector3();
@@ -24,6 +30,14 @@ export function face(s, way, depth, u0, u1, y0, y1, colour, top = colour) {
   if (way === "z") s.quad([u1, y0, depth], [u0, y0, depth], [u0, y1, depth], [u1, y1, depth], colour, top);
   else s.quad([depth, y0, u0], [depth, y0, u1], [depth, y1, u1], [depth, y1, u0], colour, top);
 }
+
+const kept = new Map();
+export function color(hex) {
+  if (!kept.has(hex)) kept.set(hex, new Color(hex));
+  return kept.get(hex);
+}
+// What a shower's `put` fills in for each bit
+const bit = { x: 0, y: 0, z: 0, ry: 0, sx: 1, sy: 1, sz: 1, rx: 0, rz: 0 };
 
 export function makeKit(world, stage, salt) {
   const { level } = world;
@@ -44,10 +58,51 @@ export function makeKit(world, stage, salt) {
     parts.push({ from, to, meshes });
     return meshes[0];
   };
-  const part = (from, to, draw, { shadow = true, mat = solid } = {}) => {
-    const s = new Sculpt();
+  const part = (from, to, draw, { shadow = true, mat = stage.live.mat } = {}) => {
+    const s = new Living();
     draw(s);
-    if (s.pos.length) add(from, to, s.mesh(mat, shadow));
+    if (!s.pos.length) return;
+    const mesh = s.mesh(mat, shadow);
+    if (mat === stage.live.mat) mesh.customDepthMaterial = stage.live.depth;
+    add(from, to, mesh);
+  };
+  // Another material whose pieces move with the rest
+  const living = (o) => {
+    const { mat, depth } = liveMaterial(world.haze, o, stage.live.uniforms);
+    owned.push(mat, depth);
+    return mat;
+  };
+  // How a piece of path comes into place, for stonework that has to come with it
+  const twin = (t) => {
+    const r = level.def.rise?.find((q) => t.beat >= q.from && t.beat < q.to);
+    return !r || r.roll ? { kind: 0 } : { kind: TWIN, when: t.beat - r.ahead, over: r.over, amt: r.depth };
+  };
+  // Bits thrown about by things that happen at a beat. `events` are { at, ... }; each
+  // throws `n` bits which `put(event, j, beats since, bit)` places for `life` beats.
+  const shower = (from, to, { events, n, life, live = 3, draw, mat = flat, colour, put }) => {
+    events.sort((a, b) => a.at - b.at);
+    const mesh = many(from, to, draw, n * live, { mat });
+    if (colour) for (let i = 0; i < n * live; i++) mesh.setColorAt(i, color("#ffffff"));
+    move(from, to, (b) => {
+      let used = 0;
+      for (const ev of events) {
+        const t = b - ev.at;
+        if (calm || t < 0) continue;
+        if (t >= (ev.life ?? life) || used + n > n * live) continue;
+        for (let j = 0; j < n; j++) {
+          bit.x = bit.y = bit.z = bit.ry = bit.rx = bit.rz = 0;
+          bit.sx = bit.sy = bit.sz = 1;
+          put(ev, j, t, bit);
+          set(mesh, used, bit.x, bit.y, bit.z, bit.ry, bit.sx, bit.sy, bit.sz, bit.rx, bit.rz);
+          if (colour) mesh.setColorAt(used, color(colour(ev, j)));
+          used++;
+        }
+      }
+      mesh.count = used;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (colour) mesh.instanceColor.needsUpdate = true;
+    });
+    return mesh;
   };
   const move = (from, to, fn) => movers.push({ from, to, move: fn });
   // A loose mesh of its own at a place, for things that move
@@ -112,5 +167,5 @@ export function makeKit(world, stage, salt) {
   const split = (from, to, o) => pieces(level, { first: 0, from, to, rand, size: 9, reach: 30, gap: 1, ...o })
     .filter((c) => c.beat >= from && c.beat < to);
 
-  return { world, level, rand, pick, any, spot, centre, beside, group, solid, flat, owned, basic, add, part, move, loose, many, model, tiles, free, hides, height, split };
+  return { world, level, rand, pick, any, spot, centre, beside, group, solid, flat, owned, basic, add, part, move, loose, many, model, shower, twin, living, tiles, free, hides, height, split };
 }

@@ -135,7 +135,8 @@ export async function shareLevel({ id, data, mp3, agreed, onProgress = () => {} 
     sent = true;
   };
   onProgress(0);
-  if (!songId) await sendSong();
+  // A built-in level's song is on the site already.
+  if (!songId && !data.song.base) await sendSong();
 
   for (;;) {
     onProgress(0.85);

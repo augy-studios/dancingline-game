@@ -93,7 +93,7 @@ function along(s, long, x, y, X, Y, colour) {
 }
 
 // Seats on steps that rise to the right (+x), `long` from its near end. The aisles stay empty.
-export function stand(s, rand, long, { rows = 7, step = 1.05, rise = 0.62, base = 0.9, grey = STEEL, fill = 0.92, cap = true } = {}) {
+export function stand(s, rand, long, { rows = 7, step = 1.05, rise = 0.62, base = 0.9, grey = STEEL, fill = 0.92, cap = true, seats = SEATS } = {}) {
   const wide = rows * step, tall = base + rows * rise;
   for (let i = 0; i < rows; i++) {
     const x = i * step, y = base + i * rise;
@@ -102,7 +102,7 @@ export function stand(s, rand, long, { rows = 7, step = 1.05, rise = 0.62, base 
     for (let z = 0.4; z < long - 1.4;) {
       const w = 1 + Math.floor(rand() * 3) * 0.6;
       if (rand() < fill && (z % 14) < 12.4) {
-        const c = SEATS[Math.floor(rand() * SEATS.length)];
+        const c = seats[Math.floor(rand() * seats.length)];
         s.at({ x: x + step * 0.62, y, z: -z - w / 2 }, () => s.box(step * 0.6, 0.46, w - 0.08, c, shade(c, 0.86), shade(c, 0.7), true));
       }
       z += w;

@@ -36,6 +36,35 @@ const JUMPS = [
 const GEMS = [10, 34, 59, 70, 101, 134, 166, 183, 238, 262];
 const CROWNS = [94, 151, 219];
 
+// How a piece of path arrives, from `u` = 1 (still away) down to 0 (in place), as
+// [dx, dy, dz, rx, ry, rz, size]. One list is filled over and over.
+const POSE = [0, 0, 0, 0, 0, 0, 1];
+const pose = (dx, dy, dz, rx, ry, rz, size = 1) => {
+  POSE[0] = dx;
+  POSE[1] = dy;
+  POSE[2] = dz;
+  POSE[3] = rx;
+  POSE[4] = ry;
+  POSE[5] = rz;
+  POSE[6] = size;
+  return POSE;
+};
+const side = (i) => (i % 2 ? 1 : -1);
+const R = Math.SQRT1_2;
+// spins up out of the ground like a fairground plate
+const plate = (u) => pose(0, -u * 2 + Math.sin(u * Math.PI) * 1.6, 0, 0, u * u * Math.PI * 2, 0, 1 - u * 0.85);
+// comes up out of the lake, tipping as it breaks the surface
+const surface = (u, i) => pose(0, -u * u * 5 + Math.sin(u * Math.PI) * 0.35, 0, u * 0.7 * side(i), 0, u * 0.5 * side(i + 1));
+// swings in from the side like a pirate ship
+const swing = (u, i) => {
+  const a = u * u * 1.5 * side(i), o = Math.sin(a) * 9 * R;
+  return pose(o, (1 - Math.cos(a)) * 9, -o, a * 0.7, 0, a * 0.7, 1 - u * 0.3);
+};
+// unfolds like paper, turning flat
+const fold = (u, i) => pose(0, u * 1.2, 0, i % 2 ? u * 1.57 : 0, 0, i % 2 ? 0 : u * 1.57, 1 - u * 0.6);
+
+const rises = (from, to, how) => ({ from, to, how, ahead: 8, over: 3, depth: 10 });
+
 const within = (list, a, b) => list.filter((v) => v >= a && v < b).map((v) => v - a);
 const at = (beat) => ({ beat });
 
@@ -60,6 +89,12 @@ export default {
       ...(jump && { jump: [jump[0] - from, ...jump.slice(1)] }),
     };
   }),
+
+  // The path arrives just ahead of the line, a different way in each part of the fair.
+  rise: [
+    rises(12, 48, plate), rises(52, 80, surface), rises(84, 112, swing), rises(114, 142, fold),
+    rises(148, 176, plate), rises(178, 208, swing), rises(214, 270, surface),
+  ],
 
   stage: "dazzling",
   ground: -0.65,
@@ -87,9 +122,9 @@ export default {
   ],
   // [beat, colour, how much]: a flash on each drop, and the dip between tunnel and wheel
   veil: [
-    [0, "#ffffff", 0], [49, "#e8d8ff", 0], [49.4, "#e8d8ff", 0.5], [50, "#ffffff", 0.75], [51.2, "#ffffff", 0],
+    [0, "#ffffff", 0], [49.25, "#e8d8ff", 0], [50, "#e8d8ff", 0.35], [50.25, "#e8d8ff", 0.35], [51.25, "#e8d8ff", 0],
     [141.5, "#05030f", 0], [143.9, "#05030f", 1], [144.4, "#05030f", 1], [146.5, "#05030f", 0],
-    [207, "#ffffff", 0], [208, "#ffe9c8", 0.85], [208.3, "#ffe9c8", 0.7], [210, "#ffffff", 0],
+    [207.25, "#ffe9c8", 0], [208, "#ffe9c8", 0.35], [208.5, "#ffe9c8", 0.35], [209.25, "#ffe9c8", 0],
   ],
   // beat, yaw, pitch, distance, lead
   flight: [

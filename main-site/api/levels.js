@@ -15,7 +15,7 @@ import { cleanName } from "./_lib/names.js";
 import { BUCKET, dropSong, isSongId, songFile, songInUse } from "./_lib/made.js";
 import { readFile, rest, rpc, uploadAddress } from "./_lib/supabase.js";
 import { MAX_MP3, sniffType } from "../js/editor/music.js";
-import { clean, tryOut } from "../js/made/format.js";
+import { clean, toDef, tryOut } from "../js/made/format.js";
 import { ID_ALPHABET, ID_LENGTH, isLevelId, MOST_NOTE, REASONS } from "../js/made/shared.js";
 import { hasRudeWord } from "../js/word-filter.js";
 
@@ -69,7 +69,7 @@ async function open(req) {
   if (!row) throw gone();
   return {
     id, data: row.data, maker: row.maker, official: row.official, version: row.version,
-    song_url: `/api/levels?song=${row.song_id}`,
+    song_url: row.song_id ? `/api/levels?song=${row.song_id}` : toDef(clean(row.data)).song.src ?? null,
   };
 }
 
@@ -189,7 +189,8 @@ async function save(req, body) {
   }
 
   const data = checkedLevel(body.data);
-  await checkSong(data.song.id, key);
+  // A built-in level's song needs no upload.
+  if (!data.song.base) await checkSong(data.song.id, key);
 
   const now = new Date().toISOString();
   const row = { data, name: data.name, maker: data.maker, song_id: data.song.id };

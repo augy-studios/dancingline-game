@@ -1,7 +1,8 @@
 // The harbour at dawn: stone piers, fishing boats, cranes and gulls.
 
 import { mixed, shade } from "../sculpt.js";
-import { face, R, set, thump } from "./kit.js";
+import { back, clamp01, ease, face, R, set, thump } from "./kit.js";
+import { DROP, GROW } from "./live.js";
 
 const WATER = -1.5;
 const STONE = ["#9c7a80", "#a6828a", "#927078"];
@@ -10,17 +11,19 @@ const ROOFS = ["#a9505a", "#8d5468", "#5f7f8c", "#b96a4f"];
 const BOATS = ["fisher", "row", "sail", "fisher", "tug"];
 
 export function harbour(kit) {
-  const { rand, pick, any, beside, part, loose, move, model, many, tiles, free, hides, flat } = kit;
+  const { world, level, rand, pick, any, beside, part, loose, move, model, many, shower, twin, tiles, free, hides, flat } = kit;
   const END = 44;
 
   // The piers the path runs on, standing in the water
   part(-99, END, (s) => {
     for (const t of tiles(-9, 32)) {
       const w = t.x1 - t.x0, d = t.z1 - t.z0, x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2;
+      s.live(twin(t), () => {
       s.at({ x, z, y: WATER - 1.6 }, () => s.box(w - 0.08, t.top - 0.5 - WATER + 1.6, d - 0.08, any(STONE), any(STONE), "#4c5f6e", true));
       s.at({ x, z, y: t.top - 0.78 }, () => s.box(w + 0.12, 0.26, d + 0.12, "#e8cbb4", "#d9b5a0", "#d9b5a0", true));
       // Wooden posts at the corners
       for (const [a, b] of [[t.x0, t.z0], [t.x1, t.z0], [t.x0, t.z1], [t.x1, t.z1]]) s.pole([a, WATER - 1, b], [a, t.top - 0.62, b], 0.17, "#6a4a48", 0.17, 5);
+      });
     }
   });
 
@@ -46,6 +49,8 @@ export function harbour(kit) {
 
   // Quays with sheds, crates and lamps down both sides
   const lamps = [];
+  // Whatever stands on a quay lands on it just ahead of the line
+  const lands = (s, b, x, y, z, wait, fn) => (b < 8 ? fn() : s.live({ kind: DROP, when: b - 8 + wait, over: 2, amt: 7, hub: [x, y, z] }, fn));
   part(-99, END, (s) => {
     for (let b = -10; b < 28; b += 3.4) {
       for (const side of [-1, 1]) {
@@ -53,11 +58,12 @@ export function harbour(kit) {
         if (!free(p.x, p.z, 6)) continue;
         quay(s, p.x, p.z, pick(6, 8), pick(6, 8), (y) => {
           const tall = pick(2.6, 4.4);
-          if (rand() < 0.6 && !hides(p.x, p.z, 3, y + tall + 1.6, b - 8, b + 10)) house(s, p.x + pick(-0.5, 0.5), y, p.z + pick(-0.5, 0.5), pick(3.4, 5), tall, pick(3.4, 4.6), any(WALLS), any(ROOFS));
+          if (rand() < 0.6 && !hides(p.x, p.z, 3, y + tall + 1.6, b - 8, b + 10)) lands(s, b, p.x, y, p.z, side * 0.5, () => house(s, p.x + pick(-0.5, 0.5), y, p.z + pick(-0.5, 0.5), pick(3.4, 5), tall, pick(3.4, 4.6), any(WALLS), any(ROOFS)));
           else {
             for (let i = 0; i < 7; i++) {
               const k = pick(0.7, 1.1);
-              s.at({ x: p.x + pick(-2.2, 2.2), z: p.z + pick(-2.2, 2.2), y, ry: rand() * 3 }, () => s.box(k, k, k, any(["#d8a070", "#c98a62", "#7ea6a0"]), "#a87258", "#a87258", true));
+              const cx = p.x + pick(-2.2, 2.2), cz = p.z + pick(-2.2, 2.2);
+              lands(s, b, cx, y, cz, i * 0.5, () => s.at({ x: cx, z: cz, y, ry: rand() * 3 }, () => s.box(k, k, k, any(["#d8a070", "#c98a62", "#7ea6a0"]), "#a87258", "#a87258", true)));
             }
             for (let i = 0; i < 4; i++) {
               const bx = p.x + pick(-2.5, 2.5), bz = p.z + pick(-2.5, 2.5);
@@ -68,8 +74,8 @@ export function harbour(kit) {
         // A lamp post on the near corner
         const lx = p.x - side * 3.6 * R, lz = p.z + side * 3.6 * R;
         if (free(lx, lz, 2) && lamps.length < 24) {
-          s.pole([lx, WATER - 1, lz], [lx, 1.6, lz], 0.1, "#3d3a52", 0.07, 5);
-          lamps.push([lx, 1.85, lz]);
+          s.live(b < 8 ? {} : { kind: GROW, when: b - 7, over: 1.5, hub: [lx, WATER, lz] }, () => s.pole([lx, WATER - 1, lz], [lx, 1.6, lz], 0.1, "#3d3a52", 0.07, 5));
+          lamps.push([lx, 1.85, lz, b]);
         }
       }
     }
@@ -83,8 +89,12 @@ export function harbour(kit) {
   });
   const bulbs = many(-99, END, (s) => s.rock(() => 0, 0.55, 0.7, 0.55, "#ffdf9a", { detail: 0 }), lamps.length, { mat: kit.basic({ color: "#ffe2a8" }) });
   move(-99, END, (b) => {
-    const k = 1 + thump(b, 2) * 0.45;
-    lamps.forEach(([x, y, z], i) => set(bulbs, i, x, y, z, 0, k));
+    lamps.forEach(([x, y, z, at], i) => {
+      // Each comes on with a pop as the line reaches it
+      const on = b - at + 4.5 - i % 2 * 0.5;
+      const k = on < 0 ? 0.001 : on < 1 ? back(on) * 1.7 - on * 0.7 : 1 + thump(b, 2) * 0.45;
+      set(bulbs, i, x, y, z, 0, k);
+    });
     bulbs.instanceMatrix.needsUpdate = true;
   });
 
@@ -109,7 +119,8 @@ export function harbour(kit) {
   move(-99, END, (b, t) => {
     for (const it of boats) {
       it.boat.position.y = it.y + Math.sin(t * 1.6 + it.phase) * 0.1 - thump(b, 4) * 0.08;
-      it.boat.rotation.z = Math.sin(t * 1.2 + it.phase) * 0.05 + thump(b, 2) * 0.035;
+      it.boat.rotation.z = Math.sin(t * 1.2 + it.phase) * 0.05 + thump(b, 2) * 0.12 * (it.phase > 3 ? 1 : -1);
+      it.boat.rotation.x = thump(b + 1, 4) * 0.09;
     }
     buoys.forEach((m, i) => {
       m.position.y = WATER - 0.3 + thump(b + i * 0.5, 2) * 0.35;
@@ -120,7 +131,11 @@ export function harbour(kit) {
   // Freighters waiting out in the roads
   for (const [b, side, far] of [[14, 1, 34], [6, -1, 31]]) {
     const p = beside(b, side * far, 8);
-    model(-99, END, "freighter", p.x, WATER - 0.6, p.z, Math.PI / 4 + side * 0.5, 2.3, false);
+    const ship = model(-99, END, "freighter", p.x, WATER - 0.6, p.z, Math.PI / 4 + side * 0.5, 2.3, false);
+    move(-99, END, (b) => {
+      const gone = world.calm ? 0 : (b - b % 1 + ease(b % 1, 0, 0.5)) * 0.22;
+      ship.position.set(p.x + Math.sin(ship.rotation.y) * gone, WATER - 0.6 + thump(b, 4) * 0.2, p.z + Math.cos(ship.rotation.y) * gone);
+    });
   }
 
   // Dock cranes, their arms swinging over the water
@@ -149,10 +164,23 @@ export function harbour(kit) {
       s.pole([9.8, 3.4, 0], [9.8, -1.6, 0], 0.04, "#4a4458", 0.04, 3);
       s.at({ x: 9.8, y: -2.2 }, () => s.box(1.3, 0.9, 1.3, any(["#3f8f8a", "#d9a03f"]), "#8a6a5a"));
     });
-    jibs.push({ arm, turn });
+    // A load going up and down on its hook
+    const load = loose(-99, END, 0, 0, 0, (s) => {
+      s.pole([0, 0.5, 0], [0, 12, 0], 0.04, "#4a4458", 0.04, 3);
+      s.box(2.2, 1.1, 1.2, any(["#3f8f8a", "#d9a03f", "#e2584a"]), "#8a6a5a");
+    });
+    arm.add(load);
+    jibs.push({ arm, turn, load, k: jibs.length });
   }
   move(-99, END, (b, t) => {
-    jibs.forEach(({ arm, turn }, i) => { arm.rotation.y = turn + Math.sin(t * 0.22 + i * 2) * 0.35 + thump(b, 8) * 0.04; });
+    jibs.forEach(({ arm, turn, load, k }) => {
+      // Swung round a quarter every four beats, the load let down on the third
+      const bar = Math.floor(b / 4) + k, into = ease(b / 4 + k - bar, 0, 0.45);
+      arm.rotation.y = world.calm ? turn : turn + ((((bar % 2) + 2) % 2) ? 1 - into : into) * 1.1 - 0.55;
+      const u = b / 4 + k - Math.floor(b / 4 + k);
+      load.position.set(9.8, -2.4 - (world.calm ? 0 : ease(u, 0.45, 0.75) - ease(u, 0.85, 1)) * 6, 0);
+      load.rotation.y = Math.sin(t * 0.8 + k) * 0.3;
+    });
   });
 
   // A lighthouse on its rock, turning its lamp
@@ -177,6 +205,143 @@ export function harbour(kit) {
       s.at({ x: p.x, z: p.z, y: WATER - 1, ry: rand() * 3 }, () => s.rock(rand, pick(10, 16), pick(5, 12), pick(9, 13), mixed("#a9798e", "#c2909a", rand()), { low: "#c9a0a6", rough: 0.4 }));
     }
   }, { shadow: false });
+
+  // The sun coming up out of the sea
+  const sunrise = loose(-99, 40, 0, 0, 0, (s) => {
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * 6.283, c = ((i + 1) / 32) * 6.283;
+      s.tri([0, 0, 0], [Math.cos(c) * 11, Math.sin(c) * 11, 0], [Math.cos(a) * 11, Math.sin(a) * 11, 0], "#ffffff");
+      if (i % 2) s.tri([Math.cos(a) * 13, Math.sin(a) * 13, 0], [Math.cos(c) * 13, Math.sin(c) * 13, 0], [Math.cos((a + c) / 2) * 19, Math.sin((a + c) / 2) * 19, 0], "#ffffff");
+    }
+  }, { shadow: false, mat: kit.basic({ color: "#ffe6a8", fog: false }) });
+  move(-99, 40, (b) => {
+    const f = world.focus;
+    sunrise.position.set(f.x + 92, f.y - 27 + ease(b, -4, 30) * 17, f.z + 92);
+    sunrise.rotation.set(0, -Math.PI * 0.75, 0);
+    sunrise.scale.setScalar(0.8 + thump(b, 4) * 0.04);
+  });
+
+  // A lifting bridge each side, going up as the line reaches it
+  for (const [at, side] of [[15, 1], [23, -1]]) {
+    const p = beside(at, side * 13.5, 1);
+    const leaves = [-1, 1].map((end) => {
+      const x = p.x + end * 6.4 * R, z = p.z + end * 6.4 * R;
+      if (!free(x, z, 1.5)) return null;
+      part(-99, END, (s) => s.at({ x, z, y: WATER - 1.5 }, () => s.box(2.6, 2.6, 2.6, "#c9a0a8", "#a07f8c", "#7d627a", true)));
+      const holder = loose(-99, END, x, WATER + 1.1, z, (s) => {
+        s.at({ x: 3 }, () => s.box(6, 0.4, 2.4, "#e8604a", "#b9483c"));
+        for (const w of [-1.1, 1.1]) {
+          s.pole([0, 0.2, w], [5.8, 0.2, w], 0.08, "#ffd9b0", 0.08, 4);
+          s.pole([0, 2.4, w], [5.8, 0.2, w], 0.05, "#5a3f52", 0.05, 3);
+          s.pole([0, 0, w], [0, 2.6, w], 0.2, "#7d4a5a", 0.16, 5);
+        }
+      });
+      holder.rotation.order = "YXZ";
+      holder.rotation.y = -Math.PI / 4 + (end > 0 ? Math.PI : 0);
+      return holder;
+    });
+    move(-99, END, (b) => {
+      const up = back(clamp01((b - at + 5) / 2.5)) * 1.15 - ease(b, at + 5, at + 8) * 1.15 + thump(b, 1) * 0.04;
+      for (const leaf of leaves) if (leaf) leaf.rotation.z = up;
+    });
+  }
+
+  // Fish leaping beside the way, every other beat
+  const leaps = [];
+  for (let at = 3, n = 0; at < 30; at += 1, n++) {
+    const p = beside(at + 3.5, (n % 2 ? 1 : -1) * pick(4.5, 8), pick(-1, 1));
+    if (free(p.x, p.z, 1.4)) leaps.push({ at, x: p.x, z: p.z, way: n % 4 < 2 ? 1 : -1 });
+  }
+  const fish = (s) => {
+    s.rock(() => 0.1, 1.3, 0.55, 0.35, "#ffb15c", { low: "#fff0d8", detail: 0 });
+    s.tri([-0.55, 0, 0], [-1.05, 0.35, 0], [-1.05, -0.35, 0], "#f2763f").tri([-1.05, -0.35, 0], [-1.05, 0.35, 0], [-0.55, 0, 0], "#f2763f");
+  };
+  shower(-8, 34, {
+    events: leaps, n: 1, life: 2.4, live: 6, draw: fish,
+    put(ev, j, t, o) {
+      const u = t / 2.4;
+      o.x = ev.x + (u - 0.5) * 3 * R * ev.way;
+      o.z = ev.z - (u - 0.5) * 3 * R * ev.way;
+      o.y = WATER - 0.5 + Math.sin(u * Math.PI) * 3.4;
+      o.ry = ev.way > 0 ? Math.PI / 4 : -Math.PI * 0.75;
+      o.rz = Math.cos(u * Math.PI) * 1.2;
+      o.sx = o.sy = o.sz = 1.1;
+    },
+  });
+  const ringOfFoam = (s) => {
+    for (let i = 0; i < 10; i++) {
+      const at = (k, r) => [Math.cos((k / 10) * 6.283) * r, 0, Math.sin((k / 10) * 6.283) * r];
+      s.quad(at(i, 1), at(i + 1, 1), at(i + 1, 0.72), at(i, 0.72), "#ffffff");
+    }
+  };
+  shower(-8, 36, {
+    events: leaps.flatMap((l) => [{ ...l, at: l.at, off: -1.5 }, { ...l, at: l.at + 2.3, off: 1.5 }]), n: 1, life: 2, live: 10, draw: ringOfFoam, mat: kit.basic({ color: "#e8fbff", transparent: true, opacity: 0.7, depthWrite: false }),
+    put(ev, j, t, o) {
+      o.x = ev.x + ev.off * R * ev.way;
+      o.z = ev.z - ev.off * R * ev.way;
+      o.y = WATER + 0.12;
+      o.sx = o.sz = 0.3 + t * 0.9 * (1 - t / 4);
+      o.sy = 1;
+      if (t > 1.6) o.sx = o.sz = o.sx * (2 - t) / 0.4;
+    },
+  });
+
+  // Speedboats tearing past with their wakes
+  const runs = [[-4, 1, 13.5], [6, -1, 14], [17, 1, 11.5], [24, -1, 16]].map(([at, side, far]) => ({ at, side, from: beside(at - 3, side * far, -4), to: beside(at + 8, side * far, 14) }));
+  const along = (r, u, o) => {
+    const weave = Math.sin(u * 14) * 1.2;
+    o.x = r.from.x + (r.to.x - r.from.x) * u + weave * R;
+    o.z = r.from.z + (r.to.z - r.from.z) * u - weave * R;
+  };
+  const spot = { x: 0, z: 0 }, next = { x: 0, z: 0 };
+  runs.forEach((r, i) => {
+    const boat = model(-99, END, i % 2 ? "tug" : "fisher", 0, -99, 0, 0, 1.3);
+    move(-99, END, (b) => {
+      const u = (b - r.at + 6) / 14;
+      boat.visible = u > 0 && u < 1 && !world.calm;
+      along(r, u, spot);
+      along(r, u + 0.02, next);
+      boat.position.set(spot.x, WATER - 0.15 + thump(b, 1) * 0.18, spot.z);
+      boat.rotation.set(-0.08, Math.atan2(next.x - spot.x, next.z - spot.z), Math.sin(u * 14) * 0.25);
+    });
+  });
+  const wake = many(-99, END, (s) => s.quad([-0.5, 0, -0.5], [-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 0, -0.5], "#ffffff"), runs.length * 32, { mat: kit.basic({ color: "#e4f8ff", transparent: true, opacity: 0.55, depthWrite: false }) });
+  move(-99, END, (b) => {
+    let n = 0;
+    for (const r of runs) {
+      for (let j = 0; j < 32; j++) {
+        const back = Math.floor(j / 2), u = (b - r.at + 6) / 14 - 0.012 - back * 0.012;
+        if (u <= 0 || u >= 1 || world.calm) continue;
+        along(r, u, spot);
+        const out = (j % 2 ? 1 : -1) * (0.4 + back * 0.17);
+        set(wake, n++, spot.x + out * R, WATER + 0.1, spot.z - out * R, back, 1.1 - back * 0.055);
+      }
+    }
+    wake.count = n;
+    wake.instanceMatrix.needsUpdate = true;
+  });
+
+  // Gulls startled up off the water as the line sets out
+  const startled = Array.from({ length: 36 }, (_, i) => {
+    const p = beside(3 + (i % 6) * 1.3, (i % 2 ? 1 : -1) * pick(3.5, 7), pick(-1, 1));
+    return { x: p.x, z: p.z, at: (i % 6) * 0.6 - 0.5 + rand() * 0.4, away: (i % 2 ? 1 : -1) * pick(1, 3), up: pick(1.2, 2.2), k: rand() * 6 };
+  });
+  const burst = many(-99, 36, (s) => {
+    s.tri([-0.3, 0, 0], [0.35, 0, 0], [0, 0.05, 0.9], "#fff6ee").tri([0, 0.05, 0.9], [0.35, 0, 0], [-0.3, 0, 0], "#d8cbd2");
+  }, startled.length * 2, { mat: flat });
+  move(-99, 36, (b) => {
+    let n = 0;
+    for (const g of startled) {
+      const u = b - g.at;
+      if (u > 14 || world.calm) continue;
+      const t = Math.max(0, u), flap = t ? Math.sin(t * 7 + g.k) * 0.8 : 1.4;
+      const x = g.x + (g.away * R + 0.5) * t, z = g.z + (-g.away * R + 0.5) * t, y = WATER + 0.35 + Math.min(8, t * g.up);
+      set(burst, n++, x, y, z, -Math.atan2(-g.away, g.away), 0.9, 0.9, t ? 0.9 : 0.25, -flap);
+      set(burst, n++, x, y, z, -Math.atan2(-g.away, g.away), 0.9, 0.9, t ? -0.9 : -0.25, flap);
+    }
+    burst.count = n;
+    burst.instanceMatrix.needsUpdate = true;
+  });
 
   // Gulls wheeling
   const wing = (s) => {

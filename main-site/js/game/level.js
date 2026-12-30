@@ -81,12 +81,14 @@ export function compileLevel(def) {
     const features = [];
     for (const [a, air, dy, high] of rows(s.jump)) features.push({ kind: "jump", at: a, air, dy: dy || 0, high });
     for (const [a, down] of rows(s.drop)) features.push({ kind: "drop", at: a, dy: -down });
-    if (s.glide) features.push({ kind: "glide", at: s.glide[0], air: s.glide[1], dy: -s.glide[2] });
+    for (const [a, air, down] of rows(s.glide)) features.push({ kind: "glide", at: a, air, dy: -down });
     for (const [a, air] of rows(s.flip)) features.push({ kind: "flip", at: a, air });
     features.sort((a, b) => a.at - b.at);
 
     for (const f of features) {
       const a = f.at * upb;
+      // Down is away from the path, so under it a step goes the other way.
+      if (f.dy) f.dy *= up;
       if (f.kind === "jump") {
         const land = (f.at + f.air) * upb;
         const T = f.air * spb;

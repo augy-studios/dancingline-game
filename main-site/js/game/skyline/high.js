@@ -1,8 +1,9 @@
 // Up high: the crane and its cradles, the tops of the towers, then the glass bridge over the railway.
 
-import { painted, shade } from "../sculpt.js";
+import { shade } from "../sculpt.js";
 import { block, glaze, puff } from "./blocks.js";
-import { face, R, set, thump } from "./kit.js";
+import { back, clamp01, color, ease, face, R, set, thump } from "./kit.js";
+import { DROP, GROW, SLIDE, TWIST } from "./live.js";
 
 const BASE = -34;
 const GLASS = ["#4f86b4", "#5fa3b8", "#6c7fb0", "#3f6f98"];
@@ -49,7 +50,7 @@ function tower(s, x, z, w, d, top, colour, trim, rand) {
 }
 
 export function crane(kit) {
-  const { rand, pick, any, beside, part, loose, move, tiles, free, hides, height, spot } = kit;
+  const { world, level, rand, pick, any, beside, part, loose, move, many, shower, twin, basic, tiles, free, hides, height, spot, flat } = kit;
   const show = [126, 214];
 
   // The path rides the jib: girders under every stretch of it
@@ -57,6 +58,7 @@ export function crane(kit) {
     for (const t of tiles(159, 192)) {
       const along = t.dir === 0;
       const y = t.top - 0.55;
+      s.live(twin(t), () => {
       for (const k of [0.06, 0.94]) {
         const a = along ? [t.x0, y, t.z0 + (t.z1 - t.z0) * k] : [t.x0 + (t.x1 - t.x0) * k, y, t.z0];
         const b = along ? [t.x1, y, a[2]] : [a[0], y, t.z1];
@@ -67,6 +69,7 @@ export function crane(kit) {
         const b = along ? [t.x0 + u, y - 1.7, t.z1] : [t.x1, y - 1.7, t.z0 + u];
         s.pole(a, b, 0.09, DARK, 0.09, 3);
       }
+      });
     }
     // Masts holding it up, with their cabs
     for (const b of [162.3, 170.5, 180.5, 189]) {
@@ -84,6 +87,7 @@ export function crane(kit) {
       const t = tiles(from, from + 3.5).find((q) => q.beat > from + 0.8);
       if (!t) continue;
       const y = t.top - 0.55, out = 0.45;
+      s.live(twin(t), () => {
       for (const [a, b] of [[[t.x0 - out, t.z0 - out], [t.x1 + out, t.z0 - out]], [[t.x0 - out, t.z0 - out], [t.x0 - out, t.z1 + out]], [[t.x1 + out, t.z0 - out], [t.x1 + out, t.z1 + out]], [[t.x0 - out, t.z1 + out], [t.x1 + out, t.z1 + out]]]) {
         for (const h of [0, -0.9]) s.pole([a[0], y + h, a[1]], [b[0], y + h, b[1]], 0.12, ORANGE, 0.12, 4);
       }
@@ -91,8 +95,60 @@ export function crane(kit) {
         s.pole([x, y - 0.9, z], [x, y, z], 0.14, ORANGE, 0.14, 4);
         s.pole([x, y, z], [x + 0.5, y + 11, z + 0.5], 0.035, DARK, 0.035, 3);
       }
+      });
     }
   }, { shadow: false });
+
+  // Cables and hooks letting each piece of path down into its place
+  const lifted = tiles(160, 191).map((t) => ({ t, r: level.def.rise.find((q) => t.beat >= q.from && t.beat < q.to) })).filter((l) => l.r);
+  const cables = many(150, 200, (s) => s.pole([0, 0, 0], [0, 1, 0], 0.045, DARK, 0.045, 3), lifted.length * 2, { mat: flat });
+  const hooks = many(150, 200, (s) => {
+    s.box(0.5, 0.7, 0.5, YELLOW, "#d99212");
+    s.pole([0, -0.3, 0], [0, -0.75, 0], 0.1, DARK, 0.04, 4);
+  }, lifted.length * 2, { mat: flat });
+  move(150, 200, (b) => {
+    let n = 0;
+    for (const { t, r } of lifted) {
+      const since = b - (t.beat - r.ahead), k = clamp01(since / r.over);
+      if (world.calm || since < -3 || since > r.over + 2) continue;
+      const down = r.depth * (1 - k) ** 3;
+      // Once it is set down the hooks let go and fly back up
+      const gone = Math.max(0, since - r.over) ** 2 * 18;
+      const x = (t.x0 + t.x1) / 2 - down * 0.5, z = (t.z0 + t.z1) / 2 - down * 0.5;
+      const along = t.x1 - t.x0 > t.z1 - t.z0, half = Math.max(t.x1 - t.x0, t.z1 - t.z0) * 0.34;
+      for (const end of [-1, 1]) {
+        const ex = x + (along ? end * half : 0), ez = z + (along ? 0 : end * half), y = t.top - down + gone + 0.3;
+        set(cables, n, ex, y, ez, 0, 1, 12, 1);
+        set(hooks, n++, ex, y, ez);
+      }
+    }
+    cables.count = hooks.count = n;
+    cables.instanceMatrix.needsUpdate = hooks.instanceMatrix.needsUpdate = true;
+  });
+
+  // Towers that wring themselves round and back on the phrases
+  part(146, 206, (s) => {
+    for (const [at, side] of [[168, -1], [176, 1], [184, -1]]) {
+      let p = null;
+      for (const far of [10, 12, 14]) {
+        const q = beside(at + 6, side * far, 0);
+        if (free(q.x, q.z, 4.2)) { p = q; break; }
+      }
+      if (!p) continue;
+      let top = height(at) + 8;
+      while (hides(p.x, p.z, 3.2, top + 1, at - 10, at + 10)) top -= 1.5;
+      const hub = [p.x, top - 18, p.z], colour = any(GLASS);
+      for (const [when, amt] of [[at - 6, 0.14 * side]]) {
+        s.live({ kind: TWIST, when, over: 10, amt, hub }, () => {
+          for (let y = top - 1.5, f = 0; y > top - 19; y -= 1.5, f++) {
+            s.at({ x: p.x, y, z: p.z }, () => s.box(5, 1.2, 5, shade(colour, 1.35), colour, shade(colour, 0.8), true));
+            s.at({ x: p.x, y: y + 1.2, z: p.z }, () => s.box(5.3, 0.3, 5.3, f % 2 ? "#ffd9a0" : "#eef7fa", "#dceaf0", "#c4d8e0", true));
+          }
+        });
+      }
+      s.at({ x: p.x, y: BASE, z: p.z }, () => s.box(5, top - 19 - BASE, 5, shade(colour, 0.8), shade(colour, 0.75), shade(colour, 0.5), true));
+    }
+  });
 
   // Glass towers around, and a building still going up
   const towers = [];
@@ -135,7 +191,7 @@ export function crane(kit) {
   });
   move(142, 204, (b, t) => {
     for (const c of cradles) {
-      c.mesh.rotation.z = Math.sin((b / 4 + c.k * 0.37) * Math.PI) * 0.16 + Math.sin(t * 2 + c.k) * 0.02;
+      c.mesh.rotation.z = world.calm ? 0 : Math.sin((b / 4 + c.k * 0.37) * Math.PI) * 0.5 + Math.sin(t * 2 + c.k) * 0.02;
     }
   });
 
@@ -156,7 +212,11 @@ export function crane(kit) {
     jibs.push({ arm, turn, k: jibs.length });
   }
   move(120, 216, (b, t) => {
-    for (const j of jibs) j.arm.rotation.y = j.turn + Math.sin(t * 0.25 + j.k * 2) * 0.4 + thump(b, 4) * 0.03 * (j.k % 2 ? 1 : -1);
+    for (const j of jibs) {
+      // Round by a notch every bar
+      const notch = Math.floor(b / 4) + ease(b / 4 - Math.floor(b / 4), 0, 0.35);
+      j.arm.rotation.y = j.turn + (world.calm ? 0 : Math.sin(notch * 1.3 + j.k * 2) * 0.8 + Math.sin(t * 0.25 + j.k) * 0.05);
+    }
   });
 
   // Big white clouds standing far off
@@ -171,7 +231,7 @@ export function crane(kit) {
 }
 
 export function towers(kit) {
-  const { rand, pick, any, part, move, many, tiles, hides, height, split } = kit;
+  const { world, level, rand, pick, any, beside, part, loose, move, many, shower, basic, tiles, free, hides, height, split, flat } = kit;
   const FROM = 190, TO = 224;
   const show = [156, 244];
 
@@ -183,10 +243,12 @@ export function towers(kit) {
       let top = y - (near ? pick(4, 6.5) : pick(-4, 9));
       while (top > y - 4 && hides(c.x, c.z, wide, top + 4, c.beat - 10, c.beat + 10)) top -= 2;
       const colour = any(GLASS), trim = any(TRIM);
+      const x = c.x, z = c.z, kind = wide < 2.6 ? 1 : rand();
+      // They shoot up ahead of the line, then pump to the drums like an equaliser
+      const lively = kind >= 0.25 && !(kind >= 0.25 && kind < 0.55);
+      s.live({ kind: DROP, when: Math.floor((c.beat - 10) * 2) / 2, over: 2.2, amt: -18, hub: [x, top, z], eq: lively ? (near ? 2 : pick(3, 5)) * (rand() < 0.5 ? 1 : -1) : 0 }, () => {
       block(s, c.poly, BASE, top, colour, shade(colour, 1.3), 0.5);
       glaze(s, c.poly, top, 9, trim, { gap: 2.4, tall: 0.22, first: 1 });
-      if (wide < 2.6) continue;
-      const x = c.x, z = c.z, kind = rand();
       if (kind < 0.25) {
         // A place for a helicopter
         s.pole([x, top, z], [x, top + 0.2, z], 2.2, "#d8e0e8", 2.2, 16);
@@ -199,9 +261,10 @@ export function towers(kit) {
       } else if (kind < 0.75) {
         s.at({ x, y: top, z }, () => s.box(wide * 1.3, 0.35, wide, "#eef4f6", "#d8e2e8", "#d8e2e8", true));
         s.at({ x, y: top + 0.36, z }, () => s.box(wide * 1.05, 0.04, wide * 0.75, "#46d2e0", "#46d2e0", "#46d2e0", true));
-      } else {
+      } else if (kind < 1) {
         for (let i = 0; i < 4; i++) s.at({ x: x + pick(-1.5, 1.5), y: top, z: z + pick(-1.5, 1.5) }, () => s.box(pick(0.8, 1.4), pick(0.5, 1), pick(0.8, 1.4), "#dfe6ee", "#aab8cc", "#8a9ab4", true));
       }
+      });
     }
     // The walls under the path
     for (const t of tiles(FROM, 223)) {
@@ -211,6 +274,55 @@ export function towers(kit) {
       s.at({ x, z, y: t.top - 26 }, () => s.box(Math.min(w, 2.2), 18, Math.min(d, 2.2), "#3f6390", "#3f6390", "#2e4a70", true));
     }
   });
+  // Towers that slide open in two as the line leaps past
+  part(172, 236, (s) => {
+    for (const [at, side] of [[196.5, 1], [212.5, -1], [204, 1], [219, -1]]) {
+      let p = null;
+      for (const far of [9, 11, 13]) {
+        const q = beside(at + 3, side * far, 0);
+        if (free(q.x, q.z, 4)) { p = q; break; }
+      }
+      if (!p) continue;
+      let top = height(at) + 5;
+      while (hides(p.x, p.z, 3.4, top + 2, at - 9, at + 8)) top -= 1.5;
+      const colour = any(GLASS);
+      for (const half of [-1, 1]) {
+        s.live({ kind: SLIDE, when: at - 3.5, over: 9, amt: 2, hub: [half * R, 0, -half * R] }, () => {
+          s.at({ x: p.x + half * 1.3 * R, y: BASE, z: p.z - half * 1.3 * R, ry: Math.PI / 4 }, () => {
+            s.box(2.6, top - BASE, 4, shade(colour, 1.3), colour, shade(colour, 0.6), true);
+            for (let y = top - BASE - 1.2; y > top - BASE - 20; y -= 2.4) s.at({ y }, () => s.box(2.7, 0.25, 4.1, "#eef7fa", "#dceaf0", "#dceaf0"));
+          });
+        });
+      }
+      // The light inside
+      s.at({ x: p.x, y: BASE, z: p.z }, () => s.box(0.8, top - 1 - BASE, 0.8, "#ffe27a", "#ffd25a", "#ff9a3c", true));
+    }
+  });
+
+  // Helicopters lifting off as the drums come back
+  for (const [at, side, far] of [[192, -1, 11], [200, 1, 13], [208, -1, 12], [216, 1, 10]]) {
+    const p = beside(at + 8, side * far, 0), y = height(at) - 3;
+    const body = loose(at - 8, at + 22, p.x, y, p.z, (s) => {
+      s.at({ y: 1 }, () => s.rock(() => 0.1, 3, 1.7, 1.7, "#ff7a4a", { low: "#c24a3a" }));
+      s.at({ x: 0.9, y: 1.2 }, () => s.rock(() => 0.1, 1.5, 1.1, 1.4, "#cfeaff", { low: "#6f9ac0", detail: 0 }));
+      s.pole([-1.2, 1.1, 0], [-3.4, 1.5, 0], 0.22, "#ff7a4a", 0.1, 5);
+      s.at({ x: -3.4, y: 1.7 }, () => s.box(0.3, 0.9, 0.08, "#ffffff"));
+      for (const z of [-0.6, 0.6]) s.pole([-1, 0.1, z], [1.2, 0.1, z], 0.08, "#2e3658", 0.08, 4);
+      s.pole([0, 1.8, 0], [0, 2.2, 0], 0.1, "#2e3658", 0.1, 5);
+    }, { mat: kit.solid });
+    const blades = loose(at - 8, at + 22, 0, 0, 0, (s) => {
+      for (const ry of [0, Math.PI / 2]) s.at({ ry }, () => s.box(5.6, 0.05, 0.26, "#2e3658"));
+    }, { shadow: false });
+    body.add(blades);
+    blades.position.set(0, 2.25, 0);
+    move(at - 8, at + 22, (b, t) => {
+      const up = world.calm ? 0 : ease(b, at, at + 8);
+      body.position.set(p.x + up * side * 3, y + up * 7 + thump(b, 2) * 0.25, p.z - up * side * 3 + up * up * 6);
+      body.rotation.set(0, -Math.PI / 4 + up * side * 2.2, -up * 0.25, "YXZ");
+      blades.rotation.y = t * (6 + up * 14);
+    });
+  }
+
   const lamp = many(show[0], show[1], (s) => s.rock(() => 0, 0.7, 0.7, 0.7, "#ffffff", { detail: 0 }), beacons.length, { mat: kit.basic({ color: "#ff5a3c" }) });
   move(show[0], show[1], (b) => {
     beacons.forEach(([x, y, z], i) => set(lamp, i, x, y, z, 0, 0.6 + thump(b + i, 2) * 0.9));
@@ -219,22 +331,23 @@ export function towers(kit) {
 }
 
 export function bridge(kit) {
-  const { rand, pick, any, beside, part, move, tiles, free, hides, height, spot, model } = kit;
+  const { world, level, rand, pick, any, beside, part, move, many, shower, twin, living, basic, tiles, free, hides, height, spot, model, flat } = kit;
   const show = [196, 280];
   const RAILWAY = 1;
 
   // Steel under the walkway and panes of glass hanging from it
-  const glass = kit.world.haze.add(painted({ transparent: true, opacity: 0.42, depthWrite: false, emissive: "#173c44" }));
-  kit.owned.push(glass);
+  const glass = living({ transparent: true, opacity: 0.42, depthWrite: false, emissive: "#173c44" });
   part(show[0], show[1], (s) => {
     for (const t of tiles(223, 256)) {
       const along = t.dir === 0, len = along ? t.x1 - t.x0 : t.z1 - t.z0;
       const pane = (a, b) => s.quad(a, b, [b[0], b[1] - 2.2, b[2]], [a[0], a[1] - 2.2, a[2]], "#aef0ee", "#58b8c8").quad(b, a, [a[0], a[1] - 2.2, a[2]], [b[0], b[1] - 2.2, b[2]], "#aef0ee", "#58b8c8");
-      for (let u = 0; u < len - 0.1; u += 2) {
-        const v = Math.min(len, u + 1.85);
-        if (along) pane([t.x0 + u, t.top - 0.55, t.z0 + 0.04], [t.x0 + v, t.top - 0.55, t.z0 + 0.04]);
-        else pane([t.x0 + 0.04, t.top - 0.55, t.z0 + u], [t.x0 + 0.04, t.top - 0.55, t.z0 + v]);
-      }
+      s.live(twin(t), () => {
+        for (let u = 0; u < len - 0.1; u += 2) {
+          const v = Math.min(len, u + 1.85);
+          if (along) pane([t.x0 + u, t.top - 0.55, t.z0 + 0.04], [t.x0 + v, t.top - 0.55, t.z0 + 0.04]);
+          else pane([t.x0 + 0.04, t.top - 0.55, t.z0 + u], [t.x0 + 0.04, t.top - 0.55, t.z0 + v]);
+        }
+      });
     }
   }, { shadow: false, mat: glass });
   part(show[0], show[1], (s) => {
@@ -243,12 +356,13 @@ export function bridge(kit) {
       for (const k of [0.04, 0.96]) {
         const a = along ? [t.x0, t.top - 0.6, t.z0 + (t.z1 - t.z0) * k] : [t.x0 + (t.x1 - t.x0) * k, t.top - 0.6, t.z0];
         const b = along ? [t.x1, t.top - 0.6, a[2]] : [a[0], t.top - 0.6, t.z1];
-        girder(s, a, b, 2.1, 0.11, "#f2f8fa", 2);
+        s.live(twin(t), () => girder(s, a, b, 2.1, 0.11, "#f2f8fa", 2));
       }
     }
     // Great piers with arches spread either side
     for (let b = 226; b < 256; b += 8.5) {
       const p = spot(b), y = height(b) - 2.6;
+      s.live({ kind: DROP, when: b - 9, over: 2, amt: -20, hub: [p.x, y, p.z] }, () => {
       s.at({ x: p.x, y: BASE, z: p.z }, () => s.box(1.6, y - BASE, 1.6, "#dfeaee", "#c4d6dc", "#8aa4ae", true));
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         for (let i = 0; i < 4; i++) {
@@ -256,6 +370,7 @@ export function bridge(kit) {
           s.pole(at(i), at(i + 1), 0.2, "#e8f2f4", 0.2, 4);
         }
       }
+      });
     }
   });
 
@@ -283,7 +398,7 @@ export function bridge(kit) {
         if (!free(p.x, p.z, 7) || LINES.some((l) => Math.abs((p.x - l.x) * l.way[1] - (p.z - l.z) * l.way[0]) < 5.5)) continue;
         let top = y + pick(-8, 6);
         while (hides(p.x, p.z, w / 2, top + 5, b - 10, b + 10)) top -= 2;
-        tower(s, p.x, p.z, w, pick(5, 7.5), top, any(GLASS), any(TRIM), rand);
+        s.live({ eq: pick(2, 5) * (rand() < 0.5 ? 1 : -1), hub: [p.x, top, p.z] }, () => tower(s, p.x, p.z, w, pick(5, 7.5), top, any(GLASS), any(TRIM), rand));
       }
     }
   });
@@ -307,5 +422,74 @@ export function bridge(kit) {
         car.rotation.y = Math.atan2(line.way[0] * t.dir, line.way[1] * t.dir) + (i === 4 ? Math.PI : 0);
       });
     }
+  });
+
+  // Lanterns along the walkway that light and spring up as the line passes them
+  const posts = [];
+  for (const t of tiles(223, 256)) {
+    const along = t.dir === 0, len = along ? t.x1 - t.x0 : t.z1 - t.z0;
+    for (let u = 0.7; u < len; u += 2.6) {
+      for (const k of [-0.35, 1]) {
+        // Just off each edge
+        const x = along ? t.x0 + u : k < 0 ? t.x0 - 0.35 : t.x1 + 0.35;
+        const z = along ? (k < 0 ? t.z0 - 0.35 : t.z1 + 0.35) : t.z0 + u;
+        if (free(x, z, 0.2)) posts.push({ x, y: t.top - 0.7, z, b: t.beat + u / level.upb });
+      }
+    }
+  }
+  const lanterns = many(show[0], show[1], (s) => s.rock(() => 0, 0.4, 0.55, 0.4, "#ffffff", { detail: 0 }), posts.length, { mat: basic({ color: "#ffffff" }) });
+  const GLOW = ["#ff7a9a", "#ffd45e", "#5fe0d0", "#b79cff"];
+  move(show[0], show[1], (b) => {
+    let n = 0;
+    for (const p of posts) {
+      if (p.b - b > 7 || b - p.b > 9) continue;
+      const on = world.calm ? 1 : b - p.b + 1.5;
+      const jump = on > 0 ? Math.max(0, 1 - on / 2) : 0;
+      lanterns.setColorAt(n, color(on > 0 ? GLOW[Math.floor(p.b / 2) & 3] : "#8fa8b4"));
+      set(lanterns, n++, p.x, p.y + jump * 1.6 + thump(b - p.b * 0.25, 2) * 0.25, p.z, 0, 0.8 + jump * 0.8);
+    }
+    lanterns.count = n;
+    lanterns.instanceMatrix.needsUpdate = true;
+    if (lanterns.instanceColor) lanterns.instanceColor.needsUpdate = true;
+  });
+
+  // An express bursting through a great paper poster under the bridge
+  const HIT = 240;
+  const at = spot(HIT + 1), way = [R, -R];
+  const low = height(HIT) - 6.5;
+  const express = [0, 1, 2, 3, 4, 5].map((i) => model(HIT - 12, HIT + 12, i === 0 || i === 5 ? "trainHead" : "trainCar", 0, -99, 0, 0, 1.7, false));
+  const wallAt = -9;
+  part(HIT - 16, HIT + 12, (s) => {
+    // Its own line, and the frame of the poster
+    s.at({ x: at.x, y: low - 0.7, z: at.z, ry: Math.PI / 4 }, () => {
+      s.box(90, 0.6, 3.4, "#d9d2c4", "#b9b0a4", "#9a928a");
+      for (const z of [-0.55, 0.55]) s.at({ y: 0.36, z }, () => s.box(90, 0.12, 0.16, "#5a5668"));
+      for (let u = -40; u < 45; u += 10) s.at({ x: u, y: BASE - low + 0.7 }, () => s.box(1.4, low - 1.6 - BASE, 2.2, "#c9c2b8", "#b4aca4", "#7f8490", true));
+      for (const z of [-3.4, 3.4]) s.at({ x: wallAt, z, y: -2 }, () => s.box(0.5, 7, 0.5, "#e2584a", "#b9483c", "#8a3a3a", true));
+      s.at({ x: wallAt, y: 5.2 }, () => s.box(0.5, 0.5, 7.3, "#e2584a", "#b9483c"));
+    });
+  });
+  const paper = [];
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) paper.push({ i, j, k: rand(), up: pick(0.5, 1.6) });
+  const sheets = many(HIT - 16, HIT + 12, (s) => s.quad([0, -0.5, 0.55], [0, -0.5, -0.55], [0, 0.5, -0.55], [0, 0.5, 0.55], "#ffffff").quad([0, -0.5, -0.55], [0, -0.5, 0.55], [0, 0.5, 0.55], [0, 0.5, -0.55], "#dddddd"), paper.length, { mat: flat });
+  paper.forEach((q, n) => sheets.setColorAt(n, color(Math.abs(q.i - 2.5) + Math.abs(q.j - 2) < 2.2 ? "#ffd45e" : (q.i + q.j) % 2 ? "#3f86b8" : "#fff4e0")));
+  move(HIT - 16, HIT + 12, (b) => {
+    // The nose meets the poster on the beat
+    const head = wallAt + (b - HIT) * 4.2;
+    express.forEach((car, i) => {
+      const u = head - i * 4.7;
+      car.visible = !world.calm && u > -45 && u < 45;
+      car.position.set(at.x + way[0] * u, low + 0.1, at.z + way[1] * u);
+      car.rotation.y = Math.atan2(way[0], way[1]) + (i === 5 ? Math.PI : 0);
+    });
+    const t = world.calm ? 0 : Math.max(0, b - HIT);
+    paper.forEach((q, n) => {
+      const out = q.j - 2, rise = q.i - 2.5;
+      const fly = t * (2.2 + q.k * 3);
+      // Each scrap is thrown ahead and outwards, turning, then falls
+      const u = wallAt + fly, v = out * 1.12 + out * t * (0.8 + q.k), y = low - 1.5 + q.i * 1.12 + rise * t * 0.7 + q.up * t - t * t * 0.45;
+      set(sheets, n, at.x + way[0] * u + R * v, y, at.z + way[1] * u + R * v, Math.PI / 4 + t * q.k * 5, 1, 1, 1, t * (q.k * 6 - 3), t * (3 - q.up * 3));
+    });
+    sheets.instanceMatrix.needsUpdate = true;
   });
 }

@@ -53,6 +53,16 @@ export default {
     return seg;
   }),
 
+  // The path arrives just ahead of the line: out of the water, from the sky, rolling over, out of the cloud
+  rise: [
+    { from: 8, to: 31, ahead: 5, over: 2, depth: 5 },
+    { from: 40, to: 88, ahead: 5, over: 2, depth: -9 },
+    { from: 97, to: 158, ahead: 5, over: 2, depth: 4, roll: true },
+    { from: 160, to: 191, ahead: 5.2, over: 2.2, depth: -11 },
+    { from: 225, to: 255, ahead: 5.2, over: 2.2, depth: 14 },
+    { from: 289, to: 350, ahead: 5.5, over: 2.4, depth: 10 },
+  ],
+
   stage: "skyline",
   pyramid: "b",
   peak: [30, 24],

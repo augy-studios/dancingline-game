@@ -3,12 +3,13 @@
 import {
   BoxGeometry, Color, CylinderGeometry, Group, Matrix4, Mesh, MeshLambertMaterial, Quaternion, Vector3,
 } from "../../vendor/three.min.js";
-import { pointAt } from "./level.js";
+import { mulberry32, pointAt } from "./level.js";
 
 const DEEP = 46;
 const BLACK_BACK = 6.5;
 const AFTER_WHITE = [true, true, false, true, true, true, false]; // gaps that hold a black key
 const FIRST = 2.16;
+const FLECKS = 14; // left lying where each gem was taken
 const HINGE = 40; // from a key's front edge to where it tips
 const PRESS = 1.5; // how far a struck key's front edge goes down
 const SHANK = 24;
@@ -35,8 +36,18 @@ function hammerParts() {
   }
   felt.computeVertexNormals();
   const box = (w, h, d, x, y) => new BoxGeometry(w, h, d).translate(x, y, 0);
+  // The still ones are fat and rounded at the sides.
+  const fat = new CylinderGeometry(1, 1, 2, 14, 3).rotateX(Math.PI / 2);
+  const q = fat.attributes.position;
+  for (let i = 0; i < q.count; i++) {
+    const x = q.getX(i), z = q.getZ(i), round = Math.abs(z) > 0.9 ? 0.72 : 1;
+    q.setXYZ(i, x * 4.3 * round + 4.9, q.getY(i) * 3.2 * round * (x < 0 ? 1 + x * 0.55 : 1) + SHANK, z * 1.75);
+  }
+  fat.computeVertexNormals();
   return {
     felt,
+    fat,
+    rail: box(13, 0.45, 0.9, -5.4, SHANK - 0.9),
     core: box(6.4, 0.36, 2.06, 3, SHANK),
     tail: box(3.4, 1.3, 1.7, -0.6, SHANK),
     shank: box(0.75, SHANK, 0.75, -0.2, SHANK / 2 - 0.5),
@@ -47,12 +58,13 @@ export function buildPiano(world) {
   const { level } = world;
   const group = new Group();
   const mat = {
-    white: new MeshLambertMaterial({ color: "#ffffff", emissive: "#303032" }),
+    white: new MeshLambertMaterial({ color: "#ffffff", emissive: "#32363f" }),
     gap: new MeshLambertMaterial({ color: "#85857e" }),
-    black: new MeshLambertMaterial({ color: "#34342f" }),
+    black: new MeshLambertMaterial({ color: "#34342f", emissive: "#0c0d0e" }),
     wood: new MeshLambertMaterial({ color: "#fbe3b6" }),
     string: new MeshLambertMaterial({ color: "#63483a" }),
     felt: new MeshLambertMaterial({ color: "#f1f2ea", emissive: "#20201e" }),
+    still: new MeshLambertMaterial({ color: "#e4e5df", emissive: "#1c1c1a" }),
     arm: new MeshLambertMaterial({ color: "#d9b898" }),
     shank: new MeshLambertMaterial({ color: "#ecdfc6" }),
     lid: new MeshLambertMaterial({ color: "#fbe3b6" }),
@@ -191,16 +203,18 @@ export function buildPiano(world) {
     };
   });
   // The still ones stand side by side in a long row on each side, facing away.
-  for (let b = FIRST + 62; b < FIRST + 140; b += 0.88) {
+  for (let b = FIRST + 62; b < FIRST + 140; b += 1.05) {
     const p = pointAt(level, b);
     const mid = (p.x + p.z) / 2, off = (p.x - p.z) / 2;
     for (const side of [-1, 1]) {
-      const wide = side * 15.5;
-      hammers.push({ x: mid + off * 0.15 + wide, y: p.y - 11, z: mid - off * 0.15 - wide, side, beat: null, big: 1.05 });
+      const wide = side * 24;
+      hammers.push({ x: mid + off * 0.15 + wide, y: p.y - 13, z: mid - off * 0.15 - wide, side, beat: null, big: 1.05 });
     }
   }
   const pieces = [[parts.felt, mat.felt], [parts.core, mat.arm], [parts.tail, mat.arm], [parts.shank, mat.shank]]
     .map(([shape, material]) => world.instanced(shape, material, hammers.length));
+  const stout = world.instanced(parts.fat, mat.still, Math.max(1, hammers.length - middle.length));
+  const rails = world.instanced(parts.rail, mat.shank, Math.max(1, hammers.length - middle.length));
   const UP = new Vector3(0, 1, 0), lean = new Quaternion(), one = new Vector3(1, 1, 1);
   // Turned to face the string, then leaned back by `back` and lowered by `low`.
   const setHammer = (n, i, back, low = 0) => {
@@ -208,15 +222,48 @@ export function buildPiano(world) {
     tip.setFromAxisAngle(UP, turn).multiply(lean.setFromAxisAngle(Z, back));
     m.compose(at.set(n.x, n.y - SHANK * big - low, n.z), tip, one.setScalar(low > 21.9 ? 0 : big));
     pieces.forEach((mesh) => mesh.setMatrixAt(i, m));
-    if (n.beat === null) pieces[2].setMatrixAt(i, m.compose(at, tip, one.setScalar(0))); // no block behind the still ones
+    if (n.beat !== null) return;
+    stout.setMatrixAt(i - middle.length, m);
+    rails.setMatrixAt(i - middle.length, m);
   };
-  hammers.forEach((n, i) => setHammer(n, i, n.beat === null ? 0.05 : REST, n.beat === null ? 0 : 22));
-  group.add(...pieces);
+  hammers.forEach((n, i) => setHammer(n, i, n.beat === null ? 0.5 : REST, n.beat === null ? 0 : 22));
+  for (const mesh of pieces.slice(0, 3)) mesh.count = middle.length; // the still ones have their own heads
+  group.add(...pieces, stout, rails);
+
+  /* Splinters of each gem taken stay on the path */
+
+  mat.fleck = new MeshLambertMaterial({ color: "#f4ee52", emissive: "#55521a" });
+  const { gems } = level;
+  const flecks = world.instanced(new CylinderGeometry(1, 1, 1, 3), mat.fleck, Math.max(1, gems.length * FLECKS));
+  const chance = mulberry32(5);
+  const bits = gems.flatMap((g) => Array.from({ length: FLECKS }, () => ({
+    x: g.x + (chance() - 0.5) * 3, z: g.z + (chance() - 0.5) * 3, y: g.y + 0.03, g,
+    size: 0.07 + chance() * 0.11, turn: chance() * 6.3, air: 0.35 + chance() * 0.5,
+  })));
+  const still = bits.map(() => false);
+  // They fly out from the gem, then lie still.
+  const scatter = (beat, taken) => {
+    let moved = false;
+    bits.forEach((b, i) => {
+      const gem = Math.floor(i / FLECKS);
+      const t = !taken || taken.has(gem) ? (beat - b.g.beat) / b.air : -1;
+      if (still[i] && t >= 1) return;
+      still[i] = t >= 1;
+      const k = clamp01(t), size = t < 0 ? 0 : b.size;
+      world.place(flecks, i, b.g.x + (b.x - b.g.x) * k, b.y + (1 - k) * (0.85 + 5 * k), b.g.z + (b.z - b.g.z) * k,
+        size, size * 0.3, size * 1.6, b.turn + (1 - k) * 9);
+      moved = true;
+    });
+    if (moved) flecks.instanceMatrix.needsUpdate = true;
+  };
+  scatter(-1);
+  group.add(flecks);
 
   const lidColour = new Color();
   return {
     group,
-    update(beat, colours) {
+    update(beat, colours, dt, view) {
+      scatter(beat, view?.gemsTaken);
       const since = Math.max(0, beat - FIRST - 60.5);
       lid.visible = since < 4;
       strings.visible = beat > FIRST + 61.2;

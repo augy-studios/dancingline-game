@@ -31,8 +31,8 @@ export const LOOKS = {
     a: "#8d8fc9", b: "#ffc98a", c: "#7b6a93", sun: "#fff0dd", light: 2.4, sky2: 1.7,
   },
   keyboard: {
-    sky: "#fcfce4", ground: "#fce6bc", path: "#f9deb8", line: "#d89e58",
-    a: "#ffffff", b: "#f7e27a", c: "#6d4c36", sun: "#fff8e8", light: 1.9, sky2: 1.9,
+    sky: "#fcfce4", ground: "#fce6bc", path: "#fce3bc", line: "#d89e58",
+    a: "#ffffff", b: "#f7e27a", c: "#6d4c36", sun: "#fffdf8", light: 1.9, sky2: 1.9,
   },
   hammers: {
     sky: "#fdfee6", ground: "#fdfee6", path: "#f9deb8", line: "#d89e58",
@@ -107,7 +107,7 @@ Object.assign(LOOKS, {
     a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#ffffff", light: 2.0, sky2: 1.45,
   },
   stadium: {
-    sky: "#4cefff", ground: "#339652", path: "#4a6e72", line: "#eaa748", ink: "#16262a", air: "#e4fbff", fog: [6, 85],
+    sky: "#4cefff", ground: "#339652", path: "#4a6e72", line: "#eaa748", ink: "#16262a", air: "#e4fbff", fog: [0, 74],
     a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#ffffff", light: 2.0, sky2: 1.45,
   },
   dunewood: {
@@ -119,11 +119,11 @@ Object.assign(LOOKS, {
     a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#ffffff", light: 2.0, sky2: 1.45,
   },
   mountain: {
-    sky: "#4cefff", ground: "#356b71", path: "#356b71", line: "#e2ae52", ink: "#10252a", air: "#e4fbff", fog: [25, 130],
+    sky: "#4cefff", ground: "#356b71", path: "#356b71", line: "#e2ae52", ink: "#10252a", air: "#e4fbff", fog: [12, 112],
     a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#ffffff", light: 2.0, sky2: 1.45,
   },
   bleached: {
-    sky: "#58f6ff", ground: "#f6ffda", path: "#f6ffda", line: "#fbe48a", ink: "#17444a", air: "#ffffff", fog: [35, 130],
+    sky: "#58f6ff", ground: "#f6ffda", path: "#f6ffda", line: "#fbe48a", ink: "#17444a", air: "#ffffff", fog: [8, 108],
     a: "#e53238", b: "#ffffff", c: "#4e5a5c", sun: "#ffffff", light: 1.7, sky2: 1.75,
   },
   raceday: {

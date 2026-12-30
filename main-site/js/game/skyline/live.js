@@ -1,0 +1,109 @@
+// Buildings and stonework that move in the vertex shader, so they cost nothing each frame and
+// always look the same at the same beat.
+
+import { ShaderMaterial } from "../../../vendor/three.min.js";
+import { painted, Sculpt } from "../sculpt.js";
+
+// What a piece does on arriving
+export const GROW = 1, DROP = 2, TWIN = 3, TWIST = 5, SLIDE = 6;
+
+const HEAD = `
+  uniform float uBeat, uCalm, uEq;
+  attribute vec4 anim; // when, over, kind, amount
+  attribute vec3 hub;
+  attribute vec2 fx; // drum bounce, travelling hop
+  vec3 living(vec3 p) {
+    if (uCalm > 0.5) return p;
+    float kind = anim.z, over = max(anim.y, 0.01), since = uBeat - anim.x;
+    float k = clamp(since / over, 0.0, 1.0);
+    if (kind > 0.5 && kind < 1.5) {
+      if (k <= 0.0) return hub;
+      float c = k - 1.0;
+      p.y = hub.y + (p.y - hub.y) * (1.0 + 2.7 * c * c * c + 1.7 * c * c);
+      p.xz = hub.xz + (p.xz - hub.xz) * min(1.0, 0.5 + k);
+    } else if (kind > 1.5 && kind < 2.5) {
+      if (k <= 0.0) return hub;
+      p.y += k < 0.7 ? anim.w * (1.0 - k * k / 0.49) : abs(anim.w) * 0.06 * sin((k - 0.7) / 0.3 * 3.14159);
+    } else if (kind > 2.5 && kind < 3.5) {
+      float r = 1.0 - k, down = anim.w * r * r * r;
+      p.y -= down;
+      if (down < 0.0) p.xz -= vec2(down * 0.5);
+    } else if (kind > 4.5) {
+      float ramp = over * 0.35;
+      float e = smoothstep(0.0, ramp, since) * (1.0 - smoothstep(over - ramp, over, since));
+      if (kind < 5.5) {
+        float a = anim.w * e * max(0.0, p.y - hub.y), c = cos(a), s = sin(a);
+        vec2 q = p.xz - hub.xz;
+        p.xz = hub.xz + vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+      } else p.xz += hub.xz * anim.w * e;
+    }
+    if (fx.x != 0.0) {
+      float q = fract(uBeat + step(fx.x, 0.0) * 0.5);
+      float e = q < 0.16 ? q / 0.16 : pow(1.0 - (q - 0.16) / 0.84, 2.0);
+      p.y += abs(fx.x) * uEq * (e - 1.0);
+    }
+    if (fx.y != 0.0) {
+      float ph = fract((uBeat - (p.x + p.z) * 0.045) / 4.0) * 4.0;
+      if (ph < 0.9) p.y += fx.y * sin(ph / 0.9 * 3.14159);
+    }
+    return p;
+  }
+`;
+
+// The painted material with the movement added, and its partner for shadows
+export function liveMaterial(haze, o, uniforms = { uBeat: { value: 0 }, uCalm: { value: 0 }, uEq: { value: 0 } }) {
+  const mat = haze.add(painted(o));
+  const hazed = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\n" + HEAD)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed = living(transformed);");
+    hazed?.(shader, renderer);
+  };
+  mat.customProgramCacheKey = () => "skyline-live";
+  const depth = new ShaderMaterial({
+    uniforms,
+    vertexShader: HEAD + "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(living(position), 1.0); }",
+    fragmentShader: "#include <packing>\nvoid main() { gl_FragColor = packDepthToRGBA(gl_FragCoord.z); }",
+  });
+  return { mat, depth, uniforms };
+}
+
+// A Sculpt which remembers how each part of it moves
+export class Living extends Sculpt {
+  constructor() {
+    super();
+    this.spans = [];
+  }
+
+  // `hub` is where it grows from or turns about, or the way it slides.
+  live({ kind = 0, when = 0, over = 1, amt = 0, hub = [0, 0, 0], eq = 0, hop = 0 }, fn) {
+    const from = this.pos.length / 3;
+    fn(this);
+    this.spans.push({ from, to: this.pos.length / 3, anim: [when, over, kind, amt], hub, fx: [eq, hop] });
+    return this;
+  }
+
+  geometry() {
+    const geo = super.geometry();
+    const n = this.pos.length / 3;
+    const anim = new Float32Array(n * 4), hub = new Float32Array(n * 3), fx = new Float32Array(n * 2), done = new Uint8Array(n);
+    // Inner spans were recorded first, and win
+    for (const s of this.spans) {
+      for (let i = s.from; i < s.to; i++) {
+        if (done[i]) continue;
+        done[i] = 1;
+        anim.set(s.anim, i * 4);
+        hub.set(s.hub, i * 3);
+        fx.set(s.fx, i * 2);
+      }
+    }
+    for (const [name, data, size] of [["anim", anim, 4], ["hub", hub, 3], ["fx", fx, 2]]) {
+      geo.setAttribute(name, new geo.attributes.position.constructor(data, size));
+    }
+    geo.computeBoundingSphere();
+    geo.boundingSphere.radius += 16;
+    return geo;
+  }
+}

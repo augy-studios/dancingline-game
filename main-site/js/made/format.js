@@ -3,11 +3,13 @@
 //
 // {
 //   v: 1, name, maker, difficulty: 1-5, seed,
-//   song: { id, bpm, from, length },     id of the shared song, or null while it is only on the device
+//   song: { id, base, bpm, from, length },  id of the shared song, or null while it is only on the device;
+//                                        base: id of the built-in level whose song it is, or null
 //   speed, width, dir, thick,            thick: how deep the path is, or null for down to the floor
 //   track: [...],                        straights, as in a level file
 //   rise: [{ from, to, way }],           parts of the path that come in ahead of the line, "up" or "down"
 //   ground: y or null, water: y or null,
+//   base: id of a built-in level whose scenery stays, or null
 //   looks: [{ beat, over, sky, ground, path, line, pads, sun, gem }],
 //   cameras: [{ beat, over, kind, yaw, pitch, dist, lead }],
 //   things: [{ id, kind, at: [x, y, z], turn: [x, y, z], size: [x, y, z], colour }],  turn in degrees
@@ -16,6 +18,7 @@
 
 import { compileLevel } from "../game/level.js";
 import { Run } from "../game/run.js";
+import { LEVELS } from "../levels/index.js";
 
 export const MOST = { bytes: 200_000, track: 900, things: 500, moves: 400, looks: 40, cameras: 80, rise: 40, seconds: 600 };
 export const VIEWS = ["3d", "2d", "iso"];
@@ -66,6 +69,8 @@ function straight(s) {
   }
   if (s.drop) out.drop = rows(s.drop, ([a, down]) => [at(a), number(down, 0.1, 3)]);
   if (s.flip) out.flip = rows(s.flip, ([a, air]) => [at(a), number(air, 0.2, 8)]);
+  if (s.glide) out.glide = rows(s.glide, ([a, air, down]) => [at(a), number(air, 0.2, 16), number(down, -12, 12)]);
+  if (s.over) out.over = [0, 1].map((i) => number(s.over[i], 0, 8, 0));
   if (s.wall) out.wall = true;
   return Object.keys(out).length > 1 ? out : b;
 }
@@ -73,6 +78,8 @@ function straight(s) {
 export const PLAIN_LOOK = {
   sky: "#c4e8f4", ground: "#86cdb4", path: "#fffdf2", line: "#d8503f", pads: "#ffd166", sun: "#fff4d8", gem: "#f7f02a",
 };
+
+const builtIn = (id) => LEVELS.find((l) => l.id === id) ?? null;
 
 // Keeps only what a level may hold, with every number in range. Throws a LevelError.
 export function clean(data) {
@@ -93,13 +100,16 @@ export function clean(data) {
     beat: number(l?.beat, 0, 5000, 0), over: number(l?.over, 0, 64, 0),
     ...Object.fromEntries(Object.entries(PLAIN_LOOK).map(([k, plain]) => [k, colour(l?.[k], plain)])),
   })));
-  if (!looks.length) looks.push({ beat: 0, over: 0, ...PLAIN_LOOK });
+  // Without its own, a level made from a built-in one keeps that one's colours and camera.
+  const base = builtIn(data.base)?.id ?? null, songBase = builtIn(data.song?.base)?.id ?? null;
+  if (!looks.length && !base) looks.push({ beat: 0, over: 0, ...PLAIN_LOOK });
   const cameras = inOrder(list(data.cameras, MOST.cameras, "camera points").map((c) => ({
     beat: number(c?.beat, 0, 5000, 0), over: number(c?.over, 0, 64, 0), kind: oneOf(c?.kind, VIEWS),
     yaw: number(c?.yaw, -720, 720, 45), pitch: number(c?.pitch, 5, 90, 48), dist: number(c?.dist, 8, 90, 34), lead: number(c?.lead, -10, 30, 5.5),
   })));
-  if (!cameras.length) cameras.push({ beat: 0, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 34, lead: 5.5 });
-  looks[0].beat = cameras[0].beat = 0;
+  if (!cameras.length && !base) cameras.push({ beat: 0, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 34, lead: 5.5 });
+  if (looks.length) looks[0].beat = 0;
+  if (cameras.length) cameras[0].beat = 0;
   const out = {
     v: 1,
     name: text(data.name, 40) || "My level",
@@ -107,18 +117,19 @@ export function clean(data) {
     difficulty: Math.round(number(data.difficulty, 1, 5, 3)),
     seed: Math.round(number(data.seed, 0, 2 ** 31, 1)),
     song: {
-      id: typeof data.song?.id === "string" && /^[a-z0-9]{6,20}$/.test(data.song.id) ? data.song.id : null,
+      id: !songBase && typeof data.song?.id === "string" && /^[a-z0-9]{6,20}$/.test(data.song.id) ? data.song.id : null,
+      base: songBase,
       bpm: number(data.song?.bpm, 30, 320), from: number(data.song?.from, 0, 600, 0), length: number(data.song?.length, 0, 3600, 0),
     },
     speed: number(data.speed, 5, 22, 12), width: number(data.width, 1.2, 9, 2.7), dir: data.dir ? 1 : 0, thick: maybe(data.thick, 0.3, 30),
     track,
     rise: list(data.rise, MOST.rise, "parts that come in").map((r) => ({ from: number(r?.from, 0, 5000), to: number(r?.to, 0, 5000), way: oneOf(r?.way, ["up", "down"]) })).filter((r) => r.to > r.from),
     ground: maybe(data.ground, -60, -0.6), water: maybe(data.water, -60, -0.6),
-    looks, cameras, things,
+    base, looks, cameras, things,
     moves: inOrder(list(data.moves, MOST.moves, "moves").map((m) => ({
       who: [...new Set(list(m?.who, MOST.things, "things in a move"))].filter((id) => ids.has(id)),
       beat: number(m?.beat, -16, 5000, 0), over: number(m?.over, 0, 256, 1),
-      at: point(m?.at, -500, 500, 0), turn: point(m?.turn, -7200, 7200, 0), size: number(m?.size, 0.01, 20, 1),
+      at: point(m?.at, -500, 500, 0), turn: point(m?.turn, -7200, 7200, 0), size: number(m?.size, 0.01, 100, 1),
       ease: oneOf(m?.ease, EASES), every: number(m?.every, 0, 256, 0), back: Boolean(m?.back),
     }))).filter((m) => m.who.length),
   };
@@ -133,24 +144,39 @@ const LOW = -4.5;
 // A level file, from a cleaned level. `src` is the address of its song.
 export function toDef(data, { id = "made", src = null } = {}) {
   const { song, looks, ground, water, thick } = data;
-  return {
+  const first = builtIn(data.base), tune = builtIn(song.base)?.song;
+  const said = {
     id, name: data.name, maker: data.maker, difficulty: data.difficulty,
     blurb: data.maker ? `by ${data.maker}` : "A level made by a player.",
-    bpm: song.bpm, speed: data.speed, width: data.width, seed: data.seed, dir: data.dir,
-    stage: "made", made: data, hints: [],
-    song: { src, from: song.from, fade: 3 },
+    bpm: song.bpm, speed: data.speed, width: data.width, seed: data.seed, dir: data.dir, made: data, hints: [],
+    song: tune ? { ...tune, from: song.from, fade: tune.fade ?? 3 } : { src, from: song.from, fade: 3 },
     track: data.track,
-    ...(thick !== null && { slabs: [[0, thick]] }),
-    ...(ground !== null && { ground }),
-    ...(water !== null && { water: { y: water, from: -99, to: 99999 } }),
-    floor: ground ?? water ?? LOW * 4,
-    rise: data.rise.map((r) => ({ from: r.from, to: r.to, ahead: 6, over: 1.5, depth: r.way === "down" ? -24 : 24 })),
+  };
+  const colours = looks.length && {
     gem: looks[0].gem,
     scenes: looks.map(({ beat, over, ...l }) => ({
       beat, over,
       look: { sky: l.sky, ground: l.ground, path: l.path, line: l.line, a: l.ground, b: l.pads, c: l.path, sun: l.sun, light: 2.4, sky2: 1.6 },
     })),
+  };
+  const camera = data.cameras.length && {
     camera: data.cameras.map(({ kind, ...c }) => (kind === "2d" ? { ...c, kind, pitch: 90 } : kind === "iso" ? { ...c, kind } : c)),
+  };
+  const rise = data.rise.map((r) => ({ from: r.from, to: r.to, ahead: 6, over: 1.5, depth: r.way === "down" ? -24 : 24 }));
+  if (first) {
+    // The built-in level with its scenery, changed only where the player changed it
+    return {
+      ...first, teaches: undefined, ...said, rise: rise.length ? [...rise, ...(first.rise ?? [])] : first.rise,
+      ...(colours && { ...colours, tint: undefined }), ...(camera && { ...camera, flight: undefined, road: undefined }),
+    };
+  }
+  return {
+    ...said, stage: "made",
+    ...(thick !== null && { slabs: [[0, thick]] }),
+    ...(ground !== null && { ground }),
+    ...(water !== null && { water: { y: water, from: -99, to: 99999 } }),
+    floor: ground ?? water ?? LOW * 4,
+    rise, ...colours, ...camera,
   };
 }
 
@@ -163,6 +189,7 @@ export function tryOut(data) {
     bad("The path has a part the game can't build.");
   }
   if (level.duration < 5) bad("Make the path at least 5 seconds long.");
+  if (level.segments.at(-1).up < 0) bad("The line is under the path at the end. Add another reverse gravity before the pyramid.", tidy(level.beats));
   const run = new Run(level);
   run.setAutoplay(true);
   run.state = "playing";

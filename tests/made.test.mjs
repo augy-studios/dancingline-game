@@ -30,3 +30,33 @@ test("broken levels are refused in plain words", () => {
   }
   assert.throws(() => tryOut(clean({ ...basic(), track: [4, { b: 2, jump: [1.9, 3] }, 1, 1, 4] })), (e) => e.beat > 0);
 });
+
+test("steps, slopes and jumps work under the path too", () => {
+  for (const part of [{ drop: [2, 0.6] }, { drop: [2, -0.6] }, { glide: [1, 1, 2] }, { jump: [1, 1, -1] }, { jump: [1, 1, 1] }]) {
+    const data = clean({ ...basic(), things: [], moves: [], track: [4, { b: 4, flip: [1, 1] }, { b: 4, ...part }, 4, { b: 4, flip: [1, 1] }, 4] });
+    tryOut(data);
+  }
+  const under = { ...basic(), things: [], moves: [], track: [4, { b: 4, flip: [1, 1] }, 4, 4] };
+  assert.throws(() => tryOut(clean(under)), /under the path at the end/);
+});
+
+test("every built-in level can be remade, and plays the same until it is changed", async () => {
+  const { LEVELS } = await import("../main-site/js/levels/index.js");
+  const { remake, looksOf, camerasOf } = await import("../main-site/js/editor/remake.js");
+  const { toScore, toTrack } = await import("../main-site/js/editor/path.js");
+  for (const level of LEVELS) {
+    const data = remake(level), first = compileLevel(level);
+    const { level: again } = tryOut(clean({ ...data, track: toTrack(toScore(data.track, data.dir)) }));
+    assert.equal(again.turns.length, first.turns.length, level.id);
+    assert.equal(again.gems.length, first.gems.length, level.id);
+    assert.equal(again.lanterns.length, first.lanterns.length, level.id);
+    assert.ok(Math.hypot(again.finish.x - first.finish.x, again.finish.z - first.finish.z) < 0.5, level.id);
+    assert.equal(toDef(data).stage, level.stage, level.id);
+    assert.equal(toDef(data).song.src, level.song.src, level.id);
+    // Without the scenery, with its colours and camera written out
+    const bare = clean({ ...data, base: null, looks: looksOf(level), cameras: camerasOf(level) });
+    assert.equal(bare.looks.length, looksOf(level).length, level.id);
+    assert.equal(toDef(bare).stage, "made", level.id);
+    tryOut(bare);
+  }
+});

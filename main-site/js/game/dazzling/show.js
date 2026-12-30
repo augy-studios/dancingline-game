@@ -8,6 +8,32 @@ import { floating, piers, shore, swans } from "./lake.js";
 import { festoon } from "./gear.js";
 
 const BURSTS = 14, SPARKS = 56;
+// [beat, shape, across]
+const SHAPES = [[224, "heart", -10], [240, "star", 10], [256, "crown", -9], [272, "crown", 0], [276, "heart", -15], [278, "star", 15], [288, "heart", 0], [296, "star", -12], [304, "crown", 12]];
+
+// Points spaced round a closed outline
+function along(corners) {
+  const lengths = corners.map(([x, y], i) => Math.hypot(corners[(i + 1) % corners.length][0] - x, corners[(i + 1) % corners.length][1] - y));
+  const all = lengths.reduce((t, l) => t + l, 0);
+  return Array.from({ length: SPARKS }, (_, i) => {
+    let d = (i / SPARKS) * all, e = 0;
+    while (d > lengths[e]) d -= lengths[e++];
+    const [x, y] = corners[e], [X, Y] = corners[(e + 1) % corners.length], k = d / lengths[e];
+    return [x + (X - x) * k, y + (Y - y) * k];
+  });
+}
+const OUTLINES = {
+  heart: () => Array.from({ length: SPARKS }, (_, i) => {
+    const t = (i / SPARKS) * Math.PI * 2;
+    return [Math.sin(t) ** 3 * 0.95, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17];
+  }),
+  star: () => along(Array.from({ length: 10 }, (_, i) => {
+    const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.45 : 1.15;
+    return [Math.sin(a) * r, Math.cos(a) * r];
+  })),
+  crown: () => along([[-1, -0.65], [1, -0.65], [1.15, 0.7], [0.5, 0], [0, 0.95], [-0.5, 0], [-1.15, 0.7]]),
+};
+const TINTS = { heart: "#ff5f8f", star: "#ffe27a", crown: "#ffd23f" };
 
 // [beat, across, ahead, height above the path, size]
 function programme() {
@@ -27,16 +53,25 @@ function programme() {
   for (const beat of [210, 211, 213, 227, 228.5, 241, 242, 243, 257, 258, 259, 269, 270.5]) add(beat, 5.5, 4.5);
   // the finish
   for (let beat = 272; beat < 281; beat += 0.75) add(beat, 9.5, 8);
+  for (let beat = 282; beat < 330; beat += 2) add(beat, 8, 7);
+  // pictures in the sky on the last chorus
+  for (const [beat, shape, across] of SHAPES) list.push([beat, across, 24, 8, 7, shape]);
   return list.sort((a, b) => a[0] - b[0]);
 }
 
 export function fireworks(kit) {
   const { world, part, move, bulbMat, line, level } = kit;
-  const shells = programme().map(([beat, across, ahead, height, size], i) => {
+  const shells = programme().map(([beat, across, ahead, height, size, shape], i) => {
     const p = line(Math.min(beat + 2, level.beats));
+    // Once the line is in, they go up wide of the pyramid and high.
+    if (beat >= 280) {
+      const side = i % 2 ? 1 : -1;
+      [across, ahead, height] = [side * (23 + (i % 3) * 5), 18, 13 + (i % 3) * 4];
+      size *= 1.4;
+    }
     // The last ones go up either side of the pyramid.
-    if (beat >= 272) [across, ahead, height] = [(i % 2 ? 1 : -1) * (19 + (i % 3) * 4), 6 + (i % 4) * 4, 9 + (i % 3) * 4];
-    return { beat, x: p.x + (ahead + across) * R, y: p.y + height, z: p.z + (ahead - across) * R, size, colour: COLOURS[(i * 3 + (i >> 2)) % COLOURS.length] };
+    if (beat >= 272 && !shape) [across, ahead, height] = [(i % 2 ? 1 : -1) * (19 + (i % 3) * 4), 6 + (i % 4) * 4, 9 + (i % 3) * 4];
+    return { beat, x: p.x + (ahead + across) * R, y: p.y + height, z: p.z + (ahead - across) * R, size, shape, colour: TINTS[shape] ?? COLOURS[(i * 3 + (i >> 2)) % COLOURS.length] };
   });
   // Sparks leave evenly in all directions.
   const rays = Array.from({ length: SPARKS }, (_, i) => {
@@ -45,6 +80,7 @@ export function fireworks(kit) {
     // the turns that lay a spark along its own way out
     return [x, y, z, i % 3 ? 1 : 0.62, Math.atan2(x, z), Math.acos(y)];
   });
+  const outlines = Object.fromEntries(Object.entries(OUTLINES).map(([name, fn]) => [name, fn()]));
   const sparkMat = kit.own(bulbMat.clone());
   sparkMat.fog = false;
   const sparks = world.instanced(new OctahedronGeometry(1), sparkMat, BURSTS * SPARKS);
@@ -73,8 +109,10 @@ export function fireworks(kit) {
       // Only the latest shell to use a slot draws into it.
       const next = shells[n + BURSTS];
       if (age < -0.45 || (next && beat >= next.beat - 0.45 / spb)) continue;
-      const open = age > 0 && age < 1.5 ? 1 - Math.exp(-4.5 * age) : 0;
-      const fade = clamp01((1.5 - age) / 0.9);
+      // pictures hang a little longer
+      const lasts = s.shape ? 2 : 1.5;
+      const open = age > 0 && age < lasts ? 1 - Math.exp(-4.5 * age) : 0;
+      const fade = world.calm ? 0 : clamp01((lasts - age) / 0.9);
       rays.forEach(([x, y, z, k, ry, rx], i) => {
         const at = slot * SPARKS + i;
         if (age < 0) {
@@ -82,17 +120,22 @@ export function fireworks(kit) {
           const rise = 1 + age / 0.45;
           const lag = (i % 8) * 0.035;
           const h = Math.max(0, rise - lag);
-          put(sparks, at, s.x, s.y - (1 - h) ** 2 * 12, s.z, i < 8 ? 0.22 * (1 - i / 9) : 0);
+          put(sparks, at, s.x, s.y - (1 - h) ** 2 * 12, s.z, i < 8 && !world.calm ? 0.22 * (1 - i / 9) : 0);
+        } else if (s.shape) {
+          // laid out facing back down the way
+          const [u, v] = outlines[s.shape][i], r = s.size * open;
+          const size = age < lasts ? 0.34 * fade * (i % 4 === Math.floor(age * 6) % 4 ? 1.5 : 1) : 0;
+          put(sparks, at, s.x + u * r * R, s.y + v * r - age * age * 0.4, s.z - u * r * R, size);
         } else {
           const r = s.size * open * k;
           const tail = i % 2 ? 1 : 0.86;
           const size = fade > 0 && age < 1.5 ? s.size * 0.048 * fade * (i % 5 === Math.floor(age * 14) % 5 ? 1.7 : 1) : 0;
           put(sparks, at, s.x + x * r * tail, s.y + y * r * tail - age * age * 1.7, s.z + z * r * tail, size * 0.6, size * (1 + 3.5 * fade * (1 - open * 0.6)), size * 0.6, ry, rx);
         }
-        sparks.setColorAt(at, colour.set(age < 0.1 || i % 7 === 0 ? "#fff6d8" : s.colour));
+        sparks.setColorAt(at, colour.set(age < 0.1 || (i % 7 === 0 && !s.shape) ? "#fff6d8" : s.colour));
       });
       const f = flashes[n], c = world.camera.quaternion;
-      const bright = age >= 0 ? clamp01(1 - age / 0.9) ** 2 : 0;
+      const bright = age >= 0 && !world.calm ? clamp01(1 - age / 0.9) ** 2 : 0;
       flash.setColorAt(slot, colour.set(f.colour).multiplyScalar(bright * 0.55));
       kit.matrix(flash, slot, f, c, f.size);
       wet.setColorAt(slot, colour.set(f.colour).multiplyScalar(sea && !world.water.simple ? bright * 0.9 : 0));

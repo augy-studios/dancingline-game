@@ -8,7 +8,7 @@ import { FIRST, glow } from "./kit.js";
 const R = Math.SQRT1_2;
 const P = (a, c, y) => [(a + c) * R, y, (a - c) * R];
 const SKY = "#e0fdfa";
-const TONE = { R: "#fe2f4b", K: "#d65a88", P: "#9e6786", W: "#542f4c", C: "#a32c4c", N: "#2b3049", M: "#464f79", D: "#332a48", U: "#5c2e4b", H: "#565d7c", J: "#7c87a0", S: "#cfe9ea" };
+const TONE = { R: "#e93350", K: "#d65a88", P: "#9e6786", W: "#542f4c", C: "#a32c4c", N: "#2b3049", M: "#464f79", D: "#332a48", U: "#5c2e4b", H: "#565d7c", J: "#7c87a0", S: "#cfe9ea" };
 const CAP = ["#5f6aa0", "#5a649a", "#646fa6"], SIDE = "#545d8c", DEEP = "#343b62";
 const triples = (list, from = 0) => Array.from({ length: (list.length - from) / 3 }, (_, i) => list.slice(from + i * 3, from + i * 3 + 3));
 const pairs = (list, from = 0) => Array.from({ length: (list.length - from) / 2 }, (_, i) => list.slice(from + i * 2, from + i * 2 + 2));
@@ -214,7 +214,13 @@ function lump(s, ring, bottom, cap, high = SIDE, low = DEEP, foot = ring) {
 // Flat faces that keep their own colours: one letter for each corner
 function faces(s, list) {
   for (const [tones, ...rest] of list) {
-    const at = triples(rest).map((p) => P(...p));
+    let at = triples(rest).map((p) => P(...p));
+    // The pure red faces are veins, so they are drawn narrower than they were traced.
+    if (/^R+$/.test(tones) && at.length === 4) {
+      const long = (i, j) => Math.hypot(at[j][0] - at[i][0], at[j][2] - at[i][2]);
+      const k = long(0, 1) > long(1, 2) ? [3, 2, 1, 0] : [1, 0, 3, 2];
+      at = at.map((p, i) => p.map((v, n) => v + (at[k[i]][n] - v) * 0.22));
+    }
     for (let i = 1; i < at.length - 1; i++) s.tri(at[0], at[i], at[i + 1], TONE[tones[0]], TONE[tones[i]], TONE[tones[i + 1]]);
   }
 }

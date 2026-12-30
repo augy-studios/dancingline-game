@@ -20,18 +20,25 @@ The Dancing Line Fan-made PWA.
 | `js/game/decals.js`, `effects.js` | Percentages and crowns on the path, glows, puffs and splashes |
 | `js/game/piano.js`, `chaos.js`, `journey.js`, `racing.js` | Scenery for The Piano, The Chaos, The Journey and The Racing |
 | `js/game/journey/` | The Journey's sections, one file each, and `kit.js`, which they all build with |
-| `js/game/skyline.js`, `js/game/skyline/` | Scenery for Skyline: its sections, `kit.js`, which they build with, and `models.js`, which loads its models |
+| `js/game/skyline.js`, `js/game/skyline/` | Scenery for Skyline: its sections, `show.js` for what bursts and flies all the way through, `kit.js`, which they build with, `live.js`, which moves buildings in the vertex shader, and `models.js`, which loads its models |
 | `models/skyline/kit.bin` | Boats, trains and a plane for Skyline, see "Models" below |
 | `js/game/dazzling.js` | Scenery for Dazzling |
 | `js/game/dazzling/gate.js`, `lake.js` | Dazzling's gate and midway, then the lake |
 | `js/game/dazzling/coaster.js`, `tunnel.js` | The coaster tracks and trains, then the lantern tunnel |
 | `js/game/dazzling/wheels.js`, `show.js` | The great wheels, hoops and searchlights, then the fireworks show |
+| `js/game/dazzling/fair.js`, `lively.js` | Gates, confetti, bells, teacups, the loose horse and cannons, then fountains, swans and lanterns |
+| `js/game/dazzling/react.js`, `anim.js` | Sparks and splashes where the line goes, and the movement every set piece is timed with |
 | `js/game/dazzling/sky.js` | Sunset, horizon glow, moon and stars |
 | `js/game/dazzling/kit.js`, `gear.js` | Lamps, glows, reflections, tents, decks and boats they all build with |
 | `js/game/dazzling/models.js`, `models/dazzling/funfair.json` | Borrowed models, see "Models" below |
 | `js/made/format.js` | The saved form of a player-made level: checks it, tries it out and turns it into a level file. The server uses it too. |
 | `js/made/cloud.js`, `shared.js` | Sharing levels from the pages: open, save, take down and report. `shared.js` has what the server needs too. |
+| `js/made/shelf.js` | The home page's levels: built-in ones, then official made ones, and one opened by link |
+| `js/made/picture.js` | Draws the card picture of a made level |
+| `js/made/report.js` | The window for reporting a made level |
 | `api/levels.js`, `api/_lib/made.js` | Shared levels and their songs, see "Shared levels" below |
+| `js/made/moves.js` | How things in a player-made level move: the pose at any beat, and ready-made moves |
+| `js/game/made.js`, `things.js` | Scenery for player-made levels, and the library of things a player can put in one |
 | `js/game/sculpt.js` | Low-poly modelling: blocks, rocks and crystals |
 | `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |
 | `js/game/props.js` | Ready-made things to put in a scene: ship, bear, cactus, balloon, islands and more |
@@ -43,6 +50,12 @@ The Dancing Line Fan-made PWA.
 | `js/sound-files.js`, `api/audio.js` | Recorded songs and effects from the private bucket |
 | `js/game/points.js` | Points for a run |
 | `js/levels/` | One file per level, see "Level files" below |
+| `editor.html`, `css/editor.css`, `js/editor/main.js` | The level editor at `/editor`: your own levels, new ones, sharing, and shared links at `/l/<id>` |
+| `js/editor/edit.js`, `view.js`, `recorder.js` | Editing a level, the picture of it, and making a path by playing |
+| `js/editor/timeline.js`, `panels.js`, `parts.js`, `palettes.js`, `gizmo.js` | The timeline, the tabs, what they are built from, ready colours, and the arrows that move things |
+| `js/editor/library.js` | Levels and songs kept on the device |
+| `js/editor/path.js` | A path as turns and marks, which is easier to edit than a level file |
+| `js/editor/remake.js` | Turns a built-in level into one a player can change |
 | `js/editor/music.js`, `mp3-worker.js` | A player's own song: checks it, makes it an MP3 and gets it ready |
 | `js/editor/beats.js`, `beat-worker.js` | Finds the tempo, beats and notes of a song |
 | `js/editor/suggest.js` | Suggests a path that turns on the song's strong notes |
@@ -102,9 +115,13 @@ A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy
 - Songs are MP3s of up to 4 MB, in the `dancingline-audio` bucket as `made-<song id>.mp3`. The uploader has to say they may share the song.
 - Limits: 6 songs a day for each key and 12 for each address, 30 saves an hour for each key, 10 reports an hour for each address and one report a day on the same level.
 - A level nobody opens for 90 days is deleted, and so is a song over a day old that no level uses. About one save in ten does this.
+- While playing, the Settings window and the finish screen offer "Make my own version": `/editor?from=<level id>` for built-in levels, `/l/<id>` for shared ones.
+- `/?made=<id>` plays a shared level. Only official ones have a leaderboard, and races use built-in levels.
 - An admin can make a level official. It is then listed for everyone, credited to its maker, can't be changed or taken down by them, is never cleared out, and its runs count on the leaderboard.
 
-Sharing needs `migrations/004_dancingline_levels.sql`.
+- A level remade from a built-in one plays that level's song, so it has no song of its own and needs no upload.
+
+Sharing needs `migrations/004_dancingline_levels.sql` and `005_dancingline_level_songs.sql`.
 
 ## Races with friends
 
@@ -153,6 +170,8 @@ The rest of the file:
 - `rails`: `[from beat, to beat]` pairs with low walls along both sides
 - `rise`: parts of the path that move in just ahead of the line, from below, or from above if `depth` is negative
 - `rise` entries with `squares: true` bring the path in one square at a time.
+- `rise` entries with `how(u, i)` give the path their own way in: `[dx, dy, dz, rx, ry, rz, size]` for how far off piece `i` still is, with `u` going from 1 to 0.
+- `rise` entries with `roll: true` turn each piece over about its length as it comes up.
 - `crumble`: parts of the path that break away once the line has passed, as `{ from, to, when }`
 - `tint`: `[from beat, colour]`, another path colour from that beat on
 - `shade`: how dark the shadows are, from 0 to 1
@@ -170,7 +189,7 @@ The rest of the file:
 - `veil`: `[beat, colour, 0 to 1]` over the whole screen, for lightning or a fade
 - `water`: `{ y, from, to }`, the height of the water. Falling in ends the run with a splash.
 - `fog`: where the haze starts and ends, counted from the camera's distance
-- `stage`: scenery with its own file, `piano`, `chaos`, `journey`, `racing`, `dazzling` or `skyline`. Leave out `scenery` then.
+- `stage`: scenery with its own file, `piano`, `chaos`, `journey`, `racing`, `dazzling`, `skyline` or `made`. Leave out `scenery` then.
 - `teaches`: `true` turns Guidance on until the player chooses otherwise
 - `pyramid`: palette colour of the pyramid, `path` if left out
 - `scenes`: palette changes, by name from `js/game/looks.js`

@@ -52,6 +52,9 @@ export default {
   sun: [22, 30, -16],
   landing: 3.3,
   keys: [[0, at(64)], [at(128), 999]],
+  gemShape: "coin",
+  markSize: 1.7,
+  markTurn: Math.PI,
 
   // Everything pales once the line is in.
   veil: [[at(156.5), "#fbfde8", 0], [at(161.5), "#fbfde8", 0.9]],

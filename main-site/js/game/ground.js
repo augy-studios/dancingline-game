@@ -359,7 +359,7 @@ const CARS = [
   [144, 160, "formula", "#b02424", "#3a1014", -3.4, 19],
   [160, 176, "rally", "#8c2a32", "#20181c", -3.6, 0.4],
   [160, 176, "rally", "#1c70b0", "#4aa4dc", 3.4, 5],
-  [176, 192, "jeep", "#cf8a34", "#ead94a", 0.4, 15],
+  [176, 192, "jeep", "#a8a060", "#ead94a", 0.4, 15],
   // Two and two: a pair waits far ahead, takes over beside the line, then drops back.
   ...[180, 199.5, 211.5, 223.5, 235.5, 247.75].flatMap((from, i, all) => {
     const to = all[i + 1] ?? 999, paint = i % 2 ? [["#d8cf52", "#6a6528"], ["#1c43c0", "#173070"]] : [["#1cae38", "#d8f2dc"], ["#b4232e", "#f3e4e4"]];

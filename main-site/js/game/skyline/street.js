@@ -1,8 +1,8 @@
 // The old town: a narrow street of shutters, signs and washing, then stairs up through it.
 
-import { Color } from "../../../vendor/three.min.js";
 import { shade } from "../sculpt.js";
-import { clamp01, ease, face, set, thump } from "./kit.js";
+import { back, clamp01, color, ease, face, set, thump } from "./kit.js";
+import { DROP, GROW } from "./live.js";
 
 const WALLS = ["#f0b48a", "#f6d9a2", "#e58f78", "#f3e3c6", "#d98a86", "#9fc0b8", "#e9a35f"];
 const ROOFS = ["#b9533f", "#a9474c", "#c46a42", "#6b7f92"];
@@ -14,7 +14,7 @@ const FROM = 30, TO = 92;
 export const streetAt = (b) => (b < 55 ? -1.1 : b < 70.5 ? -0.2 : b < 78.5 ? 0.8 : 1.6);
 
 export function street(kit) {
-  const { rand, pick, any, beside, part, move, many, tiles, free, hides, flat } = kit;
+  const { world, rand, pick, any, beside, part, loose, move, many, tiles, free, hides, flat, twin } = kit;
   const shown = [20, TO + 16];
 
   // Cobbles, in bands that step up with the town
@@ -36,61 +36,82 @@ export function street(kit) {
   part(20, TO + 14, (s) => {
     for (const t of tiles(31, 90)) {
       const low = streetAt(t.beat) - 0.3, w = t.x1 - t.x0, d = t.z1 - t.z0, x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2;
-      s.at({ x, z, y: low }, () => s.box(w - 0.1, t.top - 0.5 - low, d - 0.1, "#e9c6a4", "#d39b80", "#9c675d", true));
-      s.at({ x, z, y: t.top - 0.74 }, () => s.box(w + 0.1, 0.22, d + 0.1, "#fbe3c0", "#f0d0ac", "#f0d0ac", true));
+      // The stonework shoots up from the cobbles, then the path drops onto it
+      s.live({ kind: GROW, when: t.beat - 7, over: 1.2, hub: [x, low, z] }, () => {
+        s.at({ x, z, y: low }, () => s.box(w - 0.1, t.top - 0.5 - low, d - 0.1, "#e9c6a4", "#d39b80", "#9c675d", true));
+      });
+      s.live(twin(t), () => s.at({ x, z, y: t.top - 0.74 }, () => s.box(w + 0.1, 0.22, d + 0.1, "#fbe3c0", "#f0d0ac", "#f0d0ac", true)));
     }
   });
 
   const shutters = [];
   const signs = [];
-  const window = (s, way, depth, u, y, b, colour, near) => {
+  const window = (s, way, depth, u, y, b, colour, near, ready) => {
     face(s, way, depth, u - 0.34, u + 0.34, y, y + 1, rand() < 0.2 ? "#ffd98c" : "#3f4a6b");
     face(s, way, depth - 0.01, u - 0.44, u + 0.44, y - 0.14, y, "#fff0d8");
     const at = depth - 0.05;
     if (!near) return face(s, way, at, u - 0.66, u - 0.36, y, y + 1, colour), face(s, way, at, u + 0.36, u + 0.66, y, y + 1, colour);
-    if (way === "z") shutters.push({ x: u - 0.34, z: at, y, b, colour, side: 1, turn: 0 }, { x: u + 0.34, z: at, y, b, colour, side: -1, turn: 0 });
-    else shutters.push({ x: at, z: u + 0.34, y, b, colour, side: 1, turn: Math.PI / 2 }, { x: at, z: u - 0.34, y, b, colour, side: -1, turn: Math.PI / 2 });
+    const w = { y, b, colour, ready };
+    if (way === "z") shutters.push({ ...w, x: u - 0.34, z: at, side: 1, turn: 0 }, { ...w, x: u + 0.34, z: at, side: -1, turn: 0 });
+    else shutters.push({ ...w, x: at, z: u + 0.34, side: 1, turn: Math.PI / 2 }, { ...w, x: at, z: u - 0.34, side: -1, turn: Math.PI / 2 });
   };
 
-  const house = (s, x, z, low, w, tall, d, b, near) => {
+  // It builds itself just ahead: a ground floor shoots up, the floors drop on one by one, then the roof
+  const house = (s, x, z, low, w, tall, d, b, near, start) => {
     const wall = any(WALLS), trim = any(SHUTTERS), top = low + tall;
-    s.at({ x, z, y: low }, () => s.box(w, tall, d, shade(wall, 0.9), wall, shade(wall, 0.78), true));
-    s.at({ x, z, y: top - 0.25 }, () => s.box(w + 0.3, 0.25, d + 0.3, "#f8e3c4", "#e9cfae", "#e9cfae", true));
-    const roof = any(ROOFS);
-    if (rand() < 0.65) {
-      const up = top + Math.min(w, d) * 0.36, o = 0.3;
-      s.quad([x - w / 2 - o, top, z - d / 2 - o], [x - w / 2 - o, up, z], [x + w / 2 + o, up, z], [x + w / 2 + o, top, z - d / 2 - o], roof);
-      s.quad([x + w / 2 + o, top, z + d / 2 + o], [x + w / 2 + o, up, z], [x - w / 2 - o, up, z], [x - w / 2 - o, top, z + d / 2 + o], shade(roof, 0.82));
-      s.tri([x - w / 2 - o, top, z - d / 2], [x - w / 2 - o, top, z + d / 2], [x - w / 2, up, z], shade(wall, 0.92));
-      s.tri([x + w / 2 + o, top, z + d / 2], [x + w / 2 + o, top, z - d / 2], [x + w / 2, up, z], shade(wall, 0.92));
-      s.at({ x: x + w * 0.2, y: top + 0.3, z: z + d * 0.22 }, () => s.box(0.5, 1.4, 0.5, "#8a4f48", "#a5625a", "#a5625a", true));
-    } else {
-      s.at({ x, z, y: top }, () => s.box(w - 0.5, 0.3, d - 0.5, roof, roof, roof, true));
-      s.at({ x: x + pick(-1, 1), y: top + 0.3, z: z + pick(-1, 1) }, () => s.box(1, 0.7, 0.8, "#d8c9bc", "#b9a89e", "#b9a89e", true));
-    }
-    const floors = Math.floor((tall - 2.2) / 1.7);
+    const floors = Math.max(0, Math.floor((tall - 2.2) / 1.7));
+    const hub = [x, low, z];
+    s.live({ kind: GROW, when: start, over: 1.2, hub }, () => {
+      const up = floors ? 2.3 : tall;
+      s.at({ x, z, y: low }, () => s.box(w, up, d, shade(wall, 0.9), wall, shade(wall, 0.78), true));
+      // Door, awning and a sign that swings
+      face(s, "z", z - d / 2 - 0.02, x - 0.5, x + 0.5, low, low + 1.6, shade(trim, 0.7));
+      face(s, "x", x - w / 2 - 0.02, z - d * 0.3, z + d * 0.3, low + 0.3, low + 1.5, "#5a4a63");
+    });
     for (let f = 0; f < floors; f++) {
-      const y = low + 2.4 + f * 1.7;
-      for (let u = -w / 2 + 1; u <= w / 2 - 0.9; u += 1.5) window(s, "z", z - d / 2 - 0.02, x + u, y, b, trim, near);
-      for (let u = -d / 2 + 1; u <= d / 2 - 0.9; u += 1.5) window(s, "x", x - w / 2 - 0.02, z + u, y, b, trim, near);
+      const y = low + 2.4 + f * 1.7, foot = y - 0.1, h = f === floors - 1 ? top - foot : 1.7;
+      const ready = start + 0.5 + f * 0.5 + 0.8;
+      s.live({ kind: DROP, when: start + 0.5 + f * 0.5, over: 1.1, amt: 4.5, hub }, () => {
+        s.at({ x, z, y: foot }, () => s.box(w, h, d, shade(wall, 0.9), wall, shade(wall, 0.82), true));
+        s.at({ x, z, y: foot }, () => s.box(w + 0.08, 0.1, d + 0.08, "#f8e3c4", "#e9cfae", "#e9cfae", true));
+        for (let u = -w / 2 + 1; u <= w / 2 - 0.9; u += 1.5) window(s, "z", z - d / 2 - 0.02, x + u, y, b, trim, near, ready);
+        for (let u = -d / 2 + 1; u <= d / 2 - 0.9; u += 1.5) window(s, "x", x - w / 2 - 0.02, z + u, y, b, trim, near, ready);
+      });
     }
-    // Door, awning and a sign that swings
-    face(s, "z", z - d / 2 - 0.02, x - 0.5, x + 0.5, low, low + 1.6, shade(trim, 0.7));
-    face(s, "x", x - w / 2 - 0.02, z - d * 0.3, z + d * 0.3, low + 0.3, low + 1.5, "#5a4a63");
+    // The roof comes last and hops in a wave from then on
+    s.live({ kind: DROP, when: start + 0.8 + floors * 0.5, over: 1.4, amt: 7, hub, hop: 0.55 }, () => {
+      s.at({ x, z, y: top - 0.25 }, () => s.box(w + 0.3, 0.25, d + 0.3, "#f8e3c4", "#e9cfae", "#e9cfae", true));
+      const roof = any(ROOFS);
+      if (rand() < 0.65) {
+        const up = top + Math.min(w, d) * 0.36, o = 0.3;
+        s.quad([x - w / 2 - o, top, z - d / 2 - o], [x - w / 2 - o, up, z], [x + w / 2 + o, up, z], [x + w / 2 + o, top, z - d / 2 - o], roof);
+        s.quad([x + w / 2 + o, top, z + d / 2 + o], [x + w / 2 + o, up, z], [x - w / 2 - o, up, z], [x - w / 2 - o, top, z + d / 2 + o], shade(roof, 0.82));
+        s.tri([x - w / 2 - o, top, z - d / 2], [x - w / 2 - o, top, z + d / 2], [x - w / 2, up, z], shade(wall, 0.92));
+        s.tri([x + w / 2 + o, top, z + d / 2], [x + w / 2 + o, top, z - d / 2], [x + w / 2, up, z], shade(wall, 0.92));
+        s.at({ x: x + w * 0.2, y: top + 0.3, z: z + d * 0.22 }, () => s.box(0.5, 1.4, 0.5, "#8a4f48", "#a5625a", "#a5625a", true));
+      } else {
+        s.at({ x, z, y: top }, () => s.box(w - 0.5, 0.3, d - 0.5, roof, roof, roof, true));
+        s.at({ x: x + pick(-1, 1), y: top + 0.3, z: z + pick(-1, 1) }, () => s.box(1, 0.7, 0.8, "#d8c9bc", "#b9a89e", "#b9a89e", true));
+      }
+    });
+    const ready = start + 1.2;
     if (near && rand() < 0.7) {
       const cloth = any(["#e2584a", "#3f86b8", "#f5c33f", "#3f9f86"]);
       const n = Math.max(3, Math.round(d / 0.7));
-      for (let i = 0; i < n; i++) {
-        const a = z - d * 0.42 + (i / n) * d * 0.84, c = a + (d * 0.84) / n;
-        const colour = i % 2 ? "#fbf0e0" : cloth;
-        s.quad([x - w / 2 - 1.2, low + 1.65, a], [x - w / 2 - 1.2, low + 1.65, c], [x - w / 2, low + 2.2, c], [x - w / 2, low + 2.2, a], colour);
-        s.tri([x - w / 2 - 1.2, low + 1.65, a], [x - w / 2 - 1.2, low + 1.4, (a + c) / 2], [x - w / 2 - 1.2, low + 1.65, c], colour);
-      }
+      // The awning rolls out last
+      s.live({ kind: GROW, when: start + 1.6 + floors * 0.5, over: 1, hub: [x - w / 2, low + 2.2, z] }, () => {
+        for (let i = 0; i < n; i++) {
+          const a = z - d * 0.42 + (i / n) * d * 0.84, c = a + (d * 0.84) / n;
+          const colour = i % 2 ? "#fbf0e0" : cloth;
+          s.quad([x - w / 2 - 1.2, low + 1.65, a], [x - w / 2 - 1.2, low + 1.65, c], [x - w / 2, low + 2.2, c], [x - w / 2, low + 2.2, a], colour);
+          s.tri([x - w / 2 - 1.2, low + 1.65, a], [x - w / 2 - 1.2, low + 1.4, (a + c) / 2], [x - w / 2 - 1.2, low + 1.65, c], colour);
+        }
+      });
     }
     if (near && rand() < 0.6) {
       const sx = x - w / 2 + 0.5;
-      s.pole([sx, low + 3.4, z - d / 2], [sx, low + 3.4, z - d / 2 - 1], 0.05, "#4a3a4a", 0.05, 4);
-      signs.push({ x: sx, y: low + 3.4, z: z - d / 2 - 0.6, k: rand(), colour: any(["#ffd36e", "#f6f1ea", "#7fc4bc"]) });
+      s.live({ kind: GROW, when: start + 1, over: 1, hub: [sx, low + 3.4, z - d / 2] }, () => s.pole([sx, low + 3.4, z - d / 2], [sx, low + 3.4, z - d / 2 - 1], 0.05, "#4a3a4a", 0.05, 4));
+      signs.push({ x: sx, y: low + 3.4, z: z - d / 2 - 0.6, k: rand(), colour: any(["#ffd36e", "#f6f1ea", "#7fc4bc"]), ready });
     }
   };
 
@@ -104,7 +125,8 @@ export function street(kit) {
           if (!free(p.x, p.z, Math.max(w, d) / 2 + 2)) continue;
           let tall = pick(most * 0.6, most);
           while (tall > 2.4 && hides(p.x, p.z, Math.max(w, d) / 2, low + tall + 1.6, b - 9, b + 9)) tall -= 1;
-          if (tall > 2.4) house(s, p.x, p.z, low, w, tall, d, b, off < 12);
+          // The far row goes up first; those the level opens with are standing already
+          if (tall > 2.4) house(s, p.x, p.z, low, w, tall, d, b, off < 12, b < 34 ? -99 : Math.floor((b - (off < 12 ? 8 : 9) + (side > 0 ? 0.5 : 0)) * 2) / 2);
         }
       }
     }
@@ -129,7 +151,7 @@ export function street(kit) {
         for (let i = 0; i < 9; i++) s.at({ x: p.x + pick(-0.7, 0.7), z: p.z + pick(-0.4, 0.4), y: y + 0.95 }, () => s.rock(rand, 0.32, 0.32, 0.32, any(["#e2584a", "#f5a33f", "#8fbf4a", "#f5d33f"]), { detail: 0 }));
         if (!hides(p.x, p.z, 1.3, y + 2.6, b - 6, b + 6)) {
           s.pole([p.x, y, p.z + 0.5], [p.x, y + 2.2, p.z + 0.5], 0.06, "#5a4550", 0.06, 4);
-          umbrellas.push({ x: p.x, y: y + 2.2, z: p.z + 0.5, colour: any(["#e2584a", "#2f8f9a", "#f5b33f"]), k: umbrellas.length });
+          umbrellas.push({ x: p.x, y: y + 2.2, z: p.z + 0.5, b, colour: any(["#e2584a", "#2f8f9a", "#f5b33f"]), k: umbrellas.length });
         }
       } else {
         for (const k of [-0.5, 0.5]) s.pole([p.x + k, y, p.z], [p.x + k, y + 0.5, p.z], 0.12, "#4a4058", 0.12, 5);
@@ -144,10 +166,14 @@ export function street(kit) {
     }
   }, umbrellas.length, { mat: flat });
   umbrellas.forEach((u, i) => shades.setColorAt(i, color(u.colour)));
+  // How big something is that pops up ahead of the line
+  const up = (b, at) => (world.calm ? 1 : back(clamp01(b - at + 6)));
   move(shown[0], shown[1], (b) => {
     umbrellas.forEach((u, i) => {
-      const k = thump(b + u.k, 2);
-      set(shades, i, u.x, u.y + k * 0.3, u.z, u.k + Math.floor(b / 2) * 0.4, 1 + k * 0.18, 1 - k * 0.25);
+      const k = thump(b + u.k, 2), grown = up(b, u.b);
+      // A full turn every other bar, and a jump on the beat
+      const spin = world.calm ? 0 : Math.floor(b / 2) * 0.8 + ease(b % 2, 0, 0.6) * 0.8;
+      set(shades, i, u.x, u.y + k * 0.7 * grown, u.z, u.k + spin, (1 + k * 0.3) * grown, (1 - k * 0.35) * grown, (1 + k * 0.3) * grown);
     });
     shades.instanceMatrix.needsUpdate = true;
   });
@@ -164,7 +190,7 @@ export function street(kit) {
       s.pole([a.x, y, a.z], [c.x, y, c.z], 0.025, "#4a3a4a", 0.025, 3);
       for (let i = 1; i <= 5; i++) {
         const k = i / 6;
-        clothes.push({ x: a.x + (c.x - a.x) * k, y, z: a.z + (c.z - a.z) * k, ry: -Math.atan2(c.z - a.z, c.x - a.x), colour: any(CLOTH), k: i + b, w: pick(0.55, 0.85), h: pick(0.7, 1.2) });
+        clothes.push({ b, x: a.x + (c.x - a.x) * k, y, z: a.z + (c.z - a.z) * k, ry: -Math.atan2(c.z - a.z, c.x - a.x), colour: any(CLOTH), k: i + b, w: pick(0.55, 0.85), h: pick(0.7, 1.2) });
       }
     }
   });
@@ -174,7 +200,12 @@ export function street(kit) {
   }, clothes.length, { mat: flat });
   clothes.forEach((c, i) => washing.setColorAt(i, color(c.colour)));
   move(shown[0], shown[1], (b, t) => {
-    clothes.forEach((c, i) => set(washing, i, c.x, c.y, c.z, c.ry, c.w, c.h, 1, Math.sin(t * 2 + c.k) * 0.18 + thump(b + (c.k % 2) * 0.5) * 0.55));
+    clothes.forEach((c, i) => {
+      // A gust runs down the line each beat, and throws them right up as the line passes
+      const gust = world.calm ? 0 : Math.max(0, 1 - Math.abs(b - c.b - 0.4) / 2.5);
+      const lift = Math.sin(t * 2 + c.k) * 0.18 + thump(b + (c.k % 6) * 0.14) * 1.1 + gust * (1.4 + Math.sin((b * 2 + c.k) * 3.14) * 0.5);
+      set(washing, i, c.x, c.y, c.z, c.ry, c.w, c.h * up(b, c.b - 1), 1, lift, thump(b + c.k * 0.3) * 0.25);
+    });
     washing.instanceMatrix.needsUpdate = true;
   });
 
@@ -186,7 +217,10 @@ export function street(kit) {
   }, signs.length, { mat: flat });
   signs.forEach((c, i) => boards.setColorAt(i, color(c.colour)));
   move(shown[0], shown[1], (b) => {
-    signs.forEach((c, i) => set(boards, i, c.x, c.y, c.z, Math.PI / 2, 1, 1, 1, 0, Math.sin((b + c.k * 2) * Math.PI) * 0.45));
+    signs.forEach((c, i) => {
+      const s = world.calm || b >= c.ready + 1 ? 1 : back(clamp01(b - c.ready));
+      set(boards, i, c.x, c.y, c.z, Math.PI / 2, s, s, s, 0, world.calm ? 0 : Math.sin((b + c.k * 2) * Math.PI) * 0.9);
+    });
     boards.instanceMatrix.needsUpdate = true;
   });
   const leaf = (dir) => (s) => {
@@ -203,14 +237,77 @@ export function street(kit) {
       move(range[0], range[1], (beat) => {
         list.forEach((w, i) => {
           // Open as the line comes near, then clapping on the beat
-          const near = ease(beat, w.b - 7, w.b - 5.5);
+          // Banging open floor after floor, in a wave up the street
+          const near = back(clamp01((beat - w.b + 4.5 - (w.y % 5) * 0.3) / 0.8));
           const clap = thump(beat + (Math.round(w.y) % 2), 2);
-          const open = clamp01(near - clap * 0.55) * 2.75;
-          set(mesh, i, w.x, w.y, w.z, w.turn + open * dir, 1);
+          const open = world.calm ? 2.75 : (near - clamp01(near) * clap * 0.6) * 2.75;
+          set(mesh, i, w.x, w.y, w.z, w.turn + open * dir, world.calm || beat > w.ready ? 1 : 0);
         });
         mesh.instanceMatrix.needsUpdate = true;
       });
     }
+  }
+
+  // Lamps coming on in the windows as the line goes by, from the bottom up
+  const lit = shutters.filter((w) => w.side === 1);
+  const panes = many(12, TO + 14, (s) => {
+    s.quad([0.68, 0, 0], [0, 0, 0], [0, 1, 0], [0.68, 1, 0], "#ffd27a", "#fff2c8");
+  }, lit.length, { mat: kit.basic({ vertexColors: true }) });
+  move(12, TO + 14, (b) => {
+    let n = 0;
+    for (const w of lit) {
+      const on = world.calm ? 1 : b - w.b + 2.5 - (w.y % 7) * 0.35;
+      if (on <= 0 || b - w.b > 10) continue;
+      const k = world.calm ? 1 : back(clamp01(on * 1.6));
+      // The pane sits between the two leaves, just in front of the dark glass
+      const x = w.turn ? w.x + 0.02 : w.x, z = w.turn ? w.z - 0.68 : w.z + 0.02;
+      set(panes, n++, x + (w.turn ? 0 : 0.34 * (1 - k)), w.y + 0.5 * (1 - k), z + (w.turn ? 0.34 * (1 - k) : 0), w.turn ? -Math.PI / 2 : 0, k);
+    }
+    panes.count = n;
+    panes.instanceMatrix.needsUpdate = true;
+  });
+
+  // Two clock towers building themselves, one each side of the climb
+  for (const [at, side] of [[50, 1], [66, -1]]) {
+    let p = null;
+    for (const far of [8.5, 9.5, 11, 13]) {
+      const q = beside(at + 2, side * far, 0);
+      if (free(q.x, q.z, 2.6) && !hides(q.x, q.z, 1.8, streetAt(at) + 11, at - 8, at + 6)) { p = q; break; }
+    }
+    if (!p) continue;
+    const low = streetAt(at) - 0.3, { x, z } = p, hub = [x, low, z];
+    part(at - 26, at + 20, (s) => {
+      for (let f = 0; f < 5; f++) {
+        const y = low + f * 1.8, w = 3 - f * 0.12;
+        s.live({ kind: DROP, when: at - 6.5 + f * 0.6, over: 1.2, amt: 9, hub }, () => {
+          s.at({ x, z, y }, () => s.box(w, 1.8, w, f % 2 ? "#f3e3c6" : "#e58f78", f % 2 ? "#f3e3c6" : "#e58f78", "#a8655c", true));
+          s.at({ x, z, y }, () => s.box(w + 0.3, 0.22, w + 0.3, "#fff0d8", "#e9cfae", "#e9cfae", true));
+          face(s, "z", z - w / 2 - 0.03, x - 0.35, x + 0.35, y + 0.5, y + 1.4, "#3f4a6b");
+        });
+      }
+      s.live({ kind: DROP, when: at - 3.3, over: 1.3, amt: 10, hub, hop: 0.5 }, () => {
+        s.at({ x, z, y: low + 9 }, () => s.box(3.1, 1.9, 3.1, "#fbf0e0", "#f3e3c6", "#c9a88c", true));
+        s.pole([x, low + 10.9, z], [x, low + 14, z], 2.4, "#3f7f82", 0.05, 4);
+        s.pole([x, low + 14, z], [x, low + 15.2, z], 0.08, "#ffc648", 0.02, 4);
+        for (const [dx, dz] of [[0, -1.58], [-1.58, 0]]) {
+          s.pole([x + dx, low + 9.95, z + dz], [x + dx * 1.04, low + 9.95, z + dz * 1.04], 0.85, "#ffffff", 0.85, 12);
+        }
+      });
+    });
+    // Hands that jump round on the beat, and a bell that swings
+    const hands = [[0, -1.7, 0], [-1.7, 0, Math.PI / 2]].map(([dx, dz, ry]) => {
+      const hand = loose(at - 26, at + 20, x + dx, low + 9.95, z + dz, (s) => s.at({ y: 0.3 }, () => s.box(0.14, 0.7, 0.04, "#3a2c40")), { shadow: false, mat: flat });
+      hand.rotation.order = "YXZ";
+      hand.rotation.y = ry;
+      return hand;
+    });
+    move(at - 26, at + 20, (b) => {
+      const tick = world.calm ? 0 : Math.floor(b) + ease(b % 1, 0, 0.3);
+      for (const hand of hands) {
+        hand.visible = world.calm || b > at - 2;
+        hand.rotation.z = -tick * 0.785;
+      }
+    });
   }
 
   // Strings of little flags over the far side of the climb
@@ -231,13 +328,8 @@ export function street(kit) {
   }, flags.length, { mat: flat });
   flags.forEach((c, i) => pennants.setColorAt(i, color(c.colour)));
   move(52, TO + 14, (b) => {
-    flags.forEach((c, i) => set(pennants, i, c.x, c.y, c.z, c.ry, 1, 1, 1, thump(b - c.k * 0.12) * 0.9));
+    flags.forEach((c, i) => set(pennants, i, c.x, c.y + thump(b - c.k * 0.12) * 0.35, c.z, c.ry, 1, 1 + thump(b - c.k * 0.12) * 0.6, 1, thump(b - c.k * 0.12) * 1.7));
     pennants.instanceMatrix.needsUpdate = true;
   });
 }
 
-const kept = new Map();
-function color(hex) {
-  if (!kept.has(hex)) kept.set(hex, new Color(hex));
-  return kept.get(hex);
-}

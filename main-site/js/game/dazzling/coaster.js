@@ -73,6 +73,57 @@ function loop(kit, beat, across, radius, tone) {
   });
 }
 
+// A loop thrown right over the path: the train comes up out of the lake, over the top and down again.
+// `hit` is the beat its front crosses above the way.
+function overLoop(kit, beat, hit, tone) {
+  const { draw, borrow, move, cloth, line, world } = kit;
+  const p = line(beat), RADIUS = 9.5, mid = p.y + 1;
+  // `a` runs from the bottom, `side` widens it into two rails
+  const point = (a, side = 0, out = []) => {
+    const across = Math.sin(a) * RADIUS * R, deep = side + (a / (Math.PI * 2) - 0.5) * 4;
+    out[0] = p.x + across + deep * R;
+    out[1] = mid - Math.cos(a) * RADIUS;
+    out[2] = p.z - across + deep * R;
+    return out;
+  };
+  const lamps = [];
+  draw(hit - 14, hit + 7, (s) => {
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * Math.PI * 2, b = ((i + 1) / 40) * Math.PI * 2;
+      for (const side of [-0.7, 0.7]) s.pole(point(a, side), point(b, side), 0.17, tone, 0.17, 4);
+      if (i % 2 === 0) s.pole(point(a, -0.7), point(a, 0.7), 0.09, "#f4d58a", 0.09, 3);
+      const l = point(a, 0.9);
+      lamps.push({ x: l[0], y: l[1], z: l[2], colour: COLOURS[i % 3], size: 0.24, n: i, wake: hit - 6 + i / 8 });
+    }
+    for (const a of [-1.9, 1.9]) {
+      const q = point(a);
+      s.pole([q[0], -3, q[2]], q, 0.3, "#8d6aa8", 0.2, 5);
+    }
+  }, cloth, false);
+  kit.bulbs(hit - 14, hit + 7, lamps);
+  const m4 = new Matrix4(), q = new Quaternion(), pos = new Vector3(), size = new Vector3(1.9, 1.9, 1.9);
+  const side = new Vector3(), up = new Vector3(), back = new Vector3();
+  let cars = null;
+  const car = [];
+  borrow("car", hit - 8, hit + 7, 6, (m) => { cars = m; }, cloth);
+  move(hit - 8, hit + 7, (b) => {
+    if (!cars) return;
+    for (let i = 0; i < cars.count; i++) {
+      // slow at the top, quick at the bottom
+      const t = (world.calm ? 0 : b - hit) * 0.95;
+      const a = Math.PI + t + Math.sin(t) * 0.22 - i * 0.3;
+      point(a, 0, car);
+      up.set(-Math.sin(a) * R, Math.cos(a), Math.sin(a) * R);
+      back.set(-Math.cos(a) * R, -Math.sin(a), Math.cos(a) * R);
+      side.crossVectors(up, back);
+      q.setFromRotationMatrix(m4.makeBasis(side, up, back));
+      pos.set(car[0], car[1], car[2]).addScaledVector(up, 0.15);
+      cars.setMatrixAt(i, m4.compose(pos, q, size));
+    }
+    cars.instanceMatrix.needsUpdate = true;
+  });
+}
+
 export function coaster(kit) {
   const { draw, move, borrow, cloth, centre, clear } = kit;
 
@@ -168,6 +219,8 @@ export function coaster(kit) {
     });
   }
 
+  overLoop(kit, 93, 88, "#ffd27a");
+  overLoop(kit, 109, 104, "#ff5f8f");
   loop(kit, 92, -18, 5.5, "#ffb347");
   loop(kit, 104, 17, 6.5, "#b98cff");
   floating(kit, FROM - 4, TO + 4, 30, 13, 30);

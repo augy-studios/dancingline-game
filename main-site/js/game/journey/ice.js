@@ -143,6 +143,15 @@ export function ice(kit) {
     return [s.mesh(icy, false)];
   });
 
+  // Pale shallows showing green along the left shore
+  const shoal = basic({ map: glow("#8fd0ae", "#a6dcc0"), transparent: true, opacity: 0.45, depthWrite: false });
+  part(-20, 44, () => [[0, 8, -2, 9], [6, 9, 0, 8], [13, 10, 1, 7], [23, 10, -2, 8], [32, 9, 1, 7]].map(([b, across, ahead, r]) => {
+    const mesh = new Mesh(new PlaneGeometry(r * 2.4, r * 2.4).rotateX(-Math.PI / 2), shoal);
+    const p = beside(b, across, ahead);
+    mesh.position.set(p.x, -0.21, p.z);
+    return mesh;
+  }));
+
   // Wheels turning under the water at the start
   const under = basic({ color: "#0f8291", transparent: true, opacity: 0.6, depthWrite: false, side: 2 });
   const gear = (r, teeth) => {
@@ -178,7 +187,7 @@ export function ice(kit) {
   // A polar bear and her cub, walking along the floe
   part(8, 52, () => {
     const meshes = [];
-    [[-13, 126, 1.7, 0, 3 * Math.PI / 4 - 0.3], [-28.5, 122, 0.65, 1.2, 3 * Math.PI / 4 + 0.4]].forEach(([across, ahead, size, phase, face]) => {
+    [[-13, 132, 1.55, 0, 5 * Math.PI / 4 - 0.15], [-28.5, 128, 0.65, 1.2, 5 * Math.PI / 4 - 0.5]].forEach(([across, ahead, size, phase, face]) => {
       const bear = [new Sculpt(), ...Array.from({ length: WALKERS - 1 }, () => new Sculpt())];
       props.bearBody(bear[0], rand);
       bear.slice(1).forEach((s) => props.bearLeg(s));
@@ -187,7 +196,7 @@ export function ice(kit) {
       const p = at(across, ahead);
       const fx = Math.cos(face), fz = -Math.sin(face);
       move(8, 52, (b, t) => {
-        const gone = (b - 24) * 0.42;
+        const gone = (b - 24) * 0.14;
         const X = p.x + fx * gone, Z = p.z + fz * gone;
         made[0].position.set(X, 0.95 + Math.abs(Math.sin(t * 2.6 + phase)) * 0.08 * size, Z);
         made[0].rotation.y = face;

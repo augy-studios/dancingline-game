@@ -2,7 +2,8 @@
 //
 // { dir, wide, end, turns: [{ b, wide?, wall? }], marks: [{ kind, b, ... }] }
 //   wide   path width from the start, or from that turn on, null for the level's own
-//   marks  gem, crown, jump { air, dy, high }, flip { air } and drop { down }
+//   marks  gem, crown, jump { air, dy, high }, flip { air }, drop { down } and glide { air, down }
+// `over`, on some built-in levels, makes a straight longer than the line needs.
 
 const tidy = (n) => Math.round(n * 1000) / 1000;
 const LEAST = 0.1; // beats between two turns
@@ -15,14 +16,16 @@ export function toScore(track, dir = 0) {
   track.forEach((straight, i) => {
     const s = typeof straight === "number" ? { b: straight } : straight;
     const wide = s.w ?? null;
-    if (i) score.turns.push({ b: tidy(beat), wide, wall: Boolean(track[i - 1].wall) });
-    else score.wide = wide;
+    const over = s.over && { over: s.over };
+    if (i) score.turns.push({ b: tidy(beat), wide, wall: Boolean(track[i - 1].wall), ...over });
+    else Object.assign(score, { wide, ...over });
     const at = (b) => tidy(beat + b);
     for (const b of [].concat(s.gem ?? [])) score.marks.push({ kind: "gem", b: at(b) });
     for (const b of [].concat(s.lantern ?? [])) score.marks.push({ kind: "crown", b: at(b) });
     for (const [b, air, dy = 0, high = null] of rows(s.jump)) score.marks.push({ kind: "jump", b: at(b), air, dy, high });
     for (const [b, air] of rows(s.flip)) score.marks.push({ kind: "flip", b: at(b), air });
     for (const [b, down] of rows(s.drop)) score.marks.push({ kind: "drop", b: at(b), down });
+    for (const [b, air, down] of rows(s.glide)) score.marks.push({ kind: "glide", b: at(b), air, down });
     beat += s.b;
   });
   score.end = tidy(beat);
@@ -40,10 +43,12 @@ export function toTrack(score) {
     // Rounded against the sum so far, so a long level never drifts off its song.
     const s = { b: tidy((last ? score.end : turns[i].b) - from) }, to = from + s.b;
     const wide = i ? turns[i - 1].wide : score.wide;
+    const over = i ? turns[i - 1].over : score.over;
     if (wide) s.w = wide;
-    if (!last) {
-      if (turns[i].wall) s.wall = true;
-      const here = score.marks.filter((m) => m.b >= from - 1e-6 && m.b < to - 1e-6);
+    if (over) s.over = over;
+    if (!last && turns[i].wall) s.wall = true;
+    if (score.marks.length) {
+      const here = score.marks.filter((m) => m.b >= from - 1e-6 && (last || m.b < to - 1e-6));
       const list = (kind, row) => here.filter((m) => m.kind === kind).map(row);
       const at = (m) => tidy(Math.max(0, m.b - from));
       const put = (key, all) => { if (all.length) s[key] = all.length > 1 ? all : all[0]; };
@@ -52,6 +57,7 @@ export function toTrack(score) {
       put("jump", list("jump", (m) => [at(m), m.air, m.dy ?? 0, ...(m.high ? [m.high] : [])]));
       put("flip", list("flip", (m) => [at(m), m.air]));
       put("drop", list("drop", (m) => [at(m), m.down]));
+      put("glide", list("glide", (m) => [at(m), m.air, m.down]));
     }
     track.push(Object.keys(s).length > 1 ? s : s.b);
     from = tidy(to);

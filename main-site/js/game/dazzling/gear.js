@@ -1,6 +1,8 @@
 // Things that stand around the fair, each drawn into a Sculpt.
 
-import { COLOURS, FACING, R } from "./kit.js";
+import { Sculpt } from "../sculpt.js";
+import { COLOURS, FACING, put, R } from "./kit.js";
+import { pop, ramp, thump } from "./anim.js";
 
 const CLOTHS = [["#ff4f6d", "#fff0dc"], ["#2fb6c8", "#fff0dc"], ["#8a5ad8", "#ffd27a"], ["#ff8a3d", "#fff0dc"]];
 
@@ -47,14 +49,14 @@ export function deck(s, x, z, wide, deep, y, under = -3) {
   }
 }
 
-// A row of little flags hanging between two points.
-export function bunting(s, a, b, sag, n) {
+// A cord between two points, adding the places of its flags to a list.
+export function bunting(s, a, b, sag, n, flags, beat) {
   const at = (k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - sag * 4 * k * (1 - k), a[2] + (b[2] - a[2]) * k];
+  const ry = Math.atan2(a[2] - b[2], b[0] - a[0]);
   for (let i = 0; i < n; i++) {
-    const p = at(i / n), q = at((i + 0.8) / n), m = at((i + 0.4) / n);
-    const tip = [m[0], m[1] - 0.6, m[2]], c = COLOURS[i % COLOURS.length];
-    s.tri(p, tip, q, c).tri(q, tip, p, c);
-    s.pole(p, at((i + 1) / n), 0.025, "#2b1d3c", 0.025, 3);
+    const m = at((i + 0.4) / n);
+    flags.push({ x: m[0], y: m[1], z: m[2], ry, beat });
+    s.pole(at(i / n), at((i + 1) / n), 0.025, "#2b1d3c", 0.025, 3);
   }
 }
 
@@ -71,7 +73,7 @@ export function swan(s) {
 }
 
 // Posts with strings of lamps and flags between them, along one side of the way.
-export function festoon(kit, s, from, to, across, { every = 4, tall = 3.4, foot = -0.65, flags = false, sea = false } = {}) {
+export function festoon(kit, s, from, to, across, { every = 4, tall = 3.4, foot = -0.65, flags = null, sea = false } = {}) {
   const list = [], under = [];
   let last = null;
   for (let b = from; b <= to; b += every) {
@@ -84,10 +86,56 @@ export function festoon(kit, s, from, to, across, { every = 4, tall = 3.4, foot 
     const top = [p.x, tall, p.z];
     if (last) {
       kit.string(list, last, top, 0.8, 9, "#ffd58a", b - every);
-      if (flags) bunting(s, last, top, 1.5, 9);
+      if (flags) bunting(s, last, top, 1.5, 9, flags, b - every);
     }
     if (sea) under.push({ x: p.x, z: p.z, colour: "#ffb45e", long: 6, wide: 1.4, wake: b });
     last = top;
   }
   return { list, under };
+}
+
+// Tents that spring up as the line comes, then squash and stretch with the beat.
+// Each is { x, z, r, cloth, up (the beat it springs up), off (when it dives away), y }.
+export function pitch(kit, list, from, to) {
+  const { world, part, move, own, cloth } = kit;
+  CLOTHS.forEach((_, n) => {
+    const mine = list.filter((t) => t.cloth % CLOTHS.length === n);
+    if (!mine.length) return;
+    const s = new Sculpt();
+    tent(s, 0, 0, 1, 0, n, 0.75);
+    const mesh = world.instanced(s.geometry(), cloth, mine.length);
+    part(from, to, [mesh]);
+    move(from, to, (beat) => {
+      mine.forEach((t, i) => {
+        // diving away, it shoots up a touch first
+        const out = t.off === undefined ? 0 : world.calm ? Number(beat > t.off) : ramp(beat, t.off, 1.6);
+        const k = (world.calm ? 1 : pop(beat, t.up, 1.5)) * (1 - out * out);
+        const knock = world.calm ? 0 : thump(beat + (i % 2) * 0.5) * 0.09 * (i % 3 ? 1 : 1.6);
+        const wide = t.r * k * (1 - knock * 0.5);
+        const hop = Math.sin(Math.min(1, out * 2) * Math.PI) * 1.5 - out * out * 3;
+        put(mesh, i, t.x, (t.y ?? -0.65) + hop, t.z, wide, t.r * k * (1 + knock), wide, (1 - k) * 2.5);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    });
+  });
+}
+
+// Little flags that drop open one after another, then flutter.
+export function unroll(kit, flags, from, to) {
+  if (!flags.length) return;
+  const { world, part, move, cloth } = kit;
+  const s = new Sculpt();
+  s.tri([-0.3, 0, 0], [0, -0.7, 0], [0.3, 0, 0], "#ffffff").tri([0.3, 0, 0], [0, -0.7, 0], [-0.3, 0, 0], "#ffffff");
+  const mesh = world.instanced(s.geometry(), cloth, flags.length);
+  mesh.setColorAt(0, kit.colour);
+  flags.forEach((f, i) => mesh.setColorAt(i, kit.colour.set(COLOURS[i % COLOURS.length])));
+  part(from, to, [mesh]);
+  move(from, to, (beat) => {
+    flags.forEach((f, i) => {
+      const k = world.calm ? 1 : pop(beat, f.beat - 8 + (i % 9) * 0.12, 0.8);
+      const wave = world.calm ? 0 : Math.sin(Math.PI * beat - i * 0.7) * 0.45;
+      put(mesh, i, f.x, f.y, f.z, 1, k, 1, f.ry, wave);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  });
 }

@@ -3,7 +3,8 @@
 import {
   CanvasTexture, Color, CylinderGeometry, Mesh, MeshBasicMaterial, OctahedronGeometry, PlaneGeometry, SRGBColorSpace,
 } from "../../../vendor/three.min.js";
-import { clamp01, put, smooth } from "./kit.js";
+import { clamp01, COLOURS, put, smooth } from "./kit.js";
+import { thump } from "./anim.js";
 
 // [beat, colour of the glow along the horizon]
 const BAND = [[0, "#ffc06a"], [20, "#ff8a7a"], [50, "#a86ac8"], [80, "#5c48a8"], [115, "#3a2a70"], [145, "#38408c"], [208, "#3a2a74"]];
@@ -66,6 +67,11 @@ export function sky(kit) {
     const i = Math.max(0, BAND.findLastIndex(([at]) => at <= beat));
     const [at, colour] = BAND[i], [next, other] = BAND[i + 1] ?? BAND[i];
     bandMat.color.copy(c.set(colour)).lerp(d.set(other), next > at ? clamp01((beat - at) / (next - at)) : 0);
+    // the glow swells with each beat, and turns to a new colour every bar once the show is on
+    if (!world.calm && beat > 48) {
+      if (beat > 208) bandMat.color.lerp(d.set(COLOURS[Math.floor(beat / 4) % 5]), 0.28 * Math.sin((Math.PI * (beat % 4)) / 4));
+      bandMat.color.multiplyScalar(1 + thump(beat) * 0.2);
+    }
     band.position.set(f.x, f.y + 6, f.z);
     // The sun goes down ahead and to the left over the first bars.
     const down = smooth(clamp01(beat / 56));

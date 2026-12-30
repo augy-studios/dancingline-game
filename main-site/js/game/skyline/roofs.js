@@ -1,19 +1,18 @@
 // The rooftops: water tanks, gardens, washing and pigeons, with the city far below.
 
-import { Color } from "../../../vendor/three.min.js";
 import { block, glaze, within } from "./blocks.js";
-import { clamp01, R, set, thump } from "./kit.js";
+import { back, clamp01, color, ease, R, set, thump } from "./kit.js";
+import { DROP, GROW } from "./live.js";
 
 const BASE = -34;
 const WALLS = ["#d98a6c", "#e8b98a", "#c97468", "#efd5ae", "#9db0bb", "#d6a07a"];
 const ROOFS = ["#8fa4ad", "#b9736a", "#c7a37e", "#7f93a6", "#a9b9a5"];
 
 export function roofs(kit) {
-  const { level, rand, pick, any, beside, part, move, many, tiles, free, hides, height, split, flat } = kit;
+  const { world, level, rand, pick, any, beside, part, loose, move, many, model, shower, twin, tiles, free, hides, height, split, flat } = kit;
   const FROM = 88, TO = 160;
 
   // Blocks of flats around the path, lower than it
-  const tanks = [];
   const lane = (from, to, show) => part(show[0], show[1], (s) => {
     for (const c of split(from, to, { size: 9.5, reach: 30, gap: 1.4 })) {
       const near = c.far < 8;
@@ -23,26 +22,28 @@ export function roofs(kit) {
       const wide = Math.sqrt(c.size) / 2;
       while (top > y - 4 && hides(c.x, c.z, wide, top + 1.5, c.beat - 10, c.beat + 10)) top -= 1.5;
       const wall = any(WALLS), roof = any(ROOFS);
+      // It shoots up out of the city just ahead, and pumps to the drums, every other one off the beat
+      const rise = { kind: DROP, when: Math.floor((c.beat - 10 + (c.x > c.z ? 0.5 : 0)) * 2) / 2, over: 2.2, amt: -16, hub: [c.x, top, c.z], eq: (near ? 1 : pick(1.6, 2.8)) * (rand() < 0.5 ? 1 : -1) };
+      s.live(rise, () => {
       block(s, c.poly, BASE, top, wall, roof);
-      glaze(s, c.poly, top, 6, "#5d7590", { lit: "#ffe9b0", rand });
+      glaze(s, c.poly, top, near ? 5 : 4, "#5d7590", { lit: "#ffe9b0", rand });
       // Something on the roof
       const inside = (x, z, r) => [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => within(c.poly, x + a, z + b));
       const x = c.x, z = c.z, room = top < y - 2.6;
-      if (!inside(x, z, 1.3)) continue;
+      if (inside(x, z, 1.3)) {
       const kind = rand();
       if (kind < 0.24) {
         // A water tank on legs
         const tall = hides(x, z, 1.3, top + 3.6, c.beat - 8, c.beat + 8) ? 0.45 : 1.1;
         if (top + tall + 2.3 < y - 0.3 || (c.far > 9 && !hides(x, z, 1.3, top + tall + 2.4, c.beat - 8, c.beat + 8))) {
+          s.live({ ...rise, hop: near ? 0.3 : 0.9 }, () => {
           for (const [a, b] of [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]]) s.pole([x + a, top, z + b], [x + a * 0.8, top + tall, z + b * 0.8], 0.09, "#5a4a52", 0.09, 4);
           s.pole([x, top + tall, z], [x, top + tall + 1.6, z], 1.15, "#b98258", 1.1, 10);
           for (const h of [0.3, 1.2]) s.pole([x, top + tall + h, z], [x, top + tall + h + 0.12, z], 1.2, "#5a4a52", 1.2, 10);
           s.pole([x, top + tall + 1.6, z], [x, top + tall + 2.3, z], 1.25, "#7a8c94", 0.05, 10);
-          tanks.push([x, top, z]);
-          continue;
+          });
         }
-      }
-      if (kind < 0.5 && room) {
+      } else if (kind < 0.5 && room) {
         // A garden in boxes
         for (let i = 0; i < 5; i++) {
           const gx = x + pick(-1.6, 1.6), gz = z + pick(-1.6, 1.6);
@@ -69,31 +70,35 @@ export function roofs(kit) {
           for (const h of [2.4, 3, 3.5]) s.pole([x - 0.55, top + h, z + 0.3], [x + 0.55, top + h, z - 0.3], 0.025, "#4a4a5a", 0.025, 3);
         }
       }
+      }
+      });
     }
   });
-  lane(92, 126, [58, 134]);
-  lane(126, 162, [100, 172]);
+  for (const [a, b] of [[92, 110], [110, 128], [128, 144], [144, 162]]) lane(a, b, [a - 22, b + 9]);
 
   // The path's own walls
   const skirt = (from, to, show) => part(show[0], show[1], (s) => {
     for (const t of tiles(from, to)) {
       const w = t.x1 - t.x0, d = t.z1 - t.z0, x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2;
       const low = t.top - 7;
-      s.at({ x, z, y: low }, () => s.box(w - 0.1, 6.5, d - 0.1, "#efd5ae", "#c9705a", "#8f4f4c", true));
-      s.at({ x, z, y: t.top - 0.78 }, () => s.box(w + 0.14, 0.26, d + 0.14, "#fff0d6", "#f2d9b8", "#f2d9b8", true));
-      s.at({ x, z, y: low - 12 }, () => s.box(Math.min(w, 2), 12, Math.min(d, 2), "#8f4f4c", "#8f4f4c", "#6c4650", true));
+      // The wall comes up first, and the path rolls over onto it
+      s.live({ kind: DROP, when: t.beat - 7, over: 1.6, amt: -9, hub: [x, low, z] }, () => {
+        s.at({ x, z, y: low }, () => s.box(w - 0.1, 6.5, d - 0.1, "#efd5ae", "#c9705a", "#8f4f4c", true));
+        s.at({ x, z, y: low - 12 }, () => s.box(Math.min(w, 2), 12, Math.min(d, 2), "#8f4f4c", "#8f4f4c", "#6c4650", true));
+      });
+      if (t.beat < 97) s.live(twin(t), () => s.at({ x, z, y: t.top - 0.78 }, () => s.box(w + 0.14, 0.26, d + 0.14, "#fff0d6", "#f2d9b8", "#f2d9b8", true)));
     }
   });
-  skirt(90, 126, [58, 134]);
-  skirt(126, 160, [100, 172]);
+  for (const [a, b] of [[90, 110], [110, 128], [128, 144], [144, 160]]) skirt(a, b, [a - 22, b + 9]);
 
   // Pigeons on chimney stacks, up and away as the line comes near
   const flocks = [];
   part(60, TO + 16, (s) => {
     for (let b = 98, n = 0; b < 158; b += 4.3, n++) {
       let p = null;
+      const side = n % 2 ? 1 : -1;
       for (const off of [4.6, 5.6, 6.6]) {
-        const q = beside(b, (n % 2 ? 1 : -1) * off, 0.5);
+        const q = beside(b, side * off, 0.5);
         if (free(q.x, q.z, 1.5)) { p = q; break; }
       }
       if (!p) continue;
@@ -101,12 +106,12 @@ export function roofs(kit) {
       if (hides(p.x, p.z, 1.2, y + 0.7, b - 6, b + 4)) continue;
       s.at({ x: p.x, z: p.z, y: y - 7 }, () => s.box(2.2, 6.8, 2.2, "#c9705a", "#b05e54", "#7d4650", true));
       s.at({ x: p.x, z: p.z, y: y - 0.2 }, () => s.box(2.5, 0.2, 2.5, "#e8c9a8", "#d9b496", "#d9b496", true));
-      flocks.push({ x: p.x, y, z: p.z, b });
+      flocks.push({ x: p.x, y, z: p.z, b, side });
     }
   });
-  const birds = flocks.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({
-    f, x: ((i % 3) - 1) * 0.65 + pick(-0.15, 0.15), z: (i < 3 ? -0.45 : 0.45) + pick(-0.15, 0.15),
-    turn: pick(0, 6.28), k: rand(), away: pick(-1.6, 1.6), up: pick(3.5, 7), speed: pick(4, 8),
+  const birds = flocks.flatMap((f) => Array.from({ length: 8 }, (_, i) => ({
+    f, x: ((i % 4) - 1.5) * 0.55 + pick(-0.15, 0.15), z: (Math.floor(i / 4) - 1) * 0.55 + pick(-0.15, 0.15),
+    turn: pick(0, 6.28), k: rand(), away: pick(0.9, 2), on: pick(-0.3, 0.7), up: pick(1.2, 3), speed: pick(9, 14),
   })));
   const body = many(60, TO + 16, (s) => {
     s.at({ y: 0.22 }, () => s.rock(() => 0.3, 0.55, 0.34, 0.3, "#9aa3bb", { low: "#6d7390", detail: 0 }));
@@ -122,7 +127,7 @@ export function roofs(kit) {
   move(60, TO + 16, (b) => {
     birds.forEach((d, i) => {
       // Beats since the line startled it
-      const t = Math.max(0, b - (d.f.b - 2.2 + d.k * 0.8));
+      const t = Math.max(0, b - (d.f.b - 4 + d.k * 0.8));
       const sec = t * level.spb;
       if (t > 14) {
         set(body, i, 0, -99, 0, 0, 0);
@@ -130,11 +135,12 @@ export function roofs(kit) {
         set(wings, i * 2 + 1, 0, -99, 0, 0, 0);
         return;
       }
-      // Off ahead and to the side
+      // Off to their own side, away from the path
       const out = sec * d.speed;
-      const x = d.f.x + d.x + (R + d.away * R) * out * 0.8, z = d.f.z + d.z + (R - d.away * R) * out * 0.8;
+      const dx = (d.on + d.f.side * d.away) * R, dz = (d.on - d.f.side * d.away) * R;
+      const x = d.f.x + d.x + dx * out, z = d.f.z + d.z + dz * out;
       const y = d.f.y + (t ? Math.min(1, sec * 3) * d.up * Math.min(sec, 1.4) : Math.max(0, thump(b + d.k * 2, 2) - 0.7) * 0.5);
-      const ry = t ? -Math.atan2(R - d.away * R, R + d.away * R) : d.turn + Math.floor((b + d.k * 4) / 4) * 1.3;
+      const ry = t ? -Math.atan2(dz, dx) : d.turn + Math.floor((b + d.k * 4) / 4) * 1.3;
       set(body, i, x, y, z, ry, 1);
       const flap = t ? Math.sin(sec * 24 + d.k * 6) * 0.9 : 1.45;
       const open = t ? 1 : 0.3;
@@ -174,6 +180,88 @@ export function roofs(kit) {
     blades.instanceMatrix.needsUpdate = steam.instanceMatrix.needsUpdate = true;
   });
 
+  // Signboards flipping over tile by tile, a new picture each bar
+  const boards = [];
+  part(70, TO + 16, (s) => {
+    for (let b = 102, n = 0; b < 158; b += 8, n++) {
+      let p = null;
+      for (const off of [8, 10, 12, 14]) {
+        const q = beside(b + 1, (n % 2 ? -1 : 1) * off, 1);
+        if (free(q.x, q.z, 3) && !hides(q.x, q.z, 2.6, height(b) + 3.4, b - 8, b + 5)) { p = q; break; }
+      }
+      if (!p) continue;
+      const y = height(b) - 0.6;
+      for (const u of [-2, 2]) s.pole([p.x + u * R, BASE, p.z - u * R], [p.x + u * R, y, p.z - u * R], 0.16, "#5a4a5e", 0.16, 5);
+      boards.push({ ...p, y, b });
+    }
+  });
+  const COLS = 5, ROWS = 3;
+  const flip = many(70, TO + 16, (s) => s.box(1.06, 1.06, 0.14, "#ffffff"), boards.length * COLS * ROWS, { mat: flat });
+  const SHOW = [["#ff6b5e", "#ffd45e"], ["#2fb8b0", "#fff4e0"], ["#8e6cf0", "#ffb0c8"], ["#ff9a3c", "#3f86b8"]];
+  move(70, TO + 16, (b) => {
+    let n = 0;
+    for (const p of boards) {
+      for (let c = 0; c < COLS; c++) {
+        for (let r = 0; r < ROWS; r++) {
+          const turn = b / 4 - (c + r) * 0.07, k = world.calm ? 0 : ease(turn - Math.floor(turn), 0, 0.18);
+          const which = (world.calm ? 0 : Math.floor(turn) + (k > 0.5 ? 1 : 0)) & 3;
+          const u = (c - 2) * 1.12;
+          flip.setColorAt(n, color(SHOW[which][Math.abs(c - 2) + r === 1 || (c === 2 && r === 2) ? 1 : 0]));
+          set(flip, n++, p.x + u * R, p.y + r * 1.12 + 0.6, p.z - u * R, Math.PI / 4, 1, 1, 1, k * Math.PI);
+        }
+      }
+    }
+    flip.instanceMatrix.needsUpdate = true;
+    if (flip.instanceColor) flip.instanceColor.needsUpdate = true;
+  });
+
+  // A wrecking ball swings through the gap while the line is in the air over it
+  for (const [at, side, low] of [[140, 1, 1.1], [156, -1, 2.3]]) {
+    const hit = at + 0.75, seg = level.segments.findLast((q) => q.beat <= hit);
+    const along = seg.dir === 0 ? [1, 0] : [0, 1], across = [along[1], along[0]];
+    const p = kit.spot(hit), LONG = 21, y = height(at - 0.1) - low + LONG;
+    const swing = loose(at - 16, at + 3.5, p.x, y, p.z, (s) => {
+      s.pole([0, 0, 0], [0, -LONG, 0], 0.07, "#2e2a3a", 0.07, 4);
+      s.at({ y: -LONG }, () => s.rock(() => 0.1, 3, 3, 3, "#4a4560", { low: "#25222f" }));
+    }, { mat: kit.solid });
+    // The crane holding it
+    const ox = across[0] * side * 14, oz = across[1] * side * 14;
+    part(at - 16, at + 3.5, (s) => {
+      for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) s.pole([p.x + ox + a * 0.7, BASE, p.z + oz + c * 0.7], [p.x + ox, y + 1.6, p.z + oz], 0.2, "#ffb81f", 0.14, 4);
+      s.pole([p.x + ox * 1.3, y + 1, p.z + oz * 1.3], [p.x, y + 0.3, p.z], 0.28, "#ffb81f", 0.2, 4);
+    });
+    move(at - 16, at + 3.5, (b) => {
+      // Lowest, and in the gap, on the beat in the middle of the jump
+      const a = world.calm ? side * 0.5 : side * -0.5 * Math.sin(((clamp01((b - hit + 4) / 8) - 0.5) * Math.PI));
+      swing.rotation.set(across[1] * -a, 0, across[0] * a);
+      // Then the cable pays out and it drops away
+      swing.position.y = y - (world.calm ? 0 : Math.max(0, b - hit - 0.1) ** 2 * 12);
+    });
+  }
+
+  // Planes threading the roofs under the line
+  for (const [at, side] of [[112, 1], [132, -1]]) {
+    const mid = beside(at + 2.5, 0, 0), y = height(at + 2) - 2.4;
+    const plane = model(at - 10, at + 10, "plane", 0, -99, 0, 0, 1.3, false);
+    move(at - 10, at + 10, (b) => {
+      const u = (b - at - 0.5) * 7 * side;
+      plane.visible = !world.calm;
+      plane.position.set(mid.x + u * R, y + Math.sin(u * 0.12) * 0.6, mid.z - u * R);
+      plane.rotation.set(0, Math.atan2(R * side, -R * side) + Math.PI, ease(b, at - 2, at + 2) * Math.PI * 2 * side, "YXZ");
+    });
+    const trail = many(at - 10, at + 10, (s) => s.rock(() => 0.2, 1, 1, 1, "#ffffff", { detail: 0 }), 24, { mat: kit.basic({ color: "#fff2e4", transparent: true, opacity: 0.75, depthWrite: false }) });
+    move(at - 10, at + 10, (b) => {
+      let n = 0;
+      for (let j = 0; j < 24; j++) {
+        const u = (b - at - 0.5) * 7 * side - side * (2.5 + j * 1.3);
+        if (world.calm) continue;
+        set(trail, n++, mid.x + u * R, y + Math.sin(u * 0.12) * 0.6, mid.z - u * R, j, 1 - j / 26);
+      }
+      trail.count = n;
+      trail.instanceMatrix.needsUpdate = true;
+    });
+  }
+
   // The streets a long way down, with their cars, for everything this high
   const lines = [];
   const END = 268;
@@ -204,7 +292,7 @@ export function roofs(kit) {
     s.at({ y: 0.5 }, () => s.box(2.6, 0.8, 1.3, "#ffffff", "#dddddd"));
     s.at({ x: -0.2, y: 1.1 }, () => s.box(1.3, 0.5, 1.2, "#b8c4d0", "#6a7890"));
   }, CARS, { mat: flat });
-  const paint = ["#e2584a", "#ffd45e", "#ffffff", "#3f86b8", "#49a67c"].map((c) => new Color(c));
+  const paint = ["#e2584a", "#ffd45e", "#ffffff", "#3f86b8", "#49a67c"].map((c) => color(c));
   const traffic = Array.from({ length: CARS }, (_, i) => ({ k: rand(), lane: rand(), speed: pick(4, 10), side: i % 2 ? 1 : -1 }));
   traffic.forEach((c, i) => cars.setColorAt(i, paint[i % paint.length]));
   move(58, END, (b, t) => {

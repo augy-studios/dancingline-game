@@ -9,11 +9,14 @@ import { mulberry32, pointAt } from "./level.js";
 import { painted, Sculpt, shade } from "./sculpt.js";
 import * as c from "./circuit.js";
 import { cactus } from "./props.js";
+import { textTexture } from "./decals.js";
 import { buildPodium } from "./podium.js";
 
 const FIRST = 2;
 const R = Math.SQRT1_2;
 const BOTH = 2; // draw both sides of a face
+// Seats as they look through the mist
+const PALE = ["#e4ea8c", "#8ccdea", "#86cf9c", "#d6eee6", "#b9e0a4", "#f0f4dc", "#78bcc8", "#5fa9b4"];
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const smooth = (v) => v * v * (3 - 2 * v);
 
@@ -198,6 +201,19 @@ export function buildRacing(world) {
   const FLAGS = [[-4, 150], [-2, 72], [-1, 27], [-0.3, -5], [0.3, -30]];
   const PALMS = [[-5, 100], [-2, 40], [-1, 14], [0, -8], [0.5, -26]];
 
+  /* How far along, painted on the scenery */
+
+  const word = (text, w) => {
+    const mat = basic({ map: keep(textTexture(text)), color: "#1c3940", transparent: true, depthWrite: false });
+    return new Mesh(new PlaneGeometry(w, w / 2), mat);
+  };
+  // Flat on the ground beside the road.
+  const paint = (it, text, beat, x, w, turn = 0) => {
+    const mesh = it.add(word(text, w));
+    mesh.rotation.set(-Math.PI / 2, 0, turn);
+    mesh.position.set(x, 0.05, it.z(beat));
+  };
+
   /* Cars */
 
   for (const it of cars) {
@@ -226,13 +242,20 @@ export function buildRacing(world) {
     for (const b of [-2.6, 0.5]) s.at({ x: -5, y: 0.012, z: it.z(b) }, () => s.box(33, 0.02, 0.5, "#e3e7e6"));
     park(it, 0.1, -12, "sport", "#c50bc8", "#7a0a80", 2.2);
     // A car that pulls out just before the first corner
-    rush(it, -9, 1.5, (b) => -4.4 - Math.max(0, b + 1.9) ** 2 * 3.4, (q) => q.at({ x: 4.4, ry: Math.PI - 0.55 }, () => c.car(q, "sport", "#12d412", "#e9ffe9")));
+    rush(it, -9, 1.5, (b) => -4.4 - Math.max(0, b + 1.9) ** 2 * 1.5, (q) => q.at({ x: 6, ry: Math.PI - 1.15 }, () => c.car(q, "sport", "#12d412", "#e9ffe9")));
     // Sign bridges, each over a crossing
     for (const b of [8.4, 16.4, 24.4]) {
       rush(it, b - 4, b + 0.5, (now) => glide([[-4, 170], [-3.2, 120], [-2, 82], [-0.9, 28], [-0.1, -6], [0.4, -34]], now - b), (q) => {
         q.at({ s: 1.12 }, () => c.gantry(q, 15.4));
         q.at({ y: -0.03, z: -8 }, () => q.box(400, 0.02, 11, ROAD));
       });
+      if (b !== 24.4) continue;
+      const sign = it.add(word("10%", 7));
+      sign.position.set(-7.8, 12.7, 0);
+      movers.push([b - 4, b + 0.5, (now) => {
+        const p = pointAt(level, now + FIRST);
+        sign.position.z = it.road.into(p.x, p.z)[1] - glide([[-4, 170], [-3.2, 120], [-2, 82], [-0.9, 28], [-0.1, -6], [0.4, -34]], now - b) + 0.6;
+      }, [sign]]);
     }
     for (let b = 5; b < 42; b += 3.1) s.at({ x: -5.5, y: 0.01, z: it.z(b) }, () => s.box(0.45, 0.02, 3.2, "#dfe5e4"));
     // Long walls of pale rock on one side, then the other
@@ -418,6 +441,14 @@ export function buildRacing(world) {
     for (const x of [-11, 11]) kerbs(it, x, ["#c80a0e", "#e4e6e6"], { a: 20, b: 106, each: 2.6 });
     // The camera looks back here, so things rush away from it. `eye` is how far ahead of the line it is.
     const eye = 17;
+    for (const t of [67.8, 74.2]) {
+      const mesh = it.add(word("30%", 16));
+      mesh.rotation.set(-Math.PI / 2, 0, Math.PI);
+      movers.push([t - 3, t + 1, (now) => {
+        const p = pointAt(level, now + FIRST);
+        mesh.position.set(-19, 0.05, it.road.into(p.x, p.z)[1] - eye + glide(PASS, now - t) + 5);
+      }, [mesh]]);
+    }
     for (let b = 68; b < 98; b += 4) {
       rush(it, b - 5, b + 1, (now) => eye - glide(PASS, now - b) - 5, (q) => {
         q.at({ x: 14, z: 0, s: 1.7, sz: -1.7 }, () => c.shell(q, rand, 10.5));
@@ -425,7 +456,7 @@ export function buildRacing(world) {
         // Their shadow on the road
         q.quad([-10.9, 0.008, 2], [10.9, 0.008, 2], [10.9, 0.008, 19], [-10.9, 0.008, 19], "#22363a");
       });
-      for (const [late, near] of [[1.5, 20], [2.5, 17]]) {
+      for (const [late, near] of [[1, 20], [2, 17]]) {
         rush(it, b + late - 5, b + late + 1, (now) => eye - glide(PASS, now - b - late) - 5, (q) => {
           for (const k of [-1, 1]) {
             q.at({ x: k * (near + 6), y: 2 }, () => q.rock(rand, 5.4, 10, 5, "#2f5058", { low: "#20383f" }));
@@ -450,7 +481,7 @@ export function buildRacing(world) {
     it.strip(-11, 11, -0.02, "#4a6e72", 82, 172);
     for (const x of [-11, 11]) kerbs(it, x, ["#66343a", "#f2f8f8"], { a: 82, b: 172, each: 2.6 });
     for (const [x, sx] of [[-17, -1.2], [74, 1.2]]) s.at({ x, z: it.z(82), sx, sy: 1.15 }, () => {
-      c.stand(s, rand, 340, { rows: 11, step: 1.2, rise: 0.78, base: 1.2, grey: "#86b4b8", cap: false });
+      c.stand(s, rand, 340, { rows: 11, step: 1.2, rise: 0.78, base: 1.2, grey: "#86b4b8", cap: false, seats: PALE });
       c.roof(s, 340, [[13.5, 9], [13, 13], [9, 16.4], [2, 18.6], [-5, 19.6]], "#7fc0c6", 34, [0.6, 18.4]);
     });
     // An island of grass inside the bend
@@ -522,6 +553,16 @@ export function buildRacing(world) {
     const { s } = it, ROAD = "#31504f", K = ["#c51a1e", "#dfe6e6"];
     it.strip(-13, 9, -0.02, ROAD);
     kerbs(it, 9, K, { wide: 1.3, each: 2.6 });
+    // A board that comes up fast on the right
+    const post = new Sculpt();
+    post.at({ x: 17 }, () => post.box(11.5, 7, 0.5, "#7d8e90", "#6b7a7c", "#66747a", true));
+    const board = it.add(post.mesh(plain)), says = it.add(word("60%", 12));
+    says.position.set(17, 3.5, 0);
+    movers.push([149, 152.2, (b) => {
+      const p = pointAt(level, b + FIRST), z = it.road.into(p.x, p.z)[1] - glide([[149, 150], [149.75, 66], [150.25, 36], [151, 9], [151.5, -6], [152, -24]], b);
+      board.position.z = z;
+      says.position.z = z + 0.3;
+    }, [board, says]]);
     rush(it, 155.8, 159, (b) => 34 - (b - 155.8) * 11, (q) => q.at({ x: 27, s: 1.3 }, () => c.car(q, "formula", "#26343a", "#a82428")));
     // A second piece of track, coming in from the right and curling away
     rush(it, 144, 160, () => 0, (q) => {
@@ -602,6 +643,7 @@ export function buildRacing(world) {
   scene(7, 192, (it) => {
     const { s } = it, LOW = "#b7d8b9";
     trench(it, "#2f6a70", 0.55);
+    paint(it, "70%", 177.2, 6.5, 9);
     for (let q = 172; q < 200; q += 3) {
       const k = rand() < 0.5 ? -1 : 1;
       crack(it, q, k * 1.4, [[k * pick(2, 4), -pick(1, 2)], [k * pick(2, 4), pick(1, 3)], [k * pick(4, 8), pick(-1, 0)]], "#3a7378", 0.14);
@@ -776,6 +818,30 @@ export function buildRacing(world) {
   sun.renderOrder = -1;
   group.add(sun);
 
+  // A white light leaves each gem taken and floats off.
+  const glow = basic({ map: flare.map, blending: 2 });
+  const lights = level.gems.map(() => {
+    const mesh = new Mesh(new PlaneGeometry(1, 1), glow);
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    group.add(mesh);
+    return mesh;
+  });
+  const aside = new Vector3(), ahead = new Vector3(), home = new Vector3();
+  const float = (beat, taken) => lights.forEach((mesh, i) => {
+    const g = level.gems[i], t = beat - g.beat;
+    mesh.visible = t > 0.3 && t < 6 && (!taken || taken.has(i));
+    if (!mesh.visible) return;
+    const { camera } = world;
+    aside.setFromMatrixColumn(camera.matrixWorld, 0);
+    ahead.setFromMatrixColumn(camera.matrixWorld, 2).negate().setY(0).normalize();
+    home.copy(world.focus).addScaledVector(aside, -5 - t * 1.6 - Math.sin(t * 2.2)).addScaledVector(ahead, 3 + t * 2);
+    home.y += 1.5 + t * 1.5;
+    mesh.position.set(g.x, g.y + 2.6, g.z).lerp(home, smooth(clamp01(t / 0.9)));
+    mesh.quaternion.copy(camera.quaternion);
+    mesh.scale.setScalar(1.9 * (1 - smooth(clamp01((t - 4) / 2))));
+  });
+
   const podium = buildPodium(world);
   group.add(podium.group);
 
@@ -786,7 +852,8 @@ export function buildRacing(world) {
     away: (beat) => away(beat - FIRST),
     // Once the line is in the pyramid, the prize giving
     after: (beat, camera) => podium.show((beat - FIRST - 258.2) * level.spb, camera, world.calm),
-    update(beat, colours, dt = 0) {
+    update(beat, colours, dt = 0, view) {
+      float(beat, view?.gemsTaken);
       const b = beat - FIRST;
       if (!world.calm) seconds += dt;
       const now = scenes.find((s) => b < s.to) ?? scenes.at(-1);

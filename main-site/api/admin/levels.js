@@ -32,7 +32,7 @@ const ACTIONS = {
   keep: (path, row, id) => closeReports(id),
   async delete(path, row) {
     await rest(path, { method: "DELETE" });
-    if (!(await songInUse(row.song_id))) await dropSong(row.song_id);
+    if (row.song_id && !(await songInUse(row.song_id))) await dropSong(row.song_id);
   },
 };
 

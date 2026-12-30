@@ -1,6 +1,6 @@
 // The Journey: the garden in the sky
 
-import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Matrix4, Mesh, Quaternion, SRGBColorSpace, Vector3 } from "../../../vendor/three.min.js";
+import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Matrix4, Mesh, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from "../../../vendor/three.min.js";
 import * as props from "../props.js";
 import { mixed, rgb, Sculpt } from "../sculpt.js";
 import { clamp01, ease, FIRST, hanging } from "./kit.js";
@@ -101,7 +101,7 @@ export function sky(kit) {
 
   /* The rope bridge */
 
-  part(200, 228, (s) => {
+  part(206.5, 228, (s) => {
     const g = level.segments.find((q) => Math.abs(q.beat - FIRST - 209.5) < 0.01);
     const along = g.dir === 0;
     s.at({ x: g.x, y: -0.02, z: g.z, ry: along ? 0 : -Math.PI / 2 }, () => props.ladder(s, g.len, 3.3));
@@ -200,19 +200,20 @@ export function sky(kit) {
 
   {
     const bar = new Sculpt();
-    bar.box(8.4, 0.42, 1.6, "#ffffff", "#96865a");
+    bar.box(8.4, 0.95, 1.2, "#ffffff", "#d3b450", "#ad9136", true);
     const COUNT = 40;
     const slats = world.instanced(bar.geometry(), basic({ vertexColors: true }), COUNT);
-    const yellow = new Color("#fbe880"), green = new Color("#cbec76"), tint = new Color();
+    const yellow = new Color("#f8dc52"), green = new Color("#cbec76"), tint = new Color();
     const where = Array.from({ length: COUNT }, (_, i) => beside(236, 0.3, -5.6 + i * 1.75));
     const yaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 4), roll = new Quaternion();
     const axis = new Vector3(R, 0, R), at = new Vector3(), size = new Vector3(), m = new Matrix4();
     addPart(222.5, 233.2, [slats]);
     move(222.5, 233.2, (b) => {
-      const grow = ease(b, 222.5, 224);
       for (let i = 0; i < COUNT; i++) {
         const flatten = ease(b, 225.6 + i * 0.12, 228.2 + i * 0.12);
-        const turn = (1 - flatten) * Math.sin(1 + i * 0.5) * 0.95;
+        // Each a little further round than the last, so together they make a twist
+        const turn = (1 - flatten) * (((0.5 + i * 0.44 + b * 0.35) % Math.PI) - Math.PI / 2);
+        const grow = ease(b, 222.5 + i * 0.045, 223.3 + i * 0.045);
         roll.setFromAxisAngle(axis, turn).multiply(yaw);
         at.set(where[i].x, -0.19, where[i].z);
         const narrow = grow * (0.65 + 0.35 * flatten);
@@ -392,12 +393,12 @@ export function sky(kit) {
       g.fillStyle = fill;
       g.fillRect(0, 0, 256, 256);
     };
-    disc(128, [[0, "rgba(255,190,150,0.95)"], [0.35, "rgba(255,170,135,0.6)"], [0.7, "rgba(255,180,140,0.2)"], [1, "rgba(255,180,140,0)"]]);
+    disc(128, [[0, "rgba(255,160,100,0.95)"], [0.35, "rgba(255,128,88,0.68)"], [0.7, "rgba(255,148,104,0.28)"], [1, "rgba(255,170,130,0)"]]);
     g.translate(128, 128);
     for (let i = 0; i < 26; i++) {
       const long = 60 + ((i * 37) % 50);
       g.rotate(6.2832 / 26);
-      g.fillStyle = "rgba(255,248,200,0.34)";
+      g.fillStyle = "rgba(255,238,140,0.42)";
       g.beginPath();
       g.moveTo(0, -3);
       g.lineTo(long, 0);
@@ -405,7 +406,7 @@ export function sky(kit) {
       g.fill();
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
-    disc(62, [[0, "#ffffff"], [0.35, "rgba(255,255,255,0.95)"], [0.62, "rgba(255,236,226,0.5)"], [1, "rgba(255,215,200,0)"]]);
+    disc(48, [[0, "#fffef2"], [0.35, "rgba(255,250,205,0.95)"], [0.62, "rgba(255,218,140,0.55)"], [1, "rgba(255,200,130,0)"]]);
   });
   // A soft disc, a hexagon and a thin ring side by side
   const lens = paint(384, (g) => {
@@ -435,7 +436,7 @@ export function sky(kit) {
   ], lens, sunAt);
   addPart(210, 271, [sun, flare]);
   // Where it sits on the recording's screen (768 by 432), and how strong
-  const PATH = [[210, 340, 60, 0, 1], [211.5, 342, 48, 0.6, 1.1], [213, 345, 40, 1, 1.2], [216, 338, 48, 1, 1.2], [220, 338, 28, 1, 1.2], [230, 315, 22, 1, 1.1], [236, 320, 14, 1, 1], [240, 300, -40, 0.7, 1], [246, 250, -10, 0.7, 0.9], [250, 232, 40, 1, 0.85], [254, 224, 92, 1, 0.85], [258, 202, 128, 1, 0.85], [263, 154, 172, 1, 0.9], [268, -10, 156, 0.8, 1], [271, -90, 150, 0, 1]];
+  const PATH = [[210, 340, 60, 0, 1], [211.5, 342, 48, 0.6, 1.1], [213, 345, 40, 1, 1.2], [216, 338, 48, 1, 1.2], [220, 320, 28, 1, 1.1], [224, 285, 14, 0.8, 0.85], [230, 285, 16, 0.8, 0.85], [236, 320, 14, 1, 1], [240, 300, -40, 0.7, 1], [246, 250, -10, 0.7, 0.9], [250, 232, 40, 1, 0.85], [254, 224, 92, 1, 0.85], [258, 202, 128, 1, 0.85], [263, 154, 172, 1, 0.9], [268, -10, 156, 0.8, 1], [271, -90, 150, 0, 1]];
   // Reads a row of [beat, ...values] at beat b into `out`
   const track = (rows, b, out) => {
     let i = 1;
@@ -514,6 +515,36 @@ export function sky(kit) {
     });
   }
 
+  /* Mist rolling in the chasm, far below */
+
+  {
+    const puff = paint(128, (g) => {
+      for (let i = 0; i < 16; i++) {
+        const x = 64 + pick(-30, 30), y = 64 + pick(-22, 22), r = pick(14, 32);
+        const fill = g.createRadialGradient(x, y, 0, x, y, r);
+        const tone = i % 3 ? "255,255,255" : "188,208,205";
+        fill.addColorStop(0, `rgba(${tone},0.75)`);
+        fill.addColorStop(1, `rgba(${tone},0)`);
+        g.fillStyle = fill;
+        g.fillRect(0, 0, 128, 128);
+      }
+    });
+    const card = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const mist = world.instanced(card, basic({ map: puff, transparent: true, opacity: 0.7, depthWrite: false, fog: false }), 54);
+    const bits = Array.from({ length: 54 }, (_, i) => {
+      const p = beside(208 + i * 1.5, (i % 2 ? 1 : -1) * pick(5, 30), 0);
+      return { x: p.x, y: -pick(14, 30), z: p.z, w: pick(14, 26), phase: rand() * 6.28 };
+    });
+    addPart(207, 400, [mist]);
+    move(207, 400, (b, t) => {
+      bits.forEach((d, i) => {
+        const k = 1 + Math.sin(t * 0.4 + d.phase) * 0.14;
+        world.place(mist, i, d.x + Math.sin(t * 0.22 + d.phase) * 2.5, d.y + Math.sin(t * 0.31 + i) * 0.8, d.z + Math.cos(t * 0.17 + i) * 2.5, d.w * k, 1, d.w * 0.8 * k);
+      });
+      mist.instanceMatrix.needsUpdate = true;
+    });
+  }
+
   /* Balloons let go when the line is inside */
 
   const ball = new Sculpt();
@@ -529,15 +560,15 @@ export function sky(kit) {
     const dt = Math.max(0, t - before);
     before = t;
     rising = b > 273.6 ? rising + dt : 0;
-    const shine = ease(rising, 3.6, 7.2);
-    lastAt.value.set(248 / 384 - 1, 1 - 30 / 216, 95 * shine);
+    const shine = ease(rising, 2.4, 4.6);
+    lastAt.value.set(264 / 384 - 1, 1 - 20 / 216, (90 + 45 * shine) * shine);
     last.material.opacity = shine;
     for (let i = 0; i < COUNT; i++) {
       const age = rising - i * 0.13;
-      const k = age > 0 ? 0.75 * Math.min(1, age * 2) : 0;
+      const k = age > 0 ? Math.min(1, age * 2) : 0;
       const up = Math.max(0, age) * (2.4 + (i % 5) * 0.35);
       // Out sideways across the screen as they climb
-      const side = Math.sin(i * 2.4) * Math.min(up * 0.55, 11 + (i % 7));
+      const side = Math.sin(i * 2.4) * Math.min(up * 0.8, 15 + (i % 9));
       const deep = Math.cos(i * 1.7) * Math.min(up * 0.2, 5);
       world.place(bunch, i, mx - 4 + (side + deep) * R, 4 + up, mz - 4 + (deep - side) * R, k, k, k);
     }

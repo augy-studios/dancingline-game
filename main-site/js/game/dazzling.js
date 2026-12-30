@@ -9,12 +9,15 @@ import { tunnel } from "./dazzling/tunnel.js";
 import { wheels } from "./dazzling/wheels.js";
 import { show } from "./dazzling/show.js";
 import { sky } from "./dazzling/sky.js";
+import { fair } from "./dazzling/fair.js";
+import { lively } from "./dazzling/lively.js";
+import { react } from "./dazzling/react.js";
 import { makeKit } from "./dazzling/kit.js";
 
 export function buildDazzling(world) {
   const stage = { group: new Group(), owned: [], parts: [], movers: [], gone: false };
   const kit = makeKit(world, stage);
-  [sky, gate, lake, coaster, tunnel, wheels, show].forEach((build) => build(kit));
+  [sky, gate, lake, coaster, tunnel, wheels, show, fair, lively, react].forEach((build) => build(kit));
   kit.finish();
 
   // The lake is calm, so its little crests are only faintly lit.

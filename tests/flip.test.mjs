@@ -29,7 +29,7 @@ test("the line flips under the path and back, picking up what hangs there", () =
 test("the line can jump while it hangs under the path", () => {
   const run = play(make([4, { b: 4, flip: [1, 1] }, { b: 3, jump: [1, 1] }, { b: 3, jump: [1, 1, 1] }, { b: 4, flip: [1, 1] }, 2, 4]));
   assert.equal(finish(run), "done");
-  assert.equal(run.player.y, 1);
+  assert.equal(run.player.y, -1, "up is towards the path, whichever side the line is on");
 });
 
 test("a crown under the path brings the line back under it", () => {
