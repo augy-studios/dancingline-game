@@ -1,31 +1,34 @@
+diff --git a/main-site/README.md b/main-site/README.md
+index 5443d73..f04524b 100644
+--- a/main-site/README.md
++++ b/main-site/README.md
+@@ -69,7 +69,7 @@ The Dancing Line Fan-made PWA.
+ | `js/game/water.js` | The sea |
+ | `js/game/song.js`, `song-worker.js`, `audio.js` | Music and sound |
+ | `js/sound-files.js`, `api/audio.js` | Recorded songs and effects from the private bucket |
+-| `js/game/points.js` | Points for a run |
++| `js/game/points.js` | Difficulty from taps a second, and points for a run |
+ | `js/levels/` | One file per level, see "Level files" below |
+ | `editor.html`, `css/editor.css`, `js/editor/main.js` | The level editor at `/editor`: your own levels, new ones, sharing, and shared links at `/l/<id>` |
+ | `js/editor/edit.js`, `view.js`, `recorder.js` | Editing a level, the picture of it, and making a path by playing |
+@@ -117,7 +117,7 @@ Only checked runs become records, and each record keeps the run that earned it.
+ | Best | Each player's single best run |
+ | Total | Each player's best run on every level, added up |
+ 
+-Points: 10 for each percent, 50 for a gem, 100 for a crown kept and 500 for finishing, times the level's difficulty. Runs made offline are kept on the device and sent later. Players have no accounts, so anyone who picks the same name shares its entry.
++Points: 10 for each percent, 50 for a gem, 100 for a crown kept and 500 for finishing, times 1 to 2 by the level's difficulty. Difficulty runs from 1 to 10 and is worked out from the taps a second the path asks for. Runs made offline are kept on the device and sent later. Players have no accounts, so anyone who picks the same name shares its entry.
+ 
+ ## Shared levels
+ 
 diff --git a/main-site/api/_lib/diff.js b/main-site/api/_lib/diff.js
-index fb9994b..c28f1e7 100644
+index fb9994b..c292d01 100644
 --- a/main-site/api/_lib/diff.js
 +++ b/main-site/api/_lib/diff.js
-@@ -1,5 +1,7 @@
- // A short plain summary of what a sent change would alter, for the maker.
- 
-+import { rankOf } from "../../js/made/format.js";
-+
- // The database doesn't keep the order of keys, so compare with them sorted.
- export function stable(value) {
-   if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
-@@ -43,7 +45,7 @@ function byId(what, a = [], b = [], key) {
- }
- 
- const ON_PATH = [["jump", "jumps"], ["gem", "gems"], ["lantern", "crowns"], ["flip", "reverse gravity"], ["glide", "glides"], ["drop", "drops"], ["w", "widths"], ["wall", "walls"]];
--const KNOWN = ["v", "name", "maker", "difficulty", "seed", "start", "song", "speed", "width", "dir", "thick", "track", "rise", "ground", "water", "base", "pieces", "looks", "cameras", "things", "moves"];
-+const KNOWN = ["v", "name", "maker", "difficulty", "rank", "seed", "start", "song", "speed", "width", "dir", "thick", "track", "rise", "ground", "water", "base", "pieces", "looks", "cameras", "things", "moves"];
- 
- // Lines that say how `next` differs from `old`.
- export function summary(old, next) {
-@@ -63,7 +65,8 @@ export function summary(old, next) {
+@@ -63,7 +63,6 @@ export function summary(old, next) {
    if (differs(old.song, next.song, "id", "base")) lines.push("The song changed");
    else if (differs(old.song, next.song, "bpm", "from", "length")) lines.push("The song's tempo or start changed");
    if (differs(old, next, "speed", "width", "thick", "dir", "start")) lines.push("Speed, path size or opening changed");
 -  if (differs(old, next, "difficulty")) lines.push(`Difficulty: ${old.difficulty} becomes ${next.difficulty}`);
-+  const [was, is] = [rankOf(old), rankOf(next)];
-+  if (was !== is) lines.push(`Difficulty: ${was} becomes ${is}`);
    if (differs(old, next, "ground", "water")) lines.push("Ground or water changed");
    if (differs(old, next, "rise")) lines.push("Parts that come in changed");
    const rest = [...new Set([...Object.keys(old), ...Object.keys(next)])].filter((k) => !KNOWN.includes(k));
@@ -56,29 +59,56 @@ index 9716670..96bd745 100644
          had.data = clean(found.data);
          had.edit = edit;
 diff --git a/main-site/js/editor/edit.js b/main-site/js/editor/edit.js
-index c7946cb..2316fe0 100644
+index c7946cb..35b337e 100644
 --- a/main-site/js/editor/edit.js
 +++ b/main-site/js/editor/edit.js
-@@ -425,7 +425,7 @@ export class Editor {
+@@ -2,7 +2,8 @@
+ 
+ import { sizeOf } from "../game/things.js";
+ import { icon } from "../icons.js";
+-import { clean, LevelError, tryOut } from "../made/format.js";
++import { difficultyOf } from "../game/points.js";
++import { clean, LevelError, toDef, tryOut } from "../made/format.js";
+ import { along, around } from "./gizmo.js";
+ import { saveLevel, saveSong } from "./library.js";
+ import { panels, TABS } from "./panels.js";
+@@ -130,6 +131,7 @@ export class Editor {
+     this.time.picked = this.found();
+     this.time.draw();
+     this.drawBar();
++    this.panelLevel?.();
+   }
+ 
+   restore(text) {
+@@ -425,7 +427,7 @@ export class Editor {
      this.item = null;
      this.change("path", (d) => {
        delete d.parked;
 -      Object.assign(d, { start: 0, speed: path.speed, width: path.width, seed: path.seed, difficulty: path.difficulty });
-+      Object.assign(d, { start: 0, speed: path.speed, width: path.width, seed: path.seed, rank: path.difficulty });
++      Object.assign(d, { start: 0, speed: path.speed, width: path.width, seed: path.seed });
        d.song.bpm = path.bpm;
        d.song.from = path.from;
        d.song.length = this.info.duration;
-@@ -456,7 +456,7 @@ export class Editor {
+@@ -456,7 +458,7 @@ export class Editor {
    pathFromTaps() {
      const { from } = this.data.song;
      try {
 -      this.suggested(suggestPath(this.info, { difficulty: this.data.difficulty, from, to: from + (this.score.end * 60) / this.data.song.bpm, taps: this.songRow.taps }));
-+      this.suggested(suggestPath(this.info, { difficulty: this.data.rank, from, to: from + (this.score.end * 60) / this.data.song.bpm, taps: this.songRow.taps }));
++      this.suggested(suggestPath(this.info, { difficulty: difficultyOf(toDef(this.data)), from, to: from + (this.score.end * 60) / this.data.song.bpm, taps: this.songRow.taps }));
        this.toast("The path now turns on your taps");
      } catch (err) {
        this.toast(err.message ?? "Couldn't make a path for this part");
+@@ -630,7 +632,7 @@ export class Editor {
+   }
+ 
+   drawPanel() {
+-    this.panelBeat = this.panelThings = null;
++    this.panelBeat = this.panelThings = this.panelLevel = null;
+     const top = $("panel").scrollTop;
+     $("panel").replaceChildren(...panels[this.tab](this).filter(Boolean));
+     $("panel").scrollTop = top;
 diff --git a/main-site/js/editor/main.js b/main-site/js/editor/main.js
-index b2ac0dc..d2d6816 100644
+index b2ac0dc..b4f7f1d 100644
 --- a/main-site/js/editor/main.js
 +++ b/main-site/js/editor/main.js
 @@ -392,7 +392,7 @@ async function startBuiltIn(def) {
@@ -95,7 +125,7 @@ index b2ac0dc..d2d6816 100644
        const { mp3, ...info } = song;
        const data = clean({
 -        v: 1, name: plan.name, maker, difficulty: path.difficulty, seed: path.seed,
-+        v: 1, name: plan.name, maker, rank: path.difficulty, seed: path.seed,
++        v: 1, name: plan.name, maker, seed: path.seed,
          song: { id: more.id ?? null, base: more.base ?? null, bpm: path.bpm, from: path.from, length: song.duration },
          speed: path.speed, width: path.width, dir: 0, thick: 1.2, track: path.track, ground: -7, water: null,
          rise: [], looks: [], cameras: [{ beat: 0, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 42, lead: 7 }], things: [], moves: [],
@@ -105,15 +135,25 @@ index b2ac0dc..d2d6816 100644
      two(num("From (seconds)", plan.from, (v) => { plan.from = v; }, { low: 0, high: song.duration - 8 }), num("To (seconds)", plan.to, (v) => { plan.to = v; }, { low: 8, high: song.duration })),
 -    slide("Difficulty of the suggested path", 3, 1, 5, 1, (v) => { plan.difficulty = v; }),
 +    slide("Difficulty of the suggested path", 5, 1, 10, 1, (v) => { plan.difficulty = v; }),
-+    note("1 is the easiest and 10 the hardest."),
++    note("How close together the turns are: 1 is the easiest and 10 the hardest."),
      tick("Make the path by playing", false, (on) => { plan.mine = on; }, "You'll still get a suggested path to play over"),
      wrong, start].filter(Boolean));
    hydrateIcons($("songBody"));
 diff --git a/main-site/js/editor/panels.js b/main-site/js/editor/panels.js
-index caca87b..3b7ea63 100644
+index caca87b..2d6e9c8 100644
 --- a/main-site/js/editor/panels.js
 +++ b/main-site/js/editor/panels.js
-@@ -18,7 +18,7 @@ const EASE_NAMES = [["smooth", "Smooth"], ["straight", "Steady"], ["bounce", "Bo
+@@ -2,7 +2,8 @@
+ 
+ import { GROUPS, THINGS } from "../game/things.js";
+ import { PRESET_GROUPS, PRESETS } from "../made/moves.js";
+-import { MOST } from "../made/format.js";
++import { difficultyOf, tapsPerSecond } from "../game/points.js";
++import { MOST, toDef } from "../made/format.js";
+ import { PALETTES } from "./palettes.js";
+ import { btn, colour, el, note, num, pick, picture, row, set, slide, three, tick, two, words, xyz } from "./parts.js";
+ import { shift } from "./path.js";
+@@ -18,7 +19,7 @@ const EASE_NAMES = [["smooth", "Smooth"], ["straight", "Steady"], ["bounce", "Bo
  const at = (b) => `beat ${Math.round(b * 100) / 100}`;
  
  // Colours and pictures move with the sliders, so the panel isn't drawn again on every change.
@@ -122,28 +162,37 @@ index caca87b..3b7ea63 100644
  
  /* Path */
  
-@@ -74,7 +74,8 @@ function path(ed) {
+@@ -74,7 +75,8 @@ function path(ed) {
        p.on && btn(ed.beat > 0 ? `Play from ${at(ed.view.beat)}` : "Play from the start", () => ed.record(), { ico: "play", kind: "btn-primary" }),
        p.on && note("Tap to turn. Keys: Space turns, J jumps, U flips under, G drops a gem, C a crown, Esc stops. Only the part you play is replaced.")),
      set("Suggest a path from the music",
 -      slide("Difficulty", level, 1, 5, 1, (v) => { level = v; }),
 +      slide("Difficulty", level, 1, 10, 1, (v) => { level = v; }),
-+      note("1 is the easiest and 10 the hardest."),
++      note("How close together the turns are: 1 is the easiest and 10 the hardest."),
        row(btn("Use it", () => again(1)), btn("Try another", () => again(1 + Math.floor(Math.random() * 1e6)))),
        note(ed.songRow.taps ? "Turns follow your tap map. This replaces the whole path, and Undo brings the old one back." : "This replaces the whole path. Undo brings the old one back.")),
      comingIn(ed),
-@@ -392,7 +393,8 @@ function whole(ed) {
+@@ -390,9 +392,17 @@ function whole(ed) {
+   const start = builtIn(data.base), from = builtIn(data.song.base);
+   const song = (key, v) => ed.change("path", (d) => { d.song[key] = v; }, key);
    const now = !start ? "out" : data.pieces ? "pieces" : "keep";
++  // Follows the path, so it is worked out again after every change
++  const difficulty = note("");
++  const rate = () => {
++    const def = toDef(ed.data);
++    difficulty.textContent = `Difficulty ${difficultyOf(def)} of 10 (${tapsPerSecond(def).toFixed(1)} taps a second)`;
++  };
++  rate();
++  ed.panelLevel = rate;
    return [
      set("Name", words("Level name", data.name, 40, (v) => { if (v.trim()) change("none", "name", v); }), words("Made by", data.maker, 20, (v) => { ed.keepMaker?.(v); change("none", "maker", v); }, "Your name, if you like"),
 -      slide("Difficulty shown", data.difficulty, 1, 5, 1, (v) => change("none", "difficulty", v))),
-+      slide("Difficulty shown", data.rank, 1, 10, 1, (v) => change("none", "rank", v)),
-+      note("1 is the easiest and 10 the hardest.")),
++      difficulty),
      from && set(`Made from ${from.name}`,
        el("div", { className: "stack" }, ...SCENERY.map(([way, text]) => btn(text, () => scenery(ed, from, way), { press: way === now }))),
        note(SCENERY.find(([way]) => way === now)[2]),
 diff --git a/main-site/js/editor/remake.js b/main-site/js/editor/remake.js
-index 03ffd9d..81afdf6 100644
+index 03ffd9d..79befed 100644
 --- a/main-site/js/editor/remake.js
 +++ b/main-site/js/editor/remake.js
 @@ -10,7 +10,7 @@ export const builtIn = (id) => LEVELS.find((l) => l.id === id) ?? null;
@@ -151,24 +200,15 @@ index 03ffd9d..81afdf6 100644
  export function remake(def, { maker = "", length = 0 } = {}) {
    return clean({
 -    v: 1, name: `My ${def.name.replace(/^The /, "")}`.slice(0, 40), maker, difficulty: def.difficulty, seed: def.seed, base: def.id,
-+    v: 1, name: `My ${def.name.replace(/^The /, "")}`.slice(0, 40), maker, rank: def.difficulty, seed: def.seed, base: def.id,
++    v: 1, name: `My ${def.name.replace(/^The /, "")}`.slice(0, 40), maker, seed: def.seed, base: def.id,
      song: { id: null, base: def.id, bpm: def.bpm, from: def.song.from ?? 0, length },
      speed: def.speed, width: def.width, start: def.start ?? 0, dir: def.dir ?? 0, thick: null, track: def.track,
      rise: [], ground: null, water: null, looks: [], cameras: [], things: [], moves: [],
 diff --git a/main-site/js/editor/suggest.js b/main-site/js/editor/suggest.js
-index 987d89e..eb26dad 100644
+index 987d89e..c7bcab8 100644
 --- a/main-site/js/editor/suggest.js
 +++ b/main-site/js/editor/suggest.js
-@@ -1,7 +1,7 @@
- // Suggests a path for a prepared song: turns on its strong notes, with gems, crowns and jumps.
- 
- import { mulberry32 } from "../game/level.js";
--import { GAP, tapTurns } from "../made/taps.js";
-+import { GAP, tapTurns, tenSteps } from "../made/taps.js";
- 
- const SLOTS = 12; // steps in a beat, so both halves and thirds fit
- const BAR = SLOTS * 4;
-@@ -11,13 +11,14 @@ const TAPPED_LEAD = 1; // seconds before the first tapped turn
+@@ -11,13 +11,21 @@ const TAPPED_LEAD = 1; // seconds before the first tapped turn
  const MOST_TURNS = 860; // a level holds 900 straights
  const LONGEST = 64; // beats in one straight
  
@@ -179,18 +219,76 @@ index 987d89e..eb26dad 100644
 -const SPEED = [10, 11, 12, 12, 12.5];
 -const WIDTH = [3.4, 3, 2.7, 2.5, 2.4];
 -const JUMPS = [0, 0, 1.5, 3, 4.5]; // a minute
-+// By difficulty 1 to 10
-+const RATE = tenSteps([0.7, 1.1, 1.6, 2.1, 2.6]); // most turns a second
-+const HEARD = tenSteps([0.35, 0.28, 0.2, 0.14, 0.08]); // quietest note that gets a turn
++// Five values spread evenly over difficulty 1 to 10, the ends kept
++const tenSteps = (five) => Array.from({ length: 10 }, (_, i) => {
++  const at = (i * 4) / 9, low = Math.floor(at);
++  return Math.round((five[low] + (five[Math.ceil(at)] - five[low]) * (at - low)) * 1000) / 1000;
++});
++
++// By difficulty 1 to 10. PACE aims at the taps a second that show as that difficulty.
++const PACE = [0.7, 0.9, 1.25, 1.5, 1.8, 2.05, 2.35, 2.75, 3.1, 3.5];
++const HEARD = tenSteps([0.35, 0.25, 0.15, 0.08, 0.03]); // quietest note that gets a turn
 +const HALVES = [0, 6], FOURTHS = [0, 3, 6, 9], ALL = [0, 3, 4, 6, 8, 9];
-+const PLACES = [[0], [0], HALVES, HALVES, FOURTHS, FOURTHS, ALL, ALL, ALL, ALL];
++const PLACES = [[0], HALVES, HALVES, FOURTHS, FOURTHS, ALL, ALL, ALL, ALL, ALL];
 +const SPEED = tenSteps([10, 11, 12, 12, 12.5]);
 +const WIDTH = tenSteps([3.4, 3, 2.7, 2.5, 2.4]);
 +const JUMPS = tenSteps([0, 0, 1.5, 3, 4.5]); // a minute
++const HARDER = [1, 1.3, 1.7, 2.2, 3, 4]; // tried in turn while a song gives too few turns
  
  const tidy = (v) => Math.round(v * 10000) / 10000;
  
-@@ -119,15 +120,15 @@ function tappedTurns(taps, song, level, start, close) {
+@@ -54,7 +62,7 @@ function alike(a, b) {
+ }
+ 
+ // The grid steps that turn, bar by bar. A bar that sounds like an earlier one gets the same rhythm.
+-function chooseTurns(song, found, level, first, last, timeOf) {
++function chooseTurns(song, found, level, first, last, timeOf, more) {
+   const period = 60 / song.bpm, step = period / SLOTS;
+   const start = barStart(found) - BAR;
+   const chosen = [], known = [];
+@@ -65,7 +73,7 @@ function chooseTurns(song, found, level, first, last, timeOf) {
+     const energy = song.sections.find((s) => middle >= s.from && middle < s.to)?.energy ?? 1;
+     const quiet = energy < 0.45;
+     const gap = GAP[level] * (quiet ? 1.8 : 1);
+-    const heard = HEARD[level] + (quiet ? 0.15 : 0);
++    const heard = (HEARD[level] + (quiet ? 0.15 : 0)) / more;
+     const shape = Array.from({ length: BAR }, (_, i) => found.get(from + i)?.strength ?? 0);
+     const usable = (slot) => slot >= first && slot <= last && free(slot, gap);
+ 
+@@ -74,7 +82,7 @@ function chooseTurns(song, found, level, first, last, timeOf) {
+       for (const i of same.rhythm) if (usable(from + i)) chosen.push(from + i);
+       continue;
+     }
+-    let most = Math.max(1, Math.round(RATE[level] * period * 4 * (quiet ? 0.5 : 0.6 + 0.4 * energy)));
++    let most = Math.max(1, Math.round(PACE[level] * more * period * 4 * (quiet ? 0.5 : 0.6 + 0.4 * energy)));
+     const rhythm = [];
+     const notes = shape.map((_, i) => found.get(from + i)).filter((c) => c && c.strength + 0.5 * c.low >= heard);
+     for (const c of notes.sort((a, b) => b.weight - a.weight)) {
+@@ -106,6 +114,23 @@ function chooseTurns(song, found, level, first, last, timeOf) {
+   return out;
+ }
+ 
++// Where the notes run out, the widest straights are halved on the beat grid until there are enough turns.
++function fillIn(turns, want, gap, song) {
++  const quarter = 15 / song.bpm, out = [...turns];
++  while (out.length < want) {
++    let at = -1, widest = 2 * Math.max(gap, quarter) - 0.001, time = 0;
++    for (let i = 1; i < out.length; i++) {
++      const wide = out[i] - out[i - 1];
++      if (wide <= widest) continue;
++      const mid = song.offset + Math.round(((out[i] + out[i - 1]) / 2 - song.offset) / quarter) * quarter;
++      if (Math.min(mid - out[i - 1], out[i] - mid) >= gap - 0.001) [at, widest, time] = [i, wide, mid];
++    }
++    if (at < 0) break;
++    out.splice(at, 0, time);
++  }
++  return out;
++}
++
+ // A turn on each tap, spread thinner only when there are more than a level can hold.
+ // The run into the pyramid has a set length, so the last corner falls on the beat `close`.
+ function tappedTurns(taps, song, level, start, close) {
+@@ -119,15 +144,15 @@ function tappedTurns(taps, song, level, start, close) {
  
  /*
   * song        what prepareSong() returned
@@ -209,179 +307,211 @@ index 987d89e..eb26dad 100644
    const rand = mulberry32(seed);
    const period = 60 / song.bpm, step = period / SLOTS;
    const start = Math.max(0, from), end = Math.min(song.duration, to);
+@@ -139,7 +164,14 @@ export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration
+   const first = Math.ceil((start + LEAD - song.offset) / step);
+   const last = Math.floor((end - TAIL - song.offset) / period) * SLOTS;
+   const tapped = taps?.length ? tappedTurns(taps, song, level, start, timeOf(last)) : [];
+-  let turns = tapped.length > 1 ? tapped : chooseTurns(song, found, level, first, last, timeOf).map(timeOf);
++  let turns = tapped;
++  if (tapped.length <= 1) {
++    for (const more of HARDER) {
++      turns = chooseTurns(song, found, level, first, last, timeOf, more).map(timeOf);
++      if (turns.length >= Math.min(MOST_TURNS, PACE[level] * (end - start))) break;
++    }
++    turns = fillIn(turns, Math.min(MOST_TURNS, PACE[level] * (end - start)), GAP[level], song);
++  }
+   const close = turns.at(-1);
+   const opening = turns[0], span = close - opening;
+ 
+@@ -177,7 +209,7 @@ export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration
+     const parts = Math.ceil((marks[i] - marks[i - 1]) / period / LONGEST);
+     for (let k = 1; k < parts; k++) extra.push(marks[i - 1] + ((marks[i] - marks[i - 1]) * k) / parts);
+   }
+-  turns = [...turns, ...extra].sort((a, b) => a - b);
++  turns = [...turns, ...extra].sort((a, b) => a - b).slice(0, MOST_TURNS);
+ 
+   // Straights, in beats from `start`.
+   const beatOf = (time) => tidy((time - start) / period);
 diff --git a/main-site/js/game/points.js b/main-site/js/game/points.js
-index 40bb8ea..486a127 100644
+index 40bb8ea..a049068 100644
 --- a/main-site/js/game/points.js
 +++ b/main-site/js/game/points.js
-@@ -1,6 +1,7 @@
- // Leaderboard points for a checked run. Shared by the page and the server.
+@@ -1,6 +1,21 @@
+-// Leaderboard points for a checked run. Shared by the page and the server.
++// Difficulty, and leaderboard points for a checked run. Shared by the page and the server.
  
 -export const multiplier = (def) => 1 + (def.difficulty - 1) * 0.25;
++import { compileLevel } from "./level.js";
++
++// Difficulty is worked out from how often the level asks for a tap, never set by hand.
++export function tapsPerSecond(def) {
++  const beats = def.track.reduce((sum, s) => sum + (s.b ?? s), 0);
++  // Air taps count only when they fall in a flight, which the compiled level knows
++  const air = def.made?.air?.length ? compileLevel(def).airTaps.length : 0;
++  return (def.track.length - 1 + air) / ((beats * 60) / def.bpm);
++}
++
++// 1, the easiest, at 0.6 taps a second or fewer, up to 10, the hardest, at 3.1 or more
++export const difficultyFor = (rate) => Math.max(1, Math.min(10, Math.round(1 + (9 * (rate - 0.6)) / 2.5)));
++export const difficultyOf = (def) => difficultyFor(tapsPerSecond(def));
++
 +// 1 for difficulty 1, up to 2 for difficulty 10
-+export const multiplier = (def) => 1 + (def.difficulty - 1) / 9;
++export const multiplier = (def) => 1 + (difficultyOf(def) - 1) / 9;
  
  // `score` comes from checkRun(): { best, gems, lanterns }.
  export function pointsFor(def, score) {
 diff --git a/main-site/js/levels/dazzling.js b/main-site/js/levels/dazzling.js
-index 6b35657..2a3b49e 100644
+index 6b35657..4352b36 100644
 --- a/main-site/js/levels/dazzling.js
 +++ b/main-site/js/levels/dazzling.js
-@@ -81,7 +81,7 @@ export default {
+@@ -81,7 +81,6 @@ export default {
    id: "dazzling",
    name: "Dazzling",
    blurb: "A funfair into a night of fireworks.",
 -  difficulty: 4,
-+  difficulty: 7,
    seed: 418,
    bpm: BPM,
    speed: 11.5,
+diff --git a/main-site/js/levels/first-steps.js b/main-site/js/levels/first-steps.js
+index eb895a2..1642931 100644
+--- a/main-site/js/levels/first-steps.js
++++ b/main-site/js/levels/first-steps.js
+@@ -7,7 +7,6 @@ export default {
+   id: "first-steps",
+   name: "First Steps",
+   blurb: "A tutorial level.",
+-  difficulty: 1,
+   seed: 11,
+   bpm: 100,
+   speed: 10,
 diff --git a/main-site/js/levels/skyline.js b/main-site/js/levels/skyline.js
-index 2eb9691..90115e2 100644
+index 2eb9691..e7f07f5 100644
 --- a/main-site/js/levels/skyline.js
 +++ b/main-site/js/levels/skyline.js
-@@ -60,7 +60,7 @@ export default {
+@@ -60,7 +60,6 @@ export default {
    id: "skyline",
    name: "Skyline",
    blurb: "From the fishing boats at dawn, up over the roofs to the top of the clouds.",
 -  difficulty: 5,
-+  difficulty: 8,
    seed: 409,
    bpm: 167,
    speed: 11,
 diff --git a/main-site/js/levels/the-chaos.js b/main-site/js/levels/the-chaos.js
-index 6a2bae8..d236edb 100644
+index 6a2bae8..aaca0e1 100644
 --- a/main-site/js/levels/the-chaos.js
 +++ b/main-site/js/levels/the-chaos.js
-@@ -40,7 +40,7 @@ export default {
+@@ -40,7 +40,6 @@ export default {
    id: "the-chaos",
    name: "The Chaos",
    blurb: "Chaos.",
 -  difficulty: 5,
-+  difficulty: 10,
    seed: 91,
    bpm: 102,
    speed: 10,
 diff --git a/main-site/js/levels/the-indian-journey.js b/main-site/js/levels/the-indian-journey.js
-index 11f1e3f..0d5a64d 100644
+index 11f1e3f..c377cb1 100644
 --- a/main-site/js/levels/the-indian-journey.js
 +++ b/main-site/js/levels/the-indian-journey.js
-@@ -65,7 +65,7 @@ export default {
+@@ -65,7 +65,6 @@ export default {
    id: "the-indian-journey",
    name: "The Indian Journey",
    blurb: "Past farms and ships, through glowing caves and busy streets, to a white palace.",
 -  difficulty: 5,
-+  difficulty: 7,
    seed: 80,
    bpm: 80,
    speed: 12,
 diff --git a/main-site/js/levels/the-journey.js b/main-site/js/levels/the-journey.js
-index 305f37c..667a1f4 100644
+index 305f37c..e555948 100644
 --- a/main-site/js/levels/the-journey.js
 +++ b/main-site/js/levels/the-journey.js
-@@ -30,7 +30,7 @@ export default {
+@@ -30,7 +30,6 @@ export default {
    id: "the-journey",
    name: "The Journey",
    blurb: "From the ice, over the sea and the sand, up to a garden in the sky.",
 -  difficulty: 4,
-+  difficulty: 5,
    seed: 137,
    bpm: 135,
    speed: 10,
 diff --git a/main-site/js/levels/the-piano.js b/main-site/js/levels/the-piano.js
-index 3c393b7..7bc94ac 100644
+index 3c393b7..91fafc1 100644
 --- a/main-site/js/levels/the-piano.js
 +++ b/main-site/js/levels/the-piano.js
-@@ -36,7 +36,7 @@ export default {
+@@ -36,7 +36,6 @@ export default {
    id: "the-piano",
    name: "The Piano",
    blurb: "Along the keys and in among the hammers.",
 -  difficulty: 3,
-+  difficulty: 4,
    seed: 88,
    bpm: 124.9,
    speed: 10.4,
 diff --git a/main-site/js/levels/the-racing.js b/main-site/js/levels/the-racing.js
-index 6c3fd22..2a776a1 100644
+index 6c3fd22..19b1c77 100644
 --- a/main-site/js/levels/the-racing.js
 +++ b/main-site/js/levels/the-racing.js
-@@ -51,7 +51,7 @@ export default {
+@@ -51,7 +51,6 @@ export default {
    id: "the-racing",
    name: "The Racing",
    blurb: "Flat out, from the desert road to the finish line.",
 -  difficulty: 5,
-+  difficulty: 9,
    seed: 110,
    bpm: 110,
    speed: 10,
 diff --git a/main-site/js/made/format.js b/main-site/js/made/format.js
-index db7c003..ef032f5 100644
+index db7c003..ccbdc6c 100644
 --- a/main-site/js/made/format.js
 +++ b/main-site/js/made/format.js
-@@ -2,7 +2,9 @@
+@@ -2,7 +2,7 @@
  // Has no browser code, so the server runs exactly the same check.
  //
  // {
 -//   v: 1, name, maker, difficulty: 1-5, seed, start: the beat it begins on, 0 or before,
-+//   v: 1, name, maker, rank: difficulty from 1, the easiest, to 10, the hardest,
-+//   difficulty: 1-5, the same on the old scale, for pages opened before there was a rank,
-+//   seed, start: the beat it begins on, 0 or before,
++//   v: 1, name, maker, seed, start: the beat it begins on, 0 or before,
  //   song: { id, base, bpm, from, length },  id of the shared song, or null while it is only on the device;
  //                                        base: id of the built-in level whose song it is, or null
  //   speed, width, dir, thick,            thick: how deep the path is, or null for down to the floor
-@@ -101,6 +103,12 @@ function changed(v, moves) {
-   }).filter((c) => c.gone || c.colour || named.has(c.key) || c.at.some(Boolean) || c.turn.some(Boolean) || c.size.some((n) => n !== 1));
- }
- 
-+// Data saved before the ten steps has only a difficulty of 1 to 5. With a rank it is never converted again.
-+const FROM_FIVE = [1, 3, 5, 8, 10];
-+export const rankOf = (data) => (data.rank == null
-+  ? FROM_FIVE[Math.round(number(data.difficulty, 1, 5, 3)) - 1]
-+  : Math.round(number(data.rank, 1, 10)));
-+
- const builtIn = (id) => LEVELS.find((l) => l.id === id) ?? null;
- 
- // Keeps only what a level may hold, with every number in range. Throws a LevelError.
-@@ -144,11 +152,12 @@ export function clean(data) {
-     .map((t) => ({ b: number(t?.b, start, 5000), wide: maybe(t?.wide, 1.2, 9), wall: Boolean(t?.wall) })).sort((a, b) => a.b - b.b);
-   const pieces = base && data.pieces != null ? changed(data.pieces, data.moves) : null;
-   for (const c of pieces ?? []) if (!c.gone) ids.add(c.key);
-+  const rank = rankOf(data);
-   const out = {
+@@ -148,7 +148,6 @@ export function clean(data) {
      v: 1,
      name: text(data.name, 40) || "My level",
      maker: text(data.maker, 20),
 -    difficulty: Math.round(number(data.difficulty, 1, 5, 3)),
-+    difficulty: Math.ceil(rank / 2), rank,
      seed: Math.round(number(data.seed, 0, 2 ** 31, 1)), start,
      song: {
        id: !songBase && typeof data.song?.id === "string" && /^[a-z0-9]{6,20}$/.test(data.song.id) ? data.song.id : null,
-@@ -180,7 +189,7 @@ export function toDef(data, { id = "made", src = null } = {}) {
+@@ -180,7 +179,7 @@ export function toDef(data, { id = "made", src = null } = {}) {
    const { song, looks, ground, water, thick } = data;
    const first = builtIn(data.base), tune = builtIn(song.base)?.song;
    const said = {
 -    id, name: data.name, maker: data.maker, difficulty: data.difficulty,
-+    id, name: data.name, maker: data.maker, difficulty: rankOf(data),
++    id, name: data.name, maker: data.maker,
      blurb: data.maker ? `by ${data.maker}` : "A level made by a player.",
      bpm: song.bpm, speed: data.speed, width: data.width, seed: data.seed, start: data.start ?? 0, dir: data.dir, made: data, hints: [],
      song: tune ? { ...tune, from: song.from, fade: tune.fade ?? 3 } : { src, from: song.from, fade: 3 },
 diff --git a/main-site/js/made/shelf.js b/main-site/js/made/shelf.js
-index b657dd6..a5aa1d0 100644
+index b657dd6..a9566f5 100644
 --- a/main-site/js/made/shelf.js
 +++ b/main-site/js/made/shelf.js
-@@ -46,7 +46,7 @@ export function createShelf(builtIn) {
+@@ -2,6 +2,7 @@
+ // Built-in levels keep their index. Made ones are added after them and never move.
+ 
+ import { compileLevel } from "../game/level.js";
++import { tapsPerSecond } from "../game/points.js";
+ import { songUrl } from "./cloud.js";
+ import { clean, toDef } from "./format.js";
+ 
+@@ -46,7 +47,7 @@ export function createShelf(builtIn) {
  
    const mark = () => official.map((id) => `${id}:${all[find(id)].version}`).join();
    // Easiest first
 -  const order = () => [...builtIn.keys(), ...official.map(find)].sort((a, b) => (all[a].difficulty ?? 3) - (all[b].difficulty ?? 3));
-+  const order = () => [...builtIn.keys(), ...official.map(find)].sort((a, b) => (all[a].difficulty ?? 5) - (all[b].difficulty ?? 5));
++  const order = () => [...builtIn.keys(), ...official.map(find)].sort((a, b) => tapsPerSecond(all[a]) - tapsPerSecond(all[b]));
  
    // The level after this one on the home page, or null.
    function next(i) {
 diff --git a/main-site/js/made/taps.js b/main-site/js/made/taps.js
-index 84c2c89..2c8928d 100644
+index 84c2c89..08d88c6 100644
 --- a/main-site/js/made/taps.js
 +++ b/main-site/js/made/taps.js
-@@ -3,7 +3,16 @@
+@@ -3,7 +3,10 @@
  
  export const MOST_TAPS = 3000;
  export const LEAST_GAP = 0.08; // seconds between two taps
@@ -389,17 +519,11 @@ index 84c2c89..2c8928d 100644
 +// Which of ten steps: 0 to 9
 +const step = (difficulty) => Math.max(0, Math.min(9, Math.round(difficulty) - 1));
 +
-+// Five values spread evenly over difficulty 1 to 10, the ends kept
-+export const tenSteps = (five) => Array.from({ length: 10 }, (_, i) => {
-+  const at = (i * 4) / 9, low = Math.floor(at);
-+  return Math.round((five[low] + (five[Math.ceil(at)] - five[low]) * (at - low)) * 1000) / 1000;
-+});
-+
-+export const GAP = tenSteps([0.85, 0.55, 0.35, 0.3, 0.25]); // least seconds between turns, by difficulty 1 to 10
++export const GAP = [0.85, 0.65, 0.5, 0.42, 0.36, 0.3, 0.25, 0.22, 0.185, 0.18]; // least seconds between turns, by difficulty 1 to 10
  const SNAP = 0.06; // a tap this close to the beat grid moves onto it
  const SPARE = 1e-6;
  
-@@ -40,8 +49,8 @@ export function snapTap(time, bpm, offset = 0) {
+@@ -40,8 +43,8 @@ export function snapTap(time, bpm, offset = 0) {
  }
  
  // The times a level turns, from a tap map. `offset` is the time of one beat of the song.
@@ -411,34 +535,41 @@ index 84c2c89..2c8928d 100644
    for (const tap of cleanTaps(taps)) {
      const t = snapTap(tap, bpm, offset);
 diff --git a/main-site/script.js b/main-site/script.js
-index 1ec7c4d..32593da 100644
+index 1ec7c4d..a202238 100644
 --- a/main-site/script.js
 +++ b/main-site/script.js
+@@ -16,7 +16,7 @@ import { COLOURS, Race } from "./js/race/race.js";
+ import { forgetChat, hearChat, initChat, openChat, setChannels } from "./js/chat-box.js";
+ import { createLiveLevel } from "./js/live/live-level.js";
+ import { drawOrder, initLobby, openRace } from "./js/race/lobby.js";
+-import { pointsFor } from "./js/game/points.js";
++import { difficultyOf, pointsFor } from "./js/game/points.js";
+ import { clearRun, initLeaderboard, resetNameForm, runFinished } from "./js/leaderboard.js";
+ import { officialLevels, openLevel as fetchLevel, savedOfficialLevels } from "./js/made/cloud.js";
+ import { cached, pictureOf } from "./js/made/picture.js";
 @@ -90,7 +90,7 @@ function card(i) {
        <span class="level-body">
          <strong>${escape(def.name)}</strong>
          <small>${escape(def.blurb)}</small>
 -        <small>Difficulty ${def.difficulty} of 5, ${Math.round(def.bpm)} BPM, ${clock(l.length)}</small>
-+        <small>Difficulty ${def.difficulty} of 10, ${Math.round(def.bpm)} BPM, ${clock(l.length)}</small>
++        <small>Difficulty ${difficultyOf(def)} of 10, ${Math.round(def.bpm)} BPM, ${clock(l.length)}</small>
          <span class="level-stats">
            <span>Best ${r.best}%</span>
            <span><i data-icon="gem"></i>${r.gems}/${l.gems.length}</span>
 diff --git a/tests/edits.test.mjs b/tests/edits.test.mjs
-index 9312614..7ac2490 100644
+index 9312614..f7d2cf9 100644
 --- a/tests/edits.test.mjs
 +++ b/tests/edits.test.mjs
-@@ -247,6 +247,8 @@ test("the summary names what differs, whatever order the database gives the keys
+@@ -247,6 +247,6 @@ test("the summary names what differs, whatever order the database gives the keys
    };
    assert.deepEqual(summary(old, changed), [
      "Path turns: 1 changed, 1 added", "On the path: gems changed", "Things: 1 changed, 1 added, 1 removed", "Animations: 1 added",
 -    "Colours changed", "The song changed", "Difficulty: 3 becomes 4", "Other settings changed",
-+    "Colours changed", "The song changed", "Difficulty: 5 becomes 8", "Other settings changed",
++    "Colours changed", "The song changed", "Other settings changed",
    ]);
-+  // The same difficulty, saved before and after the ten steps, is no change
-+  assert.deepEqual(summary(old, { ...old, rank: 5 }), []);
  });
 diff --git a/tests/leaderboard.test.mjs b/tests/leaderboard.test.mjs
-index f010693..ad72c71 100644
+index f010693..fab2edb 100644
 --- a/tests/leaderboard.test.mjs
 +++ b/tests/leaderboard.test.mjs
 @@ -5,7 +5,7 @@ import assert from "node:assert/strict";
@@ -446,49 +577,59 @@ index f010693..ad72c71 100644
  import { compileLevel, mulberry32 } from "../main-site/js/game/level.js";
  import { Run, TICK } from "../main-site/js/game/run.js";
 -import { pointsFor } from "../main-site/js/game/points.js";
-+import { multiplier, pointsFor } from "../main-site/js/game/points.js";
++import { difficultyFor, difficultyOf, multiplier, pointsFor, tapsPerSecond } from "../main-site/js/game/points.js";
  import { cleanName } from "../main-site/api/_lib/names.js";
  import submit from "../main-site/api/leaderboard/submit.js";
  import nameCheck from "../main-site/api/leaderboard/name.js";
-@@ -259,3 +259,10 @@ test("recorded sounds: only listed files, straight from the private bucket", asy
+@@ -259,3 +259,23 @@ test("recorded sounds: only listed files, straight from the private bucket", asy
    delete process.env.SUPABASE_SERVICE_KEY;
    assert.equal((await get("crash")).status, 503);
  });
 +
-+test("points count one to two times, spread over difficulty 1 to 10", () => {
-+  const all = Array.from({ length: 10 }, (_, i) => multiplier({ difficulty: i + 1 }));
-+  assert.equal(all[0], 1);
-+  assert.equal(all[9], 2);
-+  assert.ok(all.every((m, i) => !i || Math.abs(m - all[i - 1] - 1 / 9) < 1e-9));
++// A minute long path with this many turns
++const paced = (turns) => ({ bpm: 60, track: Array(turns + 1).fill(60 / (turns + 1)) });
++
++test("difficulty is 1 to 10 by taps a second, and points count one to two times", () => {
++  assert.ok(Math.abs(tapsPerSecond(paced(120)) - 2) < 1e-9);
++  for (const [rate, difficulty] of [[0, 1], [0.6, 1], [1.16, 3], [1.99, 6], [3.1, 10], [5, 10]]) assert.equal(difficultyFor(rate), difficulty, `${rate}`);
++  assert.equal(multiplier(paced(20)), 1);
++  assert.equal(multiplier(paced(200)), 2);
++  assert.ok(Math.abs(multiplier(paced(120)) - (1 + 5 / 9)) < 1e-9);
++});
++
++test("the quick count of taps agrees with every compiled level", () => {
++  for (const def of LEVELS) {
++    const level = compileLevel(def);
++    const taps = level.turns.length + level.airTaps.length;
++    assert.ok(Math.abs(tapsPerSecond(def) - taps / level.length) < 1e-6, def.id);
++    assert.equal(difficultyOf(def), difficultyFor(taps / level.length));
++  }
 +});
 diff --git a/tests/made-levels.test.mjs b/tests/made-levels.test.mjs
-index 335d0f6..08f5763 100644
+index 335d0f6..e4d5bec 100644
 --- a/tests/made-levels.test.mjs
 +++ b/tests/made-levels.test.mjs
-@@ -417,3 +417,24 @@ test("what a device shared before accounts is taken over at the next signed-in s
+@@ -11,6 +11,7 @@ import { isLevelId } from "../main-site/js/made/shared.js";
+ import { compileLevel } from "../main-site/js/game/level.js";
+ import { Run, TICK } from "../main-site/js/game/run.js";
+ import { clean, toDef } from "../main-site/js/made/format.js";
++import { difficultyOf, tapsPerSecond } from "../main-site/js/game/points.js";
+ 
+ const KEY = "k".repeat(43);
+ const OTHER = "o".repeat(43);
+@@ -417,3 +418,13 @@ test("what a device shared before accounts is taken over at the next signed-in s
    assert.equal((await save(level(song), { key: KEY }, id)).body.version, 3, "from any device");
    assert.equal((await call(levels, "DELETE", undefined, { key: KEY, query: { id } })).status, 200);
  });
 +
-+test("an old difficulty of 1 to 5 moves to 1 to 10 once, and only once", () => {
-+  const ten = [1, 3, 5, 8, 10];
-+  ten.forEach((rank, i) => {
-+    const old = level("abcdefghij", { difficulty: i + 1 });
-+    const once = clean(old);
-+    assert.equal(once.rank, rank);
-+    // What an old page reads stays as it was
-+    assert.equal(once.difficulty, i + 1);
-+    assert.deepEqual(clean(once), once);
-+    assert.equal(toDef(old).difficulty, rank);
-+    assert.equal(toDef(once).difficulty, rank);
-+  });
-+  for (let rank = 1; rank <= 10; rank++) {
-+    const data = clean(level("abcdefghij", { rank }));
-+    assert.equal(clean(data).rank, rank);
-+    assert.equal(data.difficulty, Math.ceil(rank / 2));
-+  }
-+  assert.equal(clean(level("abcdefghij", { difficulty: undefined })).rank, 5);
-+  assert.equal(clean(level("abcdefghij", { rank: 99 })).rank, 10);
++test("a difficulty saved before is dropped, and it is worked out from the path", () => {
++  const data = clean(level("abcdefghij", { difficulty: 5 }));
++  assert.equal(data.difficulty, undefined);
++  assert.deepEqual(clean(data), data);
++  const def = toDef(data);
++  const compiled = compileLevel(def);
++  assert.equal(tapsPerSecond(def), compiled.turns.length / compiled.length);
++  assert.equal(difficultyOf(def), difficultyOf(toDef(clean(level("abcdefghij", { difficulty: 1 })))));
 +});
 diff --git a/tests/music.test.mjs b/tests/music.test.mjs
 index 3d5834c..404a76c 100644
@@ -529,32 +670,55 @@ index 3d5834c..404a76c 100644
  
  test("a suggested path can cover part of a song, and the seed fixes it", () => {
 diff --git a/tests/shelf.test.mjs b/tests/shelf.test.mjs
-index dde67ac..9fedf80 100644
+index dde67ac..a5a36d7 100644
 --- a/tests/shelf.test.mjs
 +++ b/tests/shelf.test.mjs
-@@ -37,6 +37,20 @@ test("levels go from easy to hard, and built-in ones keep their index", () => {
+@@ -4,6 +4,7 @@ import { LEVELS } from "../main-site/js/levels/index.js";
+ import { clean } from "../main-site/js/made/format.js";
+ import { HEIGHT, plan, WIDTH } from "../main-site/js/made/picture.js";
+ import { createShelf, onBoard } from "../main-site/js/made/shelf.js";
++import { tapsPerSecond } from "../main-site/js/game/points.js";
+ import { checkRun } from "../main-site/js/game/check-run.js";
+ import { Run } from "../main-site/js/game/run.js";
+ 
+@@ -13,14 +14,14 @@ const data = (name = "Test") => clean({
+ });
+ const row = (id, extra = {}) => ({ id, data: data(), maker: "Someone", version: 1, ...extra });
+ 
+-const easiestFirst = (shelf, ids) => ids.toSorted((a, b) => shelf.all[a].difficulty - shelf.all[b].difficulty);
++const easiestFirst = (shelf, ids) => ids.toSorted((a, b) => tapsPerSecond(shelf.all[a]) - tapsPerSecond(shelf.all[b]));
+ 
+ test("levels go from easy to hard, and built-in ones keep their index", () => {
+   const shelf = createShelf(LEVELS);
+   const n = LEVELS.length;
+   assert.equal(shelf.setOfficial([row("aaaaaaa"), row("bbbbbbb")]), true);
+   assert.deepEqual(shelf.order(), easiestFirst(shelf, [...LEVELS.keys(), n, n + 1]));
+-  assert.equal(shelf.order()[0], 0);
++  assert.equal(shelf.order().find((i) => i < n), 0);
+   assert.equal(shelf.all[n].id, "aaaaaaa");
+   assert.equal(shelf.all[n].song.src, "/api/levels?song=abcdefghij");
+   assert.equal(shelf.all[n].blurb, "by Someone");
+@@ -37,6 +38,18 @@ test("levels go from easy to hard, and built-in ones keep their index", () => {
    assert.equal(onBoard(LEVELS[0]), true);
  });
  
-+test("made levels take their place by their difficulty of 1 to 10, old ones too", () => {
++test("made levels take their place by their taps a second, whatever an old one said", () => {
 +  const shelf = createShelf(LEVELS);
 +  const n = LEVELS.length;
-+  // Saved on the old scale, 1 is still 1 and 5 is now 10
-+  shelf.setOfficial([
-+    row("aaaaaaa", { data: { ...data(), difficulty: 5, rank: undefined } }),
-+    row("bbbbbbb", { data: clean({ ...data(), rank: 6 }) }),
-+    row("ccccccc", { data: { ...data(), difficulty: 1, rank: undefined } }),
-+  ]);
-+  assert.deepEqual([n, n + 1, n + 2].map((i) => shelf.all[i].difficulty), [10, 6, 1]);
-+  assert.deepEqual(shelf.order().map((i) => shelf.all[i].difficulty), shelf.order().map((i) => shelf.all[i].difficulty).toSorted((a, b) => a - b));
++  const paced = (turns) => ({ ...data(), difficulty: 1, track: Array(turns + 1).fill(60 / (turns + 1)) });
++  // 30 seconds each: the busiest comes last although it was saved as the easiest
++  shelf.setOfficial([row("aaaaaaa", { data: paced(100) }), row("bbbbbbb", { data: paced(8) }), row("ccccccc", { data: paced(45) })]);
++  const rates = shelf.order().map((i) => tapsPerSecond(shelf.all[i]));
++  assert.deepEqual(rates, rates.toSorted((a, b) => a - b));
 +  assert.equal(shelf.order().at(-1), n);
++  assert.ok(shelf.order().indexOf(n + 1) < shelf.order().indexOf(n + 2));
 +});
 +
  test("a level opened by link stays off the home page and the board", () => {
    const shelf = createShelf(LEVELS);
    const i = shelf.put(row("ccccccc", { official: false }));
 diff --git a/tests/taps.test.mjs b/tests/taps.test.mjs
-index 8b747c5..5de6992 100644
+index 8b747c5..80ac56d 100644
 --- a/tests/taps.test.mjs
 +++ b/tests/taps.test.mjs
 @@ -32,7 +32,7 @@ test("taps snap to the grid only when close, and turns keep the difficulty's gap
@@ -598,7 +762,7 @@ index 8b747c5..5de6992 100644
    near(few.track.reduce((sum, s) => sum + (s.b ?? s), 0), 1180);
 -  assert.ok(GAP[0] > GAP[4]);
 +  assert.equal(GAP.length, 10);
-+  assert.deepEqual([GAP[0], GAP[9]], [0.85, 0.25]);
++  assert.deepEqual([GAP[0], GAP[9]], [0.85, 0.18]);
 +  assert.ok(GAP.every((g, i) => !i || g < GAP[i - 1]));
  });
  

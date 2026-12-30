@@ -1,5 +1,223 @@
+diff --git a/main-site/js/game/chaos.js b/main-site/js/game/chaos.js
+index 42df80c..dbfb4a4 100644
+--- a/main-site/js/game/chaos.js
++++ b/main-site/js/game/chaos.js
+@@ -273,14 +273,16 @@ export function buildChaos(world) {
+   const heart = level.pyramid, middleX = heart.x + heart.size / 2, middleZ = heart.z + heart.size / 2;
+   for (let i = 0; i < 9; i++) {
+     const a = Math.PI / 4 - 2.1 + (i / 8) * 4.2; // none on the side the line comes from
+-    floats[i % 3 === 1 ? 1 : 0].push({ x: 0, y: -200, z: 0, w: 44, h: 4.6, d: 6.4, from: 172, to: 230, beat: 180, fan: a, low: -pick(3, 9) });
++    floats[i % 3 === 1 ? 1 : 0].push({ x: 0, y: -200, z: 0, w: 44, h: 4.6, d: 6.4, from: 172, to: 230, beat: 180, n: i, fan: a, low: -pick(3, 9) });
+   }
+   const fan = [boxes(floats[0], orange, false, tapered(0.4)), boxes(floats[1], brown, false, tapered(0.4))];
+   movers.push({ from: 172, to: 230, move(beat) {
+     floats.forEach((list, k) => list.forEach((b, i) => {
+       if (b.fan === undefined) return;
+       const a = b.fan + (beat - 180) * 0.035, away = 49 - 14 * ease(beat, 174, 181) - 10 * ease(beat, 181, 193);
+-      pose(fan[k], i, middleX + Math.sin(a) * away, b.low, middleZ + Math.cos(a) * away, b.w, b.h, b.d, 0, a + Math.PI / 2, -0.08);
++      // They come up out of the glow one after another.
++      const deep = 80 * (1 - ease(beat, 172 + b.n * 0.25, 175.5 + b.n * 0.25));
++      pose(fan[k], i, middleX + Math.sin(a) * away, b.low - deep, middleZ + Math.cos(a) * away, b.w, b.h, b.d, 0, a + Math.PI / 2, -0.08);
+     }));
+   } });
+ 
+@@ -292,7 +294,7 @@ export function buildChaos(world) {
+   movers.push({ from: 134, to: 148, move(beat) {
+     const swing = ease(beat, 137, 141.2), up = ease(beat, 134.5, 138), drop = ease(beat, 142, 145.5);
+     const a = -0.5 + swing * 1.3;
+-    comb.forEach((o, i) => pose(teeth, i, combAt.x + Math.cos(a) * o * 2.9, -30 + up * 26 - drop * 40, combAt.z - Math.sin(a) * o * 2.9, 1.9, 1.9, 34, 0, a, 0));
++    comb.forEach((o, i) => pose(teeth, i, combAt.x + Math.cos(a) * o * 2.9, -44 + up * 40 - drop * 40, combAt.z - Math.sin(a) * o * 2.9, 1.9, 1.9, 34, 0, a, 0));
+   } });
+ 
+   // The post the line starts on, pointed at the bottom
+@@ -343,23 +345,35 @@ export function buildChaos(world) {
+     group,
+     update(beat) {
+       const b = beat - FIRST;
+-      for (const it of movers) if (b > it.from && b < it.to) it.move(b);
++      // Outside its own beats a mover holds its first or last pose, so nothing jumps.
++      for (const it of movers) {
++        const t = Math.max(it.from, Math.min(it.to, b));
++        if (t !== it.last) it.move((it.last = t));
++      }
+       flash(b);
+-      post.visible = b < 12;
++      post.position.y = -11.2 - 30 * ease(b, 10.5, 13.5);
++      const thin = Math.max(0.001, 1 - ease(b, 11, 13.5));
++      post.scale.set(21 * thin, 2.4 * thin, 2.4 * thin);
++      post.visible = b < 13.5;
+       tunnel.visible = b > 42 && b < 86;
+       // Until then it is a small box that keeps its distance, then comes up and tips level.
+       const open = ease(b, 64.8, 67.8), come = ease(b, 60.5, 66.4), near = ease(b, 43, 55);
+       const f = world.focus;
+       const mix = (far, close, there) => (far + (close - far) * near) * (1 - come) + there * come;
+-      tunnel.position.set(mix(f.x + 27, f.x + 1, home.x), mix(-6, -0.6, 0), mix(f.z + 26, f.z + 19, home.z));
++      // It first rises out of the deep.
++      const sunk = 45 * (1 - ease(b, 42, 46));
++      tunnel.position.set(mix(f.x + 27, f.x + 1, home.x), mix(-6, -0.6, 0) - sunk, mix(f.z + 26, f.z + 19, home.z));
+       tunnel.rotation.x = -1.1 * (1 - open);
+       const size = 0.2 + 0.03 * near + 0.1 * come + 0.67 * open;
+       tunnel.scale.set(size, size, size * (0.5 + 0.5 * open));
+       marks.visible = b < 66.7;
++      for (const mark of marks.children) mark.scale.setScalar(Math.max(0.001, 1 - ease(b, 65.5, 66.7)));
+       leftWall.position.y = TALL / 2 - 1.2 - 30 * (1 - ease(b, 66.8, 68.4));
+       world.ground.visible = b < 44 || b > 74;
+-      ledge.visible = tunnel.visible && b < 66.2;
+-      ledge.position.set(tunnel.position.x, tunnel.position.y - 1.6, tunnel.position.z - 4.5);
++      // The ledge sinks away once the tunnel has come.
++      ledge.visible = tunnel.visible && b < 67.5;
++      ledge.position.set(tunnel.position.x, tunnel.position.y - 1.6 - 30 * ease(b, 65.2, 67.5), tunnel.position.z - 4.5);
++      ledge.scale.setScalar(Math.max(0.001, 1 - ease(b, 65.5, 67.5)));
+       for (const mesh of blocks) mesh.visible = b < 79;
+     },
+     dispose() {
+diff --git a/main-site/js/game/racing.js b/main-site/js/game/racing.js
+index 081fb11..42afb04 100644
+--- a/main-site/js/game/racing.js
++++ b/main-site/js/game/racing.js
+@@ -28,7 +28,7 @@ const BENDS = [
+ ];
+ // Sun by beat: [from, to, right, up, core colour, size]
+ const SUNS = [
+-  [-9, 34.5, 19, 21, "#8ffaff", 170], [63, 95, -12, 15.5, "#8ffaff", 170], [144, 160, 25, 14.5, "#8ffaff", 170],
++  [-9, 34.5, 19, 21, "#8ffaff", 170], [64, 95, -12, 15.5, "#8ffaff", 170], [144, 160, 25, 14.5, "#8ffaff", 170],
+   [176, 192, 6, 24, "#c9ffff", 200], [192, 400, -4, 16, "#8ffaff", 170],
+ ];
+ const DUSK = [[195.7, 204.4], [207.3, 215.4], [223.3, 231.4], [243.8, 255.7]];
+@@ -58,8 +58,8 @@ export function buildRacing(world) {
+     owned.push(m);
+     return m;
+   };
+-  // The pyramid waits in the distance, then rushes into place.
+-  const away = (b) => (b < 255.55 ? 400 : 110 * (1 - smooth(clamp01((b - 255.55) / 0.45))));
++  // The pyramid waits far out in the haze, then rushes into place.
++  const away = (b) => 400 * (1 - smooth(clamp01((b - 254.6) / 1.4)));
+   const basic = (o) => keep(new MeshBasicMaterial({ side: BOTH, ...o }));
+ 
+   // Everything ahead of the line follows the road's curve.
+@@ -181,7 +181,9 @@ export function buildRacing(world) {
+     return b > a ? x + (y - x) * clamp01((t - a) / (b - a)) : x;
+   };
+   const COME = [[-1.1, 170], [-0.6, 95], [-0.2, 58], [0, 38], [0.3, 17], [0.6, 6], [0.9, 1.5], [1.2, 0]];
+-  const GO = [[-0.35, 0], [0, -20], [0.25, -52], [0.6, -120]];
++  const GO = [[-0.35, 0], [0, -20], [0.25, -52], [0.6, -120], [0.9, -210]];
++  // How far a set has come up out of the ground
++  const risen = (b, from) => Math.max(0.001, smooth(clamp01((b - from) / 0.7)));
+   const rush = (it, from, to, where, build) => {
+     const sets = [new Sculpt(), new Sculpt(), new Sculpt()];
+     build(...sets);
+@@ -189,10 +191,13 @@ export function buildRacing(world) {
+     for (const m of meshes) m.frustumCulled = false;
+     movers.push([from, to, (b) => {
+       const p = pointAt(level, Math.max(0, Math.min(level.beats, b + FIRST)));
+-      for (const m of meshes) m.position.z = it.road.into(p.x, p.z)[1] - where(b);
++      for (const m of meshes) {
++        m.position.z = it.road.into(p.x, p.z)[1] - where(b);
++        m.scale.y = risen(b, from);
++      }
+     }, meshes]);
+   };
+-  const phrase = (it, from, to, build) => rush(it, from - 1.1, to + 0.6, (b) => glide(COME, b - from) + glide(GO, b - to) - Math.max(0, b - from - 1) * 0.35, build);
++  const phrase = (it, from, to, build) => rush(it, from - 1.1, to + 0.9, (b) => glide(COME, b - from) + glide(GO, b - to) - Math.max(0, b - from - 1) * 0.35, build);
+   // Things that come up from the distance and shoot past at one beat
+   const PASS = [[-5, 175], [-4, 134], [-3, 114], [-2, 92], [-1.5, 78], [-1, 60], [-0.5, 38], [0, 19], [0.45, -6], [1, -46]];
+   const ARCH = [[-3, 230], [-2.5, 190], [-1.25, 97], [-0.65, 30], [-0.25, 8], [-0.05, -5], [0.12, -25], [0.35, -60]];
+@@ -236,8 +241,10 @@ export function buildRacing(world) {
+     mesh.scale.setScalar(1.3);
+     mesh.userData.solid = `c${n}`; // what the rules call it
+     group.add(mesh);
+-    movers.push([it.from - FIRST, it.to - FIRST, (b) => {
+-      const p = it.at(b + FIRST), [x, z] = p.road.out(p.x, p.z);
++    // One that joins its road partway drives in out of the haze first.
++    const from = it.from - FIRST, early = Math.max(from - 2.5, ROADS.findLast(([a]) => from >= a)[0]);
++    movers.push([early, it.to - FIRST, (b) => {
++      const p = it.at(b + FIRST), far = 90 * (Math.max(0, from - b) / 2.5) ** 2, [x, z] = p.road.out(p.x, p.z - far);
+       mesh.position.set(x, 0.02, z);
+       mesh.rotation.y = Math.atan2(-p.road.way.x, -p.road.way.z) + p.turn;
+     }, [mesh]]);
+@@ -268,6 +275,8 @@ export function buildRacing(world) {
+       movers.push([b - 4, b + 0.5, (now) => {
+         const p = pointAt(level, now + FIRST);
+         sign.position.z = it.road.into(p.x, p.z)[1] - glide([[-4, 170], [-3.2, 120], [-2, 82], [-0.9, 28], [-0.1, -6], [0.4, -34]], now - b) + 0.6;
++        sign.scale.y = risen(now, b - 4);
++        sign.position.y = 12.7 * sign.scale.y;
+       }, [sign]]);
+     }
+     for (let b = 5; b < 42; b += 3.1) s.at({ x: -5.5, y: 0.01, z: it.z(b) }, () => s.box(0.45, 0.02, 3.2, "#dfe5e4"));
+@@ -434,7 +443,7 @@ export function buildRacing(world) {
+       m.frustumCulled = false;
+       m.scale.setScalar(1.7);
+       m.rotation.y = Math.PI;
+-      movers.push([from - 0.2, from + 1.4, (now) => m.position.set(lane ? -28.6 : -21, 0.05, it.z(now) - 34 + (now - from) * 62), [m]]);
++      movers.push([from - 1.2, from + 2.6, (now) => m.position.set(lane ? -28.6 : -21, 0.05, it.z(now) - 34 + (now - from) * 62), [m]]);
+     }
+     // Far side: hazy blocks, seen when the camera looks across
+     const wall = new Mesh((() => {
+@@ -577,8 +586,10 @@ export function buildRacing(world) {
+       const p = pointAt(level, b + FIRST), z = it.road.into(p.x, p.z)[1] - glide([[149, 150], [149.75, 66], [150.25, 36], [151, 9], [151.5, -6], [152, -24]], b);
+       board.position.z = z;
+       says.position.z = z + 0.3;
++      board.scale.y = says.scale.y = risen(b, 149);
++      says.position.y = 3.5 * says.scale.y;
+     }, [board, says]]);
+-    rush(it, 155.8, 159, (b) => 34 - (b - 155.8) * 11, (q) => q.at({ x: 27, s: 1.3 }, () => c.car(q, "formula", "#26343a", "#a82428")));
++    rush(it, 153, 160, (b) => 34 - (b - 155.8) * 11 + 130 * (Math.max(0, 155 - b) / 2) ** 2, (q) => q.at({ x: 27, s: 1.3 }, () => c.car(q, "formula", "#26343a", "#a82428")));
+     // A second piece of track, coming in from the right and curling away
+     rush(it, 144, 160, () => 0, (q) => {
+       const pts = Array.from({ length: 70 }, (_, i) => {
+@@ -799,7 +810,7 @@ export function buildRacing(world) {
+       at(-14, 18, () => c.stand(q, rand, 100, { rows: 9 }));
+     });
+     [["#5a2a86", true], ["#1f62b4", false], ["#3aa54e", false], ["#c8a23a", false]].forEach(([colour, round], i) => {
+-      rush(it, 251.5, 255.95, (b) => 40 + i * 24 - Math.max(0, b - 253) * 34, (q) => {
++      rush(it, 251.5, 255.95, (b) => 40 + i * 24 - Math.max(0, b - 253) * 52, (q) => {
+         for (const k of [-1, 1]) q.at({ x: k * 23 }, () => c.flag(q, 24, colour, round));
+       });
+     });
+@@ -857,7 +868,7 @@ export function buildRacing(world) {
+     home.y += 1.5 + t * 1.5;
+     mesh.position.set(g.x, g.y + 2.6, g.z).lerp(home, smooth(clamp01(t / 0.9)));
+     mesh.quaternion.copy(camera.quaternion);
+-    mesh.scale.setScalar(1.9 * (1 - smooth(clamp01((t - 4) / 2))));
++    mesh.scale.setScalar(1.9 * smooth(clamp01((t - 0.3) / 0.4)) * (1 - smooth(clamp01((t - 4) / 2))));
+   });
+ 
+   const podium = buildPodium(world);
+@@ -904,9 +915,10 @@ export function buildRacing(world) {
+         const up = (s[3] * Math.PI) / 180, { position } = world.camera;
+         sun.position.set(position.x + Math.sin(turn) * Math.cos(up) * 185, position.y + Math.sin(up) * 185, position.z + Math.cos(turn) * Math.cos(up) * 185);
+         sun.quaternion.copy(world.camera.quaternion);
+-        // It grows after a cut, and is gone while it is dusk.
++        // It grows after a cut, shrinks before it goes, and is gone while it is dusk.
+         const born = [64, 144, 176].reduce((t, a) => (b >= a && b < a + 1 ? smooth(b - a) : t), 1);
+-        sun.scale.setScalar(Math.max(0.001, s[5] * (1 - dark) * (0.1 + 0.9 * born)));
++        const left = s[1] === 34.5 || s[1] === 95 ? smooth(clamp01(s[1] - b)) : 1;
++        sun.scale.setScalar(Math.max(0.001, s[5] * (1 - dark) * (0.1 + 0.9 * born) * left));
+         flare.color.set("#ffffff").lerp(colours.sky, dark * 0.35);
+       }
+     },
+diff --git a/main-site/js/game/world.js b/main-site/js/game/world.js
+index 85a981d..a79cdcf 100644
+--- a/main-site/js/game/world.js
++++ b/main-site/js/game/world.js
+@@ -1578,7 +1578,14 @@ export class World {
+     this.scene.fog.far = away + far;
+ 
+     this.ground.position.set(this.focus.x, this.level.def.ground ?? FLOOR, this.focus.z);
+-    const haze = this.level.def.haze?.findLast((q) => q.beat <= beat) ?? null;
++    const hazes = this.level.def.haze;
++    let haze = hazes?.findLast((q) => q.beat <= beat) ?? null;
++    // A glow with `over` moves there from the one before, so nothing under it shows in an instant.
++    const was = haze?.over && hazes[hazes.indexOf(haze) - 1];
++    if (was && beat < haze.beat + haze.over) {
++      const t = (beat - haze.beat) / haze.over, k = t * t * (3 - 2 * t);
++      haze = Object.fromEntries(["low", "high", "near", "far"].map((q) => [q, was[q] + (haze[q] - was[q]) * k]));
++    }
+     this.haze.set(haze, this.focus, this.colours);
+     const { sun } = this.level.def;
+     const [sx, sy, sz] = (Array.isArray(sun?.[0]) ? sun.findLast(([from]) => beat >= from)?.[1] : sun) || SUN;
 diff --git a/main-site/js/levels/the-chaos.js b/main-site/js/levels/the-chaos.js
-index 6a2bae8..ddd8d2d 100644
+index 6a2bae8..61cec7e 100644
 --- a/main-site/js/levels/the-chaos.js
 +++ b/main-site/js/levels/the-chaos.js
 @@ -16,15 +16,16 @@ const CORNERS = [
@@ -36,6 +254,17 @@ index 6a2bae8..ddd8d2d 100644
  
  const within = (list, a, b) => list.filter((v) => v >= a && v < b).map((v) => v - a);
  
+@@ -87,8 +88,8 @@ export default {
+   shade: 0.36,
+   haze: [
+     { beat: 0, low: -12, high: 0.5, near: 8, far: 60 },
+-    { beat: at(77), low: -28, high: -3, near: 22, far: 74 },
+-    { beat: at(114), low: -40, high: -20, near: 26, far: 80 },
++    { beat: at(75), low: -28, high: -3, near: 22, far: 74, over: 4 },
++    { beat: at(112), low: -40, high: -20, near: 26, far: 80, over: 4 },
+   ],
+ 
+   scenes: [
 diff --git a/main-site/js/levels/the-racing.js b/main-site/js/levels/the-racing.js
 index 6c3fd22..378f697 100644
 --- a/main-site/js/levels/the-racing.js

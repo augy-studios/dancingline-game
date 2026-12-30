@@ -1,467 +1,469 @@
+diff --git a/main-site/js/game/journey/canyon.js b/main-site/js/game/journey/canyon.js
+index 4fa14bd..9539425 100644
+--- a/main-site/js/game/journey/canyon.js
++++ b/main-site/js/game/journey/canyon.js
+@@ -92,55 +92,62 @@ const CRYSTALS = [
+ ];
+ 
+ export function canyon(kit) {
+-  const { world, level, rand, pick, any, basic, part, move } = kit;
++  const { world, level, rand, pick, any, basic, part, move, reach, rising, piece } = kit;
+   const flat = basic({ vertexColors: true, side: 2 });
++  // Pieces come up out of the haze, each some beats before the line draws level with it (and by `last`), and may sink again.
++  const raise = (from, to, items, { make = (s) => s.mesh(kit.solid), lead = 10, last, go = Infinity } = {}) => part(from, to, () => {
++    const s = new Sculpt(), list = [];
++    for (const { at: [x, , z], top = 0, draw, come, rise } of items) {
++      const due = come ?? Math.max(from, Math.min(reach(x, z) - lead, last)) + ((((x * 0.37 + z * 0.61) % 1) + 1) % 1) * 0.5;
++      piece(s, list, () => draw(s), due, rise ?? top + 45, go, 70, go < Infinity ? 2.5 : 2);
++    }
++    const mesh = make(s);
++    rising(mesh, list, from, to);
++    return [mesh];
++  });
++  const middle = (list) => [0, 1, 2].map((i) => list.reduce((t, p) => t + p[i], 0) / list.length);
++  const rock = (ring, draw) => ({ at: middle(ring.map(([a, c, y]) => P(a, c, y))), top: Math.max(...ring.map((p) => p[2])), draw });
++  const cube = (b, draw) => ({ at: [b.x, b.y, b.z], top: b.y + b.h / 2, draw });
++  const post = (c) => {
++    const { high, ring } = c.lengths[0], [x, z] = ring(high)[0];
++    return { at: P(x, z, 0), top: high, draw: (s) => column(s, c) };
++  };
+   const unlit = (s) => new Mesh(s.geometry(), flat);
+   const shapes = canyonShapes(level);
+ 
+   // The canyon: fused slabs with glowing cracks, and the crystals over them
+-  part(...SPAN.floor, (s) => {
+-    for (const { ring, bottom, foot, red } of shapes.floor) lump(s, ring, bottom, any(CAP), red ? "#a32c4c" : SIDE, red ? "#6e3a4d" : DEEP, foot);
+-  });
+-  // These come in with the camera cut
+-  part(169.5, SPAN.floor[1], () => {
+-    const lit = new Sculpt();
+-    faces(lit, shapes.glow);
+-    faces(lit, shapes.leftwall);
+-    faces(lit, shapes.haze);
+-    for (const [tip, base, r] of CRYSTALS) crystal(lit, rand, tip, base, r * 1.15);
+-    return [unlit(lit)];
+-  });
++  raise(164, SPAN.floor[1], shapes.floor.map(({ ring, bottom, foot, red }) => rock(ring, (s) => (
++    lump(s, ring, bottom, any(CAP), red ? "#a32c4c" : SIDE, red ? "#6e3a4d" : DEEP, foot)))), { last: 166.6 });
++  // The glowing veins come up with the floor, and the crystals down from above
++  raise(164, SPAN.floor[1], [
++    ...[...shapes.glow, ...shapes.leftwall, ...shapes.haze].map((face) => ({ at: middle(face[1]), top: Math.max(...face[1].map((p) => p[1])), draw: (s) => faces(s, [face]) })),
++    ...CRYSTALS.map(([tip, base, r], i) => ({ at: P(...tip), come: 167.6 + (i % 4) * 0.3, rise: -45, draw: (s) => crystal(s, rand, tip, base, r * 1.15) })),
++  ], { make: unlit, last: 166.6 });
+ 
+   // The way crosses on beams, each corner on a ragged leg
+   const block = (s, b, cap, side, low) => s.at({ x: b.x, y: b.y, z: b.z, ry: b.ry }, () => s.box(b.w, b.h, b.d, cap, side, low));
+-  part(...SPAN.beams, (s) => {
+-    for (const b of shapes.beams) {
+-      if (b.leg) block(s, b, SIDE, "#464f79", mixed(DEEP, SKY, Math.max(0, -(b.y - b.h / 2) - 14) / 18));
+-      else block(s, b, "#59649a", SIDE, DEEP);
+-    }
+-    const far = new Sculpt();
+-    for (const c of shapes.columns) column(far, c);
+-    return [unlit(far)];
+-  });
+-
+-  for (const [to, list] of [[SPAN.passed[1], shapes.passed], [197.2, shapes.stacks]]) {
+-    part(181.3, to, () => {
+-      const s = new Sculpt();
+-      for (const c of list) column(s, c);
+-      return [unlit(s)];
+-    });
++  raise(170, SPAN.beams[1], shapes.beams.map((b) => cube(b, (s) => {
++    if (b.leg) block(s, b, SIDE, "#464f79", mixed(DEEP, SKY, Math.max(0, -(b.y - b.h / 2) - 14) / 18));
++    else block(s, b, "#59649a", SIDE, DEEP);
++  })), { last: 176.5 });
++  raise(170, SPAN.beams[1], shapes.columns.map(post), { make: unlit, last: 176.5 });
++
++  // Columns that sink away once they are passed
++  for (const [end, list] of [[SPAN.passed[1], shapes.passed], [197.2, shapes.stacks]]) {
++    raise(174, end + 2.8, list.map(post), { make: unlit, last: 179, go: end });
+   }
+ 
+   // The cliff on the right of the chasm, which melts into the haze once it is passed
+   const thin = world.haze.add(painted({ transparent: true }));
+   kit.owned.push(thin);
+   let wall;
+-  part(...SPAN.cliff, () => {
+-    const s = new Sculpt();
+-    for (const { ring, bottom, foot } of shapes.cliff) lump(s, ring, bottom, any(CAP), "#4a5380", "#343b62", foot);
+-    wall = s.mesh(kit.solid);
+-    wall.userData.also = thin;
+-    return [wall];
++  raise(174, SPAN.cliff[1], shapes.cliff.map(({ ring, bottom, foot }) => rock(ring, (s) => lump(s, ring, bottom, any(CAP), "#4a5380", "#343b62", foot))), {
++    last: 178.5,
++    make: (s) => {
++      wall = s.mesh(kit.solid);
++      wall.userData.also = thin;
++      return wall;
++    },
+   });
+   move(...SPAN.cliff, (b) => {
+     const gone = ease(b, SPAN.cliff[1] - 2.5, SPAN.cliff[1]);
+@@ -149,22 +156,23 @@ export function canyon(kit) {
+   });
+ 
+   // The great rock that carries the path to the rope bridge
+-  part(...SPAN.great, (s) => {
+-    for (const { ring, bottom, foot, inner, lumpy, wall } of shapes.great) {
++  raise(180, SPAN.great[1] + 2.8, [
++    ...shapes.great.map(({ ring, bottom, foot, inner, lumpy, wall }) => rock(ring, (s) => {
+       if (lumpy) lump(s, ring, bottom, any(CAP), "#4a5380", "#2f3555", foot);
+       else if (wall) lump(s, ring, bottom, CAP[0], "#47507c", "#3a4268", foot);
+       else lump(s, ring, bottom, inner ? CAP[0] : any(CAP));
+-    }
+-    for (const b of shapes.chunks) block(s, b, any(CAP), SIDE, DEEP);
+-  });
++    })),
++    ...shapes.chunks.map((b) => cube(b, (s) => block(s, b, any(CAP), SIDE, DEEP))),
++  ], { last: 186, go: SPAN.great[1] });
+ 
+   // Raised rock at the far end of the canyon
+-  part(...SPAN.raised, (s) => {
+-    for (const { ring, bottom } of shapes.raised) lump(s, ring, bottom, any(CAP));
+-  });
++  raise(171, SPAN.raised[1], shapes.raised.map(({ ring, bottom }) => rock(ring, (s) => lump(s, ring, bottom, any(CAP)))), { last: 174 });
+ 
+   // Blocks breaking off and falling into the chasm, close to the camera
+-  for (const [n, keys] of BLOCKS.entries()) {
++  for (const [n, list] of BLOCKS.entries()) {
++    // Each drops in from above the screen, and shrinks away over a little longer
++    const last = list[list.length - 1];
++    const keys = [[list[0][0] - 0.35, list[0][1], -110, list[0][3]], ...list.slice(0, -1), [last[0] + 0.3, last[1], last[2] + 12, 0]];
+     const from = keys[0][0], to = keys[keys.length - 1][0];
+     let mesh;
+     part(from, to, () => {
+@@ -179,8 +187,8 @@ export function canyon(kit) {
+       while (i < keys.length - 1 && keys[i][0] < b) i++;
+       const p = keys[i - 1], q = keys[i], k = Math.max(0, Math.min(1, (b - p[0]) / (q[0] - p[0])));
+       const at = (j) => p[j] + (q[j] - p[j]) * k;
+-      const cam = world.camera;
+-      mesh.position.set((at(1) / 192 - 1) * TAN * (16 / 9) * DEEP_IN, (1 - at(2) / 108) * TAN * DEEP_IN, -DEEP_IN).applyMatrix4(cam.matrixWorld);
++      const cam = world.camera, tall = Math.max(1, 1 / (cam.projectionMatrix.elements[5] * TAN)); // phones see further up and down
++      mesh.position.set((at(1) / 192 - 1) * TAN * (16 / 9) * DEEP_IN, (1 - at(2) / 108) * TAN * tall * DEEP_IN, -DEEP_IN).applyMatrix4(cam.matrixWorld);
+       mesh.scale.setScalar(((at(3) / 108) * TAN * DEEP_IN) / 1.25);
+       mesh.rotation.set((b - from) * 1.6 + n, 0.5 + (b - from) * 1.1, 0.15);
+     });
 diff --git a/main-site/js/game/journey/desert.js b/main-site/js/game/journey/desert.js
-index f6828ea..ab72067 100644
+index ab72067..323f777 100644
 --- a/main-site/js/game/journey/desert.js
 +++ b/main-site/js/game/journey/desert.js
-@@ -14,7 +14,7 @@ const R = Math.SQRT1_2;
- const SUN = new Vector3(23, 26, -13).normalize().toArray();
- 
- export function desert(kit) {
--  const { rand, centre, beside, part, move, loose, parts, group, world, level, solid, basic } = kit;
-+  const { rand, centre, beside, part, move, loose, parts, group, world, level, solid, basic, rising, piece } = kit;
- 
-   const spot3 = (b, across, ahead, y) => {
-     const p = beside(b, across, ahead);
-@@ -64,7 +64,15 @@ export function desert(kit) {
- 
-   /* Sand */
- 
--  part(123.5, 169.6, (s) => {
-+  // The sand falls away into the canyon
-+  const sand = (draw) => part(123.5, 172.5, () => {
-+    const s = new Sculpt();
-+    draw(s);
-+    const mesh = s.mesh(solid);
-+    move(123.5, 172.5, (b) => { mesh.position.y = -45 * ease(b, 168.4, 172.4); });
-+    return [mesh];
-+  });
-+  sand((s) => {
-     const a = centre(124), end = centre(167), drop = centre(160.5), step = 7;
-     const X0 = a.x - 60, Z0 = a.z - 60, N = 34;
-     for (let i = 0; i < N; i++) {
-@@ -79,7 +87,7 @@ export function desert(kit) {
-       }
-     }
-   });
--  part(123.5, 168, (s) => {
-+  sand((s) => {
-     const colours = [SAND, RIDGE, RIDGE, LEE];
-     for (let b = 124; b < 163; b++) {
-       BANK.slice(1).forEach(([a, y], i) => {
-@@ -105,11 +113,16 @@ export function desert(kit) {
- 
-   /* Rock */
- 
--  const rocks = (s, carry) => {
--    for (const r of desertRocks(level)) if (Boolean(r.carry) === carry) slab(s, r.top, r.foot, r);
--  };
--  part(136, 172, (s) => { rocks(s, false); });
--  part(148, 170, (s) => { rocks(s, true); });
-+  part(123.5, 176, () => {
-+    const s = new Sculpt(), list = [];
-+    for (const r of desertRocks(level)) {
-+      const deep = Math.max(...r.top.map((p) => p[1])) - SAND_LOW + 1.5;
-+      piece(s, list, () => slab(s, r.top, r.foot, r), r.come, deep, r.go, 45, 2.5);
-+    }
-+    const mesh = s.mesh(solid);
-+    rising(mesh, list, 123.5, 176);
-+    return [mesh];
-+  });
+@@ -126,7 +126,7 @@ export function desert(kit) {
  
    /* The ruins */
  
-@@ -212,7 +225,7 @@ export function desert(kit) {
-     move(134, 153, (b) => {
-       for (const c of cacti) {
-         const t = b - c.born;
--        const k = t < 0 ? 0 : t < 0.2 ? 0.1 : t < 0.3 ? 0.1 + (t - 0.2) * 9 : 1;
-+        const k = ease(t, 0, 0.9);
-         if (k === c.k) continue;
-         c.k = k;
-         c.mesh.setMatrixAt(c.n, m.compose(c.at, c.turn, size.setScalar(k * c.size)));
-@@ -220,22 +233,27 @@ export function desert(kit) {
-       }
-     });
-   }
--  part(139, 153, (s) => {
--    for (const [b, across, ahead, wide] of BALLS) {
--      s.at({ ...beside(b, across, ahead), y: groundAt(across) + wide * 0.4 }, () => s.rock(rand, wide, wide, wide, "#b4bd3e", { rough: 0.06, low: "#5c6a26" }));
--    }
-+  part(136.4, 153, () => {
-+    const s = new Sculpt(), list = [];
-+    BALLS.forEach(([b, across, ahead, wide], i) => {
-+      piece(s, list, () => s.at({ ...beside(b, across, ahead), y: groundAt(across) + wide * 0.4 }, () => s.rock(rand, wide, wide, wide, "#b4bd3e", { rough: 0.06, low: "#5c6a26" })),
-+        136.4 + i * 0.35, wide * 1.6 + 0.6, Infinity, 0, 1.5);
-+    });
-+    const mesh = s.mesh(solid);
-+    rising(mesh, list, 136.4, 153);
-+    return [mesh];
-   });
- 
-   /* The red balloon */
- 
--  part(123.5, 139, () => {
-+  part(123.5, 141.5, () => {
-     const s = new Sculpt();
-     s.at({ y: 1.3, s: 0.75 }, () => props.balloon(s, rand, "#ff7050", 3.1));
-     const mesh = loose(s, 0, 0, 0);
-     // [beat, across, height of its middle]
--    const KEYS = [[128, 5, 0.5], [132, 3.8, 1.2], [134, 2.7, 2.8], [135.5, 2.1, 6.3], [136, 1.7, 7.6], [137.2, 0.3, 10.2], [138.5, -0.5, 17]];
-+    const KEYS = [[128, 5, 0.5], [132, 3.8, 1.2], [134, 2.7, 2.8], [135.5, 2.1, 6.3], [136, 1.7, 7.6], [137.2, 0.3, 10.2], [138.5, -0.5, 17], [141.5, -1.7, 42]];
-     const c = centre(136);
--    move(123.5, 139, (b, t) => {
-+    move(123.5, 141.5, (b, t) => {
-       let i = 1;
-       while (i < KEYS.length - 1 && KEYS[i][0] < b) i++;
-       const [f, a, y] = KEYS[i - 1], [g, d, z] = KEYS[i];
-@@ -269,7 +287,7 @@ export function desert(kit) {
- 
-   /* The fallen "A", grey far off and navy close to */
- 
--  part(151, 163.6, () => {
-+  part(149.4, 164.8, () => {
-     const s = new Sculpt();
-     // Its shape, one unit tall from the feet to the peak, seen from the front
-     const plate = (outline, deep = 0.22) => {
-@@ -290,10 +308,10 @@ export function desert(kit) {
-     const base = col.array.slice();
-     const grey = rgb("#9a8468"), navy = rgb("#5c68a0");
-     // Where its peak shows in the recording, and how tall it looks: [beat, x, y, height] on a 960 by 540 view
--    const KEYS = [[151, 570, -8, 46], [152, 575, 10, 60], [154, 581, 12, 80], [157, 612, 28, 108], [160, 614, 98, 128], [162, 620, 238, 108], [163.6, 660, 500, 105]];
-+    const KEYS = [[149.4, 565, -130, 42], [151, 570, -8, 46], [152, 575, 10, 60], [154, 581, 12, 80], [157, 612, 28, 108], [160, 614, 98, 128], [162, 620, 238, 108], [163.6, 660, 500, 105], [164.8, 690, 820, 105]];
-     const spot = new Vector3();
-     let was = -1;
--    move(151, 163.6, (b) => {
-+    move(149.4, 164.8, (b) => {
-       let i = 1;
-       while (i < KEYS.length - 1 && KEYS[i][0] < b) i++;
-       const p = KEYS[i - 1], q = KEYS[i], k = Math.max(0, Math.min(1, (b - p[0]) / (q[0] - p[0])));
-@@ -317,10 +335,12 @@ export function desert(kit) {
- 
-   /* The navy wall the desert ends in */
- 
--  part(150, 170.5, () => {
-+  part(143.5, 174.5, () => {
-     const s = new Sculpt();
-     const TONES = ["#5a66a0", "#535e8e", "#48527e", "#475280", "#424c76"];
--    for (const [b, deep, tone, outline] of WALL) {
-+    const list = [];
-+    WALL.forEach(([b, deep, tone, outline], n) => {
-+      const from = s.pos.length;
-       const front = outline.map(([across, y]) => spot3(Math.floor(b), across, (b % 1) * level.upb, y));
-       const back = front.map(([x, y, z]) => [x + deep * R, y, z + deep * R]);
-       const mid = [0, 1, 2].map((k) => front.reduce((t, p) => t + p[k], 0) / front.length);
-@@ -338,13 +358,15 @@ export function desert(kit) {
+-  part(123.5, 146, (s) => {
++  part(123.5, 152, (s) => {
+     const stand = (b, across, ahead, ry, fn, y = groundAt(across)) => s.at({ ...beside(b, across, ahead), y, ry }, () => fn());
+     const DIAG = -Math.PI / 4; // along the way ahead
+     const eight = (r) => Array.from({ length: 8 }, (_, i) => [Math.cos((i / 8) * 6.2832) * r, Math.sin((i / 8) * 6.2832) * r]);
+@@ -358,7 +358,7 @@ export function desert(kit) {
          tri(p, back[i], back[j], TONES[tone]);
          tri(p, back[j], front[j], TONES[tone]);
        });
--    }
-+      list.push([from, s.pos.length, 144 + (n % 5) * 0.6, 27, 170 + (n % 4) * 0.2, 80, 2.6]);
-+    });
+-      list.push([from, s.pos.length, 144 + (n % 5) * 0.6, 27, 170 + (n % 4) * 0.2, 80, 2.6]);
++      list.push([from, s.pos.length, 144 + (n % 5) * 0.6, 60, 170 + (n % 4) * 0.2, 80, 2.6]);
+     });
      // Lost in a sandy haze until it is near
      const mesh = s.mesh(solid, false);
-     const col = mesh.geometry.attributes.color;
-     const base = col.array.slice(), dust = rgb("#8a7658");
-     let was = -1;
--    move(150, 170.5, (b) => {
-+    rising(mesh, list, 143.5, 174.5);
-+    move(143.5, 174.5, (b) => {
-       const n = Math.round((1 - ease(b, 158, 165)) * 30) / 30;
-       if (n === was) return;
-       was = n;
 diff --git a/main-site/js/game/journey/ice.js b/main-site/js/game/journey/ice.js
-index 09ab03e..c521079 100644
+index c521079..54cbdf1 100644
 --- a/main-site/js/game/journey/ice.js
 +++ b/main-site/js/game/journey/ice.js
-@@ -130,7 +130,7 @@ export function ice(kit) {
-       floe(one, c.poly, c.top);
-       const mesh = one.mesh(solid);
-       move(-20, 64, (b) => {
--        const up = ease(b, beat, beat + 0.33), settle = ease(b, beat + 0.33, beat + 0.6);
-+        const up = ease(b, beat - 1, beat + 0.35), settle = ease(b, beat + 0.35, beat + 0.8);
-         mesh.position.y = -(c.top + 0.7) * (1 - up) + 0.2 * up * (1 - settle);
-       });
-       return mesh;
-@@ -280,6 +280,7 @@ export function ice(kit) {
-     move(64, 80, (b, t) => {
-       const p = at(-33.5 + (b - 66) * 0.5, 232.5 + (b - 66) * 3);
-       mesh.position.set(p.x, -0.18, p.z);
-+      mesh.material.opacity = 0.36 * (1 - ease(b, 77, 80));
-       mesh.rotation.y = 0.36 + Math.sin(t * 1.4) * 0.07;
-       mesh.scale.set(0.8, 1, 0.75 + Math.sin(t * 1.4) * 0.05);
-     });
-diff --git a/main-site/js/game/journey/kit.js b/main-site/js/game/journey/kit.js
-index 9059083..3f3e2ba 100644
---- a/main-site/js/game/journey/kit.js
-+++ b/main-site/js/game/journey/kit.js
-@@ -113,5 +113,38 @@ export function makeKit(world, stage, salt, first = FIRST) {
-     return mesh;
-   };
+@@ -186,7 +186,8 @@ export function ice(kit) {
+   });
  
--  return { world, level, rand, pick, any, spot, centre, beside, group, solid, flat, owned, basic, part, parts, cut, of, boulder, hides, move, on, loose, bob, cloud };
-+  // The beat the line draws level with a spot, going up the screen
-+  let way;
-+  const reach = (x, z) => {
-+    way ??= Array.from({ length: 1200 }, (_, i) => {
-+      const p = spot(i / 4 - 11);
-+      return [i / 4 - 11, (p.x + p.z) * Math.SQRT1_2];
-+    });
-+    const far = (x + z) * Math.SQRT1_2;
-+    return (way.find((w) => w[1] >= far) ?? way[way.length - 1])[0];
-+  };
-+
-+  // Pieces of one mesh that rise into place and may sink away: [start, end, come, rise, go, drop, beats]
-+  const rising = (mesh, list, from, to) => {
-+    const at = mesh.geometry.attributes.position, base = at.array.slice(), was = list.map(() => "");
-+    mesh.geometry.computeBoundingSphere();
-+    move(from, to, (b) => {
-+      list.forEach(([a, z, come, rise, go = Infinity, drop = 0, dur = 2], n) => {
-+        const down = (1 - ease(b, come, come + dur)) * rise + ease(b, go, go + dur) * drop;
-+        const now = down.toFixed(2);
-+        if (now === was[n]) return;
-+        was[n] = now;
-+        for (let i = a + 1; i < z; i += 3) at.array[i] = base[i] - down;
-+        at.needsUpdate = true;
-+      });
-+    });
-+  };
-+  // Draws one piece and notes where it lies in the shape, for `rising`
-+  const piece = (s, list, draw, ...how) => {
-+    const a = s.pos.length;
-+    draw();
-+    list.push([a, s.pos.length, ...how]);
-+  };
-+
-+  return { reach, rising, piece, world, level, rand, pick, any, spot, centre, beside, group, solid, flat, owned, basic, part, parts, cut, of, boulder, hides, move, on, loose, bob, cloud };
- }
+   // A polar bear and her cub, walking along the floe
+-  part(...BEAR_WALK, () => {
++  // They are there as long as the floes are, and stand still before and after.
++  part(-20, 64, () => {
+     const meshes = [];
+     BEARS.forEach(([across, ahead, size, phase, face]) => {
+       const bear = [new Sculpt(), ...Array.from({ length: WALKERS - 1 }, () => new Sculpt())];
+@@ -196,10 +197,12 @@ export function ice(kit) {
+       meshes.push(...made);
+       const p = at(across, ahead);
+       const fx = Math.cos(face), fz = -Math.sin(face);
+-      move(...BEAR_WALK, (b, t) => {
+-        const gone = (b - 24) * BEAR_SPEED;
++      move(-20, 64, (b, t) => {
++        const [start, stop] = BEAR_WALK;
++        const gone = (Math.max(start, Math.min(stop, b)) - 24) * BEAR_SPEED;
++        const stride = ease(b, start - 1, start + 1) * (1 - ease(b, stop - 1, stop + 1));
+         const X = p.x + fx * gone, Z = p.z + fz * gone;
+-        made[0].position.set(X, BEAR_TOP + Math.sin(t * 2.6 + phase) ** 2 * 0.06 * size, Z);
++        made[0].position.set(X, BEAR_TOP + Math.sin(t * 2.6 + phase) ** 2 * 0.06 * size * stride, Z);
+         made[0].rotation.y = face;
+         made[0].scale.setScalar(size);
+         [[1.4, 0.7], [1.4, -0.7], [-1.5, 0.7], [-1.5, -0.7]].forEach(([lx, lz], i) => {
+@@ -207,7 +210,7 @@ export function ice(kit) {
+           leg.position.set(X + (fx * lx + fz * lz) * size, BEAR_TOP + 1.5 * size, Z + (fz * lx - fx * lz) * size);
+           leg.rotation.order = "YXZ";
+           leg.rotation.y = face;
+-          leg.rotation.z = Math.sin(t * 2.6 + phase + (i % 3 === 0 ? 0 : Math.PI)) * 0.32;
++          leg.rotation.z = Math.sin(t * 2.6 + phase + (i % 3 === 0 ? 0 : Math.PI)) * 0.32 * stride;
+           leg.scale.setScalar(size);
+         });
+       });
+@@ -217,7 +220,7 @@ export function ice(kit) {
+ 
+   /* Open sea */
+ 
+-  part(52, 108, (s) => {
++  part(36, 122, (s) => {
+     // Thick floes on deep blue ice, and pale shallows
+     for (const c of of("drift")) snowy(s, c.poly, c.top);
+     const shallow = basic({ map: glow("#a9d1ac", "#b9dcb6"), transparent: true, opacity: 0.8, depthWrite: false });
+@@ -227,12 +230,12 @@ export function ice(kit) {
+       mesh.position.set(p.x, -0.2, p.z);
+       return mesh;
+     });
+-    return [...meshes, sunk(52, 108, of("drift"))];
++    return [...meshes, sunk(36, 122, of("drift"))];
+   });
+ 
+   // Pale columns of ice far off in the fog, with low rocks before them
+   const faint = basic({ vertexColors: true, fog: false });
+-  part(70, 97, () => {
++  part(64, 97, () => {
+     const s = new Sculpt();
+     const column = (across, ahead, r, tall, cap, high, low) => {
+       const p = at(across, ahead);
+@@ -246,14 +249,16 @@ export function ice(kit) {
+   });
+ 
+   // Two sailing ships making way beside the line
+-  SHIPS.forEach((way, i) => part(...SHIP_BEATS, () => {
++  // They are drawn well before they sail, to be there already when first seen.
++  const seen = [-20, SHIP_BEATS[1]];
++  SHIPS.forEach((way, i) => part(...seen, () => {
+     const s = new Sculpt();
+     props.ship(s, rand);
+     const [x, z] = shipAt(way, way.there);
+     const mesh = loose(s, x, -0.9, z, SHIP_TURN);
+     mesh.rotation.order = "YXZ";
+-    bob(mesh, ...SHIP_BEATS, -0.9, i * 2);
+-    move(...SHIP_BEATS, (b) => {
++    bob(mesh, ...seen, -0.9, i * 2);
++    move(...seen, (b) => {
+       const [X, Z] = shipAt(way, b);
+       mesh.position.x = X;
+       mesh.position.z = Z;
 diff --git a/main-site/js/game/journey/reef.js b/main-site/js/game/journey/reef.js
-index 946c21b..8ad0607 100644
+index a57d50b..9f067f5 100644
 --- a/main-site/js/game/journey/reef.js
 +++ b/main-site/js/game/journey/reef.js
-@@ -51,7 +51,7 @@ function plank(s, a, b, wide, colour) {
- }
- 
- export function reef(kit) {
--  const { rand, pick, any, beside, basic, part, of, bob, cloud, move, group, parts, solid, owned } = kit;
-+  const { rand, pick, any, beside, basic, part, of, bob, cloud, move, group, parts, solid, owned, reach, rising, piece } = kit;
- 
-   /* Black rocks and the storm */
- 
-@@ -69,15 +69,19 @@ export function reef(kit) {
-   owned.push(stone);
-   move(80, 126, (b) => { mist.uPale.value = 0.88 * (1 - clamp01((b - 88) / 7)); });
+@@ -71,9 +71,10 @@ export function reef(kit) {
    {
--    const s = new Sculpt(), edge = new Sculpt();
--    for (const c of of("rock")) {
-+    const s = new Sculpt(), edge = new Sculpt(), up = [], foamUp = [];
-+    const surface = (c, draw, drawEdge) => {
-+      const come = Math.max(80, reach(c.x, c.z) - 9) + rand() * 0.8, deep = c.top + 2;
-+      piece(s, up, draw, come, deep);
-+      piece(edge, foamUp, drawEdge, come, deep);
-+    };
-+    for (const c of of("rock")) surface(c, () => {
+     const s = new Sculpt(), edge = new Sculpt(), up = [], foamUp = [];
+     const surface = (c, draw, drawEdge) => {
+-      const come = Math.max(80, reach(c.x, c.z) - 9) + rand() * 0.8, deep = c.top + 2;
+-      piece(s, up, draw, come, deep);
+-      piece(edge, foamUp, drawEdge, come, deep);
++      // Deep enough to be hidden under the sea bed of low graphics
++      const come = Math.max(80, reach(c.x, c.z) - 9) + rand() * 0.8, deep = c.top + 5;
++      piece(s, up, draw, come, deep, Infinity, 0, 2.5);
++      piece(edge, foamUp, drawEdge, come, deep, Infinity, 0, 2.5);
+     };
+     for (const c of of("rock")) surface(c, () => {
        if (c.crown) s.prism(c.poly, -0.6, c.top, { cap: "#51667a", high: "#3b4a5a", low: DARK, grow: 0.8 });
-       else if (c.beat > 115.5) s.prism(c.poly, -0.6, c.top, { ...slate(), grow: pick(0.7, 0.9), slope: pick(-0.2, 0.2) });
-       else s.prism(c.poly, -0.6, c.top, slate());
--      rim(edge, c.poly, 0.24, 0.12);
--    }
-+    }, () => rim(edge, c.poly, 0.24, 0.12));
-     // Tall slabs, leaning away from the way
--    for (const c of of("crag")) {
-+    for (const c of of("crag")) surface(c, () => {
-       const out = Math.sign(c.across) * pick(0.05, 0.3) * c.top, along = pick(-0.2, 0.2) * c.top;
-       const poly = area(c.poly) > 0 ? [...c.poly].reverse() : c.poly;
-       const narrow = pick(0.7, 0.95), slope = pick(-0.45, 0.45);
-@@ -91,11 +95,12 @@ export function reef(kit) {
-         const j = (i + 1) % poly.length;
-         s.quad(up[j], up[i], [x, -0.6, z], [poly[j][0], -0.6, poly[j][1]], "#3e4f62", DARK);
-       });
--      rim(edge, c.poly, 0.26, 0.12);
--    }
-+    }, () => rim(edge, c.poly, 0.26, 0.12));
-     const meshes = [s.mesh(stone), edge.mesh(foam, false)];
-     group.add(...meshes);
-     parts.push({ from: 80, to: 126, meshes });
-+    rising(meshes[0], up, 80, 126);
-+    rising(meshes[1], foamUp, 80, 126);
-   }
- 
-   // Long pointed spars of rock crossing high over the way. Each turns see-through while the line is under it.
-@@ -125,8 +130,11 @@ export function reef(kit) {
+@@ -130,9 +131,9 @@ export function reef(kit) {
      const glass = basic({ vertexColors: true, transparent: true });
      const mesh = s.mesh(glass, false);
      group.add(mesh);
--    parts.push({ from: 103.9, to: 113, meshes: [mesh] });
--    move(103.9, 113, (b) => {
-+    parts.push({ from: under - 4, to: 113, meshes: [mesh] });
-+    const long = Math.hypot(p.x - q.x, p.z - q.z) || 1;
-+    move(under - 4, 113, (b) => {
-+      const far = 45 * (1 - ease(b, under - 4, under - 1.2));
-+      mesh.position.set(((p.x - q.x) / long) * far, far * 0.15, ((p.z - q.z) / long) * far);
+-    parts.push({ from: under - 4, to: 113, meshes: [mesh] });
++    parts.push({ from: under - 4, to: 122, meshes: [mesh] });
+     const long = Math.hypot(p.x - q.x, p.z - q.z) || 1;
+-    move(under - 4, 113, (b) => {
++    move(under - 4, 122, (b) => {
+       const far = 45 * (1 - ease(b, under - 4, under - 1.2));
+       mesh.position.set(((p.x - q.x) / long) * far, far * 0.15, ((p.z - q.z) / long) * far);
        glass.opacity = 1 - 0.75 * ease(b, under - 0.4, under) * (1 - ease(b, past, past + 0.4));
+@@ -167,9 +168,14 @@ export function reef(kit) {
+     group.add(mesh);
+     parts.push({ from: 106, to: 126, meshes: [mesh] });
+     bob(mesh, 106, 126, 0.9, phase, 2.2);
++    move(106, 126, (b) => { mesh.position.y -= 10 * (1 - ease(b, 106, 109)); });
+   });
+-  part(106, 126, (s) => {
++  part(106, 126, () => {
++    const s = new Sculpt();
+     beam(s, [308, 0.25, 287], [306.2, 0.45, 293.5], 0.35, 0.3, TAR);
++    const mesh = s.mesh(solid);
++    move(106, 126, (b) => { mesh.position.y = -5 * (1 - ease(b, 106, 108)); });
++    return [mesh];
+   });
+ 
+   /* Breaking waves: a long curled ridge, a white cap over a see-through face */
+@@ -198,7 +204,7 @@ export function reef(kit) {
+     return [body.mesh(sea, false), cap.mesh(foam, false)];
+   };
+   // From one end to the other, on the water
+-  [[312.6, 280.5, 306.6, 297.5, 5.4, 0], [297.5, 301, 285, 311.5, 4.2, 2.2], [322, 296, 313, 313, 3.2, 4.1]].forEach(([x0, z0, x1, z1, high, phase]) => {
++  [[312.6, 280.5, 306.6, 297.5, 5.4, 0], [297.5, 301, 285, 311.5, 4.2, 2.2], [322, 296, 313, 313, 3.2, 4.1]].forEach(([x0, z0, x1, z1, high, phase], i) => {
+     const meshes = wave(Math.hypot(x1 - x0, z1 - z0), high);
+     const x = (x0 + x1) / 2, z = (z0 + z1) / 2, turn = Math.atan2(z0 - z1, x1 - x0);
+     // The face has to look back towards the camera
+@@ -210,9 +216,9 @@ export function reef(kit) {
+     });
+     parts.push({ from: 106, to: 126, meshes });
+     move(106, 126, (b, t) => {
+-      const roll = Math.sin(t * 2.2 + phase);
++      const roll = Math.sin(t * 2.2 + phase), under = (1 - ease(b, 106 + i * 0.5, 108.5 + i * 0.5)) * (high * 1.3 + 4);
+       for (const m of meshes) {
+-        m.position.set(x + Math.sin(ry) * roll * 0.7, roll * 0.25, z + Math.cos(ry) * roll * 0.7);
++        m.position.set(x + Math.sin(ry) * roll * 0.7, roll * 0.25 - under, z + Math.cos(ry) * roll * 0.7);
+         m.rotation.x = roll * 0.12;
+         m.scale.y = 0.9 + 0.2 * Math.sin(t * 1.6 + phase * 2);
+       }
+@@ -237,7 +243,7 @@ export function reef(kit) {
+     move(from - 1, from + 2.5, (b) => {
+       const k = (b - from) / 1.4;
+       mesh.visible = k > 0 && k < 1;
+-      const grow = size * (0.5 + 0.5 * k);
++      const grow = size * (0.5 + 0.5 * k) * ease(k, 0, 0.2) * (1 - ease(k, 0.75, 1));
+       mesh.scale.set(grow, size * Math.sin(Math.PI * Math.max(0, Math.min(1, k))), grow);
+     });
+   };
+@@ -257,8 +263,8 @@ export function reef(kit) {
+     mesh.position.set(p.x, 0.4, p.z);
+     group.add(mesh);
+     parts.push({ from: 108, to: 126, meshes: [mesh] });
+-    move(108, 126, (_, t) => {
+-      mesh.position.y = 0.4 + Math.sin(t * 1.8 + i * 2) * 0.6;
++    move(108, 126, (at, t) => {
++      mesh.position.y = 0.4 + Math.sin(t * 1.8 + i * 2) * 0.6 - 8 * (1 - ease(at, 108 + i * 0.3, 110.5 + i * 0.3));
+       mesh.rotation.set(t * 0.8 + i, i, t * 0.5);
      });
    });
-diff --git a/main-site/js/game/journey/shapes-ice.js b/main-site/js/game/journey/shapes-ice.js
-index 2edc4df..ac0358c 100644
---- a/main-site/js/game/journey/shapes-ice.js
-+++ b/main-site/js/game/journey/shapes-ice.js
-@@ -286,6 +286,19 @@ export function desertRocks(level) {
-     out.push({ top, foot: -14, edge: 0.2, flare: -0.1, colour: any(["#ffa45c", "#ff9e58", "#ffaa63"]), carry: true });
-   }
-   const list = out.filter((r) => r.top.length > 2);
-+  // Each comes up out of the sand a little ahead of the line, and sinks as the canyon opens.
-+  const { spot } = around(level, FIRST), way = [];
-+  for (let b = 100; b <= 200; b += 0.25) {
-+    const p = spot(b);
-+    way.push([b, (p.x + p.z) * R]);
-+  }
-+  const reach = (far) => (way.find((w) => w[1] >= far) ?? way[way.length - 1])[0];
-+  list.forEach((r, i) => {
-+    const ahead = r.top.map((p) => (p[0] + p[2]) * R);
-+    const come = reach(Math.min(...ahead)) - 8 + (i % 4) * 0.25;
-+    r.come = come > 125 ? come : 100;
-+    r.go = (r.carry ? Math.max(169, reach(Math.max(...ahead)) + 1) : 168.4) + (i % 5) * 0.2;
-+  });
-   made.set(level, list);
-   return list;
+diff --git a/main-site/js/game/journey/sky.js b/main-site/js/game/journey/sky.js
+index 428dfa4..e8c3425 100644
+--- a/main-site/js/game/journey/sky.js
++++ b/main-site/js/game/journey/sky.js
+@@ -63,7 +63,7 @@ function paint(size, draw) {
  }
-@@ -376,7 +389,7 @@ export function iceGrounds(level) {
-   }
  
-   // Rock slabs, as wide as they are where the line would meet them
--  const windows = (r) => (r.carry ? [148, 170] : [136, 172]);
-+  const windows = (r) => [Math.max(123.5, r.come + 2), r.go];
-   for (const r of desertRocks(level)) {
-     const top = r.top.reduce((t, p) => t + p[1] / r.top.length, 0), lip = top - r.edge * 1.1;
-     const low = r.flare * Math.max(0, Math.min(1, (lip + 0.06) / (lip - r.foot || 1)));
-@@ -403,7 +416,7 @@ export function iceGrounds(level) {
+ export function sky(kit) {
+-  const { world, level, rand, pick, any, spot: along, beside, group, solid, flat, owned, basic, part, parts, move, loose, cloud } = kit;
++  const { world, level, rand, pick, any, reach, rising: lift, piece, spot: along, beside, group, solid, flat, owned, basic, part, parts, move, loose, cloud } = kit;
+   const shapes = skyShapes(level);
  
-   // Cacti, from when they stand, and the round ones
-   for (const [b, across, ahead, tall, , , born] of CACTI) stand(b, across, ahead, 0, round((0.62 * tall) / 7.4), tall, born + 0.3, 153);
--  for (const [b, across, ahead, wide] of BALLS) stand(b, across, ahead, 0, round(wide * 0.45), wide * 0.8, 139, 153);
-+  for (const [b, across, ahead, wide] of BALLS) stand(b, across, ahead, 0, round(wide * 0.45), wide * 0.8, 139.3, 153);
- 
-   // The navy wall, where it crosses the height of the line
-   for (const [b, deep, , face] of WALL) {
-@@ -415,7 +428,7 @@ export function iceGrounds(level) {
-     const p = beside(Math.floor(b), 0, (b % 1) * level.upb);
-     const [lo, hi] = [Math.min(...cross), Math.max(...cross)];
-     const corner = (across, d) => [p.x + (across + d) * R, p.z + (d - across) * R];
--    add([corner(lo, 0), corner(hi, 0), corner(hi, deep), corner(lo, deep)], Math.max(...face.map((v) => v[1])), 150, 170.5, Math.min(...face.map((v) => v[1])));
-+    add([corner(lo, 0), corner(hi, 0), corner(hi, deep), corner(lo, deep)], Math.max(...face.map((v) => v[1])), 148, 170.3, Math.min(...face.map((v) => v[1])));
-   }
-   return out;
- }
-diff --git a/main-site/js/game/journey/shapes.js b/main-site/js/game/journey/shapes.js
-index 0c29044..b8ddb0a 100644
---- a/main-site/js/game/journey/shapes.js
-+++ b/main-site/js/game/journey/shapes.js
-@@ -6,8 +6,16 @@ import { DIRS, mulberry32 } from "../level.js";
- 
- export const FIRST = 11.6325;
- const R = Math.SQRT1_2;
-+// The way runs this far left of the recording it was traced from: [ahead, across]
-+const SLIDE = [[575, 5.76], [590, 5.12], [600, 5.12], [615, 4], [655, 4], [665, 3.4], [675, 3.34], [685, 2.46]];
-+const slide = (a) => {
-+  const i = SLIDE.findIndex(([at]) => at > a);
-+  if (i < 1) return SLIDE.at(i)[1];
-+  const [p, u] = SLIDE[i - 1], [q, v] = SLIDE[i];
-+  return u + ((v - u) * (a - p)) / (q - p);
-+};
- // Places are [ahead, across, height]: along the road, left of it, and up
--export const P = (a, c, y) => [(a + c) * R, y, (a - c) * R];
-+export const P = (a, c, y) => [(a + c + slide(a)) * R, y, (a - c - slide(a)) * R];
- export const triples = (list, from = 0) => Array.from({ length: (list.length - from) / 3 }, (_, i) => list.slice(from + i * 3, from + i * 3 + 3));
- const pairs = (list, from = 0) => Array.from({ length: (list.length - from) / 2 }, (_, i) => list.slice(from + i * 2, from + i * 2 + 2));
- const mean = (list) => list.reduce((t, v) => t + v, 0) / list.length;
-@@ -286,7 +294,7 @@ export const canyonShapes = (level) => keep(level, "canyon", () => {
-       const p = centre(b), a = (p.x + p.z) * R;
-       if (Math.abs(a - a0) < best) [near, best] = [(p.x - p.z) * R, Math.abs(a - a0)];
-     }
--    const side = c0 > near ? 0.5 : -0.5;
-+    const side = c0 + slide(a0) > near ? 0.5 : -0.5;
-     return ring.map(([a, c, y]) => {
-       if (y > -0.06) for (let i = 0; i < 40 && clear(a, c) < 1.6; i++) c += side;
-       return [a, c, y];
-@@ -309,7 +317,8 @@ export const canyonShapes = (level) => keep(level, "canyon", () => {
-     const [x, , z] = P(a, c, 0), ry = pick(0.4, 1.2), cos = Math.cos(ry), sin = Math.sin(ry);
-     const foot = [[-w * 0.5, -d * 0.2], [-w * 0.2, -d * 0.5], [w * 0.45, -d * 0.35], [w * 0.5, d * 0.3], [-w * 0.1, d * 0.5]].map(([px, pz]) => {
-       const X = x + px * cos + pz * sin, Z = z - px * sin + pz * cos;
--      return [(X + Z) * R, (X - Z) * R, y];
-+      const ahead = (X + Z) * R;
-+      return [ahead, (X - Z) * R - slide(ahead), y];
-     });
-     const am = mean(foot.map((q) => q[0])), cm = mean(foot.map((q) => q[1]));
-     floor.push({ ring: foot.map(([pa, pc]) => [am + (pa - am) * 0.8, cm + (pc - cm) * 0.8, y]), foot, bottom: y - 22 });
-@@ -341,7 +350,8 @@ export const canyonShapes = (level) => keep(level, "canyon", () => {
-   if (bridge) {
-     const ring = [[-10, -13], [7, -13], [7, -2.6], [0.9, -2.6], [0.9, 6], [-10, 6]].map(([x, z]) => {
-       const X = bridge.x + x, Z = bridge.z + z;
--      return [(X + Z) * R, (X - Z) * R, -0.03];
-+      const a = (X + Z) * R;
-+      return [a, (X - Z) * R - slide(a), -0.03];
-     });
-     great.push({ ring, bottom: -34, inner: true });
-   }
-@@ -480,7 +490,7 @@ export function journeyGrounds(level) {
-   const add = (span, pts, top, bottom, from = span[0]) => {
-     if (pts.length > 2) out.push({ pts, top, bottom, from: from + FIRST, to: span[1] + FIRST });
+   // World [x, z] of a place given from beat `b`
+@@ -183,15 +183,31 @@ export function sky(kit) {
    };
--  const world = (ring) => ring.map(([a, c]) => [(a + c) * R, (a - c) * R]);
-+  const world = (ring) => ring.map(([a, c]) => P(a, c, 0)).map(([x, , z]) => [x, z]);
-   const rock = (span) => (r) => add(span, world(r.ring), mean(r.ring.map((p) => p[2])), r.bottom);
-   const box = (span) => (b) => {
-     const cos = Math.cos(b.ry), sin = Math.sin(b.ry);
-diff --git a/main-site/js/levels/the-journey.js b/main-site/js/levels/the-journey.js
-index 305f37c..58e5007 100644
---- a/main-site/js/levels/the-journey.js
-+++ b/main-site/js/levels/the-journey.js
-@@ -1,4 +1,4 @@
--// The Journey. Corners were timed from a recording of the official level.
-+// The Journey. Corners were timed from the official level, then set by the owner's tap map.
- // The first corner is at 5.17 seconds, so every beat below is counted from there.
+   for (const [from, to, { chunks, floors }] of [[204, 248, shapes.near], [244, 300, shapes.far]]) {
+     const s = new Sculpt();
+-    for (const c of chunks) chunk(s, c);
+-    for (const f of floors) floor(s, f.ring, f.y, GRASS);
++    // The far ones rise out of the mist ahead of the line.
++    const start = from < 210 ? from : 236, list = [];
++    const up = (ring, top, draw) => {
++      if (from < 210) return draw();
++      const x = ring.reduce((t, p) => t + p[0], 0) / ring.length, z = ring.reduce((t, p) => t + p[1], 0) / ring.length;
++      piece(s, list, draw, Math.max(start, reach(x, z) - 10) + rand() * 0.6, top + 45, Infinity, 0, 2.5);
++    };
++    for (const c of chunks) up(c.ring, c.top, () => chunk(s, c));
++    for (const f of floors) up(f.ring, f.y, () => floor(s, f.ring, f.y, GRASS));
+     const mesh = s.mesh(solid);
+-    addPart(from, to, [mesh]);
++    addPart(start, to, [mesh]);
+     if (from < 210) emerge([mesh], from, 209.3, hazed());
++    else lift(mesh, list, start, to);
+   }
+   // The lawn, once the slats have made it
+-  part(233.2, 300, (s) => {
++  part(233.2, 300, () => {
++    const s = new Sculpt();
+     s.prism(shapes.lawn, -1.5, LAWN.top, { cap: "#d0ef76", high: "#8fae55", low: "#77855f" });
++    const mesh = s.mesh(solid);
++    // It starts thin, hidden inside the flat slats, and thickens as they melt into it.
++    move(233.2, 300, (b) => {
++      mesh.scale.y = 0.6 + 0.4 * ease(b, 233.3, 234.2);
++      mesh.position.y = LAWN.top * (1 - mesh.scale.y) - 0.01;
++    });
++    return [mesh];
+   });
  
- import { journeyGrounds } from "../game/journey/shapes.js";
-@@ -9,15 +9,15 @@ const START = 11.6325;
- const at = (beat) => beat + START;
- 
- const CORNERS = [
--  0, 2, 4, 6, 8, 16, 18, 20, 22, 24, 32, 34, 36, 38, 40, 43, 43.5, 44, 47, 48, 51, 51.5, 52, 55, 56,
--  58, 60, 62, 64, 66, 68, 71, 72, 80, 82, 84, 87, 87.5, 88, 96,
--  98, 100, 101, 102, 103, 104, 106, 108, 110, 112, 114, 118,
--  128, 130, 132, 135, 136.5, 137, 137.5, 138, 138.5, 139, 140.5, 141, 141.5, 142, 142.5, 143, 144, 146, 148,
--  151, 152, 153, 153.5, 154, 154.5, 155, 156.5, 157, 157.5, 158, 158.5, 159, 160, 162, 164, 166, 168,
--  169, 170, 171, 173, 174, 175, 177, 178, 179, 181, 182.5, 183.5, 184.5, 186.5, 188.5, 190.5, 192.5, 194.5, 196.5,
--  198.75, 200, 201.25, 203.5, 205.5, 208.5, 209.5, 218, 220, 222, 225.5, 226, 226.5, 227.5, 228.25, 228.75, 229.25, 229.75,
--  231.25, 231.75, 232.25, 232.75, 233.25, 233.75, 235, 237, 239, 241, 243, 245, 247, 249, 251, 253, 255,
--  257.25, 258.25, 259.75, 260.75, 261.75, 262.75, 264, 266.25, 267.75, 268.25, 269.25,
-+  0, 2, 4, 6, 8, 16, 18, 20, 22, 24, 32, 34, 36, 38, 40, 43, 43.5, 44, 47, 48, 51, 51.5, 52, 55, 56, 58.089, 60, 62,
-+  64, 66, 68, 71, 72, 80, 82, 84, 87, 87.5, 88, 96.115, 98, 100, 101, 102, 103, 104, 106, 108, 110, 112, 114, 117.893,
-+  119.501, 120.001, 128, 130, 132, 135, 136.099, 137, 137.5, 138, 138.5, 139, 140.5, 141, 141.5, 142, 142.5, 143, 144,
-+  146, 148, 151, 152, 153, 153.5, 154, 154.5, 154.919, 156.5, 157, 157.5, 158, 158.5, 159, 160, 162, 164, 166, 168,
-+  169, 170, 171, 173, 173.898, 175, 177, 178, 179, 181, 182.001, 183.001, 184.251, 186.423, 188.5, 190.5, 192.5,
-+  194.5, 196.5, 198.75, 199.75, 201.001, 203.249, 205.5, 208.5, 209.5, 218, 220, 222, 225.135, 225.566, 226.246,
-+  227.329, 227.746, 228.25, 228.75, 229.25, 231.001, 231.501, 232.001, 232.501, 233.001, 233.501, 234.745, 236.662,
-+  238.662, 240.745, 243, 244.839, 246.745, 248.817, 251, 253, 255, 257.25, 258.25, 259.5, 260.659, 261.75, 262.75,
-+  264, 266, 267.5, 268, 269.25,
- ];
- const END = 275.5;
- 
-@@ -70,18 +70,18 @@ export default {
-   marks: {
-     1: { at: [64.43, 0.95, 93.7], turn: -2.36, size: 1.6 },
-     2: { at: [103.41, 0.99, 165.9], turn: -2.356, size: 1.6 },
--    3: { at: [196.08, 1.3, 211.27], turn: -2.75, size: 1.3 },
--    4: { at: [254.51, 1.14, 250.94], turn: -2.55, size: 1.7 },
--    5: { at: [311.27, 4.64, 324.75], on: [-1, 0, 0], turn: -1.571, size: 1.5 },
--    6: { at: [364.14, 0.07, 369.83], on: [-0.998, 0.066, 0], turn: -1.571, size: 0.8 },
--    7: { at: [432.65, 0, 437.65], turn: -1.75, size: 2 },
--    8: { at: [481.54, -0.06, 498.14], turn: -2.2, size: 1.7 },
--    9: { at: [561.76, -55, 603.79], turn: -2.356, size: 6 },
-+    3: { at: [196.48, 1.3, 210.87], turn: -2.75, size: 1.3 },
-+    4: { at: [259.2, 1.13, 256.4], turn: -2.55, size: 1.7 },
-+    5: { at: [313.92, 4.64, 322.1], on: [-1, 0, 0], turn: -1.571, size: 1.5 },
-+    6: { at: [368.5, 0.07, 365.47], on: [-0.998, 0.066, 0], turn: -1.571, size: 0.8 },
-+    7: { at: [435.39, 0, 434.91], turn: -1.75, size: 2 },
-+    8: { at: [483.28, -0.06, 496.4], turn: -2.2, size: 1.7 },
-+    9: { at: [563.34, -55, 602.21], turn: -2.356, size: 6 },
-   },
-   crownMarks: [
--    { at: [256.2, 2.2, 233], turn: -2.083, size: 2 },
--    { at: [354.61, 1.03, 369.63], on: [0.035, 0.998, -0.05], turn: -2.356, size: 1.3 },
--    { at: [534.59, -0.46, 508.34], on: [0.055, 0.998, 0.005], turn: -2.356, size: 1.3 },
-+    { at: [257.11, 2.2, 232.09], turn: -2.083, size: 2 },
-+    { at: [359.05, 1.03, 365.19], on: [0.035, 0.998, -0.05], turn: -2.356, size: 1.3 },
-+    { at: [536.33, -0.46, 506.6], on: [0.055, 0.998, 0.005], turn: -2.356, size: 1.3 },
-   ],
- 
-   scenes: [
+   /* Yellow slats that untwist into the lawn */
+@@ -205,13 +221,13 @@ export function sky(kit) {
+     const where = Array.from({ length: COUNT }, (_, i) => beside(236, 0, LAWN.from + (i + 0.5) * LAWN.slat));
+     const yaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 4), roll = new Quaternion();
+     const axis = new Vector3(R, 0, R), at = new Vector3(), size = new Vector3(), m = new Matrix4();
+-    addPart(222.5, 233.2, [slats]);
+-    move(222.5, 233.2, (b) => {
++    addPart(222.5, 233.8, [slats]);
++    move(222.5, 233.8, (b) => {
+       for (let i = 0; i < COUNT; i++) {
+         const flatten = ease(b, ...slatFlat(i));
+         // Each a little further round than the last, so together they make a twist
+         const turn = (1 - flatten) * (((0.5 + i * 0.44 + b * 0.35) % Math.PI) - Math.PI / 2);
+-        const grow = ease(b, 222.5 + i * 0.045, 223.3 + i * 0.045);
++        const grow = ease(b, 222.5 + i * 0.045, 223.3 + i * 0.045) * (1 - ease(b, 233.25, 233.8));
+         roll.setFromAxisAngle(axis, turn).multiply(yaw);
+         at.set(where[i].x, LAWN.top - 0.475, where[i].z);
+         const narrow = grow * (0.68 + 0.82 * flatten); // as wide as the lawn once flat
+@@ -361,7 +377,7 @@ export function sky(kit) {
+     const hinge = new Matrix4().makeTranslation(0.2, 0.1, 0), unhinge = new Matrix4().makeTranslation(-0.2, -0.1, 0);
+     const round = Array.from({ length: PETALS }, (_, i) => new Matrix4().makeRotationY((i / PETALS) * 6.2832));
+     const up = new Vector3(0, 1, 0), turned = new Quaternion(), at = new Vector3(), wide = new Vector3();
+-    const lay = (list) => {
++    const lay = (list, born) => {
+       const petals = world.instanced(petalGeo, petalMat, list.length * PETALS), hearts = world.instanced(heartGeo, petalMat, list.length);
+       petals.castShadow = hearts.castShadow = true;
+       const was = list.map(() => -1);
+@@ -369,10 +385,13 @@ export function sky(kit) {
+         let changed = false;
+         list.forEach((q, n) => {
+           const open = ease(b, q.opens, q.opens + 1.5);
+-          if (open === was[n]) return;
+-          was[n] = open;
++          // The bud grows out of the ground first.
++          const due = Math.max(born, reach(q.x, q.z) - 7) + (q.turn % 1);
++          const sprout = ease(b, due, due + 1);
++          if (open + sprout === was[n]) return;
++          was[n] = open + sprout;
+           changed = true;
+-          const k = q.k * (0.85 + 0.15 * open);
++          const k = q.k * (0.85 + 0.15 * open) * sprout;
+           base.compose(at.set(q.x, q.y, q.z), turned.setFromAxisAngle(up, q.turn + open * 0.8), wide.set(k, k, k));
+           // Closed, the petals stand up and meet over the middle.
+           lift.multiplyMatrices(hinge, m.makeRotationZ((1 - open) * 1.35)).multiply(unhinge);
+@@ -388,7 +407,7 @@ export function sky(kit) {
+       show(0);
+       return { meshes: [petals, hearts], show };
+     };
+-    const lawn = lay(spots.slice(0, fixed)), island = lay(spots.slice(fixed));
++    const lawn = lay(spots.slice(0, fixed), 232), island = lay(spots.slice(fixed), 246);
+     addPart(231.5, 400, lawn.meshes);
+     addPart(246, 400, island.meshes);
+     move(231.5, 400, (b) => lawn.show(b));
+@@ -552,14 +571,19 @@ export function sky(kit) {
+     ["#f8930c", [[267.6, 330, 240, 36], [268, 232, 176, 42], [268.3, 120, 168, 38], [268.9, -60, 150, 38]]],
+   ];
+   const DEEP = 9, spot = [0, 0, 0], tilt = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 1.15), lean = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.4);
+-  for (const [colour, rows] of CROSS) {
++  // Each carries on a little past both ends of its path, so it flies in and out.
++  const past = (a, b, when) => [when, ...a.slice(1, 3).map((v, i) => v + (v - b[i + 1]) * 1.5), 0];
++  for (const [colour, path] of CROSS) {
++    const end = path.length - 1;
++    const rows = [past(path[0], path[1], path[0][0] - 0.8), ...path, past(path[end], path[end - 1], path[end][0] + 0.8)];
+     const from = rows[0][0], to = rows[rows.length - 1][0];
+     const mesh = new Mesh(wingGeo, basic({ color: colour, vertexColors: true, side: 2 }));
+     mesh.frustumCulled = false;
+     addPart(from, to, [mesh]);
+     move(from, to, (b, t) => {
+       const [u, v, wide] = track(rows, b, spot), cam = world.camera;
+-      mesh.position.set((u / 384 - 1) * TAN * WIDE * DEEP, (1 - v / 216) * TAN * DEEP, -DEEP).applyMatrix4(cam.matrixWorld);
++      const tall = Math.max(1, 1 / (cam.projectionMatrix.elements[5] * TAN)); // phones see further up and down
++      mesh.position.set((u / 384 - 1) * TAN * WIDE * DEEP, (1 - v / 216) * TAN * tall * DEEP, -DEEP).applyMatrix4(cam.matrixWorld);
+       mesh.quaternion.copy(cam.quaternion).multiply(lean).multiply(tilt);
+       const k = ((wide / 216) * TAN * DEEP) / 1.64;
+       mesh.scale.set(k * (0.45 + 0.55 * Math.abs(Math.sin(t * 13))), k, k);
+@@ -588,6 +612,7 @@ export function sky(kit) {
+     });
+     addPart(207, 400, [mist]);
+     move(207, 400, (b, t) => {
++      mist.material.opacity = 0.7 * ease(b, 207, 210);
+       bits.forEach((d, i) => {
+         const k = 1 + Math.sin(t * 0.4 + d.phase) * 0.14;
+         world.place(mist, i, d.x + Math.sin(t * 0.22 + d.phase) * 2.5, d.y + Math.sin(t * 0.31 + i) * 0.8, d.z + Math.cos(t * 0.17 + i) * 2.5, d.w * k, 1, d.w * 0.8 * k);
