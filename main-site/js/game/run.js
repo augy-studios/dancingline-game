@@ -176,8 +176,10 @@ export class Run {
     }
     if (top >= p.y - 0.02) return top;
     const { beat } = this;
-    for (const g of this.level.grounds) {
-      if (g.top <= p.y + STEP && g.top > top && beat >= g.from && beat < g.to && covers(g, p.x, p.z)) top = g.top;
+    for (const it of this.level.tops) {
+      if (beat < it.from || beat >= it.to) continue;
+      const g = it.now ? it.now(beat) : it;
+      if (g && g.top <= p.y + STEP && g.top > top && covers(g, p.x, p.z)) top = g.top;
     }
     return top;
   }
@@ -244,10 +246,12 @@ export class Run {
       if (p.x > t.x0 && p.x < t.x1 && p.z > t.z0 && p.z < t.z1 && p.y < t.top - 0.25 * p.up && p.y > t.bottom + (t.under ? 0.05 + 0.2 * (p.up < 0) : 0) && this.beat >= t.ready) return this.die("crash");
     }
     // The side of scenery, when the line is up against it and not on a path that runs through
-    if (level.grounds.length && !(p.grounded && this.onTile(p))) {
+    if (level.tops.length && !(p.grounded && this.onTile(p))) {
       const { beat } = this;
-      for (const g of level.grounds) {
-        if (p.y < g.top - STEP && p.y > g.bottom && beat >= g.from && beat < g.to && covers(g, p.x, p.z)) return this.die("crash");
+      for (const it of level.tops) {
+        if (beat < it.from || beat >= it.to) continue;
+        const g = it.now ? it.now(beat) : it;
+        if (g && p.y < g.top - STEP && p.y > g.bottom && covers(g, p.x, p.z)) return this.die("crash");
       }
     }
     for (const w of level.walls) {

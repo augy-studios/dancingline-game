@@ -1,5 +1,6 @@
 // Turns a short level definition into tiles, items and turn times.
 
+import { groundsNow, solidsNow } from "../made/solid.js";
 import { groundsOf, solidsOf } from "./ground.js";
 
 export const GRAVITY = 48;
@@ -243,6 +244,11 @@ export function compileLevel(def) {
   // Flat tops of scenery that hold the line up: { pts: [[x, z], ...], top, bottom, from, to }, or a function that makes them.
   let grounds = null;
   Object.defineProperty(out, "grounds", { get: () => (grounds ??= groundsOf(def, out)) });
+  // The same two for the rules, with what a player moved or took away in a remake.
+  let barriers = null, tops = null;
+  Object.defineProperty(out, "barriers", { get: () => (barriers ??= solidsNow(def, out.solids)) });
+  Object.defineProperty(out, "tops", { get: () => (tops ??= groundsNow(def, out.grounds)) });
+  out.refit = () => { barriers = tops = null; };
   // How low a piece of path reaches, and the beat it is in place by.
   for (const t of out.tiles) {
     const depth = def.slabs?.findLast(([from]) => t.beat >= from)?.[1];

@@ -94,6 +94,8 @@ function joined(rows) {
 const minus = (v) => v.map((n) => -n);
 const times = (v, k) => v.map((n) => n * k);
 const ids = (things) => things.map((t) => t.id);
+// Scenery pieces have names in place of numbers.
+const seedOf = (id) => (typeof id === "number" ? id : [...id].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 9973, 7));
 // Out of sight until `beat`
 const hidden = (who, beat) => [row(who, EARLY, 0, { size: 0.01 }), row(who, beat, 0, { size: 100 })];
 // Starts off `at`, turned by `turn`, and comes to its own place.
@@ -228,7 +230,7 @@ together("domino", "Domino fall", (things, beat, over) => {
   ));
 });
 together("build-up", "Build up one by one", (things, beat, over) => oneByOne(things, over ?? 1).flatMap(([t, wait]) => grown([t.id], beat + wait, over ?? 1, "spring")));
-together("rain-down", "Rain down", (things, beat, over) => oneByOne(things, 0.5, (t) => (t.id * 0.618) % 1).flatMap(([t, wait]) => (
+together("rain-down", "Rain down", (things, beat, over) => oneByOne(things, 0.5, (t) => (seedOf(t.id) * 0.618) % 1).flatMap(([t, wait]) => (
   from([t.id], beat + wait, over ?? 2, { at: [0, 26, 0], turn: [0, 180, 0], ease: "bounce" })
 )));
 together("gather", "Gather together", (things, beat, over) => fromMiddle(things).flatMap(([t, x, z]) => {

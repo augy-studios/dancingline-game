@@ -96,6 +96,8 @@ export class Editor {
     this.tag = tag;
     this.tagged = performance.now();
     this.show(what);
+    // The view adds which solid parts go with a piece.
+    if (what === "things" && this.data.pieces) this.past[this.now] = JSON.stringify(this.data);
     this.saveSoon();
     return true;
   }
@@ -245,6 +247,15 @@ export class Editor {
         this.keep(t, d.pieces);
       }
     }, tag);
+  }
+
+  // Adds moves for what is picked. A scenery piece that moves is listed as changed.
+  animate(rows) {
+    const pieces = this.things.filter((t) => t.piece);
+    return this.change("things", (d) => {
+      for (const t of pieces) this.keep(t, d.pieces);
+      d.moves.push(...rows);
+    });
   }
 
   // Back to how the level had them: the picked pieces, or all of them
@@ -729,7 +740,7 @@ export class Editor {
       if (w.piece) this.keep(t);
       else v.world.made?.place?.(t.id, t);
     }
-    if (was.some((w) => w.piece)) v.world.dressing?.set(this.data.pieces);
+    if (was.some((w) => w.piece)) v.world.dressing?.set(this.data.pieces, this.data.moves);
     hold.moved = true;
     v.dirty = true;
     this.panelThings?.();

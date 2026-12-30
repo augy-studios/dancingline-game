@@ -1,7 +1,9 @@
 // A built-in level's scenery as separate pieces a player can change.
-// The stage still draws and animates everything; a change is laid on top of what it did.
+// The stage still draws and animates everything; a change, and any move the player gave a piece, is laid on top of what it did.
 
-import { Color, Euler, Float32BufferAttribute, Group, Matrix4, Quaternion, Vector3 } from "../../vendor/three.min.js";
+import { BufferGeometry, Color, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, Quaternion, Vector3 } from "../../vendor/three.min.js";
+import { nameOf } from "../made/solid.js";
+import { poseAt } from "../made/moves.js";
 
 const DEG = Math.PI / 180;
 const CLUMP = 9; // widest thing put together from touching parts
@@ -11,10 +13,12 @@ const REACH = 24; // wider than this takes nothing along with it
 const NEAR = 0.08; // parts this close count as touching
 const TINY = 1e-9; // shrunk to nothing
 const GIVE = 16; // extra room round the shapes that move in the shader
+const LEVEL = 0.4; // a solid top this close to a face belongs to it
 
-const m4 = new Matrix4(), edit = new Matrix4(), local = new Matrix4(), back = new Matrix4(), now = new Matrix4();
+const m4 = new Matrix4(), edit = new Matrix4(), local = new Matrix4(), back = new Matrix4(), now = new Matrix4(), walk = new Matrix4();
 const v = new Vector3(), a = new Vector3(), p = new Vector3(), s = new Vector3(), q = new Quaternion(), e = new Euler(0, 0, 0, "YXZ");
 const paint = new Color();
+const HIDE = { gone: true, size: [1, 1, 1], turn: [0, 0, 0], colour: null }, NOWHERE = new Matrix4().makeScale(0, 0, 0);
 
 const hash = (text) => {
   let h = 2166136261;
@@ -158,10 +162,14 @@ export function makePieces(world, stage) {
   const changed = new Map(); // key -> its change
   const holders = new Map(); // node -> the group put round it
   const geos = new Map(), mats = new Map(); // mesh -> what it had before
+  const solos = new Map(); // part -> the mesh it has to itself while it is animated
   let live = []; // [{ key, main, list }] for every change that fits a piece
   let owner = new Map(); // piece -> the key that moves it
   let count = -1;
   const times = { split: 0 };
+  let moves = []; // the player's own animations
+  let beatNow = 0;
+  let held = null; // name of a solid part -> the piece it belongs to
 
   const named = (mark) => {
     const n = taken.get(mark) ?? 0;
@@ -357,11 +365,131 @@ export function makePieces(world, stage) {
     owner = new Map();
     for (const [key, change] of changed) {
       const main = all.get(key);
-      if (main) live.push({ key, main, change });
+      if (!main) continue;
+      const its = change.gone ? [] : moves.filter((m) => m.who.includes(key));
+      live.push({ key, main, change, moves: its, once: its.filter((m) => !m.every), pose: { at: [0, 0, 0], turn: [0, 0, 0], size: [1, 1, 1] } });
     }
     for (const it of live) {
       it.list = [it.main, ...followers(it.main)];
       for (const piece of it.list) owner.set(piece, it.key);
+    }
+  }
+
+  /* Solid parts */
+
+  // The triangles of a piece where it rests, nine numbers each
+  function facesOf(piece) {
+    if (piece.faces) return piece.faces;
+    const out = [];
+    const add = (geo, matrix, tris) => {
+      const at = geo.attributes.position, { index } = geo, n = tris?.length ?? (index ? index.count : at.count) / 3;
+      for (let t = 0; t < n; t++) {
+        for (let k = 0; k < 3; k++) {
+          const c = (tris ? tris[t] : t) * 3 + k;
+          v.fromBufferAttribute(at, index ? index.getX(c) : c).applyMatrix4(matrix);
+          out.push(v.x, v.y, v.z);
+        }
+      }
+    };
+    if (piece.meshes) {
+      for (const mesh of piece.meshes) {
+        const info = nodes.get(mesh);
+        if (soft(mesh.material) || !info.rest) continue;
+        if (!mesh.isInstancedMesh) add(geos.get(mesh) ?? mesh.geometry, info.rest);
+        else for (let i = 0; i < mesh.instanceMatrix.count; i++) if (info.big[i]) add(mesh.geometry, now.fromArray(info.at, i * 16));
+      }
+    } else if (piece.tris) add(geos.get(piece.mesh) ?? piece.mesh.geometry, piece.rest, piece.tris);
+    else add(piece.mesh.geometry, now.fromArray(nodes.get(piece.mesh).at, piece.i * 16));
+    return (piece.faces = out);
+  }
+
+  // How well a piece fits a solid top at a spot: 1 with a face right there, less when it only passes through that height
+  function fits(piece, x, z, top) {
+    const f = facesOf(piece);
+    let low = Infinity, high = -Infinity, best = 0;
+    for (let i = 0; i < f.length; i += 9) {
+      const ax = f[i] - x, az = f[i + 2] - z, bx = f[i + 3] - x, bz = f[i + 5] - z, cx = f[i + 6] - x, cz = f[i + 8] - z;
+      const u = bx * cz - cx * bz, w = cx * az - ax * cz, r = ax * bz - bx * az, sum = u + w + r;
+      if (Math.abs(sum) < 1e-9 || !((u >= 0 && w >= 0 && r >= 0) || (u <= 0 && w <= 0 && r <= 0))) continue;
+      const y = (u * f[i + 1] + w * f[i + 4] + r * f[i + 7]) / sum;
+      low = Math.min(low, y);
+      high = Math.max(high, y);
+      const off = Math.abs(y - top);
+      if (off < LEVEL) best = Math.max(best, 1 - off / 2);
+    }
+    return best || (low < top && high > top - 1.5 ? 0.35 : 0);
+  }
+
+  // Which piece each solid part belongs to, worked out for those near the pieces asked about
+  function solidParts() {
+    if (held) return held;
+    const { grounds, solids } = world.level;
+    const one = (kind, pts, top, low) => {
+      const xs = pts.map((c) => c[0]), zs = pts.map((c) => c[1]);
+      const box = [Math.min(...xs), low, Math.min(...zs), Math.max(...xs), top, Math.max(...zs)];
+      return { name: nameOf(kind, pts, top), pts, top, box };
+    };
+    return (held = [
+      ...grounds.map((g) => one("g", g.pts, g.top, g.bottom)),
+      ...solids.map((q) => one("s", q.poly, q.top, 0)),
+    ]);
+  }
+  const within = (pts, x, z) => {
+    let odd = false;
+    pts.forEach(([ax, az], i) => {
+      const [bx, bz] = pts[(i + 1) % pts.length];
+      if (az > z !== bz > z && x < ax + ((z - az) / (bz - az)) * (bx - ax)) odd = !odd;
+    });
+    return odd;
+  };
+  function holderOf(part) {
+    if (part.holder !== undefined) return part.holder;
+    const { box, pts, top } = part, spots = [];
+    for (const n of [3, 7, 15]) {
+      if (spots.length > 2) break;
+      spots.length = 0;
+      for (let i = 0; i < n; i++) {
+        for (let k = 0; k < n; k++) {
+          const x = box[0] + ((i + 0.5) / n) * (box[3] - box[0]), z = box[2] + ((k + 0.5) / n) * (box[5] - box[2]);
+          if (within(pts, x, z)) spots.push([x, z]);
+        }
+      }
+    }
+    let best = null, most = spots.length * 0.25;
+    for (const piece of all.values()) {
+      const b = piece.box;
+      if (piece.soft || b[1] > top + LEVEL || b[4] < top - 1.5) continue;
+      if (b[0] > box[3] || b[3] < box[0] || b[2] > box[5] || b[5] < box[2]) continue;
+      let sum = 0;
+      for (const [x, z] of spots) if (x >= b[0] && x <= b[3] && z >= b[2] && z <= b[5]) sum += fits(piece, x, z, top);
+      if (sum > most) {
+        most = sum;
+        best = piece;
+      }
+    }
+    return (part.holder = best);
+  }
+
+  // Writes into each change where its piece rests and which solid parts go with it.
+  function hold_(list) {
+    for (const change of list ?? []) {
+      const it = live.find((o) => o.key === change.key);
+      delete change.home;
+      delete change.holds;
+      if (!it) continue;
+      const names = new Set();
+      const mine = new Set(it.list);
+      for (const part of solidParts()) {
+        const b = part.box;
+        const near_ = it.list.some((piece) => !piece.soft && piece.box[0] <= b[3] && piece.box[3] >= b[0] && piece.box[2] <= b[5] && piece.box[5] >= b[2]);
+        if (near_ && mine.has(holderOf(part))) names.add(part.name);
+      }
+      // A car says so itself.
+      for (const piece of it.list) for (const mesh of piece.meshes ?? []) if (mesh.userData.solid) names.add(mesh.userData.solid);
+      if (!names.size) continue;
+      const { main } = it, half = (main.box[4] - main.box[1]) / 2;
+      change.home = [...main.at, half].map((n) => Math.round(n * 1000) / 1000);
+      change.holds = [...names].slice(0, 300);
     }
   }
 
@@ -389,14 +517,22 @@ export function makePieces(world, stage) {
     return out;
   }
 
-  // The change as one matrix, about where the piece is now
-  function matrixOf(main, change, out) {
+  // The change as one matrix, about where the piece is now. A move turns and grows it about its foot, like an added thing.
+  function matrixOf(main, change, out, it = null) {
     drift(main, a).add(p.fromArray(main.at));
+    const { x, y, z } = a;
     q.setFromEuler(e.set(change.turn[0] * DEG, change.turn[1] * DEG, change.turn[2] * DEG));
     s.fromArray(change.size);
     if (change.gone) s.set(0, 0, 0);
     out.compose(p.fromArray(change.at).add(a), q, s);
-    return out.multiply(m4.makeTranslation(-a.x, -a.y, -a.z));
+    out.multiply(m4.makeTranslation(-x, -y, -z));
+    if (!it?.moves.length || world.still) return out;
+    // Something solid moves just as the rules have it.
+    const pose = poseAt({ id: it.key, at: [0, 0, 0], turn: [0, 0, 0], size: [1, 1, 1] }, world.calm && !change.holds ? it.once : it.moves, beatNow, it.pose);
+    const foot = [x + change.at[0], y + change.at[1] - ((main.box[4] - main.box[1]) / 2) * change.size[1], z + change.at[2]];
+    q.setFromEuler(e.set(pose.turn[0] * DEG, pose.turn[1] * DEG, pose.turn[2] * DEG));
+    walk.compose(p.fromArray(foot).add(s.fromArray(pose.at)), q, s.fromArray(pose.size));
+    return out.premultiply(walk.multiply(m4.makeTranslation(-foot[0], -foot[1], -foot[2])));
   }
 
   const equal = (list, from, wrote) => {
@@ -458,14 +594,58 @@ export function makePieces(world, stage) {
     if (anim) geo.boundingSphere.radius += GIVE;
   }
 
+  // A part that is animated gets a mesh of its own, so the big one isn't sent again every frame.
+  function solo(piece, change) {
+    const { mesh } = piece;
+    if (!piece.solo) {
+      const from = geos.get(mesh) ?? mesh.geometry, geo = new BufferGeometry(), { index } = from;
+      for (const [name, was] of Object.entries(from.attributes)) {
+        const list = new Float32Array(piece.tris.length * 3 * was.itemSize);
+        piece.tris.forEach((t, i) => {
+          for (let k = 0; k < 3; k++) {
+            const n = index ? index.getX(t * 3 + k) : t * 3 + k;
+            for (let c = 0; c < was.itemSize; c++) list[(i * 3 + k) * was.itemSize + c] = was.getComponent(n, c);
+          }
+        });
+        geo.setAttribute(name, new Float32BufferAttribute(list, was.itemSize));
+      }
+      const own = new Mesh(geo, mesh.material);
+      own.castShadow = mesh.castShadow;
+      own.receiveShadow = mesh.receiveShadow;
+      own.renderOrder = mesh.renderOrder;
+      own.customDepthMaterial = mesh.customDepthMaterial;
+      own.matrixAutoUpdate = own.frustumCulled = false;
+      own.userData.piece = piece;
+      piece.solo = own;
+      solos.set(piece, own);
+      world.root.add(own);
+      targets.push(own);
+    }
+    const color = piece.solo.geometry.attributes.color;
+    if (!change.colour) return;
+    if (!color) {
+      if (piece.solo.material === mesh.material) piece.solo.material = twin(mesh.material);
+      return void piece.solo.material.color.set(change.colour);
+    }
+    const to = paint.set(change.colour);
+    let usual = 0;
+    for (let n = 0; n < color.count; n++) usual += light(color.getX(n), color.getY(n), color.getZ(n)) / color.count;
+    for (let n = 0; n < color.count; n++) color.setXYZ(n, ...tinted(to, light(color.getX(n), color.getY(n), color.getZ(n)), usual));
+    color.needsUpdate = true;
+  }
+
+  function twin(mat) {
+    const mine = mat.clone();
+    mine.onBeforeCompile = mat.onBeforeCompile;
+    mine.customProgramCacheKey = mat.customProgramCacheKey;
+    return mine;
+  }
+
   // For shapes with one plain colour
   function recolour(mesh, colour) {
     if (!mats.has(mesh)) {
-      const mat = mesh.material, mine = mat.clone();
-      mine.onBeforeCompile = mat.onBeforeCompile;
-      mine.customProgramCacheKey = mat.customProgramCacheKey;
-      mats.set(mesh, mat);
-      mesh.material = mine;
+      mats.set(mesh, mesh.material);
+      mesh.material = twin(mesh.material);
     }
     mesh.material.color.set(colour);
   }
@@ -482,7 +662,7 @@ export function makePieces(world, stage) {
       // A glow keeps facing the camera: only its place and size change.
       now.decompose(p, q, s);
       p.applyMatrix4(matrix);
-      s.multiply(a.fromArray(change.gone ? [0, 0, 0] : change.size));
+      s.multiply(a.setFromMatrixScale(matrix));
       now.compose(p, q, s);
     } else now.premultiply(matrix);
     now.premultiply(back.copy(mesh.matrixWorld).invert());
@@ -575,7 +755,11 @@ export function makePieces(world, stage) {
   function lay() {
     for (const it of live) {
       for (const piece of it.list) {
-        if (piece.tris) reshape(piece, it.change, matrixOf(it.main, it.change, edit));
+        if (!piece.tris) continue;
+        if (it.moves.length) {
+          reshape(piece, HIDE, NOWHERE);
+          solo(piece, it.change);
+        } else reshape(piece, it.change, matrixOf(it.main, it.change, edit));
       }
     }
   }
@@ -583,11 +767,17 @@ export function makePieces(world, stage) {
   // Everything that has to keep up with the stage
   function keepUp() {
     for (const it of live) {
-      matrixOf(it.main, it.change, edit);
+      matrixOf(it.main, it.change, edit, it);
       // The main one last, as the rest go by where it is.
       for (let n = it.list.length - 1; n >= 0; n--) {
         const piece = it.list[n];
-        if (piece.node) moveWhole(piece, it.change, edit);
+        if (piece.solo) {
+          const { mesh, solo: own } = piece;
+          own.visible = shown(mesh, top);
+          mesh.updateWorldMatrix(true, false);
+          own.matrix.multiplyMatrices(edit, mesh.matrixWorld);
+          own.matrixWorldNeedsUpdate = true;
+        } else if (piece.node) moveWhole(piece, it.change, edit);
         else if (piece.i !== undefined) writeInstance(piece, it.change, edit);
       }
     }
@@ -614,6 +804,14 @@ export function makePieces(world, stage) {
       holder.matrixWorldNeedsUpdate = true;
       holder.visible = true;
     }
+    for (const [piece, own] of solos) {
+      own.removeFromParent();
+      own.geometry.dispose();
+      if (own.material !== piece.mesh.material && own.material !== mats.get(piece.mesh)) own.material.dispose();
+      targets.splice(targets.indexOf(own), 1);
+      piece.solo = null;
+    }
+    solos.clear();
     for (const [mesh, geo] of geos) {
       mesh.geometry.dispose();
       mesh.geometry = geo;
@@ -626,9 +824,10 @@ export function makePieces(world, stage) {
     mats.clear();
   }
 
-  function set(list) {
+  function set(list, its = []) {
     restore();
     changed.clear();
+    moves = its;
     for (const change of list ?? []) changed.set(change.key, change);
     link();
     lay();
@@ -649,6 +848,7 @@ export function makePieces(world, stage) {
 
     // After the stage has drawn each frame
     update(beat, colours, view) {
+      beatNow = beat;
       let n = 0;
       top.traverse(() => n++);
       n -= holders.size;
@@ -663,6 +863,7 @@ export function makePieces(world, stage) {
     },
 
     set,
+    hold: hold_,
 
     pick(raycaster) {
       let best = null;
@@ -703,7 +904,7 @@ export function makePieces(world, stage) {
       if (!main || change?.gone) return null;
       drift(main, a);
       const moved = a.clone();
-      if (change) matrixOf(main, change, edit);
+      if (change) matrixOf(main, change, edit, live.find((o) => o.key === key));
       return Array.from({ length: 8 }, (_, i) => {
         v.fromArray(corner(main.box, i)).add(moved);
         if (change) v.applyMatrix4(edit);

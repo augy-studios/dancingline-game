@@ -512,7 +512,7 @@ export class World {
         const changes = def.made?.pieces;
         if (changes && (this.showAll || changes.length)) {
           this.dressing = makePieces(this, this.stage);
-          this.dressing.set(changes);
+          this.dressing.set(changes, def.made.moves);
         }
       } catch (err) {
         // A player may have changed the path past what the scenery can follow.

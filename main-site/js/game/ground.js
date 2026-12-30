@@ -3,6 +3,7 @@
 
 import { bearSheet, BEARS, BEAR_TOP, separate } from "./journey/shapes-ice.js";
 import { DIRS, EXIT, mulberry32, pointAt } from "./level.js";
+import { beforeCar } from "../made/solid.js";
 
 const R = Math.SQRT1_2;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -232,7 +233,7 @@ function cutClear(level, poly, bank) {
 }
 
 // The smallest convex outline round some points.
-function hull(points) {
+export function hull(points) {
   const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const half = (list) => list.reduce((h, c) => {
     while (h.length > 1) {
@@ -512,11 +513,18 @@ export const solidsOf = (level) => SOLIDS[level.def.stage]?.(level) ?? [];
 
 // Whether a point is in something solid at a beat.
 export function blocked(level, beat, x, z) {
-  const { solids } = level;
-  for (const s of solids) if (beat >= s.from && beat < s.to && inside(s, x, z)) return true;
+  const solids = level.barriers;
+  for (const it of solids) {
+    if (beat < it.from || beat >= it.to) continue;
+    const s = it.now ? it.now(beat) : it;
+    if (s && inside(s, x, z)) return true;
+  }
   for (const c of solids.cars ?? []) {
     if (beat < c.from || beat >= c.to) continue;
-    const p = c.at(beat), [lx, lz] = p.road.into(x, z);
+    const p = c.at(beat);
+    const spot = c.held ? beforeCar(c.held(beat), x, z, ...p.road.out(p.x, p.z)) : [x, z];
+    if (!spot) continue;
+    const [lx, lz] = p.road.into(...spot);
     if (Math.abs(lx - p.x) < c.wide && Math.abs(lz - p.z) < c.long) return true;
   }
   return false;
