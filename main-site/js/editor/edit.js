@@ -117,7 +117,7 @@ export class Editor {
     this.data = JSON.parse(text);
     this.score = toScore(this.data.track, this.data.dir, this.data.start);
     this.item = null;
-    this.ids = this.ids.filter((id) => this.data.things.some((t) => t.id === id));
+    this.ids = this.ids.filter((id) => (typeof id === "string" ? this.data.pieces : this.data.things.some((t) => t.id === id)));
   }
 
   step_(by) {
@@ -214,8 +214,44 @@ export class Editor {
     return this.item;
   }
 
+  // What is picked: things the player added, and scenery pieces in the same shape
   get things() {
+    return this.ids.map((id) => this.view.find(id)).filter(Boolean);
+  }
+
+  // Only the things the player added
+  get added() {
     return this.data.things.filter((t) => this.ids.includes(t.id));
+  }
+
+  // Writes a scenery piece's new shape into the list of changes.
+  keep(piece, list = this.data.pieces) {
+    const change = {
+      key: piece.id, at: piece.at.map((n, i) => round(n - piece.home[i], 0)), turn: piece.turn, size: piece.size,
+      colour: piece.colour, ...(piece.gone && { gone: true }),
+    };
+    const i = list.findIndex((c) => c.key === piece.id);
+    if (i < 0) list.push(change);
+    else list[i] = change;
+  }
+
+  // Runs `work` on everything picked.
+  edit(work, tag = null) {
+    const pieces = this.things.filter((t) => t.piece);
+    return this.change("things", (d) => {
+      for (const t of d.things) if (this.ids.includes(t.id)) work(t);
+      for (const t of pieces) {
+        work(t);
+        this.keep(t, d.pieces);
+      }
+    }, tag);
+  }
+
+  // Back to how the level had them: the picked pieces, or all of them
+  putBack(all = false) {
+    if (all) this.select(this.ids.filter((id) => typeof id !== "string"));
+    this.change("things", (d) => { d.pieces = all ? [] : d.pieces.filter((c) => !this.ids.includes(c.key)); });
+    this.drawPanel();
   }
 
   get beat() {
@@ -233,9 +269,12 @@ export class Editor {
   // Everything that is selected
   drop() {
     if (this.ids.length) {
-      const gone = this.ids;
+      const gone = this.ids, pieces = this.things.filter((t) => t.piece);
       this.ids = [];
-      this.change("things", (d) => { d.things = d.things.filter((t) => !gone.includes(t.id)); });
+      this.change("things", (d) => {
+        d.things = d.things.filter((t) => !gone.includes(t.id));
+        for (const t of pieces) this.keep({ ...t, gone: true }, d.pieces);
+      });
     } else if (this.item) {
       const it = this.item;
       this.item = null;
@@ -268,8 +307,8 @@ export class Editor {
   }
 
   copy() {
-    if (!this.ids.length) return;
-    this.clip = copyOf(this.things);
+    if (!this.added.length) return void (this.ids.length && this.toast("Scenery pieces can't be copied"));
+    this.clip = copyOf(this.added);
     this.toast(this.clip.length > 1 ? `Copied ${this.clip.length} things` : "Copied");
   }
 
@@ -654,6 +693,7 @@ export class Editor {
     hold.axis = axis;
     hold.at = at;
     hold.was = copyOf(this.things);
+    if (!at) return;
     hold.scale = v.gizmo.group.scale.x;
     hold.from = this.tool === "turn" ? around(v.ray.ray, at, axis) : axis < 0 ? 0 : along(v.ray.ray, at, axis);
     hold.y0 = e.clientY;
@@ -666,7 +706,7 @@ export class Editor {
     v.aim(e.clientX, e.clientY);
     const lone = was.length === 1;
     for (const w of was) {
-      const t = this.data.things.find((o) => o.id === w.id);
+      const t = w.piece ? copyOf(w) : this.data.things.find((o) => o.id === w.id);
       if (this.tool === "move") {
         let d = along(v.ray.ray, at, axis) - hold.from;
         if (this.snap) d = lone ? round(w.at[axis] + d, 0.5) - w.at[axis] : round(d, 0.5);
@@ -686,8 +726,10 @@ export class Editor {
         const k = axis < 0 ? Math.exp((hold.y0 - e.clientY) / 130) : Math.max(0.05, 1 + (along(v.ray.ray, at, axis) - hold.from) / hold.scale);
         for (const i of axis < 0 ? [0, 1, 2] : [axis]) t.size[i] = Math.max(0.05, Math.min(40, round(w.size[i] * k, this.snap ? 0.1 : 0)));
       }
-      v.world.made?.place?.(t.id, t);
+      if (w.piece) this.keep(t);
+      else v.world.made?.place?.(t.id, t);
     }
+    if (was.some((w) => w.piece)) v.world.dressing?.set(this.data.pieces);
     hold.moved = true;
     v.dirty = true;
     this.panelThings?.();
@@ -719,7 +761,7 @@ export class Editor {
     const go = {
       z: held && (() => (e.shiftKey ? this.redo() : this.undo())), y: held && (() => this.redo()),
       c: held && (() => this.copy()), v: held ? () => this.paste() : () => { v.setFree(!v.free); this.drawTools(); },
-      d: held && (() => this.paste(this.things)), a: held && (() => { this.select(this.data.things.map((t) => t.id)); this.setTab("things"); }),
+      d: held && (() => this.paste(this.added)), a: held && (() => { this.select(this.data.things.map((t) => t.id)); this.setTab("things"); }),
       w: () => this.setTool("move"), e: () => this.setTool("turn"), r: !held && (() => this.setTool("size")), x: () => this.setTool("delete"),
       n: () => { this.snap = !this.snap; this.drawTools(); }, f: !held && (() => this.focus()),
       delete: () => this.drop(), backspace: () => this.drop(), home: () => this.onTime("scrub", 0),
@@ -735,6 +777,7 @@ export class Editor {
 
   // Foot of a thing down on the ground, or level with the path
   settle() {
+    // Only things the player added
     const flat = this.data.ground ?? this.data.water ?? 0;
     this.change("things", (d) => {
       for (const t of d.things) if (this.ids.includes(t.id)) t.at[1] = flat - (sizeOf(t.kind)?.min[1] ?? 0) * t.size[1];

@@ -77,6 +77,8 @@ export class View {
     this.game.song = this.audio.song;
     this.snap();
     this.dirty = true;
+    // Scenery pieces are only known once a frame has been drawn.
+    if (this.world.dressing && this.on) this.draw(0);
   }
 
   // Things and moves only, which is much quicker
@@ -84,6 +86,7 @@ export class View {
     this.data = data;
     this.world.made?.sync?.(data);
     this.level.def.made = data;
+    this.world.dressing?.set(data.pieces);
     this.dirty = true;
   }
 
@@ -203,13 +206,18 @@ export class View {
     this.dirty = true;
   }
 
+  // A picked thing, or a scenery piece in the same shape
+  find(id) {
+    return typeof id === "string" ? this.world.dressing?.thing(id) ?? null : this.data.things.find((t) => t.id === id) ?? null;
+  }
+
   middle() {
-    const all = this.data.things.filter((t) => this.picked.includes(t.id));
+    const all = this.picked.map((id) => this.find(id)).filter((t) => t && !t.gone);
     return all.length ? [0, 1, 2].map((i) => all.reduce((sum, t) => sum + t.at[i], 0) / all.length) : null;
   }
 
   mark(moving) {
-    const boxes = moving ? [] : this.picked.map((id) => this.world.made?.box?.(id)).filter(Boolean);
+    const boxes = moving ? [] : this.picked.map((id) => (typeof id === "string" ? this.world.dressing?.box(id) : this.world.made?.box?.(id))).filter(Boolean);
     this.outline.visible = boxes.length > 0;
     if (boxes.length) {
       this.outline.geometry.dispose();
@@ -235,13 +243,24 @@ export class View {
     return this.ray;
   }
 
-  // The nearest thing under the pointer, or null
+  // The nearest thing or scenery piece under the pointer, or null. A thing wins a tie.
   thingAt(x, y) {
-    return this.world.made?.pick?.(this.aim(x, y)) ?? null;
+    const ray = this.aim(x, y);
+    const thing = this.world.made?.pick?.(ray) ?? null;
+    const piece = this.world.dressing?.pick(ray) ?? null;
+    if (!piece) return thing;
+    if (thing && thing.point.distanceTo(ray.ray.origin) <= piece.distance + 0.05) return thing;
+    // The path in front of the scenery is still picked as path.
+    const path = this.pathAt(x, y);
+    return path && path.t < piece.distance - 0.05 ? thing : piece;
   }
 
   // The beat of the path under the pointer, or null
   beatAt(x, y) {
+    return this.pathAt(x, y)?.beat ?? null;
+  }
+
+  pathAt(x, y) {
     const { origin: o, direction: d } = this.aim(x, y).ray;
     let best = null;
     for (const s of this.level.segments.slice(0, -1)) {
@@ -253,7 +272,7 @@ export class View {
         if (a >= -s.h && a <= s.len && Math.abs(across) <= s.h + 0.3) best = { t, beat: s.beat + Math.max(0, a) / this.level.upb };
       }
     }
-    return best?.beat ?? null;
+    return best;
   }
 
   // Where the pointer meets a flat height

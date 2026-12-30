@@ -17,6 +17,7 @@ import { buildFirst } from "./first.js";
 import { Haze } from "./haze.js";
 import { buildJourney } from "./journey.js";
 import { buildMade } from "./made.js";
+import { makePieces } from "./pieces.js";
 import { buildRacing } from "./racing.js";
 import { buildIndian } from "./indian.js";
 import { buildSkyline } from "./skyline.js";
@@ -312,6 +313,8 @@ export class World {
 
   disposeRoot() {
     this.scene.remove(this.root);
+    this.dressing?.dispose();
+    this.dressing = null;
     this.root.traverse((o) => {
       o.geometry?.dispose();
       if (o.isInstancedMesh) o.dispose();
@@ -505,6 +508,12 @@ export class World {
       try {
         this.stage = STAGES[def.stage](this);
         this.root.add(this.stage.group);
+        // A player's own changes to the scenery. The editor also needs it to pick pieces.
+        const changes = def.made?.pieces;
+        if (changes && (this.showAll || changes.length)) {
+          this.dressing = makePieces(this, this.stage);
+          this.dressing.set(changes);
+        }
       } catch (err) {
         // A player may have changed the path past what the scenery can follow.
         if (!def.made) throw err;
@@ -1238,6 +1247,7 @@ export class World {
       sign.position.y = this.signHeight(spot, beat);
     }
     this.stage?.update(beat, this.colours, dt, view);
+    this.dressing?.update(beat, this.colours, view);
     this.made?.update(beat, this.colours, dt);
     this.movePyramid(beat);
     this.raise(beat);
