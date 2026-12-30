@@ -1,8 +1,8 @@
 diff --git a/PATCHNOTES.md b/PATCHNOTES.md
-index f0528cc..eeb7bec 100644
+index f0528cc..6d932e0 100644
 --- a/PATCHNOTES.md
 +++ b/PATCHNOTES.md
-@@ -3,6 +3,13 @@ Everything that's changed in UwU Line, newest first.
+@@ -3,6 +3,14 @@ Everything that's changed in UwU Line, newest first.
  
  ## 30 December 2026
  
@@ -10,6 +10,7 @@ index f0528cc..eeb7bec 100644
 +- **Skyline:** buildings no longer run into each other. Every house, tower, crane, chimney and quay has its own space, with streets between them.
 +- **Skyline:** billboards stand clear of the buildings, and one of them now shows **67** in pixel art.
 +- **Skyline:** the sun, moon and stars are behind all the scenery, and the evening sun sinks behind the horizon.
++- **Skyline:** the boats in the harbour keep clear of each other. Speedboats have their own lanes, and wait at a mooring in place of appearing out of nowhere.
 +- **Skyline:** the two railways have two tracks each, one for each way, so trains no longer run through each other.
 +- The game has a new description: tap and follow the line to journeys far and wide. (small)
 +
@@ -90,7 +91,7 @@ index ba1aa4c..53756c5 100644
          while (top > SEA + 1 && hides(p.x, p.z, w / 2 + 0.5, top + 5, b - 9, b + 9)) top -= 1.5;
          if (top <= SEA + 1) continue;
 diff --git a/main-site/js/game/skyline/harbour.js b/main-site/js/game/skyline/harbour.js
-index 982146f..cc2106a 100644
+index 982146f..7e18de2 100644
 --- a/main-site/js/game/skyline/harbour.js
 +++ b/main-site/js/game/skyline/harbour.js
 @@ -11,7 +11,7 @@ const ROOFS = ["#a9505a", "#8d5468", "#5f7f8c", "#b96a4f"];
@@ -113,12 +114,12 @@ index 982146f..cc2106a 100644
 +  { const p = beside(20, 26, 6); plots.push(square(p.x, p.z, 9, 8)); }
 +
 +  // Speedboats keep a lane of water to themselves, on whichever line clears the path
-+  const runs = [[3, 1], [7, -1], [18, 1]].flatMap(([at, side]) => {
++  const runs = [[3, 1], [7, -1], [20, 1]].flatMap(([at, side]) => {
 +    for (const far of [8, 8.6, 9.2, 9.8]) {
 +      const from = beside(at - 3, side * far, -4), to = beside(at + 8, side * far, 6), dx = to.x - from.x, dz = to.z - from.z, long = Math.hypot(dx, dz);
 +      if (Array.from({ length: 41 }, (_, i) => i / 40).some((u) => !free(from.x + dx * u, from.z + dz * u, 2.6))) continue;
-+      const nx = (-dz / long) * 2.4, nz = (dx / long) * 2.4;
-+      plots.push([[from.x + nx, from.z + nz], [to.x + nx, to.z + nz], [to.x - nx, to.z - nz], [from.x - nx, from.z - nz]]);
++      const nx = (-dz / long) * 2.4, nz = (dx / long) * 2.4, ex = (dx / long) * 2.6, ez = (dz / long) * 2.6;
++      if (!claim([[from.x + nx - ex, from.z + nz - ez], [to.x + nx + ex, to.z + nz + ez], [to.x - nx + ex, to.z - nz + ez], [from.x - nx - ex, from.z - nz - ez]], 0.5)) continue;
 +      return [{ at, side, from, to }];
 +    }
 +    return [];
@@ -170,6 +171,15 @@ index 982146f..cc2106a 100644
        const boat = model(-99, END, name, p.x, WATER - 0.25, p.z, Math.PI / 4 + pick(-0.5, 0.5) + (rand() < 0.5 ? Math.PI : 0), name === "row" ? 1.05 : 1.35);
        boats.push({ boat, phase: rand() * 6, y: boat.position.y });
      }
+@@ -114,7 +135,7 @@ export function harbour(kit) {
+   const buoys = [];
+   for (let b = 2; b < 32; b += 4) {
+     const p = beside(b, (b % 8 < 4 ? 1 : -1) * 5.6, 0);
+-    if (free(p.x, p.z, 1)) buoys.push(model(-99, END, "buoy", p.x, WATER - 0.3, p.z, rand() * 6, 1.1));
++    if (free(p.x, p.z, 1) && claim(square(p.x, p.z, 1.1), 0.3)) buoys.push(model(-99, END, "buoy", p.x, WATER - 0.3, p.z, rand() * 6, 1.1));
+   }
+   move(-99, END, (b, t) => {
+     for (const it of boats) {
 @@ -140,7 +161,7 @@ export function harbour(kit) {
  
    // Dock cranes, their arms swinging over the water
@@ -1665,10 +1675,10 @@ index 4e8db4c..4dfbd16 100644
              "src": "/DLF-192.png",
              "type": "image/png",
 diff --git a/main-site/patch-notes.json b/main-site/patch-notes.json
-index 03d8a93..010c66b 100644
+index 03d8a93..aac0ac2 100644
 --- a/main-site/patch-notes.json
 +++ b/main-site/patch-notes.json
-@@ -1,6 +1,13 @@
+@@ -1,6 +1,14 @@
  {
    "smallVersions": [],
    "versions": [
@@ -1676,6 +1686,7 @@ index 03d8a93..010c66b 100644
 +      [{"text":"Skyline:","isBold":true},{"text":" buildings no longer run into each other. Every house, tower, crane, chimney and quay has its own space, with streets between them."}],
 +      [{"text":"Skyline:","isBold":true},{"text":" billboards stand clear of the buildings, and one of them now shows "},{"text":"67","isBold":true},{"text":" in pixel art."}],
 +      [{"text":"Skyline:","isBold":true},{"text":" the sun, moon and stars are behind all the scenery, and the evening sun sinks behind the horizon."}],
++      [{"text":"Skyline:","isBold":true},{"text":" the boats in the harbour keep clear of each other. Speedboats have their own lanes, and wait at a mooring in place of appearing out of nowhere."}],
 +      [{"text":"Skyline:","isBold":true},{"text":" the two railways have two tracks each, one for each way, so trains no longer run through each other."}],
 +      [{"text":"The game has a new description: tap and follow the line to journeys far and wide. (small)"}]
 +    ] },
