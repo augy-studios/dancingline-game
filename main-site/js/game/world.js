@@ -50,6 +50,8 @@ const CORNER_SPIKES = 5;
 const OPENS = 4; // seconds before the last corner when the pyramid starts to open
 const OPENING = 1.6;
 const SIGN_GAP = 0.45; // between the path and the signs beside it
+const DIGIT = 0.55; // how tall a percentage's digits are, at size 1
+const FAINT = 2.5, CLEAR = 5; // how tall they must be in pixels to start to show, and to show fully
 const BOX = 0.62; // half the width of the box at each corner
 const TOUCH = BOX + 0.45; // how near the line's middle is when its side touches the box
 // `sharp` caps the pixels drawn per screen pixel.
@@ -338,7 +340,7 @@ export class World {
     eye.far = top - w0 + 4;
     eye.updateProjectionMatrix();
     shadow.bias = -0.05 / eye.far;
-    shadow.normalBias = Math.max(0.03, Math.max(tx, ty) * 0.6);
+    shadow.normalBias = Math.max(0.03, Math.max(tx, ty) * 1.8);
   }
 
   // One size for the whole level: making a new map midway would hold up a frame.
@@ -816,8 +818,8 @@ export class World {
   }
 
   // A flat picture lying on the path or on a key.
-  decal(parent, map, y, w, h, turn, colour) {
-    const mat = new MeshBasicMaterial({ map, transparent: true, depthWrite: false, color: colour });
+  decal(parent, map, y, w, h, turn, colour, alphaMap = null) {
+    const mat = new MeshBasicMaterial({ map, alphaMap, transparent: true, depthWrite: false, color: colour });
     const mesh = new Mesh(new PlaneGeometry(w, h).rotateX(-Math.PI / 2), mat);
     mesh.position.y = y + 0.05;
     mesh.rotation.y = turn;
@@ -942,13 +944,24 @@ export class World {
     return into;
   }
 
+  // A number too small on screen to read is only a dark smudge, so it fades in as it nears.
+  legible(mesh, size) {
+    const { camera, renderer } = this;
+    const up = cut.setFromMatrixColumn(mesh.matrixWorld, 1).normalize();
+    const to = pos.setFromMatrixPosition(mesh.matrixWorld).sub(camera.position);
+    const far = Math.max(to.length(), 0.01);
+    const tall = (DIGIT * size * Math.abs(to.dot(up)) * camera.projectionMatrix.elements[5] * renderer.domElement.clientHeight) / (2 * far * far);
+    const k = Math.min(1, Math.max(0, (tall * Math.min(renderer.getPixelRatio(), 1.5) - FAINT) / (CLEAR - FAINT)));
+    return k * k * (3 - 2 * k);
+  }
+
   // How far along the level you are, every tenth.
   buildMarks() {
     this.marks = this.markSpots.flatMap((spot, i) => {
       if (!spot || spot.off) return [];
       const sign = this.sign(spot);
       const size = (spot.size ?? 1) * ((spot.bare && this.level.def.markSize) || 1), turn = this.level.def.markTurn ?? spot.turn;
-      return [{ sign, spot, mesh: this.decal(sign, textTexture(`${(i + 1) * 10}%`), 0, 2.6 * size, 1.3 * size, turn, "#ffffff") }];
+      return [{ sign, spot, size, mesh: this.decal(sign, null, 0, 2.6 * size, 1.3 * size, turn, "#ffffff", textTexture(`${(i + 1) * 10}%`)) }];
     });
   }
 
@@ -1470,9 +1483,9 @@ export class World {
     this.moveGuides(beat, Boolean(showGuides));
     this.moveAirBoxes(beat, Boolean(showGuides));
     this.drawCrowns(view.lit, view.used, spin, beat);
-    for (const { mesh, sign, spot } of this.marks) {
+    for (const { mesh, sign, spot, size } of this.marks) {
       this.inkOn(spot, mesh.material.color);
-      mesh.material.opacity = 0.9;
+      mesh.material.opacity = 0.9 * this.legible(mesh, size);
       sign.position.y = this.signHeight(spot, beat);
     }
     this.stage?.update(beat, this.colours, dt, view);

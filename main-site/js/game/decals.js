@@ -2,7 +2,7 @@
 
 import { CanvasTexture, SRGBColorSpace } from "../../vendor/three.min.js";
 
-const FONT = '500 156px "Quicksand", "Segoe UI Light", "Helvetica Neue", sans-serif';
+const FONT = '500 312px "Quicksand", "Segoe UI Light", "Helvetica Neue", sans-serif';
 
 function drawn(w, h, draw) {
   const canvas = document.createElement("canvas");
@@ -15,16 +15,20 @@ function drawn(w, h, draw) {
   return texture;
 }
 
+// How solid the ink is, white on black: with see-through corners the ink would go black as it shrinks.
 export function textTexture(text) {
-  const texture = drawn(512, 256, () => {});
+  const texture = drawn(1024, 512, () => {});
+  texture.colorSpace = "";
+  texture.anisotropy = 16; // read at a flat angle, far along the path
   const paint = () => {
     const c = texture.image.getContext("2d");
-    c.clearRect(0, 0, 512, 256);
+    c.fillStyle = "#000";
+    c.fillRect(0, 0, 1024, 512);
     c.font = FONT;
     c.fillStyle = "#fff";
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillText(text, 256, 136);
+    c.fillText(text, 512, 272);
     texture.needsUpdate = true;
   };
   paint();
