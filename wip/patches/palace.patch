@@ -1,0 +1,2318 @@
+diff --git a/main-site/README.md b/main-site/README.md
+index a2a3053..8a7b99b 100644
+--- a/main-site/README.md
++++ b/main-site/README.md
+@@ -21,6 +21,7 @@ The Dancing Line Fan-made PWA.
+ | `js/game/piano.js`, `chaos.js`, `journey.js`, `racing.js` | Scenery for The Piano, The Chaos, The Journey and The Racing |
+ | `js/game/journey/` | The Journey's sections, one file each, `kit.js`, which they all build with, and `shapes-ice.js` and `shapes.js`, the ice, sand, rock and grass that hold the line up |
+ | `js/game/indian.js`, `js/game/indian/` | Scenery for The Indian Journey, one file for each section. They build with The Journey's `kit.js` and their own |
++| `js/game/indian/festival-plan.js` | Where the solid things of the stepwell and the palace gardens stand, shared by the scenery and the grounds |
+ | `js/game/skyline.js`, `js/game/skyline/` | Scenery for Skyline: its sections, `show.js` for what bursts and flies all the way through, `kit.js`, which they build with, `live.js`, which moves buildings in the vertex shader, and `models.js`, which loads its models |
+ | `js/game/skyline/sea.js`, `js/game/skyline/night.js` | Skyline's two ends: the sea before dawn, and the evening and starry night that lead into the pyramid |
+ | `js/levels/skyline-ground.js` | The flat tops of Skyline's scenery that hold the line up beside the path |
+diff --git a/main-site/js/game/indian/festival-plan.js b/main-site/js/game/indian/festival-plan.js
+new file mode 100644
+index 0000000..5015a1f
+--- /dev/null
++++ b/main-site/js/game/indian/festival-plan.js
+@@ -0,0 +1,165 @@
++// Where the solid things of the stepwell and the palace gardens stand, so the scenery
++// and the grounds agree. `spot(beat)` is the line's place, beats counted from the first
++// corner. `a` is to screen left and `t` up the screen. No three.js in this file.
++
++import { mulberry32 } from "../level.js";
++
++const R = Math.SQRT1_2;
++const clamp01 = (v) => Math.max(0, Math.min(1, v));
++export const MID = -126.7; // the way into the palace
++export const START = 1196, FRONT = 1408, DOOR = 1438;
++export const at = (a, t) => [(a + t) * R, (t - a) * R];
++// The rim of a long wall at `t`
++function rim(list, t) {
++  let i = 0;
++  while (i + 2 < list.length && list[i + 1][0] < t) i++;
++  const [t0, a0] = list[i], [t1, a1] = list[i + 1];
++  return a0 + (a1 - a0) * clamp01((t - t0) / (t1 - t0));
++}
++
++// Blocks beside the gap: [from t, to t, inner a, outer a, top, lean]
++export const BLOCKS = [
++  [978, 1000, -68, -35, -3, 8], [1008, 1031, -76, -38, 1.5, 7], [1036, 1066, -91, -52, 5, 6], [1072, 1093, -101, -68, 0.2, 8],
++  [1098, 1117, -106, -76, 0.2, 9], [979, 1001, -98, -122, 0.2, 5], [1010, 1027, -103, -130, 0.2, 6], [1036, 1061, -122, -150, 0.2, 7],
++  [1065, 1079, -124, -150, -1, 6], [1085, 1107, -148, -176, 0.2, 9],
++];
++// The long walls of the last stretch: [t, a at the rim]
++export const LEFT = [[1121, -101], [1140, -102], [1160, -103], [1178, -104], [1194, -106]];
++export const RIGHT = [[1112, -156], [1140, -155], [1160, -153], [1178, -151], [1194, -149]];
++// Lamp towers of the garden: [t, a]
++export const TOWERS = [
++  [1205, -117], [1216, -112], [1233, -109], [1260, -114], [1271, -121], [1281, -117], [1295, -124], [1304, -122], [1314, -131],
++  [1221, -133], [1233, -134], [1245, -139], [1266, -139], [1282, -141], [1296, -150], [1306, -153], [1318, -154],
++];
++
++// Where the path is by distance along the diagonal, and the beat the line gets there
++export function road(spot) {
++  const way = [];
++  for (let b = 145; b <= 221.5; b += 0.02) {
++    const p = spot(b), t = (p.x + p.z) * R;
++    if (!way.length || t > way.at(-1)[0]) way.push([t, (p.x - p.z) * R, b]);
++  }
++  way.push([1520, MID, 236]);
++  const read = (key, col, out) => (v) => {
++    let lo = 0, hi = way.length - 1;
++    while (hi - lo > 1) {
++      const m = (lo + hi) >> 1;
++      if (way[m][key] > v) hi = m;
++      else lo = m;
++    }
++    const k = clamp01((v - way[lo][key]) / (way[hi][key] - way[lo][key] || 1));
++    return way[lo][out ?? col] + (way[hi][out ?? col] - way[lo][out ?? col]) * k;
++  };
++  const pathA = read(0, 1), beatAt = read(0, 2), tAt = read(2, 0);
++  // The middle of the zigzag around a place
++  const smoothA = (t, wide = 10) => [-1, -0.6, -0.2, 0.2, 0.6, 1].reduce((n, k) => n + pathA(t + k * wide), 0) / 6;
++  return { pathA, beatAt, tAt, smoothA };
++}
++
++// The garden's channel: its two banks, each in long straight runs at half a right angle
++export function banks(spot) {
++  const { pathA } = road(spot);
++  const window = (t, take) => take(...[-2.6, -1.3, 0, 1.3, 2.6].map((d) => pathA(t + d)));
++  const ease = (t, a, b) => { const k = clamp01((t - a) / (b - a)); return k * k * (3 - 2 * k); };
++  const lo = (t) => window(t, Math.min) - 2.6;
++  const hi = (t) => window(t, Math.max) + 5.7 - 2.6 * ease(t, 1370, 1395);
++  const SWING = 2.4;
++  const bank = (target) => {
++    const knots = [[START, target(START)]];
++    let v = target(START), lean = 1;
++    for (let t = START + 0.5; t < FRONT; t += 0.5) {
++      v += lean * 0.5;
++      if ((v - target(t)) * lean >= SWING) {
++        knots.push([t, v]);
++        lean = -lean;
++      }
++    }
++    const [last, from] = knots.at(-1);
++    knots.push([FRONT, from + lean * (FRONT - last)]);
++    return knots;
++  };
++  const along = (knots) => (t) => {
++    let i = 0;
++    while (i + 2 < knots.length && knots[i + 1][0] < t) i++;
++    const [a, va] = knots[i], [b, vb] = knots[i + 1];
++    return va + (vb - va) * clamp01((t - a) / (b - a || 1));
++  };
++  const lines = [bank((t) => lo(t) - SWING + 0.6), bank((t) => hi(t) + SWING - 0.6)];
++  const [near, far] = lines.map(along);
++  const ts = [START];
++  for (const t of [...lines.flat().map(([t]) => t), FRONT].sort((a, b) => a - b)) {
++    while (t - ts.at(-1) > 6) ts.push(ts.at(-1) + 5);
++    if (t - ts.at(-1) > 0.01) ts.push(t);
++  }
++  return { near, far, ts };
++}
++
++// Stair treads that slide out from the walls to under the path: { t, a, y, side, out }
++export function treads(spot) {
++  const { pathA, beatAt } = road(spot);
++  const out = [];
++  [[1126, 1], [1141, -1], [1156, 1], [1171, -1]].forEach(([t, side]) => {
++    const edge = rim(side > 0 ? LEFT : RIGHT, t);
++    for (let i = 0; i < 9; i++) {
++      const a = edge - side * (1.4 + i * 2.8);
++      out.push({ t, a, y: -1.8 - i * 0.42, side, out: beatAt(t) - 5 + i * 0.22 });
++      if ((a - pathA(t)) * side < 0) break;
++    }
++  });
++  return out;
++}
++
++// Peacocks on the stepwell's edges: { t, a, y, side, beat }
++export function peacocks(spot) {
++  const { beatAt, pathA } = road(spot);
++  const list = [];
++  const add = (t, a, y, side) => {
++    const clear = [-6, -3, 0, 3, 6].every((d) => Math.abs(pathA(t + d) - a) > 6);
++    if (clear) list.push({ t, a, y, side, beat: beatAt(t) });
++  };
++  for (const i of [1, 2, 3, 4, 6, 7, 9]) {
++    const [t0, t1, inner, outer, top] = BLOCKS[i], side = outer > inner ? 1 : -1;
++    add(t0 + (t1 - t0) * 0.45, inner + side * 4, top, side);
++  }
++  for (const [t, side] of [[1134, -1], [1149, 1], [1164, -1], [1180, 1]]) add(t, rim(side > 0 ? LEFT : RIGHT, t) + side * 1.8, 0.2, side);
++  return list;
++}
++
++// The gardens: elephants, fountains and trees, none in the channel or in one another
++export function gardenPlan(spot) {
++  const { pathA, beatAt } = road(spot);
++  const { near, far } = banks(spot);
++  const rand = mulberry32(8080);
++  const pick = (a, b) => a + rand() * (b - a);
++  const clearOfTowers = (t, a, by) => TOWERS.every(([x, y]) => Math.hypot(x - t, y - a) > by);
++  const elephants = [];
++  [[1232, 1], [1254, -1], [1284, 1], [1310, -1], [1338, 1], [1362, -1]].forEach(([t0, side]) => {
++    // the first place near there with room
++    for (let k = 0; k < 40; k++) {
++      const t = t0 + (k % 8) * 1.5, out = 5.5 + Math.floor(k / 8) * 1.5;
++      const a = side > 0 ? far(t) + out : near(t) - out;
++      if (!clearOfTowers(t, a, 6)) continue;
++      elephants.push({ t, a, side, beat: beatAt(t) });
++      return;
++    }
++  });
++  const fountains = [];
++  for (let t = 1210, i = 0; t < FRONT - 8; t += 8.5, i++) {
++    const side = i % 2 ? -1 : 1, a = side > 0 ? far(t) + 2.1 : near(t) - 2.1;
++    if (clearOfTowers(t, a, 3.6)) fountains.push({ t, a, side, beat: beatAt(t), i });
++  }
++  const trees = [];
++  const clear = (t, a) => t < FRONT - 2 && (a < near(t) - 5 || a > far(t) + 5) && clearOfTowers(t, a, 4.5)
++    && elephants.every((e) => Math.hypot(e.t - t, (e.a + e.side * 3 - a) * 0.7) > 6.5)
++    && fountains.every((f) => Math.hypot(f.t - t, f.a - a) > 3.5)
++    && trees.every((o) => Math.hypot(o.t - t, o.a - a) > 4);
++  for (let t = 1232; t < FRONT - 3; t += 4) {
++    for (const side of [-1, 1]) {
++      const a = pathA(t) + side * pick(11, 38);
++      const cypress = rand() < 0.38;
++      const h = cypress ? pick(7.5, 10.5) : pick(4.8, 6.8), r = pick(1.3, 1.7);
++      if (clear(t, a)) trees.push({ t, a, cypress, h, r, turn: pick(0, 6) });
++    }
++  }
++  return { elephants, fountains, trees };
++}
+diff --git a/main-site/js/game/indian/garden.js b/main-site/js/game/indian/garden.js
+index 3024bd1..6ce5c03 100644
+--- a/main-site/js/game/indian/garden.js
++++ b/main-site/js/game/indian/garden.js
+@@ -1,43 +1,34 @@
+-// The garden and the palace, beats 186 to the end.
++// The palace gardens on festival night, beats 186 to the end: lamp towers, fountains that
++// dance on the melody, elephants with lanterns, sky lanterns, the palace and fireworks.
+ 
+-import { CanvasTexture, Matrix4, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from "../../../vendor/three.min.js";
+-import { painted } from "../sculpt.js";
+-import { clamp01, ease, FIRST, glow, PASTELS, POWDER, smooth } from "./kit.js";
++import { BoxGeometry, Color, Euler, Matrix4, OctahedronGeometry, PlaneGeometry, Quaternion, Vector3 } from "../../../vendor/three.min.js";
++import { painted, Sculpt } from "../sculpt.js";
++import { at, banks, DOOR, FRONT, gardenPlan, MID, road, START, TOWERS } from "./festival-plan.js";
++import { clamp01, ease, FIRST, glow, smooth } from "./kit.js";
+ 
+ const R = Math.SQRT1_2;
+ // Ground is measured along the last straight: `u` forward, `v` to the left.
+ const P = (u, v, y) => [(u + v) * R, y, (u - v) * R];
+-const MID = -126.7; // the way into the palace
+-const START = 1196, FRONT = 1408, DOOR = 1438; // garden's near end, platform edge, palace face
+ const BEFORE = 185.5; // video beat the garden comes into view
+ 
+-const GRASS = "#d5cfc0", SLAB = "#d3cbb8", LIP = "#c3b69c", WALL = "#a8957c", FADE = "#f2eee0";
+-const WHITE = "#f6ebe8", SHADE = "#d3c0bd", DARK = "#a89396", DOME = "#f4e9ea";
+-const BODY = "#bd6a68", COLLAR = "#fcbda7", BAND = "#c4bccb", CAP = "#f28a70";
+-
+-// Towers: [u, v], placed by sighting their feet on the recording
+-const TOWERS = [
+-  [1205, -117], [1216, -112], [1233, -109], [1260, -114], [1271, -121], [1281, -117], [1295, -124], [1304, -122], [1314, -131],
+-  [1221, -133], [1233, -134], [1245, -139], [1266, -139], [1282, -141], [1298, -144], [1306, -153], [1318, -154],
+-];
+-// Thin walls lying on the terraces: [u0, v0, u1, v1]
+-const FINS = [[1244, -98, 1221, -102], [1206, -142, 1194, -149], [1272, -83, 1236, -100], [1262, -112, 1244, -105], [1215, -108, 1200, -103]];
+-// Trees read off the recording: [u, across from the path]. The rest are sown between them.
+-const TREES = [
+-  [1263, -18], [1269, 25], [1271, -24], [1273, 18], [1280, -29], [1281, 26], [1290, 33], [1292, -21], [1303, -24], [1307, 40], [1309, -26], [1316, 25], [1319, 15], [1322, -14], [1326, -17], [1330, 13], [1334, -22], [1345, 23], [1347, 9], [1349, -28], [1351, 29], [1353, -26], [1357, -16], [1359, -31], [1362, 14], [1364, -15], [1366, 25], [1370, -23], [1374, 21], [1376, -11], [1378, -32], [1381, 28], [1384, -36], [1388, -20], [1390, 40], [1393, 51], [1394, -18], [1398, -28], [1398, 33], [1400, -16], [1404, 44], [1405, -30],
++const GRASS = "#3d6274", SLAB = "#7c6f9c", LIP = "#c79ab0", WALL = "#4a3a66", FADE = "#1b1f4a";
++const GOLD = "#ffc24a", ROSE = "#e23c8a", TEAL = "#27c4b8", MARIGOLD = "#ffae2b", WARM = "#ffd27a";
++const WHITE = "#e0889a", SHADE = "#b25e82", DARK = "#4e2a55", TRIM = "#ffe3b0", ROOF = "#1fa89c", ROOF2 = "#147280";
++const SHOTS = [MARIGOLD, ROSE, TEAL, "#ffe27a", "#a88aff"];
++// Fireworks over the garden on the strong notes: video beat, ahead of the line, to its left, height, size, colour
++const EARLY = [
++  [201.25, 40, 16, 13, 8, 0], [202.25, 44, -17, 15, 8, 1], [204.25, 42, 18, 14, 9, 2], [206, 46, -18, 17, 9, 3], [207.25, 44, 19, 16, 9, 4],
++  [208.25, 48, -18, 19, 10, 0], [210, 44, 19, 17, 10, 1], [210, 56, -24, 22, 8, 2], [210.75, 50, -18, 20, 10, 2], [212, 46, 19, 19, 10, 3],
++  [212.75, 52, -19, 22, 11, 4], [213.5, 46, 20, 18, 10, 1], [214, 50, -20, 21, 11, 0], [214, 62, 22, 26, 9, 3], [215.25, 52, 17, 22, 12, 2], [216.25, 48, -17, 21, 12, 1],
+ ];
+-// Powder: [video beat, to the left of the line on screen, up the screen from it, colour, size]
+-const BURSTS = [
+-  [186.5, -16, 14, "pink", 14], [186.75, 12, 8, "white", 14], [187.75, 12, 10, "green", 17], [188.75, -12, 10, "pink", 17], [190, 11, 14, "teal", 16],
+-  [190.5, -13, 4, "orange", 15], [192, 10, 17, "pink", 15], [192, -12, 3, "teal", 14], [192.5, -10, 8, "yellow", 14], [193.25, 11, 16, "pink", 17],
+-  [193.5, -11, 6, "green", 17], [194.5, -12, 6, "teal", 15], [194.75, 14, 13, "yellow", 17], [196.25, 7, 7, "pink", 17], [196.5, -14, 14, "green", 16],
+-  [197.5, 2, 6, "#ff9ae0", 32], [197.75, -3, 12, "#ff9ae0", 26], [199.25, -12, 14, "teal", 15], [199.75, 11, 6, "yellow", 16], [200.5, -15, 8, "pink", 18],
+-  [201.25, -14, 6, "yellow", 15], [202.5, -14, 26, "pink", 20], [203.25, 6, 10, "#fff6a8", 30], [203.5, 14, 6, "#fff6a8", 24], [204.25, -12, 10, "teal", 16],
+-  [205.25, 10, 22, "pink", 18], [206.5, 8, 16, "green", 17], [206.75, -12, 13, "yellow", 16], [207.75, 9, 14, "green", 16], [208.75, -11, 13, "yellow", 17],
+-  [209.25, 13, 11, "pink", 19], [210.25, -11, 10, "pink", 19], [210.75, 11, 9, "teal", 18], [211.5, -13, 10, "teal", 14], [212, 12, 9, "orange", 18],
+-  [213, -13, 10, "green", 19], [214.25, 13, 9, "pink", 19], [214.5, -13, 8, "#a8f0dc", 17], [215.5, -8, 6, "#fff6a8", 32], [215.6, 6, 14, "#fff6a8", 28],
+-  [216.75, 10, 14, "teal", 15], [217.25, -10, 20, "orange", 15],
++// Over the palace: video beat, u, to the left of the way in, height, size, colour
++const LATE = [
++  [217, 1446, -40, 26, 12, 4], [217.6, 1452, 48, 28, 15, 3], [217.6, 1452, -48, 28, 15, 2], [218.5, 1462, 26, 44, 15, 1], [219, 1462, -34, 40, 14, 4],
++  [219.5, 1466, 40, 46, 17, 0], [220.25, 1460, -44, 42, 16, 2],
++  [220.8, 1476, 0, 62, 34, 3], [220.8, 1470, 60, 40, 22, 1], [220.8, 1470, -60, 40, 22, 0], [221.6, 1480, 30, 58, 20, 2], [222.25, 1480, -30, 56, 20, 4],
++  [223, 1476, 6, 66, 30, 1], [224, 1470, 56, 46, 22, 3], [224.75, 1470, -56, 50, 22, 2],
+ ];
++
+ // The camera drawing back over the end: video beat, place (u, v, height), how far down it looks, lens
+ const PULL = [
+   [218, 1376, -130, 33, 43, 74], [218.5, 1355, -130, 29, 34, 76], [219.5, 1343, -130, 40, 32, 77], [220.25, 1319, -130, 41, 26, 77],
+@@ -67,39 +58,6 @@ function lathe(s, x, z, rings, sides = 8, turn = 0) {
+   }
+ }
+ 
+-// A ringed pink tower with a flat cap and a spike
+-function tower(s, u, v, rand) {
+-  const [x, , z] = P(u, v, 0), turn = rand();
+-  const wide = (y) => 1.75 - y * 0.032;
+-  const rings = [[-0.5, 1.85, BODY]];
+-  for (const [y, c] of [[4.3, BODY], [8.6, BODY], [12.4, BAND], [14.3, BODY], [15, BAND], [16.2, BODY]]) rings.push([y, wide(y), c]);
+-  rings.push([19, wide(19), CAP]);
+-  lathe(s, x, z, rings, 8, turn);
+-  for (const y of [4.3, 8.6, 12.4, 16.4]) {
+-    // a ragged collar
+-    const at = (i, r, h) => { const t = turn + (i / 16) * Math.PI * 2; return [x + Math.cos(t) * r, h, z + Math.sin(t) * r]; };
+-    const out = (i) => at(i, wide(y) + (i % 2 ? 0.25 : 0.45), y + (i % 2 ? 0.1 : -0.15));
+-    for (let i = 0; i < 16; i++) {
+-      s.quad(at(i, wide(y), y + 0.45), at(i + 1, wide(y), y + 0.45), out(i + 1), out(i), COLLAR);
+-      s.quad(out(i), out(i + 1), at(i + 1, wide(y), y - 0.3), at(i, wide(y), y - 0.3), COLLAR);
+-    }
+-  }
+-  lathe(s, x, z, [[18.8, 1.65, CAP], [19.6, 1.65, CAP], [19.6, 0, CAP]], 10);
+-  s.pole([x, 19.5, z], [x, 22.4, z], 0.16, BODY, 0.08, 4);
+-}
+-
+-// The white minarets of the palace, about 43 high
+-function minaret(s, x, z) {
+-  lathe(s, x, z, [[-6, 3.3, SHADE], [1.2, 3.3, SHADE], [1.2, 2.7, WHITE], [36, 1.8, WHITE]], 10);
+-  for (const y of [12, 24, 35]) lathe(s, x, z, [[y - 0.9, 2.1, SHADE], [y, 3.5, WHITE], [y + 0.7, 3.5, WHITE], [y + 0.7, 1.8, WHITE]], 10);
+-  for (let i = 0; i < 6; i++) {
+-    const t = (i / 6) * Math.PI * 2;
+-    s.pole([x + Math.cos(t) * 1.6, 35.5, z + Math.sin(t) * 1.6], [x + Math.cos(t) * 1.6, 39, z + Math.sin(t) * 1.6], 0.22, SHADE, 0.22, 4);
+-  }
+-  lathe(s, x, z, [[38.6, 2.5, SHADE], [39.2, 2, DOME], [40.6, 2.1, DOME], [42, 1.3, DOME], [43, 0, DOME]], 10);
+-  s.pole([x, 42.6, z], [x, 45, z], 0.15, DARK, 0.06, 4);
+-}
+-
+ // How high a pointed arch is at `x` from its middle
+ const arch = (x, half, spring, apex) => spring + (apex - spring) * (1 - Math.min(1, Math.abs(x) / half) ** 1.7);
+ 
+@@ -111,34 +69,67 @@ function face(s, z, x0, x1, n, low, high, colour) {
+   }
+ }
+ 
++// An upright pointed window or door, facing back down the path
++const pane = (s, x, y, z, w, h, colour) => face(s, z, x - w / 2, x + w / 2, 6, () => y, (p) => arch(p - x, w / 2, y + h * 0.6, y + h), colour);
++
++// A little open pavilion with a ribbed bell roof
++function pavilion(s, x, y, z, r) {
++  for (let i = 0; i < 6; i++) {
++    const t = (i / 6) * Math.PI * 2;
++    s.pole([x + Math.cos(t) * r * 0.75, y, z + Math.sin(t) * r * 0.75], [x + Math.cos(t) * r * 0.75, y + r * 1.3, z + Math.sin(t) * r * 0.75], r * 0.1, TRIM, r * 0.1, 4);
++  }
++  dome(s, x, y + r * 1.3, z, r);
++}
++function dome(s, x, y, z, r) {
++  lathe(s, x, z, [[y - 0.1, r * 0.8, TRIM], [y + r * 0.1, r * 1.3, GOLD], [y + r * 0.28, r * 1.02, ROOF], [y + r * 0.75, r * 0.82, ROOF2], [y + r * 1.15, r * 0.34, ROOF], [y + r * 1.45, r * 0.14, GOLD], [y + r * 1.6, r * 0.22, GOLD], [y + r * 1.8, 0, GOLD]], 8, Math.PI / 8);
++  s.pole([x, y + r * 1.75, z], [x, y + r * 2.4, z], r * 0.05, GOLD, 0.03, 4);
++}
++
+ // The palace in its own space: x to the left, z away from the line, the doorway at the origin.
+-function palace(s) {
++// Its walls stand where the grounds expect them; `rows` gets the windows, one list for each storey.
++function palace(s, rows) {
+   const flat = (y) => () => y;
+-  // platform and its bright rim
+-  s.prism([[-55, -30], [55, -30], [55, 66], [-55, 66]], -7, 0.34, { cap: "#f3e8e6", high: "#e6d8d6", low: "#c4b0b0" });
++  const window_ = (row, x, y, z, w, h, turn) => {
++    const to = rows[row];
++    if (turn) return to.at(turn, () => pane(to, x, y, z, w, h, "#ffffff"));
++    pane(to, x, y, z, w, h, "#ffffff");
++  };
++  // platform and its gold rim
++  s.prism([[-55, -30], [55, -30], [55, 66], [-55, 66]], -7, 0.34, { cap: "#7a5c88", high: "#6a4a78", low: "#3c2a50" });
+   for (const [x, z, w, d] of [[0, -29.4, 110, 1.2], [-54.4, 18, 1.2, 96], [54.4, 18, 1.2, 96]]) {
+-    s.at({ x, z, y: 0.34 }, () => s.box(w - 0.1, 0.12, d - 0.1, "#fffaf8", "#fffaf8", "#fffaf8", true));
++    s.at({ x, z, y: 0.34 }, () => s.box(w - 0.1, 0.12, d - 0.1, GOLD, GOLD, GOLD, true));
+   }
+-  // the body, in blocks round the hall
+-  const block = (poly, lo, hi, cap = SHADE) => s.prism(poly, lo, hi, { cap, high: WHITE, low: "#e9dcda" });
++  const block = (poly, lo, hi, cap = SHADE) => s.prism(poly, lo, hi, { cap, high: WHITE, low: SHADE });
+   for (const k of [-1, 1]) {
+     block([[6 * k, 1.5], [21 * k, 1.5], [28 * k, 9], [28 * k, 46], [20 * k, 55], [6 * k, 55]], 0.3, 29);
+-    // the porch beside the arch
++    // the porch beside the arch, with a pavilion on top
+     block([[8 * k, -2], [13.5 * k, -2], [13.5 * k, 1.5], [8 * k, 1.5]], 0.3, 32);
+-    s.pole([13.5 * k, 0.3, -2], [13.5 * k, 37, -2], 0.45, SHADE, 0.3, 6);
+-    s.pole([27.8 * k, 0.3, 9], [27.8 * k, 34, 9], 0.4, SHADE, 0.25, 6);
+-    s.pole([21 * k, 0.3, 1.5], [21 * k, 34, 1.5], 0.4, SHADE, 0.25, 6);
+-    // two rows of arched niches
+-    for (const [x, w] of [[17.4, 5]]) {
+-      for (const y of [2, 15.5]) {
+-        face(s, 1.3, x * k - w / 2 - 0.8, x * k + w / 2 + 0.8, 1, flat(y - 0.6), flat(y + 11.4), SHADE);
+-        face(s, 1.1, x * k - w / 2, x * k + w / 2, 8, flat(y), (p) => arch(p - x * k, w / 2, y + 6.5, y + 10), DARK);
++    pavilion(s, 10.75 * k, 32, -0.2, 2.7);
++    // ledges between the storeys
++    for (const y of [9.6, 18.6]) {
++      s.at({ x: 17.2 * k, y, z: 1.2 }, () => s.box(7.6, 0.8, 1, TRIM, GOLD));
++      s.at({ x: 24.5 * k, y, z: 5.1, ry: -0.82 * k }, () => s.box(10, 0.8, 1, TRIM, GOLD));
++    }
++    // teeth along the roof
++    for (let x = 14.4; x < 21; x += 1.7) s.at({ x: x * k, y: 29, z: 1.9 }, () => s.box(1, 1.4, 0.7, TRIM, GOLD, GOLD, true));
++    for (let z = 11; z < 46; z += 3.4) s.at({ x: 27.6 * k, y: 29, z }, () => s.box(0.7, 1.4, 1.8, TRIM, GOLD, GOLD, true));
++    for (const [row, y] of [[0, 2], [1, 11], [2, 20.2]]) {
++      for (const x of [15.6, 19.2]) {
++        pane(s, x * k, y - 0.4, 1.32, 3, 7.4, TRIM);
++        window_(row, x * k, y, 1.22, 2.2, 6.4);
++      }
++      for (const x of [-2.6, 2.6]) {
++        const turn = { x: 24.5 * k, z: 5.25, ry: -0.82 * k };
++        s.at(turn, () => pane(s, x, y - 0.4, -0.16, 3, 7.4, TRIM));
++        window_(row, x, y, -0.24, 2.2, 6.4, turn);
+       }
++      window_(row, 10.75 * k, y + 1, -2.12, 2.6, 6);
+     }
+-    // niches on the slanted corner
+-    s.at({ x: 24.5 * k, z: 5.25, ry: -0.82 * k }, () => {
+-      for (const y of [2, 15.5]) face(s, -0.2, -3, 3, 8, flat(y), (p) => arch(p, 3, y + 6.5, y + 10), DARK);
+-    });
++    window_(3, 10.75 * k, 27, -2.12, 2.2, 4);
++    // corner pavilions
++    pavilion(s, 21 * k, 29, 3.6, 2.4);
++    pavilion(s, 25.6 * k, 29, 10, 2.1);
++    pavilion(s, 25.6 * k, 29, 44, 2.1);
+   }
+   // over the hall and behind it
+   block([[-6, 1.5], [6, 1.5], [6, 55], [-6, 55]], 19, 29);
+@@ -146,7 +137,9 @@ function palace(s) {
+   // the great arch: its frame above, then the wall round the door
+   face(s, -2, -8, 8, 16, (x) => arch(x, 8, 15, 24), flat(32), WHITE);
+   s.quad([-13.5, 32, -2], [13.5, 32, -2], [13.5, 32, 1.5], [-13.5, 32, 1.5], SHADE);
+-  face(s, -2.15, -11, 11, 1, flat(28.6), flat(29.4), DARK);
++  face(s, -2.15, -8, 8, 16, (x) => arch(x, 8, 15, 24), (x) => arch(x, 8, 15, 24) + 0.7, GOLD);
++  face(s, -2.15, -13.5, 13.5, 1, flat(31), flat(32.4), GOLD);
++  for (let x = -7; x <= 7; x += 2) window_(3, x, 28, -2.2, 1.3, 2.6);
+   face(s, 0.6, -8, -5.6, 3, flat(0.3), (x) => arch(x, 8, 15, 24), SHADE);
+   face(s, 0.6, 5.6, 8, 3, flat(0.3), (x) => arch(x, 8, 15, 24), SHADE);
+   face(s, 0.6, -5.6, 5.6, 14, (x) => arch(x, 5.6, 12, 18), (x) => arch(x, 8, 15, 24), SHADE);
+@@ -159,379 +152,405 @@ function palace(s) {
+     const q = [[8 * k, 0.3, -2], [8 * k, 0.3, 0.6], [8 * k, 15, 0.6], [8 * k, 15, -2]];
+     s.quad(...(k > 0 ? q : q.reverse()), SHADE);
+   }
+-  // roof line pinnacles
+-  for (const [x, z] of [[-13.5, -2], [13.5, -2], [-21, 1.5], [21, 1.5], [-28, 9], [28, 9], [-28, 46], [28, 46]]) {
+-    lathe(s, x, z, [[33, 0.3, SHADE], [34.2, 0.9, DOME], [35.4, 0.5, DOME], [37.5, 0, DOME]], 6);
+-  }
+-  // the four small domes
+-  for (const x of [-18, 18]) {
+-    for (const z of [11, 41]) {
+-      for (let i = 0; i < 6; i++) {
+-        const t = (i / 6) * Math.PI * 2;
+-        s.pole([x + Math.cos(t) * 3.6, 29, z + Math.sin(t) * 3.6], [x + Math.cos(t) * 3.6, 33.5, z + Math.sin(t) * 3.6], 0.5, WHITE, 0.5, 4);
+-      }
+-      lathe(s, x, z, [[33.2, 4.8, SHADE], [34, 4, DOME], [36, 4.5, DOME], [38, 3.7, DOME], [40, 1.6, DOME], [41, 0.5, DOME], [43, 0, DOME]], 10);
++  // a tower of three storeys over the hall, each under its own wide eave
++  for (const [n, y, r, h] of [[0, 29, 11, 8], [1, 39.2, 8, 7], [2, 48.4, 5.4, 6]]) {
++    lathe(s, 0, 18, [[y - 0.2, r, SHADE], [y + h, r * 0.94, WHITE]], 8, Math.PI / 8);
++    lathe(s, 0, 18, [[y + h, r * 0.94, TRIM], [y + h, r + 1.8, GOLD], [y + h + 0.7, r + 1.6, ROOF], [y + h + 2.2, r * 0.7, ROOF2]], 8, Math.PI / 8);
++    // windows on the three faces that show
++    for (const t of [-1, 0, 1]) {
++      const turn = { z: 18, ry: (t * Math.PI) / 4 };
++      for (const x of n < 2 ? [-1.5, 1.5] : [0]) window_(n === 0 ? 3 : 4, x, y + 2, -r * 0.93 - 0.15, 1.7, h - 3, turn);
+     }
++    if (n < 2) for (const k of [-1, 1]) pavilion(s, k * r * 0.95, y + h + 0.7, 18 - r * 0.5, 1.5 - n * 0.3);
+   }
+-  // the onion dome on its drum
+-  lathe(s, 0, 20, [[28.8, 11.5, SHADE], [30, 11, WHITE], [35.5, 11, SHADE], [36, 11.6, DOME], [39, 12.8, DOME], [42.5, 12.5, DOME], [46, 10.6, DOME], [49, 7.4, DOME], [51.5, 3.8, DOME], [53.5, 1.4, SHADE], [55, 0.5, DOME]], 16);
+-  s.pole([0, 54, 20], [0, 60, 20], 0.3, DARK, 0.08, 5);
+-  lathe(s, 0, 20, [[56, 0.3, DARK], [57, 0.9, DARK], [58, 0.3, DARK]], 6);
+-  for (const x of [-49.5, 49.5]) minaret(s, x, -26);
+-  for (const x of [-43, 43]) minaret(s, x, 52);
+-}
+-
+-// A ragged cloud made of many soft grains
+-function cloud(rand) {
+-  const c = document.createElement("canvas");
+-  c.width = c.height = 256;
+-  const g = c.getContext("2d");
+-  const dab = (x, y, r, a) => {
+-    const fill = g.createRadialGradient(x, y, 0, x, y, r);
+-    fill.addColorStop(0, `rgba(255,255,255,${a})`);
+-    fill.addColorStop(1, "rgba(255,255,255,0)");
+-    g.fillStyle = fill;
+-    g.fillRect(x - r, y - r, r * 2, r * 2);
+-  };
+-  dab(128, 128, 110, 0.6);
+-  for (let i = 0; i < 420; i++) {
+-    const t = rand() * 6.283, d = rand() ** 0.7 * 100;
+-    const r = 3 + rand() * (26 - d * 0.18);
+-    dab(128 + Math.cos(t) * d, 128 + Math.sin(t) * d * 0.85, r, 0.12 + rand() * 0.22);
++  pavilion(s, 0, 56.4, 18, 4);
++  // round towers at the four corners
++  for (const [x, z] of [[-49.5, -26], [49.5, -26], [-43, 52], [43, 52]]) {
++    lathe(s, x, z, [[-6, 3.3, SHADE], [1.4, 3.3, SHADE], [1.4, 2.8, WHITE], [36, 2.5, WHITE]], 10);
++    for (const y of [11, 23, 34.6]) lathe(s, x, z, [[y - 0.9, 2.6, SHADE], [y, 3.3, TRIM], [y + 0.7, 3.3, GOLD], [y + 0.7, 2.5, TRIM]], 10);
++    for (const [row, y] of [[0, 3], [1, 13.5], [2, 25.5]]) window_(row, x, y, z - 2.95, 1.5, 4.5);
++    pavilion(s, x, 36, z, 2.7);
++    // low walls between the towers and the palace
++    if (z < 0) continue;
++  }
++  for (const k of [-1, 1]) {
++    s.at({ x: 38.5 * k, z: 34 }, () => s.box(21, 7, 2, TRIM, WHITE, SHADE, true));
++    for (let x = 30; x < 48; x += 4.2) window_(0, x * k, 1.2, 32.8, 2.2, 4.6);
+   }
+-  const t = new CanvasTexture(c);
+-  t.colorSpace = SRGBColorSpace;
+-  return t;
+ }
+ 
+-// A tower's long soft shadow: foot at the left edge, cap at the right
+-function shade() {
+-  const c = document.createElement("canvas");
+-  c.width = 256;
+-  c.height = 64;
+-  const g = c.getContext("2d");
+-  g.filter = "blur(3px)";
+-  g.fillStyle = "#fff";
+-  g.fillRect(0, 21, 226, 22);
+-  for (const x of [52, 104, 150, 198]) g.fillRect(x, 17, 11, 30);
+-  g.beginPath();
+-  g.ellipse(230, 32, 18, 24, 0, 0, Math.PI * 2);
+-  g.fill();
+-  const t = new CanvasTexture(c);
+-  t.colorSpace = SRGBColorSpace;
+-  return t;
++// An elephant's body, head and cloth, facing +z, its feet on the ground
++function elephant(s, rand) {
++  const skin = "#9a96c4", low = "#5c5688";
++  s.at({ y: 3, z: -0.2 }, () => s.rock(rand, 3, 2.7, 4.4, skin, { low, rough: 0.12 }));
++  s.at({ y: 3.9, z: 2.2 }, () => s.rock(rand, 2, 2.1, 1.8, skin, { low, rough: 0.1 }));
++  for (const k of [-1, 1]) {
++    s.quad([k * 0.7, 4.8, 2], [k * 2, 4.6, 1.7], [k * 1.8, 2.9, 1.8], [k * 0.7, 3.4, 2.1], "#b4a4d0", "#c87aa8");
++    s.pole([k * 0.45, 3.3, 2.9], [k * 0.75, 2.7, 3.8], 0.17, "#fff2d8", 0.04, 4);
++    s.at({ x: k * 0.5, y: 4.3, z: 3.02 }, () => s.box(0.2, 0.2, 0.12, "#201438"));
++  }
++  // the cloth over its back and the cap on its head
++  s.prism([[-1.3, -1.4], [1.3, -1.4], [1.3, 1], [-1.3, 1]], 4.05, 4.5, { cap: ROSE, high: ROSE, low: "#a02868" });
++  for (const k of [-1, 1]) {
++    s.at({ x: k * 1.45, y: 3.4, z: -0.2 }, () => s.box(0.14, 1.6, 2.4, GOLD, ROSE));
++    s.at({ x: k * 1.55, y: 2.6, z: -0.2 }, () => s.box(0.1, 0.25, 2.5, GOLD));
++  }
++  s.at({ y: 4.9, z: 2.35 }, () => s.box(1, 0.25, 1, GOLD, MARIGOLD));
++  s.pole([0, 3.6, -2.3], [0, 2.2, -2.75], 0.14, low, 0.05, 4);
+ }
+ 
+-// Two faces, nose to nose, drawn in a soft orange that thins away downwards
+-function faces() {
+-  const c = document.createElement("canvas");
+-  c.width = 256;
+-  c.height = 208;
+-  const g = c.getContext("2d");
+-  const fill = g.createLinearGradient(0, 0, 0, 208);
+-  fill.addColorStop(0, "rgba(244,172,92,0.7)");
+-  fill.addColorStop(0.55, "rgba(248,192,116,0.45)");
+-  fill.addColorStop(1, "rgba(250,214,150,0)");
+-  g.fillStyle = fill;
+-  // the left one, a little higher, looking right and down
+-  g.beginPath();
+-  g.moveTo(8, 208);
+-  g.bezierCurveTo(0, 130, 24, 100, 40, 72);
+-  g.bezierCurveTo(44, 26, 84, -2, 116, 8);
+-  g.bezierCurveTo(134, 14, 140, 30, 136, 44);
+-  g.lineTo(126, 70);
+-  g.lineTo(134, 84);
+-  g.lineTo(120, 90);
+-  g.bezierCurveTo(118, 100, 126, 104, 116, 108);
+-  g.bezierCurveTo(108, 120, 92, 112, 92, 124);
+-  g.lineTo(100, 208);
+-  g.fill();
+-  // the right one, looking left and up, hair falling behind
+-  g.beginPath();
+-  g.moveTo(108, 208);
+-  g.lineTo(122, 130);
+-  g.bezierCurveTo(106, 130, 106, 118, 116, 114);
+-  g.lineTo(122, 108);
+-  g.lineTo(118, 102);
+-  g.lineTo(136, 92);
+-  g.lineTo(138, 68);
+-  g.bezierCurveTo(144, 36, 180, 30, 200, 50);
+-  g.bezierCurveTo(222, 72, 208, 96, 234, 108);
+-  g.bezierCurveTo(216, 120, 252, 140, 248, 208);
+-  g.fill();
+-  const t = new CanvasTexture(c);
+-  t.colorSpace = SRGBColorSpace;
+-  return t;
++// A shape for instancing, from flat triangles
++function shape(draw) {
++  const s = new Sculpt();
++  draw(s);
++  return s.geometry();
+ }
+ 
+ export function garden(kit) {
+-  const { world, level, part, loose, move, pick, rand, any, spot, group, parts, basic, solid } = kit;
++  const { world, level, part, loose, move, pick, rand, spot, group, parts, basic, owned } = kit;
+ 
+-  // Where the path is, by distance along the garden
+-  const way = [];
+-  for (let b = 183; b <= 219.5; b += 0.02) {
+-    const p = spot(b), u = (p.x + p.z) * R;
+-    if (!way.length || u > way.at(-1)[0]) way.push([u, (p.x - p.z) * R]);
+-  }
+-  way.push([1520, MID]);
+-  const pathV = (u) => {
+-    let a = 0, b = way.length - 1;
+-    while (b - a > 1) {
+-      const m = (a + b) >> 1;
+-      if (way[m][0] > u) b = m;
+-      else a = m;
+-    }
+-    const k = clamp01((u - way[a][0]) / (way[b][0] - way[a][0]));
+-    return way[a][1] + (way[b][1] - way[a][1]) * k;
+-  };
+-  // The channel's edges: the envelope of the zigzag, wide enough for the second line on the left.
+-  const window = (u, take, far = 2.6) => take(...[-far, -far / 2, 0, far / 2, far].map((d) => pathV(u + d)));
+-  const lo = (u) => window(u, Math.min) - 2.6;
+-  const hi = (u) => window(u, Math.max) + 3 + 2.7 - 2.6 * ease(u, 1370, 1395);
+-
+-  /* The ground, the terraces and the water */
+-  // Each bank runs at half a right angle to the way, in long straight runs like the path's own, turning to follow it.
+-  const SWING = 2.4;
+-  const bank = (target) => {
+-    const knots = [[START, target(START)]];
+-    let v = target(START), lean = 1;
+-    for (let u = START + 0.5; u < FRONT; u += 0.5) {
+-      v += lean * 0.5;
+-      const off = v - target(u);
+-      if (off * lean >= SWING) {
+-        knots.push([u, v]);
+-        lean = -lean;
+-      }
+-    }
+-    const [last, from] = knots.at(-1);
+-    knots.push([FRONT, from + lean * (FRONT - last)]);
+-    return knots;
+-  };
+-  const along = (knots) => (u) => {
+-    let i = 0;
+-    while (i + 2 < knots.length && knots[i + 1][0] < u) i++;
+-    const [a, va] = knots[i], [b, vb] = knots[i + 1];
+-    return va + (vb - va) * clamp01((u - a) / (b - a || 1));
+-  };
+-  const banks = [bank((u) => lo(u) - SWING + 0.6), bank((u) => hi(u) + SWING - 0.6)];
+-  const [near, out] = banks.map(along);
+-  const us = [START];
+-  for (const u of [...banks.flat().map(([u]) => u), FRONT].sort((a, b) => a - b)) {
+-    while (u - us.at(-1) > 6) us.push(us.at(-1) + 5);
+-    if (u - us.at(-1) > 0.01) us.push(u);
+-  }
++  const way = road(spot), plan = gardenPlan(spot);
++  const { near, far: out, ts } = banks(spot);
+   const jags = new Map();
+   const jag = (u, side) => {
+     const k = `${Math.floor(u / 7)}:${side}`;
+     if (!jags.has(k)) jags.set(k, pick(-4, 4));
+     return jags.get(k);
+   };
+-  const edge = (u, side) => MID + side * (66 + jag(u, side));
++  const edge = (u, side) => MID + side * (135 + jag(u, side));
+   const wall = (s, a, b, va, vb, top, low, side, colour) => {
+     const q = [P(a, va, top), P(a, va, low), P(b, vb, low), P(b, vb, top)];
+     s.quad(...(side < 0 ? q : q.reverse()), colour);
+   };
+   const flat = (s, a, b, a0, b0, a1, b1, y, colour) => s.quad(P(a, a0, y), P(b, a1, y), P(b, b1, y), P(a, b0, y), colour);
+ 
++  // Night things keep a little light of their own
++  const stone = world.haze.add(painted({ emissive: "#1a1230" })), pale = world.haze.add(painted({ emissive: "#58304a" }));
++  owned.push(stone, pale);
++  const solidly = (s, mat, shadow = false) => {
++    const mesh = s.mesh(mat, shadow);
++    s.pos.length = 0;
++    s.col.length = 0;
++    return mesh;
++  };
++
+   const CHUNK = 14;
+-  for (let from = 0; from < us.length - 1; from += CHUNK) {
+-    const list = us.slice(from, from + CHUNK + 1);
++  for (let from = 0; from < ts.length - 1; from += CHUNK) {
++    const list = ts.slice(from, from + CHUNK + 1);
+     part(BEFORE, Infinity, (s) => {
+       for (let i = 0; i + 1 < list.length; i++) {
+         const a = list[i], b = list[i + 1];
+-        // a raised stone lip, a pale step, then the open ground, paling towards its far edge
++        // a raised stone lip, a step, then the open ground, deepening towards its far edge
+         for (const [side, e0, e1] of [[-1, near(a), near(b)], [1, out(a), out(b)]]) {
+-          const at = (e, d) => e + side * d;
++          const at_ = (e, d) => e + side * d;
+           const strip = (from_, to, y, colour) => {
+             const [p0, q0] = side < 0 ? [to, from_] : [from_, to];
+-            flat(s, a, b, at(e0, p0), at(e0, q0), at(e1, p0), at(e1, q0), y, colour);
++            flat(s, a, b, at_(e0, p0), at_(e0, q0), at_(e1, p0), at_(e1, q0), y, colour);
+           };
+           strip(0, 0.7, 0.3, LIP);
+           strip(0.7, 3.2, 0.22, SLAB);
+           const rim0 = edge(a, side), rim1 = edge(b, side), mid0 = rim0 - side * 22, mid1 = rim1 - side * 22;
+-          flat(s, a, b, ...(side < 0 ? [mid0, at(e0, 3.2), mid1, at(e1, 3.2)] : [at(e0, 3.2), mid0, at(e1, 3.2), mid1]), 0.12, GRASS);
++          flat(s, a, b, ...(side < 0 ? [mid0, at_(e0, 3.2), mid1, at_(e1, 3.2)] : [at_(e0, 3.2), mid0, at_(e1, 3.2), mid1]), 0.12, GRASS);
+           const q = [P(a, mid0, 0.12), P(b, mid1, 0.12), P(b, rim1, 0.12), P(a, rim0, 0.12)], c = [GRASS, GRASS, FADE, FADE];
+           const o = side > 0 ? [0, 1, 2, 3] : [3, 2, 1, 0];
+           s.tri(q[o[0]], q[o[1]], q[o[2]], c[o[0]], c[o[1]], c[o[2]]).tri(q[o[0]], q[o[2]], q[o[3]], c[o[0]], c[o[2]], c[o[3]]);
+           wall(s, a, b, e0, e1, 0.3, -1.2, -side, WALL);
+-          wall(s, a, b, at(e0, 3.2), at(e1, 3.2), 0.22, 0.1, side, LIP);
++          wall(s, a, b, at_(e0, 3.2), at_(e1, 3.2), 0.22, 0.1, side, LIP);
+           wall(s, a, b, rim0, rim1, 0.12, -4, side, FADE);
+         }
+       }
+-    }, { shadow: false }); // shading comes from the towers and trees
++    }, { shadow: false });
+     parts.at(-1).meshes.forEach((m) => { m.receiveShadow = true; });
+   }
+-  // the water, pale as the haze
++  // the water, dark as the sky
+   part(BEFORE, Infinity, (s) => {
+-    for (let i = 0; i + 1 < us.length; i++) {
+-      const a = us[i], b = us[i + 1];
+-      s.quad(P(a, near(a) - 0.3, -0.16), P(b, near(b) - 0.3, -0.16), P(b, out(b) + 0.3, -0.16), P(a, out(a) + 0.3, -0.16), "#c9cbc2");
++    for (let i = 0; i + 1 < ts.length; i++) {
++      const a = ts[i], b = ts[i + 1];
++      s.quad(P(a, near(a) - 0.3, -0.16), P(b, near(b) - 0.3, -0.16), P(b, out(b) + 0.3, -0.16), P(a, out(a) + 0.3, -0.16), "#1c4a74");
+     }
+   }, { shadow: false });
+   parts.at(-1).meshes.forEach((m) => { m.receiveShadow = true; });
+ 
+-  const m4 = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), pos = new Vector3(), size = new Vector3();
+-  const dust = cloud(rand), flat1 = new PlaneGeometry(1, 1), lying = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+-  // Deep teal round the line, only early on and over the last stretch
+-  const deep = basic({ map: glow("#3f6a70", "#2f5b64"), transparent: true, depthWrite: false, opacity: 0 });
+-  const pool = world.instanced(lying, deep, 1);
+-  pool.frustumCulled = false;
+-  group.add(pool);
+-  parts.push({ from: BEFORE, to: Infinity, meshes: [pool] });
+-  move(BEFORE, Infinity, (b) => {
+-    deep.opacity = 0.95 * Math.max(1 - ease(b, 188.6, 190), ease(b, 207, 208.5));
+-    pool.visible = deep.opacity > 0;
+-    const p = spot(Math.min(b, 219.5) - 0.3);
+-    pool.setMatrixAt(0, m4.compose(pos.set(p.x, -0.14, p.z), q.setFromAxisAngle(up, Math.PI / 4), size.set(38, 1, 56)));
+-    pool.instanceMatrix.needsUpdate = true;
+-  });
+-  // Ragged pale patches of foam, mostly along the banks, in two sets that drift past one another
+-  const froth = basic({ map: dust, color: "#ffffff", transparent: true, depthWrite: false, opacity: 1 });
+-  const foam = [0, 1].map((n) => {
+-    const spots = [];
+-    for (let u = START + n * 2; u < FRONT - 3; u += pick(1.4, 3)) {
+-      const k = rand(), v = k < 0.42 ? near(u) + pick(0, 0.9) : k < 0.84 ? out(u) - pick(0, 0.9) : near(u) + (out(u) - near(u)) * pick(0.2, 0.8);
+-      spots.push({ u, v, w: pick(2, 4.6) * (k < 0.84 ? 1 : 0.6), l: pick(2.4, 6), turn: Math.PI / 4 + pick(-0.8, 0.8) });
+-    }
+-    const mesh = world.instanced(lying, froth, spots.length);
+-    mesh.frustumCulled = false;
+-    spots.forEach((f, i) => mesh.setMatrixAt(i, m4.compose(pos.set(...P(f.u, f.v, -0.1 - n * 0.015)), q.setFromAxisAngle(up, f.turn), size.set(f.w, 1, f.l))));
++  const m4 = new Matrix4(), m5 = new Matrix4(), q = new Quaternion(), e = new Euler(), pos = new Vector3(), size = new Vector3(), tint = new Color();
++  const put = (mesh, i, x, y, z, sx = 1, sy = sx, sz = sx, ry = 0) =>
++    mesh.setMatrixAt(i, m4.compose(pos.set(x, y, z), q.setFromEuler(e.set(0, ry, 0)), size.set(sx, sy, sz)));
++  const hide = (mesh, i) => mesh.setMatrixAt(i, m4.makeScale(0, 0, 0));
++  const many = (geo, mat, count, from = BEFORE - 2) => {
++    const mesh = world.instanced(geo, mat, count);
+     group.add(mesh);
+-    parts.push({ from: BEFORE, to: Infinity, meshes: [mesh] });
++    parts.push({ from, to: Infinity, meshes: [mesh] });
+     return mesh;
++  };
++  const changed = (...list) => list.forEach((mesh) => {
++    mesh.instanceMatrix.needsUpdate = true;
++    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+   });
+-  move(BEFORE, Infinity, (b, t) => {
+-    foam.forEach((m, i) => {
+-      const k = Math.sin(t * (0.9 + i * 0.3) + i * 2) * 0.5;
+-      m.position.set(k * R, 0, k * R);
+-    });
+-  });
+-  // the ragged pale edge in front of the palace
+-  part(BEFORE, Infinity, (s) => {
+-    for (let v = -172; v < -80; v += pick(0.8, 2)) {
+-      s.tri(P(FRONT + 0.5, v - 1, 0.36), P(FRONT + 0.5, v + 1.4, 0.36), P(FRONT - pick(0.6, 3.2), v + pick(-1, 1), 0.36), "#f6f1ea");
+-    }
+-  }, { shadow: false });
+ 
+-  part(BEFORE, Infinity, (s) => {
+-    for (const [a, va, b, vb] of FINS) {
+-      const len = Math.hypot(b - a, vb - va), across = [(-(vb - va) / len) * 0.45, ((b - a) / len) * 0.45];
+-      const [p, o] = [P(a, va, 0), P(b, vb, 0)];
+-      const d = P(across[0], across[1], 0);
+-      s.prism([[p[0] + d[0], p[2] + d[2]], [o[0] + d[0], o[2] + d[2]], [o[0] - d[0], o[2] - d[2]], [p[0] - d[0], p[2] - d[2]]], 0, 0.7, { cap: "#d3c19d", high: "#b8a285", low: "#a58f72" });
++  const soft = glow("#ffa540", "#fff0c0");
++  owned.push(soft);
++  const halo = basic({ map: soft, transparent: true, depthWrite: false, blending: 2, opacity: 0.6 });
++  const lying = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
++  const flame = shape((s) => {
++    const p = [[0, 0.62, 0], [0.2, 0.18, 0], [0, 0.18, 0.2], [-0.2, 0.18, 0], [0, 0.18, -0.2], [0, 0, 0]];
++    for (let i = 1; i <= 4; i++) {
++      const a = p[i], b = p[(i % 4) + 1];
++      s.tri(p[0], b, a, "#fff6d0", "#ffb43a", "#ffb43a").tri(p[5], a, b, "#ff7a2a", "#ffb43a", "#ffb43a");
+     }
+   });
++  const lit = basic({ vertexColors: true });
+ 
+-  // The palace is lit a little from itself so it stays pale seen against the light
+-  const pale = world.haze.add(painted({ emissive: "#877679" }));
+-  kit.owned.push(pale);
+-  // and the towers and trees a little, as the recording has no dark sides
+-  const warm = world.haze.add(painted({ emissive: "#6a3c36" })), leaf = world.haze.add(painted({ emissive: "#2e3822" }));
+-  kit.owned.push(warm, leaf);
+-  /* Towers, in clusters so those behind the camera are skipped */
++  /* Lamp towers: tiered stone pillars with a ring of lamps on each collar */
++  const TIERS = [3, 5.8, 8.6, 11.4];
+   for (let i = 0; i < 4; i++) {
+-    const near = [1190, 1232, 1270, 1310][i], far = [1232, 1270, 1310, 1350][i];
++    const from = [1190, 1232, 1270, 1310][i], to = [1232, 1270, 1310, 1350][i];
+     part(BEFORE - 2, Infinity, (s) => {
+-      TOWERS.filter(([u]) => u >= near && u < far).forEach(([u, v]) => tower(s, u, v, rand));
+-      const mesh = s.mesh(warm, false);
+-      s.pos.length = 0;
+-      return [mesh];
++      for (const [u, v] of TOWERS.filter(([t]) => t >= from && t < to)) {
++        const [x, , z] = P(u, v, 0), wide = (y) => 1.25 - y * 0.026;
++        lathe(s, x, z, [[-0.5, 1.9, "#6a4a80"], [0.9, 1.9, "#8a6a9c"], [0.9, wide(1), "#a0728e"], [13, wide(13), "#c08a9a"]], 8);
++        for (const y of TIERS) lathe(s, x, z, [[y - 0.8, wide(y), "#7a5480"], [y, 1.9, GOLD], [y + 0.3, 1.9, "#e0a48c"], [y + 0.3, wide(y), "#c08a9a"]], 8);
++        lathe(s, x, z, [[13, wide(13), GOLD], [14, 1.8, "#e0a48c"], [14, 0, "#8a5a70"]], 8);
++      }
++      return [solidly(s, stone)];
+     });
+   }
+-
+-  /* Round trees and tall cypresses */
+-  const trees = TREES.map(([u, across]) => [u, pathV(u) + across]);
+-  for (let u = 1262; u < FRONT - 3; u += 5) {
+-    for (const side of [-1, 1]) {
+-      const v = MID + side * pick(14, 40);
+-      if (u > 1285 || rand() < 0.4) trees.push([u + pick(-2, 2), v]);
++  const towerLamps = [];
++  TOWERS.forEach(([u, v]) => {
++    const [x, , z] = P(u, v, 0), beat = way.beatAt(u);
++    TIERS.forEach((y, tier) => {
++      for (let i = 0; i < 8; i++) towerLamps.push({ x: x + Math.cos(i * 0.785) * 1.65, y: y + 0.3, z: z + Math.sin(i * 0.785) * 1.65, beat, tier, s: 0.8 });
++    });
++    towerLamps.push({ x, y: 14, z, beat, tier: 4, s: 2.1 });
++  });
++  /* Little lamps lining the channel */
++  for (let u = 1199; u < FRONT - 2; u += 3.3) {
++    for (const v of [near(u) - 0.35, out(u) + 0.35]) {
++      const [x, , z] = P(u, v, 0);
++      towerLamps.push({ x, y: 0.3, z, beat: way.beatAt(u), tier: 0, s: 0.75, low: true });
+     }
+   }
+-  const tree = (s, u, v) => {
+-    const [x, , z] = P(u, v, 0);
+-    if (rand() < 0.38) {
+-      const h = pick(7.5, 10.5), r = pick(1.3, 1.7), turn = rand();
+-      lathe(s, x, z, [[0, r * 0.85, "#5f7c40"], [h * 0.35, r, "#769455"], [h * 0.8, r * 0.95, "#8cab66"], [h, r * 0.55, "#a2bf79"], [h + 0.25, 0, "#a2bf79"]], 6, turn);
+-    } else {
+-      const w = pick(4.8, 6.8);
+-      s.at({ x, y: w * 0.45, z, ry: rand() * 6 }, () => s.rock(rand, w, w * pick(0.85, 1.05), w, "#adc783", { low: "#5c7a43", rough: 0.22 }));
+-      s.pole([x, 0, z], [x, w * 0.3, z], 0.3, "#7b604c", 0.25, 4);
++  const flames = many(flame, lit, towerLamps.length);
++  const halos = many(lying, halo, towerLamps.length);
++  move(BEFORE - 2, Infinity, (b) => {
++    towerLamps.forEach((l, i) => {
++      // tier by tier up the tower, ahead of the line
++      const on = ease(b, l.beat - 6 + l.tier * 0.45, l.beat - 5.2 + l.tier * 0.45);
++      const finale = ease(b, 214, 215);
++      const s = l.s * Math.max(on, finale) * (world.calm ? 1 : 1 + 0.18 * Math.sin(b * Math.PI + l.tier * 1.3 + i));
++      if (s <= 0) {
++        hide(flames, i);
++        hide(halos, i);
++        return;
++      }
++      put(flames, i, l.x, l.y, l.z, s);
++      put(halos, i, l.x, l.y + (l.low ? 0.03 : 0.1), l.z, (l.low ? 2 : 1.25) * s, 1, (l.low ? 2 : 1.25) * s);
++    });
++    changed(flames, halos);
++  });
++
++  /* Fountains that leap with the melody */
++  part(BEFORE, Infinity, (s) => {
++    for (const f of plan.fountains) {
++      const [x, , z] = P(f.t, f.a, 0);
++      lathe(s, x, z, [[0, 1.5, "#8a6aa0"], [0.75, 1.75, GOLD], [0.75, 1.45, "#e0a48c"], [0.5, 1.4, TEAL], [0.5, 0, "#4fe0d8"]], 10);
++      s.pole([x, 0.4, z], [x, 1.2, z], 0.2, GOLD, 0.1, 5);
+     }
++    return [solidly(s, stone)];
++  });
++  const corners = level.turns.map((t) => t.beat - FIRST).filter((b) => b > 180);
++  const DROPS = 8, ARCS = 6, EACH = DROPS * ARCS;
++  const water = many(new OctahedronGeometry(0.2), basic({ color: "#ffffff", transparent: true, opacity: 0.85, depthWrite: false }), plan.fountains.length * EACH);
++  plan.fountains.forEach((f, n) => {
++    for (let i = 0; i < EACH; i++) water.setColorAt(n * EACH + i, tint.set(i < DROPS ? "#eafffc" : n % 3 === 0 ? "#8ff0e8" : n % 3 === 1 ? "#ff9ac8" : "#ffd27a"));
++  });
++  // how hard the melody pushes: a leap on each corner that falls away
++  const push = (b, odd) => corners.reduce((top, c, k) => {
++    const d = b - c;
++    return d < 0 || d > 3 ? top : Math.max(top, ease(d, 0, 0.3) * Math.exp(-Math.max(0, d - 0.3) * 1.7) * ((k + odd) % 2 ? 0.45 : 1));
++  }, 0);
++  move(BEFORE, Infinity, (b) => {
++    plan.fountains.forEach((f, n) => {
++      const on = ease(b, f.beat - 6, f.beat - 4.5), k = push(b, f.i);
++      const [x, , z] = P(f.t, f.a, 0), tall = (1.3 + 3.4 * k) * on;
++      for (let a = 0; a < ARCS; a++) {
++        for (let d = 0; d < DROPS; d++) {
++          const i = n * EACH + a * DROPS + d, w = (d / DROPS + b * 0.9) % 1;
++          if (on <= 0) hide(water, i);
++          else if (!a) put(water, i, x, 1.2 + tall * 1.35 * w, z, 1.25 - w * 0.6);
++          else {
++            const t = (a / (ARCS - 1)) * Math.PI * 2 + n, r = (0.4 + 0.9 * k) * w * 1.3;
++            put(water, i, x + Math.cos(t) * r, 1.2 + tall * 3.2 * w * (1 - w) * 0.9 - w * 0.6, z + Math.sin(t) * r, 0.85);
++          }
++        }
++      }
++    });
++    changed(water);
++  });
++
++  /* Elephants that walk up and raise their lanterns */
++  const herd = plan.elephants;
++  const hide_ = shape((s) => elephant(s, rand));
++  const leg = shape((s) => {
++    s.pole([0, 0, 0], [0, -2.2, 0], 0.5, "#837fb0", 0.42, 6);
++    s.pole([0, -1.9, 0], [0, -2.2, 0], 0.47, GOLD, 0.47, 6);
++  });
++  const trunk = shape((s) => s.pole([0, 0, 0], [0, -1.15, 0], 0.4, "#8c88b8", 0.26, 6));
++  const lamp = shape((s) => {
++    s.pole([0, 0, 0], [0, -0.6, 0], 0.05, GOLD, 0.05, 3);
++    lathe(s, 0, 0, [[-1.6, 0.25, GOLD], [-1.45, 0.55, "#ffe9a0"], [-0.9, 0.62, "#ffc24a"], [-0.6, 0.25, ROSE], [-0.5, 0, ROSE]], 8);
++  });
++  const skin = world.haze.add(painted({ emissive: "#2a2048" }));
++  owned.push(skin);
++  const bodies = many(hide_, skin, herd.length);
++  const legs = many(leg, skin, herd.length * 4);
++  const trunks = many(trunk, skin, herd.length * 3);
++  const held = many(lamp, lit, herd.length);
++  const held2 = many(lying, halo, herd.length);
++  bodies.castShadow = legs.castShadow = true;
++  const whole = new Matrix4(), one = new Matrix4(), turned = new Quaternion(), end = new Vector3();
++  const piece = (mesh, i, x, y, z, rx = 0, rz = 0) => {
++    one.compose(pos.set(x, y, z), turned.setFromEuler(e.set(rx, 0, rz)), size.set(1, 1, 1));
++    mesh.setMatrixAt(i, m5.multiplyMatrices(whole, one));
+   };
+-  // none may stand in the channel, nor in a tower
+-  const clear = ([u, v]) => u < FRONT - 2 && (v < near(u) - 2.5 || v > out(u) + 2.5) && TOWERS.every(([a, b]) => Math.hypot(a - u, b - v) > 4.5);
+-  const stand = trees.filter(clear);
+-  for (let near = 1258; near < FRONT; near += 30) {
++  move(BEFORE - 2, Infinity, (b) => {
++    herd.forEach((el, n) => {
++      const come = ease(b, el.beat - 7, el.beat - 2.5), back = (1 - come) * 6;
++      const show = ease(b, el.beat - 8.5, el.beat - 7);
++      const lift = ease(b, el.beat - 2.4, el.beat - 0.8);
++      const [x, z] = at(el.a + el.side * back, el.t);
++      const ry = Math.atan2(-el.side * R - R * lift, el.side * R - R * lift);
++      whole.compose(pos.set(x, 0.12, z), q.setFromEuler(e.set(0, ry, 0)), size.setScalar(1.35 * show));
++      const walking = come > 0 && come < 1, stride = walking ? Math.sin(back * 2.6) : 0;
++      const breathe = Math.sin(b * Math.PI * 0.5 + n * 2) * 0.05;
++      piece(bodies, n, 0, Math.abs(stride) * 0.12, 0);
++      [[-0.9, 1.1, 1], [0.9, 1.1, -1], [-0.9, -1.5, -1], [0.9, -1.5, 1]].forEach(([lx, lz, way_], i) => piece(legs, n * 4 + i, lx, 2.2 + Math.max(0, stride * way_) * 0.25, lz, stride * way_ * 0.4));
++      // the trunk curls forward and up
++      let ty = 3.7, tz = 3;
++      for (let i = 0; i < 3; i++) {
++        const bend = -(0.25 + i * 0.15 + breathe) * (1 - lift) - (0.9 + i * 0.75) * lift;
++        piece(trunks, n * 3 + i, 0, ty, tz, bend);
++        ty -= Math.cos(bend) * 1.1;
++        tz -= Math.sin(bend) * 1.1;
++      }
++      end.set(0, ty, tz).applyMatrix4(whole);
++      put(held, n, end.x, end.y, end.z, show, show, show, ry);
++      put(held2, n, end.x, end.y - 1.1, end.z, 4.5 * lift + 0.01, 1, 4.5 * lift + 0.01);
++    });
++    changed(bodies, legs, trunks, held, held2);
++  });
++
++  /* Round trees and tall cypresses, dark against the lamps */
++  for (let from = 1225; from < FRONT; from += 30) {
+     part(BEFORE, Infinity, (s) => {
+-      stand.filter(([u]) => u >= near && u < near + 30).forEach(([u, v]) => tree(s, u, v));
++      for (const t of plan.trees.filter((t) => t.t >= from && t.t < from + 30)) {
++        const [x, , z] = P(t.t, t.a, 0);
++        if (t.cypress) lathe(s, x, z, [[0, t.r * 0.85, "#23584e"], [t.h * 0.35, t.r, "#2e6e5a"], [t.h * 0.8, t.r * 0.95, "#3f8a68"], [t.h, t.r * 0.55, "#57a85a"], [t.h + 0.25, 0, "#57a85a"]], 6, t.turn);
++        else {
++          s.at({ x, y: t.h * 0.45, z, ry: t.turn }, () => s.rock(rand, t.h, t.h, t.h, "#57a87a", { low: "#1f4a50", rough: 0.22 }));
++          s.pole([x, 0, z], [x, t.h * 0.3, z], 0.3, "#6a4a5c", 0.25, 4);
++        }
++      }
+       if (!s.pos.length) return [];
+-      const mesh = s.mesh(leaf, false);
+-      s.pos.length = 0;
+-      return [mesh];
++      return [solidly(s, stone)];
+     });
+   }
+ 
+-  // their long soft shadows, all thrown to the right
+-  const dusk = basic({ map: shade(), color: "#8c7260", transparent: true, depthWrite: false, opacity: 0.45 });
+-  const thrown = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0);
+-  const lay = (list, wide, long) => {
+-    const mesh = world.instanced(thrown, dusk, list.length);
+-    mesh.frustumCulled = false;
+-    list.forEach(([u, v], i) => mesh.setMatrixAt(i, m4.compose(pos.set(...P(u, v, 0.31)), q.setFromAxisAngle(up, -Math.PI * 0.75), size.set(long, 1, wide))));
+-    group.add(mesh);
+-    parts.push({ from: BEFORE, to: Infinity, meshes: [mesh] });
+-  };
+-  lay(TOWERS, 4.2, 16);
+-  lay(stand, 4.4, 7.5);
+-
+-  /* Pastel cubes: two loose rows along the water, and two heaps on the platform */
+-  const spots = [];
+-  const cube = (u, v, y, s) => {
+-    const [x, , z] = P(u, v, 0);
+-    spots.push({ x, y, z, size: s, ry: Math.PI / 4 + pick(-0.6, 0.6), colour: any(PASTELS.concat("#f0b8f4", "#b8d8f8", "#b8f4cc", "#f8f49c")) });
+-  };
+-  for (let u = 1198; u < FRONT - 4; u += pick(1.3, 2.7)) {
+-    const side = rand() < 0.5 ? -1 : 1, v = side < 0 ? near(u) - pick(2.5, 12) : out(u) + pick(2.5, 10);
+-    // not on a tower, nor on the 90% mark
+-    if (TOWERS.every(([a, b]) => Math.hypot(a - u, b - v) > 3.5) && Math.hypot(u - 1246.8, v + 135.2) > 3) cube(u, v, 0.12, 1.6);
+-  }
+-  for (const v of [MID + 10.5, MID - 9.5]) {
+-    for (let i = 0; i < 15; i++) cube(1416 + (i % 5) * 3 + pick(-1, 1), v + (Math.floor(i / 5) - 1) * 3 + pick(-1, 1), 0.34, 1.3);
++  /* Flower patterns on the steps, unfolding as the line comes */
++  const rings = shape((s) => {
++    [[1.25, ROSE], [0.95, MARIGOLD], [0.62, TEAL], [0.28, WARM]].forEach(([r, c], n) => {
++      for (let i = 0; i < 12; i++) {
++        const p = (k) => [Math.cos(k * 0.5236) * r * (k % 2 ? 0.72 : 1), n * 0.01, Math.sin(k * 0.5236) * r * (k % 2 ? 0.72 : 1)];
++        s.tri([0, n * 0.01, 0], p(i + 1), p(i), c);
++      }
++    });
++  });
++  const blooms = [];
++  for (let u = 1204, i = 0; u < FRONT - 4; u += 5.5, i++) {
++    const side = i % 2 ? 1 : -1;
++    blooms.push({ u, v: side > 0 ? out(u) + 1.9 : near(u) - 1.9, beat: way.beatAt(u) });
+   }
+-  kit.cubes(BEFORE - 1, Infinity, spots);
++  const rangoli = many(rings, basic({ vertexColors: true, side: 2 }), blooms.length);
++  move(BEFORE - 2, Infinity, (b) => {
++    blooms.forEach((f, i) => {
++      const k = ease(b, f.beat - 3, f.beat - 1.5);
++      const [x, , z] = P(f.u, f.v, 0);
++      if (k <= 0) hide(rangoli, i);
++      else put(rangoli, i, x, 0.26, z, k * 1.15, 1, k * 1.15, (1 - k) * 2.5);
++    });
++    changed(rangoli);
++  });
+ 
+-  /* The plain beyond, which the last powder cloud brings in */
+-  part(215.75, Infinity, (s) => {
+-    const bands = [[1250, "#ddd3ac"], [1380, "#cfc995"], [1520, "#c6c48e"], [1720, "#d4d2a8"]];
++  /* The plain beyond, under the palace */
++  part(194, Infinity, (s) => {
++    const bands = [[1250, "#3a4a70"], [1380, "#32406a"], [1520, "#263060"], [1720, "#1b1f4a"]];
+     for (let i = 0; i + 1 < bands.length; i++) {
+       const [a, ca] = bands[i], [b, cb] = bands[i + 1];
+-      const q = [P(a, MID - 320, -0.7), P(b, MID - 320, -0.7), P(b, MID + 320, -0.7), P(a, MID + 320, -0.7)];
+-      s.tri(q[0], q[1], q[2], ca, cb, cb).tri(q[0], q[2], q[3], ca, cb, ca);
++      const q_ = [P(a, MID - 320, -0.7), P(b, MID - 320, -0.7), P(b, MID + 320, -0.7), P(a, MID + 320, -0.7)];
++      s.tri(q_[0], q_[1], q_[2], ca, cb, cb).tri(q_[0], q_[2], q_[3], ca, cb, ca);
+     }
+   }, { shadow: false });
+ 
++  /* Sky lanterns, let go in hundreds */
++  const paper = shape((s) => lathe(s, 0, 0, [[0, 0.4, "#fff3b0"], [0.45, 0.66, "#ffc24a"], [1.15, 0.55, "#ff8a3a"], [1.3, 0, "#e2506a"]], 5));
++  const rising = [];
++  const goes = corners.filter((b) => b > 193 && b < 222);
++  for (let i = 0; i < 420; i++) {
++    // more of them as the night goes on, each batch on a note
++    const beat = goes[Math.floor(Math.sqrt(rand()) * goes.length)] + pick(0, 0.3);
++    const t = way.tAt(Math.min(beat, 219)) + pick(-6, 90), side = rand() < 0.5 ? -1 : 1;
++    rising.push({ beat, t, a: way.smoothA(Math.min(t, 1420)) + side * pick(21, 66), up: pick(1.3, 2.6), phase: rand() * 6, s: pick(0.8, 1.4) });
++  }
++  const sky = many(paper, basic({ vertexColors: true, fog: false }), rising.length, 193);
++  move(193, Infinity, (b) => {
++    rising.forEach((l, i) => {
++      const age = b - l.beat;
++      if (age <= 0) return hide(sky, i);
++      // off the ground gently, then steadily up
++      const y = 0.4 + l.up * (age < 2 ? (age * age) / 4 : age - 1);
++      const [x, z] = at(l.a + Math.sin(age * 0.5 + l.phase) * 1.1, l.t + age * 0.35);
++      put(sky, i, x, y, z, l.s * ease(age, 0, 0.8));
++    });
++    changed(sky);
++  });
++
+   /* The way into the palace, in place of the pyramid and the slab under it */
+   for (const p of world.laid ?? []) if (Math.abs(p.beat - level.pyramid.beat) < 0.01) world.hide(p);
+   const corner = 1394.1;
+   part(BEFORE, Infinity, (s) => {
+-    const top = "#9a6a5c", side = "#80554b";
++    const top = "#e6c692", side = "#a87a72";
+     const poly = [[corner + 1.4, MID - 1], [DOOR + 18, MID - 1], [DOOR + 18, MID + 1], [corner - 0.6, MID + 1], [corner - 1.4, MID + 0.2], [corner - 0.2, MID - 1]]
+       .map(([u, v]) => { const p = P(u, v, 0); return [p[0], p[2]]; });
+     s.prism(poly, -7, 0.5, { cap: top, high: side, low: side });
+   });
+ 
+   const [px, , pz] = P(DOOR, MID, 0);
+-  part(206, Infinity, (s) => {
+-    s.at({ x: px, z: pz, ry: Math.PI / 4 }, () => palace(s));
+-    const mesh = s.mesh(pale);
+-    s.pos.length = 0;
+-    return [mesh];
++  const rows = Array.from({ length: 5 }, () => new Sculpt());
++  part(194, Infinity, (s) => {
++    s.at({ x: px, z: pz, ry: Math.PI / 4 }, () => palace(s, rows));
++    return [solidly(s, pale)];
++  });
++  // Its windows, dark until their storey is lit
++  const glass = rows.map((s) => {
++    const pts = s.pos;
++    for (let i = 0; i < pts.length; i += 3) {
++      const x = pts[i], z = pts[i + 2];
++      pts[i] = px + (x + z) * R;
++      pts[i + 2] = pz + (z - x) * R;
++    }
++    const mat = basic({ color: "#3a2450", side: 2 });
++    const mesh = s.mesh(mat, false);
++    group.add(mesh);
++    parts.push({ from: 194, to: Infinity, meshes: [mesh] });
++    return mat;
++  });
++  const dim = new Color("#3a2450"), warm_ = new Color("#ffdc7a");
++  move(194, Infinity, (b) => {
++    glass.forEach((mat, i) => mat.color.lerpColors(dim, warm_, ease(b, 209 + i * 1.6, 209.8 + i * 1.6)));
+   });
+   // inside: warm walls that make their own light
+   const inside = basic({ vertexColors: true });
+-  part(206, Infinity, (s) => {
++  part(194, Infinity, (s) => {
+     s.at({ x: px, z: pz, ry: Math.PI / 4 }, () => {
+-      const warm = "#ffb45c", deep = "#c2602c", lit = "#ffe2a0";
++      const warm = "#ffb45c", deep = "#c2602c", lit_ = "#ffe2a0";
+       // side walls, ceiling, the far wall with a lit arch, and a red runner beside the way
+       for (const k of [-1, 1]) {
+         const w = [[5.95 * k, 0.36, 0.6], [5.95 * k, 0.36, 19], [5.95 * k, 19, 19], [5.95 * k, 19, 0.6]];
+@@ -542,45 +561,43 @@ export function garden(kit) {
+       }
+       s.quad([-6, 18.95, 0.6], [6, 18.95, 0.6], [6, 18.95, 19], [-6, 18.95, 19], deep);
+       face(s, 18.9, -6, 6, 1, () => 0.3, () => 19, warm);
+-      face(s, 18.7, -3.6, 3.6, 12, () => 0.36, (x) => arch(x, 3.6, 8, 13), lit);
+-      s.quad([-6, 0.37, 0.6], [-6, 0.37, 19], [6, 0.37, 19], [6, 0.37, 0.6], "#e79a54");
++      face(s, 18.7, -3.6, 3.6, 12, () => 0.36, (x) => arch(x, 3.6, 8, 13), lit_);
++      s.quad([-6, 0.37, 0.6], [-6, 0.37, 19], [6, 0.37, 19], [6, 0.37, 0.6], "#c8486a");
+     });
+-    const mesh = s.mesh(inside, false);
+-    s.pos.length = 0;
+-    return [mesh];
++    return [solidly(s, inside)];
+   }, { shadow: false });
+ 
+   // Two tall arched leaves that swing inwards as the line comes near
+   const leaves = [1, -1].map((k) => {
+     let mesh;
+-    part(206, Infinity, (s) => {
++    part(194, Infinity, (s) => {
+       const top = (x) => arch(x + 5.6 * k, 5.6, 12, 18); // x from the hinge
+       const [a, b] = k > 0 ? [-5.6, 0] : [0, 5.6];
+-      face(s, 0, a, b, 8, () => 0.4, top, "#8a5138");
+-      for (const y of [1, 4.6, 8.2, 11.8]) face(s, -0.08, a + 0.5, b - 0.5, 1, () => y, () => y + 0.5, "#e2ab5c");
++      face(s, 0, a, b, 8, () => 0.4, top, ROOF2);
++      for (const y of [1, 4.6, 8.2, 11.8]) face(s, -0.08, a + 0.5, b - 0.5, 1, () => y, () => y + 0.5, GOLD);
+       for (const y of [2.6, 6.2, 9.8]) {
+-        for (const x of [a + 1.5, b - 1.5]) s.at({ x, y, z: -0.15 }, () => s.box(0.55, 0.55, 0.2, "#f4cc7c"));
++        for (const x of [a + 1.5, b - 1.5]) s.at({ x, y, z: -0.15 }, () => s.box(0.55, 0.55, 0.2, TRIM));
+       }
+       // the back of the leaf, seen once it stands open
+       for (let i = 0; i < 8; i++) {
+         const c = a + ((b - a) * i) / 8, d = a + ((b - a) * (i + 1)) / 8;
+-        s.quad([c, 0.4, 0.3], [d, 0.4, 0.3], [d, top(d), 0.3], [c, top(c), 0.3], "#c98450");
++        s.quad([c, 0.4, 0.3], [d, 0.4, 0.3], [d, top(d), 0.3], [c, top(c), 0.3], ROOF);
+       }
+       const h = P(DOOR + 0.2, MID + 5.6 * k, 0);
+       mesh = loose(s, h[0], 0, h[2], Math.PI / 4);
+       mesh.castShadow = false;
+       s.pos.length = 0;
++      s.col.length = 0;
+       return [mesh];
+     });
+     return { mesh, k };
+   });
+   // a soft light spilling from the hall
+-  const spill = basic({ map: glow("#ffb050", "#ffe0a0"), transparent: true, depthWrite: false, opacity: 0, blending: 2 });
+-  part(206, Infinity, () => {
++  const spill = basic({ map: soft, transparent: true, depthWrite: false, opacity: 0, blending: 2 });
++  part(194, Infinity, () => {
+     const mesh = world.instanced(new PlaneGeometry(1, 1), spill, 1);
+     const [x, , z] = P(DOOR - 3, MID, 0);
+-    mesh.setMatrixAt(0, m4.compose(pos.set(x, 6, z), q.setFromAxisAngle(up, Math.PI * 1.25), size.set(20, 18, 1)));
+-    mesh.frustumCulled = false;
++    mesh.setMatrixAt(0, m4.compose(pos.set(x, 6, z), q.setFromEuler(e.set(0, Math.PI * 1.25, 0)), size.set(20, 18, 1)));
+     return [mesh];
+   });
+   move(-Infinity, Infinity, () => {
+@@ -588,70 +605,76 @@ export function garden(kit) {
+     for (const h of world.halves ?? []) h.mesh.visible = false;
+     const open = smooth(clamp01(world.open ?? 0));
+     for (const { mesh, k } of leaves) mesh.rotation.y = Math.PI / 4 + k * open * 1.6;
+-    spill.opacity = 0.35 * open;
++    spill.opacity = 0.5 * open;
+   });
+ 
+-  // Clouds of coloured powder: up in a quarter beat, then spreading as they thin
+-  const bursts = BURSTS.map(([at, across, ahead, colour, big]) => {
+-    // read off the screen, so turned to the way the camera looks at that moment
+-    const line = spot(at + 0.3), yaw = (world.rig(at + 0.3 + FIRST).yaw * Math.PI) / 180;
+-    const fx = Math.sin(yaw), fz = Math.cos(yaw), left = across * 0.85, on = ahead - 3;
+-    const p = { x: line.x + fx * on + fz * left, y: line.y, z: line.z + fz * on - fx * left };
+-    const meshes = [0, 1].map((n) => {
+-      const mat = basic({ map: dust, color: POWDER[colour] ?? colour, transparent: true, depthWrite: false, opacity: 0 });
+-      const mesh = world.instanced(flat1, mat, 1);
+-      mesh.frustumCulled = false;
+-      mesh.visible = false;
+-      group.add(mesh);
+-      return { mesh, mat, turn: rand() * 6, x: p.x + n * pick(1, 3), y: p.y + 4 - n, z: p.z - n * pick(1, 3), k: n ? 0.75 : 1 };
+-    });
+-    return { at, size: big * (big > 27 ? 1.9 : 1.55), meshes };
++  /* Fireworks on the strong notes */
++  const shots = [
++    ...EARLY.map(([beat, on, left, y, r, c]) => { const t = way.tAt(beat) + on; return { beat, t, a: way.smoothA(way.tAt(beat)) + left, y, r, c }; }),
++    // further off, so bigger
++    ...LATE.map(([beat, t, left, y, r, c]) => ({ beat, t, a: MID + left * 1.2, y: y + 8, r: r * 1.5, c })),
++  ];
++  const SPARKS = 90, TAIL = 8, LIVE = 9;
++  const spark = basic({ color: "#ffffff", fog: false, transparent: true, depthWrite: false, blending: 2 });
++  const fire = many(new OctahedronGeometry(1), spark, LIVE * (SPARKS + TAIL), 199);
++  for (let i = 0; i < LIVE * (SPARKS + TAIL); i++) fire.setColorAt(i, tint.set(MARIGOLD));
++  // even spread over a ball
++  const ball = Array.from({ length: SPARKS }, (_, i) => {
++    const y = 1 - (2 * (i + 0.5)) / SPARKS, w = Math.sqrt(1 - y * y), a = i * 2.39996;
++    return [Math.cos(a) * w, y, Math.sin(a) * w];
+   });
+-  const spin = new Quaternion(), front = new Vector3(0, 0, 1);
+-  move(-Infinity, Infinity, (b) => {
+-    for (const c of bursts) {
+-      const t = b - c.at, on = t > 0 && t < 2.1;
+-      for (const m of c.meshes) {
+-        m.mesh.visible = on;
+-        if (!on) continue;
+-        const rise = 1 - (1 - clamp01(t / 0.35)) ** 2;
+-        const s = c.size * m.k * (0.35 + 0.65 * rise + 0.14 * t);
+-        m.mat.opacity = 0.78 * rise * (1 - ease(t, 0.6, 2.1));
+-        pos.set(m.x, m.y + t * 0.8, m.z);
+-        // brought towards the eye and shrunk to match, so the ground does not slice through it
+-        const eyeAt = world.camera.position, near = clamp01((s * 0.45 - pos.y) / Math.max(1, eyeAt.y - pos.y)), f = Math.min(0.55, near);
+-        pos.lerp(eyeAt, f);
+-        const wide = s * (1 - f);
+-        q.copy(world.camera.quaternion).multiply(spin.setFromAxisAngle(front, m.turn + t * 0.12));
+-        m.mesh.setMatrixAt(0, m4.compose(pos, q, size.set(wide, wide, wide)));
+-        m.mesh.instanceMatrix.needsUpdate = true;
++  move(199, Infinity, (b) => {
++    let n = 0;
++    for (const f of shots) {
++      const age = b - f.beat;
++      if (age < -0.9 || age > 2.4 || n >= LIVE) continue;
++      const base = n++ * (SPARKS + TAIL), [x, z] = at(f.a, f.t), grain = 0.2 + f.r * 0.022;
++      tint.set(SHOTS[f.c]);
++      // the climb
++      for (let i = 0; i < TAIL; i++) {
++        const k = 1 + age / 0.9 - i * 0.045;
++        if (world.calm || age > 0 || k < 0) hide(fire, base + i);
++        else put(fire, base + i, x, f.y * (1 - (1 - k) ** 2), z, grain * (1 - i / TAIL));
++        fire.setColorAt(base + i, tint);
++      }
++      // the burst: with less motion it only grows faintly and fades
++      const wide = world.calm ? f.r * 0.8 : f.r * (1 - Math.exp(-Math.max(0, age) * 3.2));
++      const shine = world.calm ? 0.55 * ease(age, 0, 0.8) * (1 - ease(age, 1, 2.4)) : 1 - ease(age, 0.9, 2.3);
++      for (let i = 0; i < SPARKS; i++) {
++        const j = base + TAIL + i;
++        if (age <= 0 || shine <= 0) {
++          hide(fire, j);
++          continue;
++        }
++        const inner = i % 3 === 0 ? 0.55 : 1, d = ball[i];
++        put(fire, j, x + d[0] * wide * inner, f.y + d[1] * wide * inner - (world.calm ? 0 : age * age * f.r * 0.09), z + d[2] * wide * inner, grain * shine * 1.5);
++        fire.setColorAt(j, inner < 1 ? tint.set("#fff2c8") : tint.set(SHOTS[f.c]));
+       }
+     }
++    for (let i = n * (SPARKS + TAIL); i < LIVE * (SPARKS + TAIL); i++) hide(fire, i);
++    changed(fire);
+   });
+ 
+-  /* The end: the two faces in the sky, and the camera drawing back */
+-  const sky = basic({ map: faces(), transparent: true, depthWrite: false, fog: false, opacity: 0 });
+-  const picture = world.instanced(new PlaneGeometry(1, 1), sky, 1);
+-  picture.frustumCulled = false;
+-  picture.visible = false;
+-  group.add(picture);
++  /* The moon and the stars behind the palace */
++  const night = basic({ color: "#fff4d0", fog: false, transparent: true, opacity: 0 });
++  const stars = many(new OctahedronGeometry(1), night, 160, 208);
++  for (let i = 0; i < 160; i++) {
++    const [x, , z] = P(1850, MID + pick(-520, 520), 0);
++    put(stars, i, x, pick(30, 300), z, pick(0.6, 1.7));
++  }
++  const moon = shape((s) => {
++    for (let i = 0; i < 20; i++) s.tri([0, 0, 0], [Math.cos(i * 0.3142), Math.sin(i * 0.3142), 0], [Math.cos((i + 1) * 0.3142), Math.sin((i + 1) * 0.3142), 0], "#ffffff");
++  });
++  const full = basic({ color: "#fff0c0", fog: false, transparent: true, opacity: 0, side: 2 });
++  const disc = many(moon, full, 1, 208);
+   {
+-    // Placed along the last view's line of sight, well behind the palace
+-    const far = 520, f = 180 / Math.tan((79 * Math.PI) / 360); // pixels of a 640 by 360 view
+-    const tilt = (7.8 * Math.PI) / 180, right = ((316 - 320) / f) * far, above = ((180 - 60) / f) * far;
+-    const u = 1280 + far * Math.cos(tilt) + above * Math.sin(tilt);
+-    const y = 18 - far * Math.sin(tilt) + above * Math.cos(tilt);
+-    pos.set(...P(u, -131.8 - right, y));
+-    q.setFromAxisAngle(up, Math.PI * 1.25);
+-    picture.setMatrixAt(0, m4.compose(pos, q, size.set((94 / f) * far, (76 / f) * far, 1)));
++    const [x, , z] = P(1800, MID - 230, 0);
++    put(disc, 0, x, 170, z, 26, 26, 26, Math.PI / 4);
+   }
+-
+   let beat = 0;
+   move(-Infinity, Infinity, (b) => {
+     beat = b;
+-    const k = ease(b, 220.9, 226.5);
+-    sky.opacity = k;
+-    picture.visible = k > 0;
++    night.opacity = full.opacity = ease(b, 212, 219);
+   });
+ 
+   const eye = new Vector3(), target = new Vector3(), aim = new Quaternion(), was = new Quaternion(), from = new Vector3();
+@@ -659,7 +682,7 @@ export function garden(kit) {
+     const b = beat;
+     // the garden is hazier than the look alone makes it
+     const [near, far] = world.colours.fog, haze = ease(b, 186, 189.5);
+-    const mild = [near + (4 - near) * haze, far + (58 - far) * haze];
++    const mild = [near + (12 - near) * haze, far + (96 - far) * haze];
+     if (b < 217.25) return haze > 0 ? { fog: mild } : null;
+     // With reduced motion nothing travels: a cut to the doorway, then one to the last view.
+     if (world.calm && b < PULL[0][0]) return { fog: mild };
+@@ -685,6 +708,6 @@ export function garden(kit) {
+     camera.updateProjectionMatrix();
+     camera.updateMatrixWorld();
+     // The haze is measured from near the line, so it is pushed out as the camera draws back.
+-    return { fog: [mild[0] + (34 - mild[0]) * w, mild[1] + (212 - mild[1]) * w] };
++    return { fog: [mild[0] + (70 - mild[0]) * w, mild[1] + (420 - mild[1]) * w] };
+   };
+ }
+diff --git a/main-site/js/game/indian/stepwell.js b/main-site/js/game/indian/stepwell.js
+index c174114..8e823e1 100644
+--- a/main-site/js/game/indian/stepwell.js
++++ b/main-site/js/game/indian/stepwell.js
+@@ -1,103 +1,70 @@
+-// The stepwell, beats 149 to 188, and the second line that runs beside.
++// The stepwell on festival night, beats 149 to 188: water that rises step by step, lamps in
++// every niche, lotus and candles on the air and water, stairs that slide out and peacocks.
+ 
+ import {
+-  BoxGeometry, BufferGeometry, CanvasTexture, Float32BufferAttribute, Matrix4, Mesh, MeshBasicMaterial,
+-  MeshLambertMaterial, Quaternion, SRGBColorSpace, Vector3,
++  BoxGeometry, BufferGeometry, CanvasTexture, Color, Euler, Float32BufferAttribute, Matrix4, Mesh, MeshBasicMaterial,
++  OctahedronGeometry, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3,
+ } from "../../../vendor/three.min.js";
+ import { Haze } from "../haze.js";
+-import { rgb } from "../sculpt.js";
+-import { FIRST, PASTELS } from "./kit.js";
++import { rgb, Sculpt } from "../sculpt.js";
++import { at, BLOCKS, LEFT, RIGHT, peacocks, road, treads } from "./festival-plan.js";
++import { clamp01, ease, glow } from "./kit.js";
+ 
+ const R = Math.SQRT1_2;
+-// A place as the inventory has it: `a` to screen left, `t` up the screen
+-const at = (a, t, y) => [(a + t) * R, y, (t - a) * R];
+-const CREAM = "#e2d3b2", PALE = "#f3ecd9", RIM = "#c3ae8c", DARK = "#745c50", LIT = "#d9c8a7";
+ const TOP = 0.2, DEPTH = -26, LATTICE = -15;
++const STONE = "#a48aa6", PALE = "#c4a7b4", RIM = "#8a6c8c", DARK = "#4c3a62", GOLD = "#ffbe4a", ROSE = "#e23c8a";
++const DEEP = "#0e2b40";
++const xyz = (a, t, y) => { const [x, z] = at(a, t); return [x, y, z]; };
+ 
+-/* The second line */
+-
+-// How far left of the true path it lies, by beat
+-const OFF = [[149.5, -5.6], [151, -5.8], [153, -5], [155, -4], [156.5, -3], [157.5, -1.6], [159, 0], [161, 0.3], [163, 1.2],
+-  [165, 2], [167, 3.5], [168, 4.4], [170, 5], [175, 5.5], [177, 5], [179, 3.6], [181, 3], [219.5, 3]];
+-const offset = (b) => {
+-  const i = Math.max(1, OFF.findIndex(([x]) => x >= b));
+-  const [x0, y0] = OFF[i - 1], [x1, y1] = OFF[i] ?? OFF[i - 1];
+-  return y0 + (y1 - y0) * Math.max(0, Math.min(1, (b - x0) / (x1 - x0 || 1)));
+-};
+-// Where the two would meet it runs underneath, so the true line always passes over.
+-const dip = (off) => (Math.abs(off) < 2.85 ? -Math.min(1.5, 0.25 + (2.85 - Math.abs(off)) * 1.3) : 0);
+-
+-// Its corners are the true path's, at the same beats, pushed to the side.
+-export function secondLine(kit, from, to) {
+-  const { world, level, group, parts, owned } = kit;
+-  const beats = [from, to, ...level.turns.map((t) => t.beat - FIRST).filter((b) => b > from && b < to)];
+-  for (let b = from + 0.25; b < to; b += 0.25) beats.push(b);
+-  beats.sort((a, b) => a - b);
+-  const top = kit.spot(from + 4).y;
+-  const points = beats.filter((b, i) => !i || b - beats[i - 1] > 0.01).map((b) => {
+-    const p = kit.spot(b), off = offset(b);
+-    return { b, x: p.x + off * R, z: p.z - off * R, y: top + dip(off) };
+-  });
+-  const salmon = world.haze.add(new MeshLambertMaterial({ color: "#fca38a" }));
+-  owned.push(salmon);
+-  const box = new BoxGeometry(1, 1, 1);
+-  const groove = world.instanced(box, world.mat.path, points.length - 1);
+-  const line = world.instanced(box.clone(), salmon, points.length - 1);
+-  const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), pos = new Vector3(), size = new Vector3();
+-  const tilt = new Quaternion(), side = new Vector3(0, 0, 1);
+-  // A bar from p towards a point, sloping if the two differ in height
+-  const lay = (mesh, i, p, x, z, y1, lift, wide, high) => {
+-    const dx = x - p.x, dz = z - p.z, flat = Math.hypot(dx, dz), rise = y1 - p.y;
+-    q.setFromAxisAngle(up, -Math.atan2(dz, dx)).multiply(tilt.setFromAxisAngle(side, Math.atan2(rise, flat)));
+-    mesh.setMatrixAt(i, m.compose(pos.set((p.x + x) / 2, (p.y + y1) / 2 + lift, (p.z + z) / 2), q, size.set(flat + wide, high, wide)));
+-  };
+-  points.slice(1).forEach((b, i) => {
+-    const a = points[i];
+-    // A shallow slab over the stepwell, as deep as the true path in the garden
+-    const deep = a.b < 188 ? 1.6 : a.y - world.floor;
+-    lay(groove, i, a, b.x, b.z, b.y, -deep / 2, 2, deep);
+-  });
+-  groove.castShadow = groove.receiveShadow = line.castShadow = true;
+-  group.add(groove, line);
+-  parts.push({ from: from - 10, to: Infinity, meshes: [groove, line] });
+-  // The salmon line is drawn as far as the player has come.
+-  const none = new Matrix4().makeScale(0, 0, 0);
+-  let drawn = -1;
+-  kit.move(from - 10, Infinity, (beat) => {
+-    const head = Math.min(beat, to);
+-    if (head === drawn) return;
+-    drawn = head;
+-    points.slice(1).forEach((b, i) => {
+-      const a = points[i], k = Math.min(1, (head - a.b) / (b.b - a.b));
+-      // It starts just past the end of the road.
+-      if (k <= 0 || a.b < from + 0.4) return line.setMatrixAt(i, none);
+-      lay(line, i, a, a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k, a.y + (b.y - a.y) * k, 0.45, 0.9, 0.9);
+-    });
+-    line.instanceMatrix.needsUpdate = true;
+-  });
+-  groove.instanceMatrix.needsUpdate = true;
++// How high the water stands: up one step on each beat
++export function water(beat) {
++  const n = Math.max(0, Math.min(26, beat - 150)), whole = Math.floor(n);
++  return -21 + (15 * (whole + ease(n - whole, 0, 0.6))) / 26;
+ }
+ 
+ /* Walls */
+ 
+-// Rows of waves made of little flat blocks: along, up, along, down
+-const PERIOD = 8, PAIR = 4;
+-function lattice(ground, step, under) {
++// One niche with its frame, a gold course over it and little diamonds between
++function carving(stone, course, gem) {
+   const c = document.createElement("canvas");
+-  c.width = 256;
+-  c.height = 128;
++  c.width = c.height = 128;
+   const g = c.getContext("2d");
+-  g.fillStyle = ground;
+-  g.fillRect(0, 0, 256, 128);
+-  const rise = [1, 1, 1, 1, 0.5, 0, -0.5, -1, -1, -1, -1, -1, -0.5, 0, 0.5, 1];
+-  // Two waves to a tile, each the other upside down, so they never touch
+-  [32, 96].forEach((middle, row) => rise.forEach((h, i) => {
+-    const x = i * 16, y = middle - 8 - (row ? -h : h) * 18;
+-    g.fillStyle = under;
+-    g.fillRect(x, y + 14, 15, 8);
+-    g.fillStyle = step;
+-    g.fillRect(x, y, 15, 15);
+-  }));
++  g.fillStyle = stone;
++  g.fillRect(0, 0, 128, 128);
++  const arch = (half, top, foot, colour) => {
++    g.fillStyle = colour;
++    g.beginPath();
++    g.moveTo(64 - half, foot);
++    g.lineTo(64 - half, top + half * 0.9);
++    g.quadraticCurveTo(64 - half, top + half * 0.35, 64, top);
++    g.quadraticCurveTo(64 + half, top + half * 0.35, 64 + half, top + half * 0.9);
++    g.lineTo(64 + half, foot);
++    g.fill();
++  };
++  arch(36, 22, 104, course);
++  arch(29, 32, 104, "#2a1b40");
++  g.fillStyle = course;
++  g.fillRect(18, 104, 92, 8);
++  g.fillRect(0, 6, 128, 5);
++  g.fillStyle = gem;
++  for (const y of [34, 62, 90]) {
++    for (const x of [0, 128]) {
++      g.beginPath();
++      g.moveTo(x, y - 12);
++      g.lineTo(x + 10, y);
++      g.lineTo(x, y + 12);
++      g.lineTo(x - 10, y);
++      g.fill();
++    }
++  }
++  // a saw tooth course at the foot of the storey
++  for (let x = 0; x < 128; x += 16) {
++    g.beginPath();
++    g.moveTo(x, 118);
++    g.lineTo(x + 8, 127);
++    g.lineTo(x + 16, 118);
++    g.fill();
++  }
+   const t = new CanvasTexture(c);
+   t.colorSpace = SRGBColorSpace;
+   t.wrapS = t.wrapT = 1000;
+@@ -131,39 +98,46 @@ function sheet() {
+   return { tri, quad, mesh, pos };
+ }
+ 
+-// Blocks beside the gap: [beat range end, from t, to t, inner edge, outer edge, top, lean], edges as `a`
+-const BLOCKS = [
+-  [978, 1000, -68, -35, -3, 8],
+-  [1008, 1031, -76, -38, 1.5, 7],
+-  [1036, 1066, -91, -52, 5, 6],
+-  [1072, 1093, -101, -68, TOP, 8],
+-  [1098, 1117, -106, -76, TOP, 9],
+-  [979, 1001, -98, -122, TOP, 5],
+-  [1010, 1027, -103, -130, TOP, 6],
+-  [1036, 1061, -122, -150, TOP, 7],
+-  [1065, 1079, -124, -150, -1, 6],
+-  [1085, 1107, -148, -176, TOP, 9],
+-];
+-// The long walls of the last stretch: [t, a at the rim], left and right
+-const LEFT = [[1121, -101], [1140, -102], [1160, -103], [1178, -104], [1194, -106]];
+-const RIGHT = [[1112, -156], [1140, -155], [1160, -153], [1178, -151], [1194, -149]];
++// A shape for instancing, from flat triangles
++function shape(draw) {
++  const s = new Sculpt();
++  draw(s);
++  return s.geometry();
++}
+ 
+ export function stepwell(kit) {
+-  const { world, basic, group, parts, owned } = kit;
+-  const white = { sky: world.scene.background.clone().set("#fbfaf8"), glow: world.scene.background.clone().set("#fbfaf8") };
+-  // White haze that swallows whatever is low
++  const { world, basic, group, parts, owned, move, spot, rand, pick } = kit;
++  const way = road(spot);
++  const m4 = new Matrix4(), m5 = new Matrix4(), q = new Quaternion(), e = new Euler(), v = new Vector3(), size = new Vector3(), tint = new Color();
++  // Sets instance `i` at a place, turned and sized
++  const put = (mesh, i, x, y, z, sx = 1, sy = sx, sz = sx, ry = 0, rx = 0, rz = 0) =>
++    mesh.setMatrixAt(i, m4.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz, "YXZ")), size.set(sx, sy, sz)));
++  const hide = (mesh, i) => mesh.setMatrixAt(i, m4.makeScale(0, 0, 0));
++  const many = (geo, mat, count, from = 143, to = 193) => {
++    const mesh = world.instanced(geo, mat, count);
++    group.add(mesh);
++    parts.push({ from, to, meshes: [mesh] });
++    return mesh;
++  };
++  const changed = (mesh) => {
++    mesh.instanceMatrix.needsUpdate = true;
++    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
++  };
++
++  // Deep blue haze that swallows whatever is low
++  const dusk = { sky: new Color(DEEP), glow: new Color(DEEP) };
+   const mist = (low, high) => {
+     const h = new Haze();
+-    h.set({ low, high, near: 1e5, far: 2e5 }, { x: 0, z: 0 }, white);
++    h.set({ low, high, near: 1e5, far: 2e5 }, { x: 0, z: 0 }, dusk);
+     const skins = {
+       plain: h.add(basic({ vertexColors: true, side: 2 })),
+-      lit: h.add(basic({ vertexColors: true, side: 2, map: lattice(LIT, "#efe2c2", "#9b846a") })),
+-      shade: h.add(basic({ vertexColors: true, side: 2, map: lattice(DARK, "#e0cfae", "#4f3c38") })),
++      lit: h.add(basic({ vertexColors: true, side: 2, map: carving("#94708e", "#e2a878", "#27c4b8") })),
++      shade: h.add(basic({ vertexColors: true, side: 2, map: carving("#5a4570", "#b07a78", "#2a8f98") })),
+     };
+     owned.push(skins.lit.map, skins.shade.map);
+     return skins;
+   };
+-  const deep = mist(-20, -5), gorge = mist(-27, -11);
++  const deep = mist(-22, -8), gorge = mist(-27, -12);
+   const show = (from, to, skins, draw) => {
+     const s = { plain: sheet(), lit: sheet(), shade: sheet() };
+     draw(s);
+@@ -172,87 +146,134 @@ export function stepwell(kit) {
+     parts.push({ from, to, meshes });
+   };
+ 
+-  // A wall face from a top edge p-q down to r-s, with the lattice on its upper part
+-  const face = (s, p, q, r, u, start = 0) => {
+-    const nx = (q[2] - p[2]), nz = -(q[0] - p[0]);
++  // Every lamp: its place, and the beat the line comes by
++  const lamps = [];
++  const lamp = (x, y, z, row, out) => {
++    const t = (x + z) * R;
++    lamps.push({ x, y, z, row, out, t, beat: way.beatAt(t) });
++  };
++
++  // A wall face from a top edge p-q down to r-u, with niches on its upper part
++  const face = (s, p, q2, r, u, start = 0, niches = true) => {
++    const nx = q2[2] - p[2], nz = -(q2[0] - p[0]);
+     // Which way it faces, told by a point behind it
+-    const out = (nx * (r[0] - p[0]) + nz * (r[2] - p[2])) >= 0 ? 1 : -1;
+-    const lit = (nx * out * 0.93 - nz * out * 0.37) / (Math.hypot(nx, nz) || 1) > 0.1;
+-    const long = Math.hypot(q[0] - p[0], q[2] - p[2]);
+-    const down = (from, to, y) => {
+-      const k = (from[1] - y) / (from[1] - to[1]);
+-      return [from[0] + (to[0] - from[0]) * k, y, from[2] + (to[2] - from[2]) * k];
+-    };
+-    const m = down(p, r, LATTICE), n = down(q, u, LATTICE);
++    const out = nx * (r[0] - p[0]) + nz * (r[2] - p[2]) >= 0 ? 1 : -1;
++    const len = Math.hypot(nx, nz) || 1;
++    const lit = (nx * out * 0.93 - nz * out * 0.37) / len > 0.1;
++    const long = Math.hypot(q2[0] - p[0], q2[2] - p[2]);
++    const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
++    const down = (a, b, y) => mix(a, b, (a[1] - y) / (a[1] - b[1]));
++    const m = down(p, r, LATTICE), n = down(q2, u, LATTICE);
+     const slope = Math.hypot(r[0] - p[0], r[1] - p[1], r[2] - p[2]) * (p[1] - LATTICE) / (p[1] - r[1]);
+-    const V = (d) => 1 - (d - 1) / PAIR, u0 = start / PERIOD, u1 = (start + long) / PERIOD;
+-    const tone = lit ? "#ffffff" : "#f4f0ee";
+-    s[lit ? "lit" : "shade"].quad([p, q, n, m], tone, [[u0, V(0)], [u1, V(0)], [u1, V(slope)], [u0, V(slope)]]);
+-    s.plain.quad([m, n, u, r], lit ? LIT : DARK);
+-    // A bright edge along the top
+-    const lip = (v) => [v[0], v[1] + 0.03, v[2]];
+-    s.plain.quad([lip(p), lip(q), lip(down(q, u, q[1] - 0.45)), lip(down(p, r, p[1] - 0.45))], lit ? PALE : RIM);
++    const u0 = start / 4, u1 = (start + long) / 4, V = (d) => 1 - d / 4;
++    s[lit ? "lit" : "shade"].quad([p, q2, n, m], lit ? "#ffffff" : "#e8e4f2", [[u0, V(0)], [u1, V(0)], [u1, V(slope)], [u0, V(slope)]]);
++    s.plain.quad([m, n, u, r], lit ? "#6a5078" : "#3a2c52");
++    // A gold edge along the top
++    const lip = (w) => [w[0], w[1] + 0.03, w[2]];
++    s.plain.quad([lip(p), lip(q2), lip(down(q2, u, q2[1] - 0.4)), lip(down(p, r, p[1] - 0.4))], lit ? GOLD : "#c98a4e");
++    if (!niches) return;
++    for (let row = 0; row < 3; row++) {
++      const d = row * 4 + 2.75;
++      if (d > slope - 0.5) break;
++      for (let at_ = 4 - (start % 4) - 2; at_ < long - 0.8; at_ += 4) {
++        if (at_ < 0.8) continue;
++        const k = at_ / long, spot_ = mix(mix(p, q2, k), mix(m, n, k), d / slope);
++        lamp(spot_[0] + (nx / len) * out * 0.35, spot_[1], spot_[2] + (nz / len) * out * 0.35, row, [(nx / len) * out, (nz / len) * out]);
++      }
++    }
+   };
+ 
+   // The blocks of the first stretch. Their faces lean out towards the gap and towards the camera.
+   BLOCKS.forEach(([t0, t1, inner, outer, top, lean], i) => {
+     const left = outer > inner, side = left ? 1 : -1;
+     const mid = (t0 + t1) / 2;
+-    // Outline as [a, t]: near inner, far inner, far outer, near outer. The road side of the right ones is cut at the city.
++    // The road side of the right ones is cut at the city.
+     const edge = (a, t) => (!left && (a + t) * R < 629 ? 629 / R - t : a);
+     const ring = [[edge(inner + side * 1.5, t0), t0], [edge(inner, t1), t1], [edge(outer, t1 + 3), t1 + 3], [edge(outer, t0 + 2), t0 + 2]];
+     const foot = [[-side * lean, -lean * 0.5], [-side * lean, lean * 0.3], [side, lean * 0.3], [side, -lean * 0.5]];
+-    const high = ring.map(([a, t]) => at(a, t, top));
+-    const low = ring.map(([a, t], k) => at(edge(a + foot[k][0], t + foot[k][1]), t + foot[k][1], DEPTH));
++    const high = ring.map(([a, t]) => xyz(a, t, top));
++    const low = ring.map(([a, t], k) => xyz(edge(a + foot[k][0], t + foot[k][1]), t + foot[k][1], DEPTH));
+     show(i === 0 || i === 5 ? 143 : 147, (mid - 960) / 6.4 + 156, deep, (s) => {
+-      s.plain.quad(high, [CREAM, CREAM, PALE, PALE]);
+-      for (const [a, b] of [[0, 1], [3, 0], [1, 2], [2, 3]]) face(s, high[a], high[b], low[a], low[b], (i * 13) % 9);
++      s.plain.quad(high, [STONE, STONE, PALE, PALE]);
++      // a band of rose and gold inlaid near the gap
++      const band = (from, to, colour) => {
++        const p = (k, far) => [high[k][0] + (high[far][0] - high[k][0]) * from, top + 0.02, high[k][2] + (high[far][2] - high[k][2]) * from];
++        const o = (k, far) => [high[k][0] + (high[far][0] - high[k][0]) * to, top + 0.02, high[k][2] + (high[far][2] - high[k][2]) * to];
++        s.plain.quad([p(0, 3), p(1, 2), o(1, 2), o(0, 3)], colour);
++      };
++      band(0.05, 0.08, ROSE);
++      band(0.11, 0.125, GOLD);
++      for (const [a, b] of [[0, 1], [3, 0], [1, 2], [2, 3]]) face(s, high[a], high[b], low[a], low[b], (i * 13) % 4);
+     });
++    // flower patterns inlaid on the top
++    show(i === 0 || i === 5 ? 143 : 147, (mid - 960) / 6.4 + 156, deep, (s) => {
++      for (const [u, w] of [[0.25, 0.3], [0.7, 0.26], [0.45, 0.55]]) {
++        const near_ = [0, 2].map((k) => high[0][k] + (high[1][k] - high[0][k]) * u), far = [0, 2].map((k) => high[3][k] + (high[2][k] - high[3][k]) * u);
++        const x = near_[0] + (far[0] - near_[0]) * w, z = near_[1] + (far[1] - near_[1]) * w;
++        [[2.2, ROSE], [1.6, GOLD], [1, "#27c4b8"], [0.45, "#ffd27a"]].forEach(([r, colour], n) => {
++          const p = (k) => [x + Math.cos(k * 0.628) * r * (k % 2 ? 0.75 : 1), top + 0.03 + n * 0.01, z + Math.sin(k * 0.628) * r * (k % 2 ? 0.75 : 1)];
++          for (let k = 0; k < 10; k++) s.plain.tri([[x, top + 0.03 + n * 0.01, z], p(k + 1), p(k)], colour);
++        });
++      }
++    });
++    // little lamps along the edge by the gap
++    for (let k = 0.08; k < 1; k += 0.19) {
++      const p = high[0], p1 = high[1], o = high[3];
++      lamp(p[0] + (p1[0] - p[0]) * k + (o[0] - p[0]) * 0.025, top + 0.25, p[2] + (p1[2] - p[2]) * k + (o[2] - p[2]) * 0.025, -1);
++    }
+   });
+ 
+-  // The long walls, sloping down to the water, with flat tops out to the white
++  // The long walls, sloping down to the water, with flat tops out to the dusk
+   for (const [rim, side] of [[LEFT, 1], [RIGHT, -1]]) {
+     let along = 0;
+     show(161, 191, gorge, (s) => {
+       for (let i = 0; i < rim.length - 1; i++) {
+         const [t0, a0] = rim[i], [t1, a1] = rim[i + 1];
+-        const p = at(a0, t0, TOP), q = at(a1, t1, TOP);
+-        const r = at(a0 - side * 17, t0, DEPTH), u = at(a1 - side * 17, t1, DEPTH);
+-        face(s, p, q, r, u, along);
++        const p = xyz(a0, t0, TOP), q2 = xyz(a1, t1, TOP);
++        const r = xyz(a0 - side * 17, t0, DEPTH), u = xyz(a1 - side * 17, t1, DEPTH);
++        face(s, p, q2, r, u, along);
+         along += t1 - t0;
+-        const o0 = -128 + side * 46, o1 = o0;
+-        s.plain.quad([p, q, at(o1, t1, TOP), at(o0, t0, TOP)], [CREAM, CREAM, "#eae0c6", "#eae0c6"]);
++        const far = -128 + side * 46;
++        s.plain.quad([p, q2, xyz(far, t1, TOP), xyz(far, t0, TOP)], [STONE, STONE, "#6e567e", "#6e567e"]);
++        s.plain.quad([xyz(a0 + side * 3, t0, TOP + 0.02), xyz(a1 + side * 3, t1, TOP + 0.02), xyz(a1 + side * 3.5, t1, TOP + 0.02), xyz(a0 + side * 3.5, t0, TOP + 0.02)], GOLD);
++        for (let k = 0.15; k < 1; k += 0.3) lamp(...xyz(a0 + (a1 - a0) * k + side * 0.7, t0 + (t1 - t0) * k, 0.45), -1);
+       }
+       // The near end of the wall
+       const [t, a] = rim[0];
+-      face(s, at(a, t, TOP), at(-128 + side * 46, t, TOP), at(a - side * 17, t - 8, DEPTH), at(-128 + side * 46, t - 8, DEPTH));
++      face(s, xyz(a, t, TOP), xyz(-128 + side * 46, t, TOP), xyz(a - side * 17, t - 8, DEPTH), xyz(-128 + side * 46, t - 8, DEPTH), 0, false);
+     });
+   }
+ 
+   // The gateway's crossbar, the deck the path crosses, and the stepped bridge under it
+   show(163, 193, gorge, (s) => {
+     const slab = (ring, y, colour) => {
+-      const p = ring.map(([a, t]) => at(a, t, y));
++      const p = ring.map(([a, t]) => xyz(a, t, y));
+       for (let i = 1; i < p.length - 1; i++) s.plain.tri([p[0], p[i], p[i + 1]], colour);
+     };
+     for (const [a0, a1] of [[-64, -106], [-149, -192]]) {
+-      slab([[a0, 1186], [a1, 1186], [a1, 1197], [a0, 1197]], TOP + 0.04, CREAM);
+-      s.plain.quad([at(a0, 1186, TOP), at(a1, 1186, TOP), at(a1, 1186, -5), at(a0, 1186, -5)], [RIM, RIM, DARK, DARK]);
++      slab([[a0, 1186], [a1, 1186], [a1, 1197], [a0, 1197]], TOP + 0.04, STONE);
++      slab([[a0, 1187], [a1, 1187], [a1, 1187.7], [a0, 1187.7]], TOP + 0.06, GOLD);
++      s.plain.quad([xyz(a0, 1186, TOP), xyz(a1, 1186, TOP), xyz(a1, 1186, -5), xyz(a0, 1186, -5)], [RIM, RIM, DARK, DARK]);
+     }
+     const deck = [[-105, 1194], [-149, 1194], [-151, 1199], [-139, 1216], [-117, 1216], [-103, 1199]];
+-    slab(deck, TOP + 0.06, CREAM);
++    slab(deck, TOP + 0.06, STONE);
+     deck.forEach(([a, t], i) => {
+       const [b, u] = deck[(i + 1) % deck.length];
+-      s.plain.quad([at(a, t, TOP), at(b, u, TOP), at(b, u, -3.4), at(a, t, -3.4)], i ? RIM : "#8a7262");
++      s.plain.quad([xyz(a, t, TOP), xyz(b, u, TOP), xyz(b, u, -3.4), xyz(a, t, -3.4)], i ? RIM : DARK);
+     });
+-    // A shaded border round the deck
+-    slab([[-105, 1194], [-149, 1194], [-148, 1195.6], [-106, 1195.6]], TOP + 0.09, RIM);
+-    slab([[-105, 1194], [-103, 1199], [-117, 1216], [-119, 1215], [-106, 1199]], TOP + 0.09, RIM);
++    slab([[-105, 1194], [-149, 1194], [-148, 1195.2], [-106, 1195.2]], TOP + 0.09, GOLD);
++    slab([[-105, 1194], [-103, 1199], [-117, 1216], [-117.8, 1215.2], [-104.6, 1199]], TOP + 0.09, GOLD);
++    // flowers laid out on the deck in rings
++    for (const [a, t] of [[-112, 1201], [-141, 1202], [-134, 1211]]) {
++      for (const [r, colour, y] of [[2.6, ROSE, 0.1], [1.9, "#ffae2b", 0.11], [1.2, "#27c4b8", 0.12], [0.55, "#ffd27a", 0.13]]) {
++        slab(Array.from({ length: 10 }, (_, i) => [a + Math.cos(i * 0.628) * r * (i % 2 ? 0.8 : 1), t + Math.sin(i * 0.628) * r * (i % 2 ? 0.8 : 1)]), TOP + y, colour);
++      }
++    }
+     const block = (a, t, wide, long, y, tall) => {
+       const ring = [[a - wide / 2, t], [a + wide / 2, t], [a + wide / 2, t + long], [a - wide / 2, t + long]];
+-      slab(ring, y, CREAM);
+-      for (const [i, j, c] of [[0, 1, RIM], [1, 2, DARK], [3, 0, LIT]]) {
+-        s.plain.quad([at(...ring[i], y), at(...ring[j], y), at(...ring[j], y - tall), at(...ring[i], y - tall)], c);
++      slab(ring, y, STONE);
++      for (const [i, j, c] of [[0, 1, RIM], [1, 2, DARK], [3, 0, PALE]]) {
++        s.plain.quad([xyz(...ring[i], y), xyz(...ring[j], y), xyz(...ring[j], y - tall), xyz(...ring[i], y - tall)], c);
+       }
+     };
+     for (const k of [-1, 1]) {
+@@ -264,66 +285,247 @@ export function stepwell(kit) {
+     block(-127, 1203, 30, 5, -6, 4);
+     block(-127, 1180, 7, 4, -15, 6);
+   });
++  for (const [a, t] of [[-105.8, 1195], [-148.2, 1195], [-149.8, 1199], [-104.2, 1199], [-118, 1214.8], [-138.5, 1214.8], [-112, 1201], [-141, 1202], [-134, 1211]]) {
++    lamp(...xyz(a, t, 0.55), -1);
++  }
+ 
+-  // The pool far below: teal by the road, white between the blocks, grey between the walls
+-  show(143, 190, { plain: basic({ vertexColors: true, side: 2 }) }, (s) => {
+-    const bands = [[955, "#6d9294"], [985, "#7f9d9e"], [1003, "#c8d2cf"], [1022, "#fafaf8"], [1100, "#fafaf8"], [1130, "#d5d9d4"], [1165, "#c2cbc8"], [1190, "#9db2b0"], [1225, "#8aa3a6"]];
+-    const centre = (t) => (t < 1000 ? -82 : t < 1100 ? -82 - (t - 1000) * 0.45 : -128);
+-    const half = (t) => (t > 1100 ? 16 : t < 1000 ? 45 : 30);
+-    for (let i = 0; i < bands.length - 1; i++) {
+-      const [t0, c0] = bands[i], [t1, c1] = bands[i + 1];
+-      for (let j = 0; j < 4; j++) {
+-        const u = t0 + ((t1 - t0) * j) / 4, v = t0 + ((t1 - t0) * (j + 1)) / 4;
+-        const mix = (k) => rgb(c0).map((n, m) => n + (rgb(c1)[m] - n) * k);
+-        // A ragged pale edge
+-        const w = half(u) + ((j * 7 + i * 3) % 5) * 0.5, z = half(v) + (((j + 1) * 7 + i * 3) % 5) * 0.5;
+-        s.plain.quad([at(centre(u) - w, u, -20.5), at(centre(u) + w, u, -20.5), at(centre(v) + z, v, -20.5), at(centre(v) - z, v, -20.5)],
+-          [mix(j / 4), mix(j / 4), mix((j + 1) / 4), mix((j + 1) / 4)]);
+-      }
++  /* The water, and what floats on it */
++
++  const ripples = (() => {
++    const c = document.createElement("canvas");
++    c.width = c.height = 256;
++    const g = c.getContext("2d");
++    g.fillStyle = "#14486a";
++    g.fillRect(0, 0, 256, 256);
++    for (let i = 0; i < 80; i++) {
++      g.fillStyle = ["#1a5575", "#11405f", "#20607c", "#2a5080", "#4a5080"][i % 5];
++      g.beginPath();
++      g.ellipse(rand() * 256, rand() * 256, 6 + rand() * 20, 1 + rand() * 1.5, 0.78, 0, Math.PI * 2);
++      g.fill();
+     }
++    const t = new CanvasTexture(c);
++    t.colorSpace = SRGBColorSpace;
++    t.wrapS = t.wrapT = 1000;
++    return t;
++  })();
++  ripples.repeat.set(7, 9);
++  const pool = sheet();
++  pool.quad([xyz(-45, 950, 0), xyz(-205, 950, 0), xyz(-205, 1225, 0), xyz(-45, 1225, 0)], "#ffffff", [[0, 0], [1, 0], [1, 1], [0, 1]]);
++  const surface = pool.mesh(basic({ map: ripples, vertexColors: true, side: 2 }));
++  owned.push(ripples);
++  group.add(surface);
++  parts.push({ from: 143, to: 190, meshes: [surface] });
++  move(143, 190, (beat, seconds) => {
++    surface.position.y = water(beat);
++    ripples.offset.set(seconds * 0.012, seconds * 0.008);
+   });
+ 
+-  // Pastel cubes on the deck
+-  kit.cubes(163, 193, [[-119, 1199, 0], [-122, 1198, 1], [-118.5, 1203, 3], [-137, 1199, 1], [-139, 1204, 2], [-120, 1208, 2], [-136, 1210, 0]]
+-    .map(([a, t, c]) => {
+-      const [x, y, z] = at(a, t, TOP + 0.05);
+-      return { x, y, z, size: 1.8, colour: PASTELS[c] };
+-    }));
++  const soft = glow("#ffa540", "#fff0c0");
++  const light = basic({ map: soft, color: "#ffffff", transparent: true, depthWrite: false, blending: 2, opacity: 0.55 });
++  const mirror = basic({ map: soft, transparent: true, depthWrite: false, blending: 2, opacity: 0.5 });
++  owned.push(soft);
++  const flat = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+ 
+-  // The wire cube with a red heart, floating right of the line
+-  {
+-    const wire = new BoxGeometry(1, 1, 1);
+-    const skin = basic({ color: "#f4f2f4" }), edge = basic({ color: "#7a6a72" }), red = new MeshBasicMaterial({ color: "#c81e24" });
+-    owned.push(red);
+-    const frame = world.instanced(wire, skin, 12), shadow = world.instanced(wire.clone(), edge, 4), heart = world.instanced(wire.clone(), red, 3);
+-    const m = new Matrix4(), turn = new Matrix4(), none = new Quaternion(), pos = new Vector3(), size = new Vector3();
+-    const put = (mesh, i, x, y, z, w, h, d, base) => mesh.setMatrixAt(i, m.compose(pos.set(x, y, z).multiplyScalar(0.7), none, size.set(w, h, d).multiplyScalar(0.7)).premultiply(base));
+-    const p = kit.place(152.6, -3.4, 0);
+-    const meshes = [frame, shadow, heart];
+-    meshes.forEach((mesh) => group.add(mesh));
+-    parts.push({ from: 147, to: 158, meshes });
+-    kit.move(147, 158, (beat, seconds) => {
+-      const spin = world.calm ? 0.8 : beat * 1.6;
+-      turn.makeRotationY(spin).setPosition(p.x, p.y + 1.8 + Math.sin(seconds * 2) * 0.2, p.z);
+-      let i = 0;
+-      for (const u of [-1, 1]) {
+-        for (const v of [-1, 1]) {
+-          put(frame, i++, 0, u, v, 2.2, 0.18, 0.18, turn);
+-          put(frame, i++, u, 0, v, 0.18, 2.2, 0.18, turn);
+-          put(frame, i++, u, v, 0, 0.18, 0.18, 2.2, turn);
+-        }
++  // Lamps in the niches and along the edges, lit in waves ahead of the line
++  const flame = shape((s) => {
++    const p = [[0, 0.62, 0], [0.2, 0.18, 0], [0, 0.18, 0.2], [-0.2, 0.18, 0], [0, 0.18, -0.2], [0, 0, 0]];
++    for (let i = 1; i <= 4; i++) {
++      const a = p[i], b = p[(i % 4) + 1];
++      s.tri(p[0], b, a, "#fff6d0", "#ffb43a", "#ffb43a").tri(p[5], a, b, "#ff7a2a", "#ffb43a", "#ffb43a");
++    }
++  });
++  const flames = many(flame, basic({ vertexColors: true }), lamps.length, 143, 193);
++  const halos = many(flat, light, lamps.length, 143, 193);
++  const glints = many(flat, mirror, lamps.length, 143, 190);
++  move(143, 193, (beat) => {
++    const level = water(beat);
++    lamps.forEach((l, i) => {
++      // lit from the top row down, a little before the line arrives
++      const on = ease(beat, l.beat - 7 + l.row * 0.7, l.beat - 6 + l.row * 0.7);
++      if (on <= 0 || l.y < level + 0.2 || Math.abs(l.beat - beat) > 22) {
++        hide(flames, i);
++        hide(halos, i);
++        hide(glints, i);
++        return;
+       }
+-      put(heart, 0, -0.3, 0.2, 0, 0.6, 0.6, 0.5, turn);
+-      put(heart, 1, 0.3, 0.2, 0, 0.6, 0.6, 0.5, turn);
+-      put(heart, 2, 0, -0.2, 0, 0.7, 0.6, 0.5, turn);
+-      turn.makeRotationY(spin).setPosition(p.x + 0.9, p.y - 0.3, p.z - 1.1);
+-      put(shadow, 0, 0, -0.1, -1, 2, 0.02, 0.2, turn);
+-      put(shadow, 1, 0, -0.1, 1, 2, 0.02, 0.2, turn);
+-      put(shadow, 2, -1, -0.1, 0, 0.2, 0.02, 2, turn);
+-      put(shadow, 3, 1, -0.1, 0, 0.2, 0.02, 2, turn);
+-      meshes.forEach((mesh) => (mesh.instanceMatrix.needsUpdate = true));
++      // a wave of brightness runs on up the well with the beat
++      const wave = world.calm ? 1 : 1 + 0.22 * Math.sin((beat - l.t / 26) * Math.PI);
++      const s = on * wave * (l.row < 0 ? 0.85 : 1.25);
++      put(flames, i, l.x, l.y - 0.25, l.z, s);
++      put(halos, i, l.x, l.y - 0.2, l.z, 2.4 * s, 1, 2.4 * s);
++      if (l.out && l.y - level < 7) put(glints, i, l.x + l.out[0] * 1.6, level + 0.04, l.z + l.out[1] * 1.6, 1.1 * s, 1, (5 + Math.sin(beat * 2 + i) * 0.5) * s, Math.PI / 4);
++      else hide(glints, i);
+     });
++    [flames, halos, glints].forEach(changed);
++  });
++
++  // Whether a place is over one of the blocks, and how high its top is
++  const under = (a, t) => {
++    let top = -Infinity;
++    for (const [t0, t1, inner, outer, y] of BLOCKS) {
++      if (t > t0 - 1 && t < t1 + 4 && a > Math.min(inner, outer) - 2 && a < Math.max(inner, outer) + 2) top = Math.max(top, y);
++    }
++    return top;
++  };
++
++  // A river of candles on the air: three strands that part between the line's corners and meet at each one
++  const corners = world.level.turns.map((t) => t.beat - 2.813).filter((b) => b > 143);
++  const parting = (s) => {
++    const i = Math.max(1, corners.findIndex((c) => c > s));
++    const a = corners[i - 1], b = corners[i] ?? a + 1;
++    return Math.sin(Math.PI * clamp01((s - a) / (b - a))) * Math.min(2.6, 1.3 * (b - a));
++  };
++  const COUNT = 300, SPAN = 22, DS = SPAN / COUNT;
++  const bowl = shape((s) => {
++    s.prism(Array.from({ length: 6 }, (_, i) => [Math.cos(i * 1.047) * 0.24, Math.sin(i * 1.047) * 0.24]), -0.24, 0, { cap: "#8a3a3a", high: "#d8704a", low: "#7a3044", grow: 1.7 });
++  });
++  const bowls = many(bowl, basic({ vertexColors: true }), COUNT, 148, 221);
++  const wicks = many(flame, basic({ vertexColors: true }), COUNT, 148, 221);
++  const shine = many(flat, light, COUNT, 148, 221);
++  const scatter = Array.from({ length: 97 }, () => [rand(), rand(), rand()]);
++  move(148, 221, (beat) => {
++    const drift = beat * 0.55, first = Math.ceil((beat - 7 - drift) / DS);
++    for (let i = 0; i < COUNT; i++) {
++      const k = first + i, s = k * DS + drift;
++      const [p, o, n] = scatter[((k % 97) + 97) % 97];
++      const show = ease(s, beat - 7, beat - 5) * ease(beat + 15 - s, 0, 2.5) * ease(s, 150.6, 152);
++      if (show <= 0 || s > 218) {
++        hide(bowls, i);
++        hide(wicks, i);
++        hide(shine, i);
++        continue;
++      }
++      const t = way.tAt(s) + (p - 0.5) * 1.4, strand = (((k % 3) + 3) % 3) - 1;
++      let a = way.smoothA(t, 9) + 8 + 1.6 * Math.sin(s * 0.55) + strand * (0.7 + parting(s)) + (o - 0.5) * 1.3;
++      let y = Math.max(-2.6, under(a, t) + 0.8) + Math.sin(s * 2.1 + beat * 1.6 + n * 6) * 0.22 + (n - 0.5) * 0.5;
++      // In the garden they come down and float on the channel, either side of the line.
++      const land = ease(s, 184, 189);
++      if (land > 0) {
++        const afloat = way.pathA(t) + (strand > 0 ? -1 : 1) * (2.3 + o * 2.2);
++        a += (afloat - a) * land;
++        y += (0.1 - y) * land;
++      }
++      const [x, z] = at(a, t);
++      put(bowls, i, x, y, z, show);
++      put(wicks, i, x, y, z, show * 1.15);
++      put(shine, i, x, y - 0.3, z, 1.5 * show, 1, 1.5 * show);
++    }
++    [bowls, wicks, shine].forEach(changed);
++  });
++
++  // Lotus on the water, opening as the line passes
++  const petal = shape((s) => {
++    s.tri([0, 0, 0], [0.55, 0.05, 0.3], [1, 0, 0], "#fff0f6", "#ffd0e4", "#ff8ac0");
++    s.tri([0, 0, 0], [1, 0, 0], [0.55, 0.05, -0.3], "#fff0f6", "#ff8ac0", "#ffd0e4");
++  });
++  const pad = shape((s) => {
++    for (let i = 0; i < 9; i++) {
++      const a = (i / 10) * 6.283, b = ((i + 1) / 10) * 6.283;
++      s.tri([0, 0, 0], [Math.cos(b), 0, Math.sin(b)], [Math.cos(a), 0, Math.sin(a)], "#3f9a70", "#57a85a", "#57a85a");
++    }
++  });
++  const flowers = [];
++  for (let t = 978; t < 1184; t += 4.2) {
++    for (const side of [-1, 1]) {
++      const a = way.pathA(t) + side * pick(4, 13), y = under(a, t);
++      if (y > -30) continue;
++      flowers.push({ a, t: t + pick(-1.5, 1.5), turn: rand() * 6, r: pick(1.1, 1.8), beat: way.beatAt(t), pink: rand() });
++    }
+   }
++  const PETALS = 13;
++  const petals = many(petal, basic({ vertexColors: true, side: 2 }), flowers.length * PETALS, 146, 190);
++  const pads = many(pad, basic({ vertexColors: true, side: 2 }), flowers.length, 146, 190);
++  const hearts = many(new OctahedronGeometry(0.28), basic({ color: "#ffd04a" }), flowers.length, 146, 190);
++  flowers.forEach((f, n) => {
++    for (let i = 0; i < PETALS; i++) petals.setColorAt(n * PETALS + i, tint.set(f.pink < 0.6 ? "#ffffff" : f.pink < 0.8 ? "#ffd27a" : "#c8b0ff"));
++  });
++  move(146, 190, (beat) => {
++    const level = water(beat);
++    flowers.forEach((f, n) => {
++      const [x, z] = at(f.a, f.t), open = ease(beat, f.beat - 2.5, f.beat - 0.5);
++      const y = level + 0.12 + Math.sin(beat * 1.5 + n) * 0.05;
++      put(pads, n, x + 0.5, level + 0.06, z, f.r * 1.25, 1, f.r * 1.25, f.turn);
++      put(hearts, n, x, y + 0.3, z, open);
++      for (let i = 0; i < PETALS; i++) {
++        const outer = i < 8, turn = f.turn + (outer ? i / 8 : (i - 8) / 5 + 0.08) * Math.PI * 2;
++        const tilt = outer ? 1.42 - open * 1.2 : 1.5 - open * 0.7;
++        put(petals, n * PETALS + i, x, y, z, f.r * (outer ? 1 : 0.7), 1, f.r * (outer ? 1 : 0.7), turn, 0, tilt);
++      }
++    });
++    [petals, pads, hearts].forEach(changed);
++  });
++
++  // Stairs that slide out of the walls, down to under the path
++  const steps = treads(spot);
++  const tread = shape((s) => {
++    const ring = [[-1.4, -1.6], [1.4, -1.6], [1.4, 1.6], [-1.4, 1.6]];
++    s.prism(ring, -0.55, 0, { cap: PALE, high: RIM, low: DARK });
++    s.prism([[-1.4, -1.6], [-1.15, -1.6], [-1.15, 1.6], [-1.4, 1.6]], 0, 0.03, { cap: GOLD, high: GOLD, low: GOLD });
++  });
++  const stairs = many(tread, basic({ vertexColors: true, side: 2 }), steps.length, 160, 191);
++  move(160, 191, (beat) => {
++    steps.forEach((s, i) => {
++      const k = ease(beat, s.out - 0.8, s.out);
++      if (k <= 0) return hide(stairs, i);
++      // out of the wall's face
++      const [x, z] = at(s.a + s.side * (1 - k) * 9, s.t);
++      put(stairs, i, x, s.y, z, s.side, 1, 1, Math.PI / 4);
++    });
++    changed(stairs);
++  });
+ 
+-  secondLine(kit, 149.5, 219.5);
++  // Peacocks that walk up to the edge and fan their tails
++  const birds = peacocks(spot);
++  const body = shape((s) => {
++    s.at({ y: 1.45 }, () => s.rock(rand, 1.15, 1.1, 1.9, "#2a6ad0", { low: "#1c3a90", rough: 0.12 }));
++    s.pole([0, 1.6, 0.55], [0, 2.7, 0.95], 0.3, "#1f8fd0", 0.16, 5);
++    s.pole([0, 2.7, 0.95], [0, 2.95, 1.1], 0.24, "#27c4b8", 0.2, 5);
++    s.pole([0, 2.9, 1.15], [0, 2.8, 1.62], 0.09, "#ffd27a", 0.02, 4);
++    for (const x of [-0.25, 0, 0.25]) {
++      s.pole([0, 3.05, 0.95], [x, 3.55, 0.85], 0.03, "#27c4b8", 0.03, 3);
++      s.at({ x, y: 3.6, z: 0.85 }, () => s.box(0.16, 0.16, 0.16, "#ffae2b"));
++    }
++  });
++  const leg = shape((s) => {
++    s.pole([0, 0, 0], [0, -1.05, 0], 0.1, "#c89060", 0.07, 4);
++    s.pole([0, -1.02, 0], [0, -1.05, 0.34], 0.07, "#c89060", 0.04, 3);
++  });
++  const feather = shape((s) => {
++    s.quad([-0.07, 0, 0], [0.07, 0, 0], [0.36, 2.5, 0], [-0.36, 2.5, 0], "#1f8a60", "#3fc080");
++    s.tri([-0.36, 2.5, 0], [0.36, 2.5, 0], [0, 3.55, 0], "#3fc080", "#3fc080", "#8ae0a0");
++    for (const [r, y, c, z] of [[0.4, 2.75, "#ffae2b", 0.02], [0.27, 2.75, "#27c4b8", 0.04], [0.14, 2.72, "#203080", 0.06]]) {
++      s.quad([0, y - r, z], [r, y, z], [0, y + r * 1.2, z], [-r, y, z], c);
++    }
++  });
++  const FEATHERS = 13;
++  const skin = basic({ vertexColors: true, side: 2 });
++  const bodies = many(body, skin, birds.length, 146, 193);
++  const legs = many(leg, skin, birds.length * 2, 146, 193);
++  const tails = many(feather, skin, birds.length * FEATHERS, 146, 193);
++  const whole = new Matrix4(), one = new Matrix4(), scale = 1.5;
++  const piece = (mesh, i, x, y, z, rx, rz, sx = 1, sy = 1) => {
++    one.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, 0, rz, "XYZ")), size.set(sx, sy, 1));
++    mesh.setMatrixAt(i, m5.multiplyMatrices(whole, one));
++  };
++  move(146, 193, (beat) => {
++    birds.forEach((b, n) => {
++      const come = ease(beat, b.beat - 5, b.beat - 3), far = (1 - come) * 4;
++      const fan = ease(beat, b.beat - 2.6, b.beat - 1.2);
++      const [x, z] = at(b.a + b.side * far, b.t);
++      // faces the gap while walking, then turns a little to the camera
++      const ry = Math.atan2(-b.side * R - R * fan, b.side * R - R * fan);
++      const step = come > 0 && come < 1 ? Math.sin(far * 4) : 0;
++      const show = beat > b.beat - 6 ? ease(beat, b.beat - 6, b.beat - 5) : 0;
++      whole.compose(v.set(x, b.y, z), q.setFromEuler(e.set(0, ry, 0)), size.setScalar(scale * show));
++      piece(bodies, n, 0, Math.abs(step) * 0.08, 0, 0, 0);
++      for (const k of [-1, 1]) piece(legs, n * 2 + (k + 1) / 2, k * 0.28, 1.05, 0, step * k * 0.55, 0);
++      const breathe = Math.sin(beat * Math.PI + n) * 0.02;
++      for (let i = 0; i < FEATHERS; i++) {
++        const u = i / (FEATHERS - 1) - 0.5;
++        // trailing flat behind, then up and open
++        piece(tails, n * FEATHERS + i, 0, 1.55, -0.6 - Math.abs(u) * 0.05, (-1.72 + (1.55 + breathe) * fan), -u * (0.35 + 2.75 * fan), 0.55 + 0.45 * fan, 0.8 + 0.2 * fan);
++      }
++    });
++    [bodies, legs, tails].forEach(changed);
++  });
+ }
+diff --git a/main-site/js/game/looks.js b/main-site/js/game/looks.js
+index a58047e..1036a9c 100644
+--- a/main-site/js/game/looks.js
++++ b/main-site/js/game/looks.js
+@@ -271,12 +271,12 @@ Object.assign(LOOKS, {
+     a: "#cf9870", b: "#ffffff", c: "#6a5a66", sun: "#fff6f0", light: 2.2, sky2: 1.4,
+   },
+   stepwell: {
+-    sky: "#fafaf8", ground: "#e0d4b8", path: "#8f5a52", line: "#d29a6c", ink: "#3a2a30", air: "#fafaf8", fog: [8, 80], deep: "#9fb4b0", shallow: "#e4e9e5",
+-    a: "#d29a6c", b: "#ffffff", c: "#745a52", sun: "#fff2da", light: 2.2, sky2: 1.4,
++    sky: "#1d4a68", ground: "#4a4470", path: "#ecd3ae", line: "#e0207a", ink: "#ffffff", air: "#8c92c4", fog: [24, 130], deep: "#0e2b40", shallow: "#27708a",
++    a: "#e0207a", b: "#ffffff", c: "#4c3a62", sun: "#ffcf9a", light: 2, sky2: 1.7,
+   },
+   palace: {
+-    sky: "#fafaf8", ground: "#e4dcc6", path: "#9a6a5c", line: "#d29a6c", ink: "#3a2a30", air: "#f9f6ec", fog: [30, 150],
+-    a: "#d29a6c", b: "#ffffff", c: "#8a7a60", sun: "#fff4dc", light: 2.2, sky2: 1.4,
++    sky: "#171c48", ground: "#3d5274", path: "#e8c894", line: "#e0207a", ink: "#ffffff", air: "#8a86c4", fog: [30, 150],
++    a: "#e0207a", b: "#ffffff", c: "#4a3a66", sun: "#ffd9a0", light: 2, sky2: 1.8,
+   },
+ });
+ 
+diff --git a/main-site/js/levels/the-indian-journey-ground.js b/main-site/js/levels/the-indian-journey-ground.js
+index 835c1f1..9046ac2 100644
+--- a/main-site/js/levels/the-indian-journey-ground.js
++++ b/main-site/js/levels/the-indian-journey-ground.js
+@@ -4,6 +4,7 @@
+ // Beats here count from the first corner. No three.js in this file.
+ 
+ import { pointAt } from "../game/level.js";
++import { banks, BLOCKS, gardenPlan, LEFT, peacocks, RIGHT, TOWERS as LAMP_TOWERS, treads } from "../game/indian/festival-plan.js";
+ 
+ const FIRST = 2.813, R = Math.SQRT1_2;
+ const FARM_Y = -0.3, TOWN_Y = 2.2;
+@@ -554,8 +555,6 @@ const ROCKS = [
+ ];
+ const GARDEN = [
+   [185.55, 999, [
+-    [0.7,-1.2,791,935.9,791.5,935.1,810.6,948.6,810.1,949.3],[0.7,-1.2,738.8,950.1,739,949.2,752.5,952.7,752.2,953.6],[0.7,-1.2,803.1,945.1,803.4,944.3,840.9,957.7,840.6,958.5],
+-    [0.7,-1.2,805,954.1,805.8,953.7,813.6,971.4,812.8,971.8],[0.7,-1.2,775.3,921.6,776.1,921.2,783.2,935.3,782.4,935.7],
+     [0.5,-7.1,895.3,1074.2,896.5,1074.2,940.7,1118.4,939.2,1119.8,896.5,1077.1,895.3,1075.9],
+   ]],
+   [206.05, 999, [
+@@ -564,85 +563,6 @@ const GARDEN = [
+     [32,-1.2,931.5,1099.3,935.4,1095.5,937.8,1097.9,934,1101.8],[19,-1.2,936.4,1124.1,944.9,1115.6,970.4,1141.1,961.9,1149.5],
+   ]],
+ ];
+-const TREES = [
+-  [185.55, 999, [
+-    [4.6,-1.2,784.1,999.9,784.6,998.5,785.2,997.3,786.3,996.7,787.8,996.8,788.6,998.1,789.1,999,789,1000.3,788.1,1001.2,787.1,1001.6,785.8,1001.8],
+-    [8.48,-1.2,820.3,973.4,820.6,972.1,821.9,971.6,823,972.6,822.7,973.9,821.4,974.3],[9.56,-1.2,785.5,1011,785.8,1009.5,787.3,1008.9,788.5,1009.9,788.2,1011.5,786.7,1012],
+-    [5.31,-1.2,789.9,1018,790.4,1016.8,790.9,1015.7,792.2,1015.4,793.1,1015.2,793.6,1015.2,794.5,1016.1,795,1017.4,794.9,1018.9,794,1019.6,793.6,1019.9,793.5,1020,792.8,1020.3,791.4,1020,790.2,1019.5],
+-    [4.74,-1.2,828.7,979.2,829.6,978.3,830.9,977.5,832.3,977.8,833.3,978.5,834,979.8,833.1,982.2,831.9,983.1,830.5,982.5,829.4,982,829.3,981.5],
+-    [6.1,-1.2,782.7,1000.8,783.8,999.4,785,998.6,786.6,998.9,788,999.6,788.6,1000.8,788.6,1002.3,788,1003.8,786.7,1004.5,785,1004.7,783.6,1003.7,783,1001.9],
+-    [5.85,-1.2,828.8,956.4,830.2,955.4,831.3,954.7,832.9,954.7,834.2,955.7,834.5,957,834.4,958.5,833.7,960,832.4,960.5,830.8,960.3,829.2,959.5],
+-    [4.57,-1.2,791.9,1005.8,792.9,1004.9,793.9,1004.5,794.9,1004.2,796,1004.9,796.6,1006,796.5,1007.1,795.9,1008.1,794.7,1008.7,793.7,1008.8,792.5,1008.1,792,1006.9],
+-    [4.92,-1.2,817.8,976.4,818,975.1,818.6,974,819.9,973.4,821.3,973.7,822.4,974.2,823,975.6,822.7,977,821.9,977.9,820.8,978.8,819.3,978.4,818.5,977.6],
+-    [4.32,-1.2,793.2,1025,793.5,1023.8,793.9,1022.9,794.7,1022,796,1021.8,796.9,1022.4,797.7,1023.3,798,1024.7,797.4,1025.6,796.3,1026.2,795.1,1026.5,794.2,1025.9],
+-    [8.35,-1.2,831.8,986.7,832.1,985.2,833.5,984.8,834.6,985.8,834.3,987.2,832.9,987.6],
+-    [5.65,-1.2,837.7,983.9,838,982.5,839,981.3,840.5,980.5,841.9,980.6,842.9,981.9,843.9,983.2,843.6,984.5,842.4,985.6,841.1,986.4,839.8,986.2,838.5,985.3],
+-    [4.37,-1.2,800,1024.4,800.7,1023.2,801.7,1022.5,802.8,1022,805,1023.5,804.8,1026,803.5,1026.7,802.5,1027,801.2,1026.6,800.4,1025.5],
+-    [5.95,-1.2,804.4,1034.2,805.2,1033.1,806.9,1032.8,808.4,1032.6,808.5,1032.6,808.5,1032.6,809.5,1033.6,810.4,1035,810,1036.7,809.2,1037.8,807.6,1038.2,806.2,1037.9,805.2,1037.2,804.8,1036.4,804.5,1035.8],
+-    [9.31,-1.2,853.4,993,854.6,992.2,856,992.8,856.1,994.2,854.9,995.1,853.6,994.5],
+-    [4.12,-1.2,805.9,1043.8,806.2,1042.6,806.8,1041.7,807.5,1041.2,807.9,1041,808.7,1041,809.3,1041.5,809.5,1041.8,810.1,1042.5,810.2,1043.7,809.6,1044.8,808.6,1045.1,808.3,1045.2,807.5,1045.2,806.4,1044.7],
+-    [5.26,-1.2,843.5,1013.4,844.6,1012.6,846.1,1012.1,847.6,1012.4,848.6,1013.3,849.1,1014.8,848.9,1016.4,847.8,1017.3,846.3,1017.5,844.8,1017.4,844.1,1016.4,843.8,1016,843.8,1015.9,843.8,1015.9,843.6,1015],
+-    [8.1,-1.2,842.8,983.1,844.1,982.1,845.7,982.8,845.9,984.5,844.5,985.5,843,984.8],
+-    [5.49,-1.2,801.7,1031.7,802.1,1030.1,803.6,1029.4,804.9,1029.5,805.4,1029.6,806.3,1030,807.5,1031.2,807.6,1032.6,807.6,1032.7,806.7,1033.9,805.5,1035.1,804.1,1035.3,802.7,1034.3,802.3,1033.8,802,1033.3,801.8,1033],
+-    [5.19,-1.2,842.9,986.4,843,984.8,844.2,983.8,845.5,983.5,846.8,984.3,847.5,984.8,847.5,984.9,847.8,985.2,848.4,986.4,848,987.9,846.7,988.7,845.5,989.3,843.9,989,843.3,987.5],
+-    [9.64,-1.2,845.6,996.7,846.6,995.7,847.9,996,848.4,997.3,847.5,998.3,846.1,998.1],[8.16,-1.2,845.4,1001.5,846.6,1000.7,847.9,1001.3,848,1002.8,846.8,1003.6,845.5,1003],
+-    [10.4,-1.2,848.1,1008.5,848.7,1007,850.2,1006.7,851.3,1007.9,850.7,1009.4,849.1,1009.7],
+-    [4.28,-1.2,839.3,1024.2,839.5,1023.1,840.3,1022.3,841.2,1021.7,842.2,1021.7,843.3,1022.3,843.9,1023.4,843.5,1024.3,842.9,1025.3,842,1025.9,840.9,1026,840.1,1025.1],
+-    [8.26,-1.2,819.6,1049.1,819.8,1047.5,821.3,1047,822.5,1047.9,822.3,1049.5,820.9,1050.1],
+-    [10.59,-1.2,819.7,1054.2,820.4,1052.8,820.5,1052.8,821.8,1052.7,822.7,1053.9,822,1055.3,820.6,1055.4],
+-    [4.3,-1.2,841.9,1037.3,842,1036.5,842.1,1036.2,842.6,1035.3,843.6,1034.4,845.7,1035.4,846.1,1036.5,846.2,1037.8,845.6,1038.7,844.4,1039.3,842.2,1038.5],
+-    [5.53,-1.2,822.2,1060.6,823,1059.6,824.5,1059.3,825.9,1059.1,827,1059.7,827.4,1061.2,827.2,1062.5,826.6,1063.5,826.3,1063.8,826.2,1063.8,825.4,1064.3,824,1064,822.9,1063.5,822.3,1062.2],
+-    [8.39,-1.2,866,1034.3,867,1033.2,868.5,1033.5,869,1035,867.9,1036.1,866.5,1035.8],
+-    [4.74,-1.2,857.2,1003.6,858.2,1002.5,859.3,1002,860.8,1002,862,1002.9,862.6,1004,862.3,1005.5,861.5,1006.8,860.3,1007.2,858.8,1007.2,857.7,1006.2,857.3,1005],
+-    [5.57,-1.2,851.8,1013.9,852.1,1012.2,854.7,1011.1,856.2,1011.2,857.8,1013.6,857.3,1015.2,856.3,1016.1,855.7,1016.2,854.9,1016.4,854,1016.3,853.4,1016.1,852.4,1015.4],
+-    [5.45,-1.2,869.8,1005.6,869.9,1004.1,870.5,1003.1,871.7,1002.4,873.2,1002.2,874.1,1003,874.8,1004.2,875,1005.6,874.5,1006.8,873.1,1007.1,871.8,1007.2,870.6,1006.8],
+-    [4.92,-1.2,870.5,1012.5,871.5,1011.5,872.5,1010.6,873.7,1010.9,875.1,1011.3,875.5,1012.7,875.7,1013.9,874.9,1015.1,873.5,1015.5,872.4,1015.7,871.4,1014.8,870.8,1013.7],
+-    [4.57,-1.2,870.8,1019.7,871.4,1018.5,872.2,1018,873.5,1017.7,874.7,1018.2,875.5,1019.1,875.5,1020.5,874.8,1021.5,874,1022.2,872.7,1022.3,871.7,1021.6,871.1,1020.9,870.9,1020.5],
+-    [5.74,-1.2,836.7,1058.5,837.3,1057,838.6,1056.3,840.2,1056.5,841.8,1057,842.5,1058.3,842.2,1059.9,841.4,1061.2,840.4,1062,840,1062,839.5,1061.9,838.9,1061.8,838.2,1061.6,837.8,1061.4,837.6,1061.1,837,1060],
+-    [8.46,-1.2,874.8,1022.2,875.5,1020.7,877.2,1020.6,878.1,1022,877.4,1023.5,875.7,1023.6],[9.11,-1.2,879.3,1023,879.9,1021.7,881.3,1021.6,882.1,1022.8,881.5,1024,880,1024.1],
+-    [8.52,-1.2,833.5,1072.1,834.8,1071,836.4,1071.5,836.7,1073.2,835.5,1074.3,833.9,1073.8],[7.86,-1.2,876.8,1031.8,878,1030.8,879.5,1031.3,879.8,1032.9,878.6,1033.9,877.1,1033.4],
+-    [5.61,-1.2,839.7,1071,840.1,1069.7,841.3,1068.8,842.4,1068.8,843.9,1069.1,844.6,1070.3,844.9,1071.5,844.3,1072.9,843.1,1073.6,841.9,1074,840.7,1073.2,839.8,1072.1],
+-    [10.01,-1.2,851.1,1067.1,851.3,1065.4,852.9,1064.7,854.2,1065.7,854,1067.4,852.5,1068.1],
+-    [5.26,-1.2,840.4,1079.3,840.5,1078.1,841.1,1076.7,842.6,1076.5,843.8,1076.9,845.3,1077.3,845.7,1078.9,845.5,1080.2,844.3,1081.3,843.6,1081.6,843.4,1081.7,843,1081.8,841.8,1081.5,840.7,1080.6],
+-    [4.11,-1.2,876.6,1047.1,877,1046.2,877.9,1045.4,879.1,1045.2,880,1045.7,880.9,1046.5,880.9,1047.8,880.4,1048.6,880.1,1048.9,879.6,1049.5,878.4,1049.3,877.5,1049.2,876.6,1048.3],
+-    [5.04,-1.2,858.2,1068.3,858.5,1067,859.2,1065.7,860.7,1065.3,862.2,1065.9,863.1,1066.3,863.6,1067.6,863.4,1068.8,862.9,1070.2,861.4,1070.7,860.2,1070.3,858.9,1069.7],
+-    [9.5,-1.2,890.8,1040.3,890.9,1038.8,892.2,1038.1,893.5,1039,893.4,1040.5,892,1041.2],[8.09,-1.2,860.4,1075.2,861.5,1074.4,862.8,1075.1,862.9,1076.5,861.7,1077.3,860.4,1076.6],
+-    [5.09,-1.2,893.4,1047.3,893.5,1045.7,894.6,1044.6,895.8,1044.4,897.3,1044.5,899,1046.7,898.8,1048.2,897.6,1049.3,896.4,1049.5,895,1049.5,893.8,1048.5],
+-    [8.44,-1.2,875,1070,875.3,1068.7,876.6,1068.3,877.7,1069.2,877.4,1070.6,876,1071],
+-    [6.22,-1.2,833.2,1069.7,834.3,1068.3,834.3,1068.3,835.5,1067.8,835.8,1067.7,836.4,1067.6,837,1067.5,838.7,1067.9,839.1,1069.3,839.1,1070.9,838.7,1072.4,837.5,1073.2,836.9,1073.2,835.8,1073.3,834.5,1072.3,833.8,1071.3],
+-    [9.39,-1.2,894.4,1018.5,895,1017.3,896.2,1017.2,897,1018.2,896.5,1019.4,895.2,1019.6],
+-    [4.23,-1.2,848.5,1068.4,848.9,1067.2,849.3,1066.3,850.4,1065.6,851.7,1065.8,853.3,1067.5,853,1068.8,852,1069.7,851.3,1070.2,850.5,1070.1,849.1,1069.6],
+-    [9.15,-1.2,880.4,1034.9,881.3,1033.9,882.6,1034.2,883.1,1035.4,882.2,1036.4,880.8,1036.2],[9.18,-1.2,847.6,1076.7,848,1075.2,849.4,1074.8,850.5,1075.8,850.1,1077.3,848.7,1077.7],
+-    [4.41,-1.2,893.3,1032.7,893.7,1031.7,894.7,1031,896,1030.8,897,1031.1,897.6,1032.2,897.9,1033.4,897.7,1034.5,896.6,1035.3,895.3,1035.2,894.3,1034.9,893.6,1033.9],
+-    [6.02,-1.2,848.5,1084.8,848.5,1083.5,849,1082,850.3,1081,851.7,1081,853.1,1081.8,854.1,1083.1,854.2,1084.5,853.4,1085.8,852.5,1086.3,850.8,1086.7,849.4,1086],
+-    [8.51,-1.2,900.2,1029,901.5,1028.1,902.9,1028.8,903,1030.3,901.7,1031.2,900.3,1030.5],
+-    [5.08,-1.2,868.3,1072.5,868.5,1069.6,869.7,1069,871.1,1069.1,872.4,1069.5,873.1,1070.5,873.4,1071.9,873,1072.7,872.9,1072.7,871.7,1073.7,870.4,1074],
+-    [5.06,-1.2,903.4,1035.1,903.6,1033.6,904.2,1032.4,905.1,1031.7,905.5,1031.5,906.4,1031.4,907.8,1031.9,908.6,1032.8,908.9,1034.4,908.1,1035.7,907.1,1036.4,906.6,1036.5,906.5,1036.5,905.7,1036.5,904.4,1036],
+-    [10.5,-1.2,865.6,1077.2,866.7,1076.5,867.9,1077,868,1078.3,868,1078.3,866.9,1079.1,865.8,1078.5],
+-    [5.78,-1.2,901.8,1040.7,902.9,1039.7,904.1,1039,905.5,1039.7,906.3,1040.2,907,1041.8,906.5,1043.2,905.7,1044.4,904.5,1044.8,902.9,1044.5,902.1,1043.2,901.8,1042.1],
+-    [8.43,-1.2,861,1087.1,861.2,1085.6,862.5,1085,863.6,1085.8,863.5,1087.3,862.2,1087.9],
+-    [4.82,-1.2,904,1046,904.9,1044.9,905.8,1044.5,907.1,1044,908.1,1044.9,908.6,1045.8,909,1047.1,908.1,1048.2,907.3,1048.9,906,1048.8,904.7,1048.3,904.4,1047.3],
+-    [4.89,-1.2,863.1,1091.5,863.2,1090.4,864.5,1089.7,865.8,1089.2,868,1090.6,868.1,1092.1,867.7,1093.2,866.5,1093.9,864,1094.1,863.4,1092.8],
+-    [5.28,-1.2,879.4,1081,880,1080,880.6,1078.8,881.9,1078.3,883,1078.7,884.1,1079.4,884.8,1080.7,884.7,1082,883.6,1083,882.7,1083.2,882.2,1083.2,881.1,1083.1,880,1082.3],
+-    [5.18,-1.2,922,1041.7,922,1040.3,922.8,1039.3,924.1,1038.8,925.4,1038.9,926.5,1039.4,926.9,1040.8,926.8,1041.7,926.7,1042.1,926.2,1043.2,925,1044.1,923.5,1043.8,922.7,1042.9,922.4,1042.5,922.4,1042.5],
+-    [4.66,-1.2,930.1,1038.3,930.1,1037,930.8,1036,931.7,1035.5,933,1035.4,934,1036.2,934.2,1037.2,934.4,1038.4,933.7,1039.4,932.9,1040.2,931.5,1040,930.6,1039.2],
+-    [8.83,-1.2,882.2,1088.4,882.4,1087.1,883.7,1086.6,884.7,1087.4,884.6,1088.8,883.3,1089.3],
+-    [5.53,-1.2,876.2,1098.3,876.2,1096.9,877.4,1095.7,880.2,1095.1,881.6,1096,882.1,1097.5,881.8,1098.8,881.1,1100.2,879.5,1100.9,878.2,1100.6,876.9,1099.8],
+-    [10.06,-1.2,921,1055,921.4,1053.7,922.7,1053.5,923.7,1054.5,923.2,1055.8,921.9,1056.1],
+-    [4.9,-1.2,886.6,1090.8,887.3,1089.7,888,1088.6,889.1,1088.5,889.5,1088.7,890.2,1089.1,890.9,1089.5,891.4,1090.9,891.2,1092.2,890.1,1093,889,1093.3,887.9,1092.7,887.3,1092.2],
+-    [9.1,-1.2,932.8,1050.6,934.1,1049.6,935.7,1050.2,935.9,1051.9,934.5,1052.9,933,1052.2],
+-    [5.22,-1.2,880.2,1104.8,880.2,1104.4,880.3,1103.2,880.8,1102.6,881.3,1102.2,882.6,1101.7,883.9,1101.7,884.8,1102.8,885.4,1104.1,885.1,1105.3,884.1,1106.3,882.8,1106.6,881.6,1106.8,880.7,1105.7,880.3,1105],
+-    [4.91,-1.2,873.8,1076.7,873.9,1075.4,874.8,1074.6,875.9,1073.9,877.1,1074.5,878,1075,878.8,1076.1,878.2,1077.4,877.6,1078.2,877.3,1078.5,876.5,1078.7,875.6,1078.7,874.2,1078],
+-    [5.32,-1.2,910.4,1042.9,910.9,1040.1,912.4,1039.2,913.7,1039.7,915.1,1040.4,915.5,1041.8,915.7,1043,914.8,1044.1,914.1,1044.8,913.7,1045.1,912.4,1045.1,910.8,1044.5],
+-    [4.49,-1.2,878.5,1082.4,878.6,1081.1,880.5,1079.6,881.8,1079.8,882.7,1080.5,882.9,1081.7,883,1082.9,882.4,1083.7,881.2,1084,880,1084.3,879.2,1083.5],
+-    [8.89,-1.2,904.4,1055.1,904.8,1053.8,906.2,1053.5,907.1,1054.5,906.7,1055.8,905.4,1056.1],
+-    [5.66,-1.2,863.5,1100.5,864.3,1099.2,865.4,1098.9,865.8,1098.8,866.9,1098.9,868.4,1099.1,868.9,1100.5,869.2,1101.8,868.4,1103.1,867,1103.6,865.8,1104,864.6,1103,863.9,1101.8],
+-    [4.18,-1.2,915.2,1050.4,915.9,1049.3,916.8,1048.7,918,1048.9,919.1,1049.2,919.9,1050,920,1051.4,919.1,1052.3,918.4,1053,917.1,1053.4,916,1052.6,915.4,1051.7],
+-    [9.8,-1.2,873.3,1099.8,874.3,1098.8,875.6,1099.2,875.9,1100.6,874.9,1101.5,873.6,1101.1],[8.42,-1.2,908.3,1067.7,909.3,1066.9,910.5,1067.4,910.7,1068.7,909.6,1069.5,908.4,1069],
+-    [4.82,-1.2,872,1109.2,872.8,1107.9,874.1,1107.2,875.3,1107.3,876.6,1107.9,877.1,1109.2,877.3,1110.4,876.5,1111.5,875.4,1112.2,874.2,1112.3,873.1,1111.5,872.2,1110.5],
+-    [5.36,-1.2,909.2,1071.3,909.9,1069.8,910.9,1068.8,912.5,1068.7,914,1069.1,915.3,1071.7,914.5,1073,913.7,1074.1,912.1,1074.5,910.6,1073.8],
+-  ]],
+-];
+ const FLOOR = [
+   [74.05, 117.3, [
+     [4.88,-4,345.4,436.7,347.4,442.3,351.2,432.1],[4.32,-4,347.4,442.3,353.8,436.9,351.2,432.1],[1.63,-4,353.8,436.9,354.5,433.3,351.2,432.1],[0.56,-4,355.2,429.7,353.2,430.9,354.5,433.3],
+@@ -1229,19 +1149,6 @@ const AVENUE_TOWERS = [
+   [-95, -85.5, 882, 894, 12], [-104, -87, 934, 950, 24], [-103, -86, 953, 966, 20], [-116, -100, 884, 898, 22],
+   [-44, -22, 905, 925, 30], [-42, -24, 938, 958, 26], [-132, -112, 915, 940, 28], [-128, -108, 955, 975, 22], [-100, -86, 903, 928, 10],
+ ];
+-// [from t, to t, inner a, outer a, top, lean]
+-const BLOCKS = [
+-  [978, 1000, -68, -35, -3, 8], [1008, 1031, -76, -38, 1.5, 7], [1036, 1066, -91, -52, 5, 6], [1072, 1093, -101, -68, 0.2, 8],
+-  [1098, 1117, -106, -76, 0.2, 9], [979, 1001, -98, -122, 0.2, 5], [1010, 1027, -103, -130, 0.2, 6], [1036, 1061, -122, -150, 0.2, 7],
+-  [1065, 1079, -124, -150, -1, 6], [1085, 1107, -148, -176, 0.2, 9],
+-];
+-const LEFT = [[1121, -101], [1140, -102], [1160, -103], [1178, -104], [1194, -106]];
+-const RIGHT = [[1112, -156], [1140, -155], [1160, -153], [1178, -151], [1194, -149]];
+-
+-// How far left of the path the second groove lies, by beat
+-const OFF = [[149.5, -5.6], [151, -5.8], [153, -5], [155, -4], [156.5, -3], [157.5, -1.6], [159, 0], [161, 0.3], [163, 1.2],
+-  [165, 2], [167, 3.5], [168, 4.4], [170, 5], [175, 5.5], [177, 5], [179, 3.6], [181, 3], [219.5, 3]];
+-
+ export default function grounds(level) {
+   const out = [];
+   const spot = (beat) => pointAt(level, Math.max(0, beat + FIRST));
+@@ -1263,7 +1170,6 @@ export default function grounds(level) {
+   station();
+   city();
+   stepwell();
+-  second();
+   garden();
+   return out;
+ 
+@@ -1402,84 +1308,18 @@ export default function grounds(level) {
+     // the gateway's crossbar and the deck the path crosses
+     for (const [a0, a1] of [[-64, -106], [-149, -192]]) add(turned(a0, a1, 1186, 1197), 0.24, -5, 163, 193);
+     add([[-105, 1194], [-149, 1194], [-151, 1199], [-139, 1216], [-117, 1216], [-103, 1199]].map(at), 0.26, -3.4, 163, 193);
+-  }
+-
+-  // The second groove, with its salmon line: it dips under the path where the two cross
+-  function second() {
+-    const offset = (b) => {
+-      const i = Math.max(1, OFF.findIndex(([x]) => x >= b));
+-      const [x0, y0] = OFF[i - 1], [x1, y1] = OFF[i] ?? OFF[i - 1];
+-      return y0 + (y1 - y0) * clamp01((b - x0) / (x1 - x0 || 1));
+-    };
+-    const dip = (off) => (Math.abs(off) < 2.85 ? -Math.min(1.5, 0.25 + (2.85 - Math.abs(off)) * 1.3) : 0);
+-    const from = 149.5, to = 219.5;
+-    const beats = [from, to, ...level.turns.map((t) => t.beat - FIRST).filter((b) => b > from && b < to)];
+-    for (let b = from + 0.25; b < to; b += 0.25) beats.push(b);
+-    beats.sort((a, b) => a - b);
+-    const y = spot(from + 4).y;
+-    const pts = beats.filter((b, i) => !i || b - beats[i - 1] > 0.01).map((b) => {
+-      const p = spot(b), off = offset(b);
+-      return { b, x: p.x + off * R, z: p.z - off * R, y: y + dip(off) };
+-    });
+-    pts.slice(1).forEach((q, i) => {
+-      const p = pts[i];
+-      // short steps, so that it can be run up again after a dip
+-      const n = Math.max(1, Math.ceil(Math.abs(q.y - p.y) / 0.2));
+-      for (let k = 0; k < n; k++) {
+-        const a = [lerp(p.x, q.x, k / n), lerp(p.z, q.z, k / n)], c = [lerp(p.x, q.x, (k + 1) / n), lerp(p.z, q.z, (k + 1) / n)];
+-        const top = lerp(p.y, q.y, (k + 0.5) / n);
+-        add(box(Math.min(a[0], c[0]) - 1, Math.max(a[0], c[0]) + 1, Math.min(a[1], c[1]) - 1, Math.max(a[1], c[1]) + 1),
+-          top, top - (p.b < 188 ? 1.6 : 6), 139.5, 999);
+-      }
+-    });
++    // the stairs, once they are out, and the peacocks
++    for (const s of treads(spot)) add(turned(s.a - 1.4, s.a + 1.4, s.t - 1.6, s.t + 1.6), s.y, s.y - 0.55, s.out, 191);
++    for (const b of peacocks(spot)) add(ring(...at([b.a, b.t]), 0.9, 6), b.y + 2.2, b.y, b.beat - 3, 193);
+   }
+ 
+   function garden() {
+-    const MID = -126.7, START = 1196, FRONT = 1408, DOOR = 1438, BEFORE = 185.5;
++    const MID = -126.7, BEFORE = 185.5, DOOR = 1438;
+     const P = (u, v) => [(u + v) * R, (u - v) * R];
+-    // the channel's banks, as the garden lays them out
+-    const way = [];
+-    for (let b = 183; b <= 219.5; b += 0.02) {
+-      const p = spot(b), u = (p.x + p.z) * R;
+-      if (!way.length || u > way.at(-1)[0]) way.push([u, (p.x - p.z) * R]);
+-    }
+-    way.push([1520, MID]);
+-    const reader = (knots) => (u) => {
+-      let i = 0;
+-      while (i + 2 < knots.length && knots[i + 1][0] < u) i++;
+-      const [a, va] = knots[i], [b, vb] = knots[i + 1];
+-      return va + (vb - va) * clamp01((u - a) / (b - a || 1));
+-    };
+-    const pathV = reader(way);
+-    const window = (u, take) => take(...[-2.6, -1.3, 0, 1.3, 2.6].map((d) => pathV(u + d)));
+-    const ease = (t, a, b) => { const k = clamp01((t - a) / (b - a)); return k * k * (3 - 2 * k); };
+-    const lo = (u) => window(u, Math.min) - 2.6;
+-    const hi = (u) => window(u, Math.max) + 3 + 2.7 - 2.6 * ease(u, 1370, 1395);
+-    const SWING = 2.4;
+-    const bank = (target) => {
+-      const knots = [[START, target(START)]];
+-      let v = target(START), lean = 1;
+-      for (let u = START + 0.5; u < FRONT; u += 0.5) {
+-        v += lean * 0.5;
+-        if ((v - target(u)) * lean >= SWING) {
+-          knots.push([u, v]);
+-          lean = -lean;
+-        }
+-      }
+-      const [last, from] = knots.at(-1);
+-      knots.push([FRONT, from + lean * (FRONT - last)]);
+-      return knots;
+-    };
+-    const banks = [bank((u) => lo(u) - SWING + 0.6), bank((u) => hi(u) + SWING - 0.6)];
+-    const [near, far] = banks.map(reader);
+-    const us = [START];
+-    for (const u of [...banks.flat().map(([u]) => u), FRONT].sort((a, b) => a - b)) {
+-      while (u - us.at(-1) > 6) us.push(us.at(-1) + 5);
+-      if (u - us.at(-1) > 0.01) us.push(u);
+-    }
+-    // the terraces: a stone lip, a pale step and the open ground
+-    for (let i = 0; i + 1 < us.length; i++) {
+-      const a = us[i], b = us[i + 1];
++    const { near, far, ts } = banks(spot);
++    // the terraces: a stone lip, a step and the open ground
++    for (let i = 0; i + 1 < ts.length; i++) {
++      const a = ts[i], b = ts[i + 1];
+       for (const [side, e0, e1] of [[-1, near(a), near(b)], [1, far(a), far(b)]]) {
+         const strip = (d0, d1, top) => add([P(a, e0 + side * d0), P(b, e1 + side * d0), P(b, e1 + side * d1), P(a, e0 + side * d1)], top, -1.2, BEFORE);
+         strip(0, 0.7, 0.3);
+@@ -1488,12 +1328,13 @@ export default function grounds(level) {
+       }
+     }
+     taken(GARDEN);
+-    taken(TREES);
+-    for (const [u, v] of [
+-      [1205, -117], [1216, -112], [1233, -109], [1260, -114], [1271, -121], [1281, -117], [1295, -124], [1304, -122], [1314, -131],
+-      [1221, -133], [1233, -134], [1245, -139], [1266, -139], [1282, -141], [1298, -144], [1306, -153], [1318, -154],
+-    ]) add(ring(...P(u, v), 1.9, 8), 19.6, -1.2, 183.5);
+-    // the minarets round the palace platform, in the palace's own space
++    // lamp towers, trees, fountains and the elephants once they stand
++    for (const [u, v] of LAMP_TOWERS) add(ring(...P(u, v), 1.9, 8), 14, -1.2, 183.5);
++    const plan = gardenPlan(spot);
++    for (const t of plan.trees) add(ring(...P(t.t, t.a), t.cypress ? t.r : t.h * 0.42, 8), t.cypress ? t.h : t.h * 0.92, -1.2, BEFORE);
++    for (const f of plan.fountains) add(ring(...P(f.t, f.a), 1.7, 8), 0.75, -1.2, BEFORE);
++    for (const e of plan.elephants) add(ring(...P(e.t, e.a), 3, 8), 6.5, -1.2, e.beat - 2.5);
++    // the towers round the palace platform, in the palace's own space
+     const [px, pz] = P(DOOR, MID);
+     for (const [x, z] of [[-49.5, -26], [49.5, -26], [-43, 52], [43, 52]]) add(ring(px + (x + z) * R, pz + (z - x) * R, 3.3), 36, -6, 206);
+   }
+diff --git a/main-site/js/levels/the-indian-journey.js b/main-site/js/levels/the-indian-journey.js
+index f43fadb..7a7e44d 100644
+--- a/main-site/js/levels/the-indian-journey.js
++++ b/main-site/js/levels/the-indian-journey.js
+@@ -74,7 +74,7 @@ export default {
+     5: { at: [443.36, 1.64, 543.2], turn: -2.6, size: 1.3 }, // the big statue's plinth
+     6: { at: [545.4, 0.3, 642.2], turn: -1.57, size: 2.4, beat: at(130) }, // the city pavement
+     7: { at: [621.8, 0.3, 746], turn: -3.15, size: 3, beat: at(149) },
+-    9: { at: [786, 0.14, 977.3], turn: Math.PI * 1.25 }, // the garden terrace
++    9: { at: [786, 0.14, 977.3], turn: Math.PI * 1.25, size: 2.2 }, // the garden terrace
+   },
+   crownMarks: { 1: { at: [541.6, 7.1, 643], turn: 3.14, size: 0.9, beat: at(127.5) } }, // a roof in the city
+   slabs: [[at(149.8), 1.6], [at(188), null]], // thin over the stepwell
+@@ -101,8 +101,8 @@ export default {
+     { beat: at(105), look: "embers", over: 6 },
+     { beat: at(116.8), look: "station", over: 0.8 },
+     { beat: at(126), look: "city", over: 1.5 },
+-    { beat: at(144), look: "stepwell", over: 4 },
+-    { beat: at(188), look: "palace", over: 3 },
++    { beat: at(149), look: "stepwell", over: 10 },
++    { beat: at(183), look: "palace", over: 5 },
+   ],
+   // How the camera moves: beat, yaw, pitch, distance and how far it looks ahead.
+   flight: [
+@@ -123,15 +123,10 @@ export default {
+     [128.5, 45, 72, 16.5], [130, 45, 74, 16.5], [132, 45, 74, 16.5], [133.5, 45, 72, 17], [134.25, 45, 64, 46],
+     [134.75, 45, 64, 42], [135.5, 45, 60, 56], [136.25, 45, 66, 32], [137.25, 45, 60, 50], [138.75, 45, 68, 23],
+     [140, 47, 74, 34], [141, 47, 75, 37], [142, 46, 73, 33], [143.5, 47, 74, 36], [145, 47, 80, 31], [146, 45, 75, 24],
+-    [147.5, 42, 75, 18], [149, 45, 78, 14], [150.5, 45, 72, 16], [152, 44, 45, 16], [153, 42, 48, 19], [154, 39, 48, 20],
+-    [155, 33, 36, 16], [156, 20, 55, 16], [157.5, 8, 62, 16], [159, 6, 45, 12], [160, 9, 30, 12], [161.5, 4, 62, 11.5],
+-    [163, 4, 55, 12], [164, 10, 74, 12.5], [165, 20, 82, 16], [166, 32, 72, 20], [167, 40, 42, 21, 2], [168.5, 41, 40, 26, 3],
+-    [170, 39, 32, 30, 5], [171, 42, 40, 29, 3], [172.5, 41, 36, 32, 0], [173.5, 45, 58, 24], [175, 43, 72, 22],
+-    [176.5, 46, 50, 25, 1], [178, 45, 55, 30, 1], [179.5, 45, 70, 36], [181, 45, 75, 40], [182.5, 44, 68, 36], [184, 43, 62, 32],
+-    [186, 43, 58, 29], [187, 45, 54, 24], [188, 46, 50, 22], [190, 70, 61, 27], [192, 85, 76, 26], [193.5, 89, 78, 27],
+-    [195, 70, 78, 30], [196, 48, 78, 32], [197.5, 20, 78, 32], [199, 2, 78, 32], [200, 9, 78, 32], [201, 27, 73, 34],
+-    [202, 42, 62, 43], [204, 52, 56, 45], [205.25, 48, 57, 78], [207, 48, 58, 30], [208, 44, 54, 36], [209.5, 49, 47, 42],
+-    [211, 55, 42, 46], [213, 58, 40, 34], [214, 51, 40, 28], [216, 45, 43, 29], [219, 45, 36, 30], [222, 45, 26, 32],
++    [147.5, 42, 75, 18], [149, 45, 78, 14], [150.5, 45, 68, 20], [153, 46, 58, 25], [156, 48, 52, 29], [160, 50, 50, 31], [165, 46, 52, 31],
++    [170, 40, 48, 32], [175, 42, 50, 31], [180, 48, 52, 33], [186, 46, 48, 32], [191, 45, 52, 32],
++    [196, 49, 46, 33], [201, 43, 36, 34], [206, 46, 30, 36], [210, 48, 29, 38], [214, 46, 29, 36],
++    [219, 45, 30, 32], [222, 45, 26, 32],
+   ].map(([beat, ...view]) => [at(beat), ...view]),
+ 
+   song: { src: soundUrl("the-indian-journey") },
+diff --git a/main-site/sw.js b/main-site/sw.js
+index ebd38bc..264e03b 100644
+--- a/main-site/sw.js
++++ b/main-site/sw.js
+@@ -79,6 +79,7 @@ const ASSETS = [
+   "/js/game/indian/caves.js",
+   "/js/game/indian/city.js",
+   "/js/game/indian/farm.js",
++  "/js/game/indian/festival-plan.js",
+   "/js/game/indian/garden.js",
+   "/js/game/indian/harbour.js",
+   "/js/game/indian/kit.js",

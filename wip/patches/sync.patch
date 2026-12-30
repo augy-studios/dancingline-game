@@ -190,10 +190,10 @@ index ed989e4..f03e3a4 100644
  
 diff --git a/main-site/js/sync.js b/main-site/js/sync.js
 new file mode 100644
-index 0000000..e94afab
+index 0000000..774c7d5
 --- /dev/null
 +++ b/main-site/js/sync.js
-@@ -0,0 +1,345 @@
+@@ -0,0 +1,346 @@
 +// Music sync by tapping: a count plays, the player taps along and the delay sets itself.
 +// A delay is how late the taps come, in ms. The saved offset is the other way round (game.js).
 +
@@ -511,6 +511,7 @@ index 0000000..e94afab
 +  slide.addEventListener("input", () => {
 +    const v = Number(slide.value);
 +    save(own ? v + usual() : v);
++    if (!run) text.textContent = intro();
 +    drawDots();
 +  });
 +  find("reset").addEventListener("click", () => {
@@ -683,7 +684,7 @@ index ebd38bc..1f9c8b5 100644
    "/js/session.js",
 diff --git a/tests/sync.test.mjs b/tests/sync.test.mjs
 new file mode 100644
-index 0000000..ee6379a
+index 0000000..44ada00
 --- /dev/null
 +++ b/tests/sync.test.mjs
 @@ -0,0 +1,104 @@
@@ -713,8 +714,8 @@ index 0000000..ee6379a
 +test("a tap is measured from the beat that suits the expected delay", () => {
 +  assert.equal(sync.tapError(3040, 1000), 40);
 +  assert.equal(sync.tapError(2970, 1000), -30);
-+  assert.equal(sync.tapError(1250, 400), -150);
-+  assert.equal(sync.tapError(1250, 400, 200), 250);
++  assert.equal(sync.tapError(1450, 400), -150);
++  assert.equal(sync.tapError(1450, 400, 200), 250);
 +});
 +
 +test("how a delay is said", () => {

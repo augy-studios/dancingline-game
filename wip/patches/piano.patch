@@ -1,5 +1,5 @@
 diff --git a/main-site/js/game/piano.js b/main-site/js/game/piano.js
-index af13183..d8d3858 100644
+index af13183..d936c60 100644
 --- a/main-site/js/game/piano.js
 +++ b/main-site/js/game/piano.js
 @@ -1,7 +1,7 @@
@@ -158,7 +158,7 @@ index af13183..d8d3858 100644
 +      const x = mid + off + at * wide, z = mid - off - at * wide;
 +      if (!clear(x, z, at)) continue;
 +      // Under the lowest step nearby
-+      const floor = Math.min(...[-4, -2, 0, 2, 4].map((d) => pointAt(level, t.beat + d).y));
++      const floor = Math.min(...[-4, -2, 0, 2, 4, 6, 8].map((d) => pointAt(level, t.beat + d).y));
 +      hammers.push({ x, y: floor - DEPTH, z, side: at, beat: t.beat, lean: null, big: 0.9, top: floor - PEG, tall: 44, far: true });
 +      last = t.beat;
 +      side = -at;
@@ -233,3 +233,47 @@ index af13183..d8d3858 100644
          moved = true;
        });
        if (moved) pieces.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
+diff --git a/main-site/js/game/skyline/night.js b/main-site/js/game/skyline/night.js
+index 40f5a23..d03e4fc 100644
+--- a/main-site/js/game/skyline/night.js
++++ b/main-site/js/game/skyline/night.js
+@@ -115,20 +115,23 @@ export function night(kit) {
+     if (p) fleet.push({ x: p.x, z: p.z, y: height(b) + up, b, size, at: i * 0.5, colour: BAGS[i % BAGS.length], k: rand() * 6 });
+   }
+   const RING = [[0.25, -1], [0.75, -0.55], [1, 0.05], [0.85, 0.6], [0.45, 0.92], [0.02, 1]];
+-  const bags = many(364, 434, (s) => {
++  // The bag, and its light: the same shape a hair bigger, brightest over the burner
++  const envelope = (s, grow, tone) => {
+     for (let i = 0; i < RING.length - 1; i++) {
+       for (let j = 0; j < 10; j++) {
+-        const at = (k, a) => [Math.cos((a / 10) * 6.283) * RING[k][0] * 3.2, RING[k][1] * 3.6, Math.sin((a / 10) * 6.283) * RING[k][0] * 3.2];
+-        s.quad(at(i, j + 1), at(i, j), at(i + 1, j), at(i + 1, j + 1), j % 2 ? "#ffffff" : "#c8b8c0");
++        const at = (k, a) => [Math.cos((a / 10) * 6.283) * RING[k][0] * 3.2 * grow, RING[k][1] * 3.6 * grow, Math.sin((a / 10) * 6.283) * RING[k][0] * 3.2 * grow];
++        s.quad(at(i, j + 1), at(i, j), at(i + 1, j), at(i + 1, j + 1), tone(i, j), tone(i + 1, j));
+       }
+     }
+-  }, fleet.length);
++  };
++  const bags = many(364, 434, (s) => envelope(s, 1, (i, j) => (j % 2 ? "#ffffff" : "#c8b8c0")), fleet.length);
+   const baskets = many(364, 434, (s) => {
+     for (const x of [-0.45, 0.45]) for (const z of [-0.45, 0.45]) s.pole([x, -5.2, z], [x * 1.8, -3.3, z * 1.8], 0.04, "#6a4a56", 0.04, 3);
+     s.at({ y: -5.5 }, () => s.box(1.2, 0.8, 1.2, "#c98a62", "#a86c52", "#8a5a48"));
+   }, fleet.length);
+   const flames = many(364, 434, (s) => s.pole([0, 0, 0], [0, 1.5, 0], 0.34, "#ffffff", 0.02, 6), fleet.length, { mat: basic({ color: "#ffe08a" }) });
+-  const shine = many(364, 434, (s) => ball(s, 7.4, 7.6), fleet.length, { mat: basic({ color: "#ffffff", transparent: true, opacity: 0.5, blending: 2, depthWrite: false }) });
++  const LIT = ["#ffffff", "#f4f4f4", "#d8d8d8", "#b0b0b0", "#8c8c8c", "#767676"];
++  const shine = many(364, 434, (s) => envelope(s, 1.02, (i) => LIT[i]), fleet.length, { mat: basic({ color: "#ffffff", vertexColors: true, transparent: true, opacity: 0.65, blending: 2, depthWrite: false, fog: false }) });
+   fleet.forEach((f, i) => bags.setColorAt(i, tint.set(f.colour)));
+   move(364, 434, (b) => {
+     fleet.forEach((f, i) => {
+@@ -139,8 +142,8 @@ export function night(kit) {
+       set(bags, i, f.x, y, f.z, f.k, f.size);
+       set(baskets, i, f.x, y, f.z, f.k, f.size);
+       set(flames, i, f.x, y - 4.9 * f.size, f.z, 0, f.size, f.size * (0.25 + on), f.size);
+-      set(shine, i, f.x, y - 0.6 * f.size, f.z, 0, f.size);
+-      shine.setColorAt(i, tint.set("#ff9a40").multiplyScalar(on * 0.8));
++      set(shine, i, f.x, y, f.z, f.k, f.size);
++      shine.setColorAt(i, tint.set("#ff9a40").multiplyScalar(on));
+     });
+     dirty(bags, baskets, flames, shine);
+   });

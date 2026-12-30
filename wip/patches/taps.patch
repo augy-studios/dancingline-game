@@ -1,3 +1,1869 @@
+diff --git a/main-site/README.md b/main-site/README.md
+index a2a3053..7da36da 100644
+--- a/main-site/README.md
++++ b/main-site/README.md
+@@ -8,6 +8,7 @@ The Dancing Line Fan-made PWA.
+ | `css/theme.css`, `js/theme.js` | Theme system from `docs/uwuapps-theme.md` |
+ | `js/account.js`, `js/session.js`, `api/auth/[action].js` | Signing in, for people who run the site |
+ | `admin.html`, `js/admin.js`, `api/admin/` | The admin page at `/admin`: sound uploads, shared levels and approvals |
++| `js/admin-songs.js` | Its tap maps, and the songs players let others use |
+ | `js/tray.js` | The menu tray at the right edge |
+ | `js/update-bar.js`, `sw.js` | Offline support and the "new version" bar |
+ | `js/store.js` | Settings and records, saved on the device |
+@@ -45,6 +46,7 @@ The Dancing Line Fan-made PWA.
+ | `js/made/picture.js` | Draws the card picture of a made level |
+ | `js/made/report.js` | The window for reporting a made level |
+ | `api/levels.js`, `api/_lib/made.js` | Shared levels and their songs, see "Shared levels" below |
++| `js/made/taps.js`, `api/_lib/taps.js` | Tap maps: cleaning them, turning them into turns, and keeping them in the database. See "Tap maps" below |
+ | `js/made/moves.js` | How things in a player-made level move: the pose at any beat, and ready-made moves |
+ | `js/game/pieces.js` | A built-in level's scenery split into pieces, so a player's copy can move, turn, size, colour and remove them |
+ | `js/game/made.js`, `things.js` | Scenery for player-made levels, and the library of things a player can put in one |
+@@ -67,7 +69,8 @@ The Dancing Line Fan-made PWA.
+ | `js/editor/remake.js` | Turns a built-in level into one a player can change |
+ | `js/editor/music.js`, `mp3-worker.js` | A player's own song: checks it, makes it an MP3 and gets it ready |
+ | `js/editor/beats.js`, `beat-worker.js` | Finds the tempo, beats and notes of a song |
+-| `js/editor/suggest.js` | Suggests a path that turns on the song's strong notes |
++| `js/editor/suggest.js` | Suggests a path that turns on the song's strong notes, or on a tap map |
++| `js/editor/tapper.js`, `css/taps.css` | The tapping screen, for the editor and the admin page |
+ | `vendor/mp3-encoder/` | The LAME MP3 encoder and its licences, loaded only to convert a song |
+ | `js/leaderboard.js`, `js/api.js` | Leaderboard window, names and sending runs |
+ | `js/race/` | Races with friends: pairing, lobby, rules and bots |
+@@ -113,7 +116,7 @@ A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy
+ |---|---|
+ | `GET /api/levels?id=` | `{ id, data, maker, official, version, song_url }` |
+ | `GET /api/levels?official=1` | `{ levels: [{ id, data, maker, version }] }`, oldest official first |
+-| `GET /api/levels?song=` | The MP3, when a level uses it or the key made it |
++| `GET /api/levels?song=` | The MP3, when a level uses it, it is listed or the key made it |
+ | `POST /api/levels` `{ action: "song", bytes, agreed: true }` | `{ id, upload_url }`, where the page PUTs the MP3 |
+ | `POST /api/levels` `{ action: "save", id?, data }` | `{ id, version, data }` |
+ | `POST /api/levels` `{ action: "report", id, reason, note }` | `{ ok }` |
+@@ -123,7 +126,7 @@ A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy
+ 
+ - Songs are MP3s of up to 4 MB, in the `dancingline-audio` bucket as `made-<song id>.mp3`. The uploader has to say they may share the song.
+ - Limits: 6 songs a day for each key and 12 for each address, 30 saves an hour for each key, 10 reports an hour for each address and one report a day on the same level.
+-- A level nobody opens for 90 days is deleted, and so is a song over a day old that no level uses. About one save in ten does this.
++- A level nobody opens for 90 days is deleted, and so is a song over a day old that no level uses and nobody shared. About one save in ten does this.
+ - While playing, the Settings window and the finish screen offer "Make my own version": `/editor?from=<level id>` for built-in levels, `/l/<id>` for shared ones.
+ - `/?made=<id>` plays a shared level. Only official ones have a leaderboard, and races use built-in levels.
+ - An admin can make a level official. It is then listed for everyone, credited to its maker, can't be changed or taken down by them, is never cleared out, and its runs count on the leaderboard.
+@@ -132,6 +135,27 @@ A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy
+ 
+ Sharing needs `migrations/004_dancingline_levels.sql` and `005_dancingline_level_songs.sql`.
+ 
++## Tap maps
++
++A tap map is the times someone tapped along to a song, in seconds from the start of its file. The suggested path turns on them. It needs `migrations/006_dancingline_tap_maps.sql`. Until that has been run, the calls below answer "Tap maps aren't available yet" and everything else works as before.
++
++A player's song and its tap map go to other players only when the uploader ticks "Let others use this song and tap map" and an admin approves it on the Songs tab. A signed-in admin can use every uploaded song.
++
++| Call | Answer |
++|---|---|
++| `GET /api/levels?songs=1` | `{ songs: [{ id, title, artist, seconds, bpm, taps }], tracks: [name] }`: listed songs, and tracks with a tap map |
++| `GET /api/levels?taps=<song id>` or `?track=<name>` | `{ taps, source }`, or `{ taps: null }` |
++| `POST /api/levels` `{ action: "taps", song, taps, source, name }` | `{ ok }`, for the uploader; `source` is `player` or `auto` |
++| `POST /api/levels` `{ action: "open", song, open, agreed, title, artist, seconds, bpm }` | `{ open, approved }`, for the uploader |
++| `GET /api/admin/sounds?songs=1` | `{ songs }` shared by their uploaders; add `&play=<id>` for `{ url }` |
++| `GET /api/admin/sounds?taps=<song id>` or `?track=<name>` | `{ maps: [{ id, source, by_name, taps, created_at }] }` |
++| `POST /api/admin/sounds` `{ action: "taps", song or track, taps }` | `{ ok }`, saved as the admin's |
++| `POST /api/admin/sounds` `{ action: "approve" or "takeback", id }` | `{ ok }` |
++| `DELETE /api/admin/sounds?song=<id>` | `{ ok }`, when no level uses it |
++
++- Up to 3000 taps, at least 0.08 seconds apart. Limits a day: 12 tap maps for each key and 24 for each address, and 20 and 40 changes to sharing.
++- A song others may use is kept even when no level uses it.
++
+ ## Races with friends
+ 
+ Up to 8 players, paired by code, link or QR code. The host picks the level and up to 7 bots, and people take seats before bots. Everyone starts together with one life each, and the highest score wins. Someone who joins halfway watches until the next race.
+diff --git a/main-site/admin.html b/main-site/admin.html
+index 76ba9f9..deedc45 100644
+--- a/main-site/admin.html
++++ b/main-site/admin.html
+@@ -34,6 +34,7 @@
+     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Quicksand:wght@300;500&display=swap" crossorigin="anonymous">
+     <link rel="stylesheet" href="/css/theme.css">
+     <link rel="stylesheet" href="/style.css">
++    <link rel="stylesheet" href="/css/taps.css">
+     <meta name="theme-color" content="#ccffcc" />
+ 
+     <link rel="apple-touch-icon" href="/DLF-192.png">
+diff --git a/main-site/api/_lib/made.js b/main-site/api/_lib/made.js
+index 9364971..a8670d2 100644
+--- a/main-site/api/_lib/made.js
++++ b/main-site/api/_lib/made.js
+@@ -6,14 +6,33 @@ export const BUCKET = "dancingline-audio";
+ export const songFile = (songId) => `made-${songId}.mp3`;
+ export const isSongId = (id) => typeof id === "string" && /^[a-z0-9]{10}$/.test(id);
+ 
++// True for an answer that says a table or column from migration 006 isn't there.
++export const notYet = (err) => /PGRST20[045]|42703|42P01/.test(err?.message ?? "");
++
++// Songs with these filters, or none while the database can't say.
++async function marked(songId, filter) {
++  try {
++    const rows = await rest(`dancingline_songs?id=eq.${songId}&${filter}&select=id&limit=1`);
++    return Boolean(rows?.length);
++  } catch (err) {
++    if (notYet(err)) return false;
++    throw err;
++  }
++}
++
++// A song its uploader lets others use, and an admin has approved.
++export const isListed = (songId) => marked(songId, "open=is.true&approved_at=not.is.null");
++
+ export async function songInUse(songId) {
+   const rows = await rest(`dancingline_levels?song_id=eq.${songId}&select=id&limit=1`);
+   return Boolean(rows?.length);
+ }
+ 
+ // The row goes first: the database keeps it if a level has just taken the song up.
+-export async function dropSong(songId) {
++// A song others may use stays, unless `always`.
++export async function dropSong(songId, { always = false } = {}) {
+   try {
++    if (!always && (await marked(songId, "open=is.true&ready=is.true"))) return;
+     const gone = await rest(`dancingline_songs?id=eq.${songId}`, { method: "DELETE", prefer: "return=representation" });
+     if (gone?.length) await deleteFile(BUCKET, songFile(songId));
+   } catch (err) {
+diff --git a/main-site/api/_lib/taps.js b/main-site/api/_lib/taps.js
+new file mode 100644
+index 0000000..4f9c659
+--- /dev/null
++++ b/main-site/api/_lib/taps.js
+@@ -0,0 +1,48 @@
++// Tap maps in the database: what api/levels.js and api/admin/sounds.js both use.
++
++import { HttpError } from "./http.js";
++import { notYet } from "./made.js";
++import { rest } from "./supabase.js";
++import { cleanTaps, MOST_TAPS } from "../../js/made/taps.js";
++
++const TABLE = "dancingline_tap_maps";
++const RANK = { admin: 0, player: 1, auto: 2 };
++
++export const isTrack = (name) => typeof name === "string" && /^[a-z0-9][a-z0-9-]{0,59}$/.test(name);
++export const trackFilter = (name) => `track=eq.${name}`;
++export const songFilter = (id) => `song_id=eq.${id}`;
++
++export const unavailable = () => new HttpError(503, "no_taps", "Tap maps aren't available yet.");
++
++// Runs work that needs migration 006, and says so plainly when it isn't there.
++export async function needsTaps(work) {
++  try {
++    return await work();
++  } catch (err) {
++    throw notYet(err) ? unavailable() : err;
++  }
++}
++
++// The tap map as it will be stored, or a 400.
++export function checkedTaps(value, seconds) {
++  const bad = () => new HttpError(400, "bad_taps", "That tap map is empty or broken.");
++  if (!Array.isArray(value) || value.length > MOST_TAPS || !value.every((t) => Number.isFinite(t))) throw bad();
++  const taps = cleanTaps(value, Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 600.5) : 600.5);
++  if (!taps.length) throw bad();
++  return taps;
++}
++
++// Every map for one song or track, an admin's first, then a player's, then an automatic one. No key hashes.
++export async function mapsFor(filter) {
++  const rows = await needsTaps(() => rest(`${TABLE}?${filter}&select=id,source,by_name,taps,created_at&order=created_at.desc&limit=20`));
++  return [...(rows ?? [])].sort((a, b) => RANK[a.source] - RANK[b.source]);
++}
++
++// Puts a new map in the place of the ones `old` picks out. The new one goes in first.
++export async function replaceMap(old, row) {
++  await needsTaps(async () => {
++    const before = await rest(`${TABLE}?${old}&select=id`);
++    await rest(TABLE, { method: "POST", body: { ...row, created_at: new Date().toISOString() } });
++    for (const { id } of before ?? []) await rest(`${TABLE}?id=eq.${id}`, { method: "DELETE" });
++  });
++}
+diff --git a/main-site/api/admin/sounds.js b/main-site/api/admin/sounds.js
+index 271a682..febc9fb 100644
+--- a/main-site/api/admin/sounds.js
++++ b/main-site/api/admin/sounds.js
+@@ -3,11 +3,20 @@
+ // GET ?play=  -> { url } that plays one file for ten minutes
+ // POST { name } -> { upload_url }, where the page then PUTs the MP3.
+ // DELETE ?name= -> { ok }, for tracks the game doesn't use
++// Songs players let others use, and tap maps:
++// GET ?songs=1            -> { songs: [{ id, title, artist, seconds, bytes, created_at, approved_at, levels, maps }] }
++// GET ?songs=1&play=<id>  -> { url }
++// GET ?taps=<song id> or ?track=<name> -> { maps: [{ id, source, by_name, taps, created_at }] }
++// POST { action: "taps", song or track, taps } -> { ok }, saved as the admin's
++// POST { action: "approve" | "takeback", id }  -> { ok }
++// DELETE ?song=<id>       -> { ok }, when no level uses it
+ // Files go straight to storage: some are too big to pass through a function.
+ 
+ import { endpoint, HttpError } from "../_lib/http.js";
+ import { requireAdmin } from "../_lib/auth.js";
+-import { deleteFile, listFiles, playAddress, uploadAddress } from "../_lib/supabase.js";
++import { dropSong, isSongId, songFile } from "../_lib/made.js";
++import { checkedTaps, isTrack, mapsFor, needsTaps, replaceMap, songFilter, trackFilter } from "../_lib/taps.js";
++import { deleteFile, listFiles, playAddress, rest, uploadAddress } from "../_lib/supabase.js";
+ import { SOUND_FILES } from "../../js/sound-files.js";
+ 
+ const BUCKET = "dancingline-audio";
+@@ -21,14 +30,83 @@ function checked(name) {
+   return name;
+ }
+ 
++function songId(id) {
++  if (!isSongId(id)) throw new HttpError(400, "bad_id");
++  return id;
++}
++
++async function songRow(id) {
++  const rows = await needsTaps(() => rest(`dancingline_songs?id=eq.${songId(id)}&select=id,open,seconds&limit=1`));
++  if (!rows?.[0]) throw new HttpError(404, "gone", "That song is already gone.");
++  return rows[0];
++}
++
++async function openSongs() {
++  const rows = await needsTaps(() => rest("dancingline_songs?open=is.true&ready=is.true&order=created_at.desc&limit=200" +
++    "&select=id,title,artist,seconds,bytes,created_at,approved_at,used:dancingline_levels(id),maps:dancingline_tap_maps(source,by_name)"));
++  return { songs: (rows ?? []).map(({ used, maps, ...song }) => ({ ...song, levels: used?.length ?? 0, maps: maps ?? [] })) };
++}
++
++async function mapsOf({ taps, track }) {
++  if (track !== undefined) return { maps: await mapsFor(trackFilter(checked(track))) };
++  return { maps: await mapsFor(songFilter(songId(taps))) };
++}
++
++async function act(body) {
++  if (body.action === "taps") {
++    let filter, row, seconds;
++    if (body.track !== undefined) {
++      const track = checked(body.track);
++      if (!isTrack(track)) throw new HttpError(400, "bad_name");
++      [filter, row] = [trackFilter(track), { track }];
++    } else {
++      seconds = (await songRow(body.song)).seconds;
++      [filter, row] = [songFilter(body.song), { song_id: body.song }];
++    }
++    await replaceMap(`${filter}&source=eq.admin`, { ...row, source: "admin", taps: checkedTaps(body.taps, seconds) });
++    return { ok: true };
++  }
++  if (body.action !== "approve" && body.action !== "takeback") throw new HttpError(400, "bad_action");
++  const song = await songRow(body.id);
++  const approve = body.action === "approve";
++  if (approve && !song.open) throw new HttpError(409, "not_open", "Its uploader has stopped sharing that song.");
++  await needsTaps(() => rest(`dancingline_songs?id=eq.${song.id}`, {
++    method: "PATCH", body: approve ? { approved_at: new Date().toISOString() } : { approved_at: null },
++  }));
++  return { ok: true };
++}
++
++async function deleteSong(id) {
++  await songRow(id);
++  const used = await rest(`dancingline_levels?song_id=eq.${id}&select=id&limit=50`);
++  if (used?.length) {
++    throw new HttpError(409, "in_use", `${used.length} shared ${used.length === 1 ? "level uses" : "levels use"} that song. Delete them first, or take the song back.`);
++  }
++  await dropSong(id, { always: true });
++  return { ok: true };
++}
++
+ export default endpoint({
+   async GET({ req, res }) {
+     await requireAdmin(req);
+     res.setHeader("Cache-Control", "no-store");
++    if (req.query?.songs !== undefined) {
++      if (req.query.play === undefined) return openSongs();
++      return { url: await playAddress(BUCKET, songFile(songId(req.query.play)), 600) };
++    }
++    if (req.query?.taps !== undefined || req.query?.track !== undefined) return mapsOf(req.query);
+     if (req.query?.play !== undefined) return { url: await playAddress(BUCKET, `${checked(req.query.play)}.mp3`, 600) };
+     const files = new Map((await listFiles(BUCKET)).map((f) => [f.name, f]));
+     const others = [...files.keys()].filter((n) => n.endsWith(".mp3")).map((n) => n.slice(0, -4)).filter((n) => !SOUND_FILES.includes(n) && !n.startsWith("made-")).sort();
++    // Which tracks have a tap map. Left out while the database can't say.
++    let tapped = [];
++    try {
++      tapped = [...new Set((await rest("dancingline_tap_maps?track=not.is.null&select=track")).map((r) => r.track))];
++    } catch (err) {
++      console.error(err.message);
++    }
+     return {
++      tapped,
+       sounds: [...SOUND_FILES, ...others].map((name) => {
+         const f = files.get(`${name}.mp3`);
+         return { name, bytes: f?.metadata?.size ?? null, updated_at: f?.updated_at ?? null };
+@@ -37,13 +115,20 @@ export default endpoint({
+   },
+   async POST({ req, body }) {
+     await requireAdmin(req);
++    if (body.action !== undefined) return act(body);
+     return { upload_url: await uploadAddress(BUCKET, `${checked(body.name)}.mp3`) };
+   },
+   async DELETE({ req }) {
+     await requireAdmin(req);
++    if (req.query?.song !== undefined) return deleteSong(req.query.song);
+     const name = checked(req.query?.name);
+     if (SOUND_FILES.includes(name)) throw new HttpError(400, "in_use", "The game uses that one. Replace it instead.");
+     await deleteFile(BUCKET, `${name}.mp3`);
++    try {
++      await rest(`dancingline_tap_maps?${trackFilter(name)}`, { method: "DELETE" });
++    } catch (err) {
++      console.error(err.message);
++    }
+     return { ok: true };
+   },
+ });
+diff --git a/main-site/api/levels.js b/main-site/api/levels.js
+index 5b429b2..2749d12 100644
+--- a/main-site/api/levels.js
++++ b/main-site/api/levels.js
+@@ -3,16 +3,24 @@
+ //
+ // GET    ?id=          -> { id, data, maker, official, version, song_url }
+ // GET    ?official=1   -> { levels: [{ id, data, maker, version }] }, oldest official first
+-// GET    ?song=<id>    -> the MP3, when a level uses it or the key made it
++// GET    ?song=<id>    -> the MP3, when a level uses it, it is listed or the key made it
++// GET    ?songs=1      -> { songs: [{ id, title, artist, seconds, bpm, taps }], tracks: [name] with a tap map }
++// GET    ?taps=<id>    -> { taps, source } for a listed song, or one the key made
++// GET    ?track=<name> -> { taps, source } for one of the site's tracks
+ // POST   { action: "song", bytes, agreed: true } -> { id, upload_url }, where the page then PUTs the MP3
+ // POST   { action: "save", id?, data }           -> { id, version, data }
+ // POST   { action: "report", id, reason, note }  -> { ok }
++// POST   { action: "taps", song, taps, source: "player" | "auto", name } -> { ok }, for the uploader
++// POST   { action: "open", song, open, agreed, title, artist, seconds, bpm } -> { open, approved }
++// A signed-in admin may use every uploaded song.
+ // DELETE ?id=          -> { ok }, for the maker
+ 
+ import { createHash, randomInt } from "node:crypto";
+ import { endpoint, HttpError, limit } from "./_lib/http.js";
+ import { cleanName } from "./_lib/names.js";
+-import { BUCKET, dropSong, isSongId, songFile, songInUse } from "./_lib/made.js";
++import { BUCKET, dropSong, isListed, isSongId, songFile, songInUse } from "./_lib/made.js";
++import { checkedTaps, isTrack, mapsFor, needsTaps, replaceMap, songFilter, trackFilter } from "./_lib/taps.js";
++import { requireAdmin } from "./_lib/auth.js";
+ import { readFile, rest, rpc, uploadAddress } from "./_lib/supabase.js";
+ import { MAX_MP3, sniffType } from "../js/editor/music.js";
+ import { clean, toDef, tryOut } from "../js/made/format.js";
+@@ -43,6 +51,24 @@ function needKey(req) {
+   return hash;
+ }
+ 
++// A signed-in admin's request.
++async function isAdmin(req) {
++  try {
++    await requireAdmin(req);
++    return true;
++  } catch (err) {
++    if (err instanceof HttpError) return false;
++    throw err;
++  }
++}
++
++async function ownSong(req, songId) {
++  const hash = keyOf(req);
++  if (!hash) return false;
++  const rows = await rest(`dancingline_songs?id=eq.${songId}&key_hash=eq.${hash}&select=id&limit=1`);
++  return Boolean(rows?.length);
++}
++
+ // Adds a row under a new random id and returns the id.
+ async function insert(table, alphabet, length, row) {
+   for (let tries = 0; ; tries++) {
+@@ -95,11 +121,7 @@ async function sendSong(req, res) {
+   const missing = new HttpError(404, "gone", "That song is gone.");
+   if (!isSongId(id)) throw missing;
+   const used = await songInUse(id);
+-  if (!used) {
+-    const hash = keyOf(req);
+-    const rows = hash ? await rest(`dancingline_songs?id=eq.${id}&key_hash=eq.${hash}&select=id&limit=1`) : null;
+-    if (!rows?.length) throw missing;
+-  }
++  if (!used && !(await isListed(id)) && !(await ownSong(req, id)) && !(await isAdmin(req))) throw missing;
+   const found = await readFile(BUCKET, songFile(id));
+   if (!found) throw missing;
+   res.setHeader("Content-Type", "audio/mpeg");
+@@ -127,6 +149,89 @@ async function addSong(req, body) {
+   return { id, upload_url: await uploadAddress(BUCKET, songFile(id), false) };
+ }
+ 
++// The songs a new level can be made from.
++async function songList(req) {
++  return needsTaps(async () => {
++    const all = await isAdmin(req);
++    const which = all ? "ready=is.true&order=created_at.desc" : "open=is.true&ready=is.true&approved_at=not.is.null&order=approved_at.desc";
++    const rows = await rest(`dancingline_songs?${which}&select=id,title,artist,seconds,bpm,open,approved_at,maps:dancingline_tap_maps(source)&limit=200`);
++    const tracks = await rest("dancingline_tap_maps?track=not.is.null&source=eq.admin&select=track");
++    return {
++      songs: (rows ?? []).map(({ id, title, artist, seconds, bpm, open, approved_at, maps }) => ({
++        id, title, artist, seconds, bpm, taps: Boolean(maps?.length), ...(all && { listed: Boolean(open && approved_at) }),
++      })),
++      tracks: [...new Set((tracks ?? []).map((r) => r.track))],
++    };
++  });
++}
++
++async function sendTaps(req) {
++  const { taps: id, track } = req.query;
++  let filter;
++  if (track !== undefined) {
++    if (!isTrack(track)) throw new HttpError(404, "gone", "That track is gone.");
++    filter = trackFilter(track);
++  } else {
++    if (!isSongId(id) || !((await isListed(id)) || (await ownSong(req, id)) || (await isAdmin(req)))) {
++      throw new HttpError(404, "gone", "That song is gone.");
++    }
++    filter = songFilter(id);
++  }
++  const [map] = await mapsFor(filter);
++  return map ? { taps: map.taps, source: map.source } : { taps: null };
++}
++
++// The uploader's own song, or a 4xx.
++async function theirSong(req, id, columns) {
++  const key = needKey(req);
++  if (!isSongId(id)) throw noSong();
++  const rows = await needsTaps(() => rest(`dancingline_songs?id=eq.${id}&select=key_hash,ready,${columns}&limit=1`));
++  const song = rows?.[0];
++  if (!song || !song.ready) throw noSong();
++  if (song.key_hash !== key) throw new HttpError(403, "not_yours", "Only the device that uploaded the song can do that.");
++  return { key, song };
++}
++
++async function saveTaps(req, body) {
++  const { key, song } = await theirSong(req, body.song, "seconds");
++  const source = body.source === "auto" ? "auto" : "player";
++  const taps = checkedTaps(body.taps, song.seconds);
++  const tomorrow = "That's a lot of tap maps for one day. Try again tomorrow.";
++  await limit(req, "taps-key", 86400, 12, key, tomorrow);
++  await limit(req, "taps", 86400, 24, undefined, tomorrow);
++  let by = "";
++  try {
++    if (body.name) by = cleanName(String(body.name));
++  } catch {
++    // A name that isn't allowed is left out.
++  }
++  await replaceMap(`${songFilter(body.song)}&key_hash=eq.${key}`, { song_id: body.song, source, taps, by_name: by, key_hash: key });
++  return { ok: true };
++}
++
++const label = (value) => Array.from(String(value ?? "").slice(0, 400).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\p{Cs}]/gu, "").trim())
++  .slice(0, 60).join("").trim();
++const within = (v, low, high) => (Number.isFinite(v) && v >= low && v <= high ? v : null);
++
++// Lets others use a song, once an admin approves it, or stops that.
++async function setOpen(req, body) {
++  const { key, song } = await theirSong(req, body.song, "title,artist,open,approved_at");
++  await limit(req, "open-key", 86400, 20, key);
++  await limit(req, "open", 86400, 40);
++  let row = { open: false, approved_at: null };
++  if (body.open === true) {
++    if (body.agreed !== true) throw new HttpError(400, "not_agreed", "Tick the box to say others may use this song.");
++    const title = label(body.title), artist = label(body.artist);
++    if (!title) throw new HttpError(400, "no_title", "Give the song a title.");
++    if (hasRudeWord(title) || hasRudeWord(artist)) throw new HttpError(400, "rude_name", "Pick a different title or artist.");
++    // Approval stands while the words an admin saw do.
++    const same = song.open && song.title === title && song.artist === artist;
++    row = { open: true, title, artist, seconds: within(body.seconds, 1, 600.5), bpm: within(body.bpm, 30, 320), approved_at: same ? song.approved_at : null };
++  }
++  await needsTaps(() => rest(`dancingline_songs?id=eq.${body.song}&key_hash=eq.${key}`, { method: "PATCH", body: row }));
++  return { open: row.open, approved: Boolean(row.approved_at) };
++}
++
+ // The level as it will be stored: cleaned, playable and politely named.
+ function checkedLevel(value) {
+   let data;
+@@ -150,12 +255,12 @@ function checkedLevel(value) {
+   return data;
+ }
+ 
+-// The song is in the bucket, is an MP3 of allowed size, and is this key's or already shared.
+-async function checkSong(songId, key) {
++// The song is in the bucket, is an MP3 of allowed size, and is this key's, already shared or listed.
++async function checkSong(req, songId, key) {
+   if (!isSongId(songId)) throw noSong();
+   const rows = await rest(`dancingline_songs?id=eq.${songId}&select=key_hash,ready&limit=1`);
+   const song = rows?.[0];
+-  if (!song || (song.key_hash !== key && !(await songInUse(songId)))) throw noSong();
++  if (!song || (song.key_hash !== key && !(await songInUse(songId)) && !(await isListed(songId)) && !(await isAdmin(req)))) throw noSong();
+   if (song.ready) return;
+   const found = await readFile(BUCKET, songFile(songId));
+   if (!found) throw noSong();
+@@ -190,7 +295,7 @@ async function save(req, body) {
+ 
+   const data = checkedLevel(body.data);
+   // A built-in level's song needs no upload.
+-  if (!data.song.base) await checkSong(data.song.id, key);
++  if (!data.song.base) await checkSong(req, data.song.id, key);
+ 
+   const now = new Date().toISOString();
+   const row = { data, name: data.name, maker: data.maker, song_id: data.song.id };
+@@ -239,6 +344,8 @@ export default endpoint({
+   async GET({ req, res }) {
+     res.setHeader("Cache-Control", "no-store");
+     if (req.query?.song !== undefined) return sendSong(req, res);
++    if (req.query?.songs !== undefined) return songList(req);
++    if (req.query?.taps !== undefined || req.query?.track !== undefined) return sendTaps(req);
+     if (req.query?.official !== undefined) return officialList(res);
+     return open(req);
+   },
+@@ -246,6 +353,8 @@ export default endpoint({
+     if (body.action === "song") return addSong(req, body);
+     if (body.action === "save") return save(req, body);
+     if (body.action === "report") return report(req, body);
++    if (body.action === "taps") return saveTaps(req, body);
++    if (body.action === "open") return setOpen(req, body);
+     throw new HttpError(400, "bad_action");
+   },
+   DELETE: ({ req }) => takeDown(req),
+diff --git a/main-site/css/taps.css b/main-site/css/taps.css
+new file mode 100644
+index 0000000..a823fe6
+--- /dev/null
++++ b/main-site/css/taps.css
+@@ -0,0 +1,36 @@
++/* Tap maps: the tapping screen, the song list and the admin's songs */
++
++.tapper { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: center; background: var(--bg); color: var(--ink); }
++.tapper-card { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 640px; min-height: 0; overflow-y: auto; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
++.tapper-card > * { flex-shrink: 0; }
++.tapper h2 { font-weight: 400; font-size: 1.25rem; color: var(--brand-ink); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++.tapper canvas { display: block; width: 100%; touch-action: none; border-radius: 10px; background: var(--surface-strong); cursor: pointer; }
++.tapper-whole { height: 30px; }
++.tapper-wave { height: 110px; }
++.tapper-line { display: flex; justify-content: space-between; font-size: 0.9rem; color: var(--muted-strong); }
++.tapper-pad { flex: 1 0 140px; display: grid; place-content: center; gap: 4px; border-radius: 22px; border: 2px solid var(--brand-ink); background: var(--brand-fill); color: var(--on-brand); touch-action: none; }
++.tapper-pad strong { font-weight: 400; font-size: 2rem; }
++.tapper-pad.hit { background: var(--brand-ink); color: var(--bg); }
++.tapper .note { min-height: 2.6em; }
++.tapper-row { display: flex; gap: 6px; }
++.tapper-row .btn { flex: 1 1 0; min-width: 0; padding-inline: 8px; white-space: nowrap; }
++.tapper-row .btn > span:has(svg) { display: inline-flex; }
++.tapper-row .btn[hidden] { display: none; }
++.tapper-row.end .btn:last-child { flex-grow: 2; }
++@media (max-width: 420px) { .tapper-row .btn svg { display: none; } }
++/* A phone lying down */
++@media (max-height: 520px) {
++  .tapper-wave { height: 64px; }
++  .tapper-whole { height: 20px; }
++  .tapper-pad { flex-basis: 76px; }
++}
++
++.song-list { display: grid; gap: 8px; max-height: 52dvh; overflow-y: auto; }
++.song-list .song { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border-radius: 12px; background: var(--surface-strong); }
++.song-list .song > span { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; text-align: left; }
++.song-list small { display: block; font-size: 0.8rem; color: var(--muted-strong); }
++.song-list h3 { font-weight: 400; font-size: 1.05rem; color: var(--brand-ink); }
++
++#adminTabs { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
++.admin .tap-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border-radius: 12px; background: var(--surface-strong); }
++.admin .tap-ask p { flex-basis: 100%; }
+diff --git a/main-site/editor.html b/main-site/editor.html
+index a5c753d..b7de3b4 100644
+--- a/main-site/editor.html
++++ b/main-site/editor.html
+@@ -31,6 +31,7 @@
+     <link rel="stylesheet" href="/css/theme.css">
+     <link rel="stylesheet" href="/style.css">
+     <link rel="stylesheet" href="/css/editor.css">
++    <link rel="stylesheet" href="/css/taps.css">
+     <meta name="theme-color" content="#ccffcc" />
+ 
+     <link rel="apple-touch-icon" href="/DLF-192.png">
+diff --git a/main-site/js/admin-songs.js b/main-site/js/admin-songs.js
+new file mode 100644
+index 0000000..9a132dc
+--- /dev/null
++++ b/main-site/js/admin-songs.js
+@@ -0,0 +1,67 @@
++// The admin page's tap maps: players' shared songs, and tapping one for any song or track.
++
++import { ApiError } from "./api.js";
++import { ask, button, el } from "./session.js";
++import { MAX_FILE, prepareSong } from "./editor/music.js";
++import { openTapper } from "./editor/tapper.js";
++
++const SOURCES = { admin: "admin", player: "player", auto: "automatic" };
++const clock = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "length not known");
++
++// Fetches a song, opens the tapping screen with the best map there is, and saves what was made as the admin's.
++export async function tapFor({ track, song }, heading, say) {
++  const query = track ? `track=${encodeURIComponent(track)}` : `taps=${song}`;
++  say("Getting the song");
++  const { maps } = await ask("GET", `/api/admin/sounds?${query}`);
++  const { url } = await ask("GET", `/api/admin/sounds?${track ? `play=${encodeURIComponent(track)}` : `songs=1&play=${song}`}`);
++  const res = await fetch(url).catch(() => null);
++  if (!res?.ok) throw new ApiError(res?.status ?? 0, "storage", "The song couldn't be loaded. Try again.");
++  const { mp3, ...info } = await prepareSong(new File([await res.blob()], "song.mp3", { type: "audio/mpeg" }), { maxBytes: MAX_FILE });
++  say();
++  const made = await openTapper({ mp3, info, taps: maps[0]?.taps, source: maps[0]?.source, heading: `Tap map: ${heading}` });
++  if (!made) return false;
++  await ask("POST", "/api/admin/sounds", { action: "taps", ...(track ? { track } : { song }), taps: made.taps });
++  say("Tap map saved.");
++  return true;
++}
++
++// After an upload: would the admin like to tap one now?
++export function askToTap(box, names, title, tap) {
++  if (!names.length) return;
++  const card = el("div", { className: "tap-ask" }, el("p", { textContent: "Add a tap map now?" }),
++    ...names.map((name) => button(`Tap ${title(name)}`, function () { tap(this, name); })),
++    button("Not now", () => card.remove()));
++  box.prepend(card);
++}
++
++export async function loadSongs(box, page) {
++  const { during, say, asksTwice, listen } = page;
++  const { songs } = await ask("GET", "/api/admin/sounds?songs=1");
++  const row = (s) => {
++    const name = s.title || s.id;
++    const maps = s.maps.length ? s.maps.map((m) => `${SOURCES[m.source]}${m.by_name ? ` by ${m.by_name}` : ""}`).join(", ") : "none";
++    const about = [
++      `${s.artist ? `by ${s.artist}, ` : ""}${clock(s.seconds)}, ${(s.bytes / 1048576).toFixed(1)} MB`,
++      `Shared ${new Date(s.created_at).toLocaleDateString()}, used by ${s.levels} ${s.levels === 1 ? "level" : "levels"}`,
++      `Tap map: ${maps}`,
++    ];
++    const again = () => loadSongs(box, page);
++    const play = button("Play", () => listen(s.id, play, `/api/admin/sounds?songs=1&play=${s.id}`));
++    const taps = button("Tap map", () => during(taps, async () => { if (await tapFor({ song: s.id }, name, say)) await again(); }));
++    const decide = button(s.approved_at ? "Take back" : "Approve", () => during(decide, async () => {
++      await ask("POST", "/api/admin/sounds", { action: s.approved_at ? "takeback" : "approve", id: s.id });
++      await again();
++    }), s.approved_at ? "" : "btn-primary");
++    const remove = asksTwice("Delete", (b) => during(b, async () => {
++      await ask("DELETE", `/api/admin/sounds?song=${s.id}`);
++      await again();
++    }));
++    return el("li", {}, el("span", {}, name, ...about.map((textContent) => el("small", { textContent }))), play, taps, decide, remove);
++  };
++  const list = (label, some, empty) => [el("h2", { textContent: label }),
++    some.length ? el("ul", { className: "account-list level-list" }, ...some.map(row)) : el("p", { className: "note left", textContent: empty })];
++  box.replaceChildren(
++    el("p", { className: "note left", textContent: "Songs players let others use. Only approved ones are listed in the editor. Listen to one before you approve it." }),
++    ...list("Waiting for approval", songs.filter((s) => !s.approved_at), "Nothing is waiting."),
++    ...list("Approved", songs.filter((s) => s.approved_at), "No song is approved yet."));
++}
+diff --git a/main-site/js/admin.js b/main-site/js/admin.js
+index 4709f52..2a112cf 100644
+--- a/main-site/js/admin.js
++++ b/main-site/js/admin.js
+@@ -6,13 +6,15 @@ import { ask, button, el, explain, signedIn, signInForm, signOut, whoAmI } from
+ import { EFFECT_FILES, SOUND_FILES } from "./sound-files.js";
+ import { REASONS } from "./made/shared.js";
+ import { hydrateIcons } from "./ui.js";
++import { askToTap, loadSongs, tapFor } from "./admin-songs.js";
+ 
+ const MAX_BYTES = 4 * 1024 * 1024;
+ const LABELS = {
+   crash: "Crash", splash: "Splash",
+   "crown-1": "Finished with 1 crown", "crown-2": "Finished with 2 crowns", "crown-3": "Finished with 3 crowns",
+ };
+-const TABS = [["sounds", "Sounds", loadSounds], ["levels", "Levels", loadLevels], ["accounts", "Accounts", loadUsers]];
++const songsTab = (box) => loadSongs(box, { during, say, asksTwice, listen });
++const TABS = [["sounds", "Sounds", loadSounds], ["levels", "Levels", loadLevels], ["songs", "Songs", songsTab], ["accounts", "Accounts", loadUsers]];
+ const LEVEL_LISTS = [["reported", "Reported", "No level has an open report."], ["official", "Official", "No level is official yet."], ["new", "New", "Nobody has shared a level yet."]];
+ 
+ const $ = (id) => document.getElementById(id);
+@@ -80,13 +82,13 @@ function pick(multiple, take) {
+   input.click();
+ }
+ 
+-function listen(name, btn) {
++function listen(name, btn, address = `/api/admin/sounds?play=${name}`) {
+   const again = playing?.btn === btn;
+   hush();
+   if (again) return;
+   // Asked for by address, so tracks no level uses yet can be heard too.
+   const audio = new Audio();
+-  ask("GET", `/api/admin/sounds?play=${name}`).then(({ url }) => {
++  ask("GET", address).then(({ url }) => {
+     if (playing?.audio !== audio) return;
+     audio.src = url;
+     audio.play().catch(failed);
+@@ -108,8 +110,15 @@ function hush() {
+   playing = null;
+ }
+ 
+-function drawSounds(box, sounds) {
++function drawSounds(box, sounds, tapped = []) {
+   hush();
++  const tap = (btn, name) => during(btn, async () => {
++    hush();
++    if (await tapFor({ track: name }, title(name), say)) {
++      await loadSounds(box);
++      say("Tap map saved.");
++    }
++  });
+   const send = (btn, jobs, left = "") => during(btn, async () => {
+     for (const [i, [name, file]] of jobs.entries()) {
+       say(`Uploading ${title(name)}, ${i + 1} of ${jobs.length}`);
+@@ -117,6 +126,7 @@ function drawSounds(box, sounds) {
+     }
+     await loadSounds(box);
+     say(`${jobs.length} uploaded.${left}`);
++    askToTap(box, jobs.map(([name]) => name).filter((name) => !EFFECT_FILES.includes(name)), title, tap);
+   });
+   const all = button("Upload tracks", () => pick(true, (files) => {
+     const jobs = files.map((f) => [trackName(f.name), f]);
+@@ -133,7 +143,11 @@ function drawSounds(box, sounds) {
+     const put = button(s.updated_at ? "Replace" : "Upload", () => pick(false, ([file]) => send(put, [[s.name, file]])));
+     const play = button("Play", () => listen(s.name, play));
+     play.hidden = !s.updated_at;
+-    const item = el("li", {}, el("span", {}, title(s.name), el("small", { textContent: about })), play, put);
++    const item = el("li", {}, el("span", {}, title(s.name), el("small", { textContent: tapped.includes(s.name) ? `${about}, has a tap map` : about })), play, put);
++    if (s.updated_at && !EFFECT_FILES.includes(s.name)) {
++      const taps = button("Tap map", () => tap(taps, s.name));
++      item.append(taps);
++    }
+     if (!known(s.name)) item.append(asksTwice("Delete", (b) => during(b, async () => {
+       await ask("DELETE", `/api/admin/sounds?name=${s.name}`);
+       await forget(s.name);
+@@ -154,7 +168,8 @@ function drawSounds(box, sounds) {
+ }
+ 
+ async function loadSounds(box) {
+-  drawSounds(box, (await ask("GET", "/api/admin/sounds")).sounds);
++  const { sounds, tapped } = await ask("GET", "/api/admin/sounds");
++  drawSounds(box, sounds, tapped);
+ }
+ 
+ /* Shared levels */
+diff --git a/main-site/js/editor/edit.js b/main-site/js/editor/edit.js
+index 7281ab6..d855ff6 100644
+--- a/main-site/js/editor/edit.js
++++ b/main-site/js/editor/edit.js
+@@ -4,9 +4,12 @@ import { sizeOf } from "../game/things.js";
+ import { icon } from "../icons.js";
+ import { clean, LevelError, tryOut } from "../made/format.js";
+ import { along, around } from "./gizmo.js";
+-import { saveLevel } from "./library.js";
++import { saveLevel, saveSong } from "./library.js";
+ import { panels, TABS } from "./panels.js";
+ import { btn, el } from "./parts.js";
++import { suggestPath } from "./suggest.js";
++import { openTapper } from "./tapper.js";
++import { autoTaps } from "../made/taps.js";
+ import { addMark, addTurn, recordOver, remove, shift, snapped, toScore, toTrack } from "./path.js";
+ import { Timeline } from "./timeline.js";
+ import { View } from "./view.js";
+@@ -39,6 +42,7 @@ export class Editor {
+   async open(entry, song) {
+     this.entry = entry;
+     this.info = song.info;
++    this.songRow = song;
+     this.data = clean(entry.data);
+     this.score = toScore(this.data.track, this.data.dir, this.data.start);
+     this.past = [JSON.stringify(this.data)];
+@@ -345,6 +349,35 @@ export class Editor {
+     this.drawPanel();
+   }
+ 
++  /* The song's tap map */
++
++  async tapMap(auto = false) {
++    const row = this.songRow;
++    this.view.stop();
++    let made = auto ? { taps: autoTaps(this.info), source: "auto" } : null;
++    try {
++      made ??= await openTapper({ mp3: row.mp3, info: this.info, taps: row.taps, source: row.tapSource });
++      if (!made?.taps.length) return auto && this.toast("No clear notes were found in this song");
++      Object.assign(row, { taps: made.taps, tapSource: made.source });
++      await saveSong(row);
++    } catch (err) {
++      console.error(err);
++      return this.toast(err.message || "The tap map couldn't be saved");
++    }
++    this.drawPanel();
++    this.toast(auto ? "An automatic tap map is only a guess. Listen to it" : "Tap map saved");
++  }
++
++  pathFromTaps() {
++    const { from } = this.data.song;
++    try {
++      this.suggested(suggestPath(this.info, { difficulty: this.data.difficulty, from, to: from + (this.score.end * 60) / this.data.song.bpm, taps: this.songRow.taps }));
++      this.toast("The path now turns on your taps");
++    } catch (err) {
++      this.toast(err.message ?? "Couldn't make a path for this part");
++    }
++  }
++
+   record() {
+     this.select();
+     const left = (this.info.duration - this.data.song.from) / this.view.level.spb - 2;
+diff --git a/main-site/js/editor/library.js b/main-site/js/editor/library.js
+index e6b5844..b2fb70a 100644
+--- a/main-site/js/editor/library.js
++++ b/main-site/js/editor/library.js
+@@ -2,6 +2,8 @@
+ //
+ // levels: { key, data, song, shared, at }   song: key into songs, shared: id of its link or null
+ // songs:  { key, name, mp3, info }          info: what prepareSong() found, without the file
++//   and, when there are any: taps and tapSource (its tap map), picked (another player's song),
++//   sent (the server's id once shared), share ({ open, title, artist }), sentTaps
+ 
+ const NAME = "dancingline-levels";
+ 
+diff --git a/main-site/js/editor/main.js b/main-site/js/editor/main.js
+index 78a26d1..8a44898 100644
+--- a/main-site/js/editor/main.js
++++ b/main-site/js/editor/main.js
+@@ -3,7 +3,10 @@
+ import { hydrateIcons, closeModal, openModal, topModal } from "../ui.js";
+ import { settings } from "../store.js";
+ import { clean, tryOut } from "../made/format.js";
+-import { isMine, openLevel, report, REASONS, shareLevel, songUrl, takeDown } from "../made/cloud.js";
++import { isMine, openLevel, openSongs, report, REASONS, sendTaps, setOpen, shareLevel, songBlob, songTaps, songUrl, takeDown, trackTaps } from "../made/cloud.js";
++import { autoTaps } from "../made/taps.js";
++import { hasRudeWord } from "../word-filter.js";
++import { openTapper } from "./tapper.js";
+ import { allLevels, deleteLevel, getLevel, getSong, newKey, saveLevel, saveSong } from "./library.js";
+ import { MAX_FILE, prepareSong } from "./music.js";
+ import { btn, el, note, num, row, slide, tick, two, words } from "./parts.js";
+@@ -101,6 +104,7 @@ const head = (id, text) => el("div", { className: "modal-head" }, el("h2", { id,
+   el("button", { type: "button", className: "icon-btn small", innerHTML: '<span data-icon="close"></span>', ariaLabel: "Close", onclick: closeTop }));
+ 
+ function closeTop() {
++  hush();
+   working?.abort();
+   working = null;
+   const id = topModal();
+@@ -117,6 +121,7 @@ function newLevel() {
+     drop.addEventListener(name, (e) => { e.preventDefault(); drop.classList.toggle("over", on); if (name === "drop") take(e.dataTransfer.files[0]); });
+   }
+   $("songBody").replaceChildren(head("songTitle", "New level"), drop, wrong, note("The song stays on this device until you share the level."),
++    btn("Pick a song", pickSong, { kind: "wide" }),
+     el("h3", { textContent: "Or remake one of ours" }),
+     el("div", { className: "two" }, ...LEVELS.map((def) => btn(def.name, () => startFrom(def)))));
+   hydrateIcons($("songBody"));
+@@ -136,7 +141,7 @@ async function prepare(file, wrong) {
+       meter.firstChild.style.width = `${Math.round(done * 100)}%`;
+     } });
+     if (signal.aborted) return;
+-    settle(song, file.name.replace(/\.[^.]+$/, "").slice(0, 40));
++    askTaps(song, file.name.replace(/\.[^.]+$/, "").slice(0, 40));
+   } catch (err) {
+     if (signal.aborted) return;
+     if (!err.code) console.error(err);
+@@ -191,23 +196,167 @@ async function startFrom(def) {
+ let maker = "";
+ try { maker = localStorage.getItem("dancingline.maker") ?? settings.name ?? ""; } catch { /* none kept */ }
+ 
++/* Tap maps and songs others let you use */
++
++// The song is ready, and has no tap map yet
++function askTaps(song, name, more = {}) {
++  working = null;
++  const wrong = el("p", { className: "wrong", role: "alert" });
++  const onwards = (made) => settle(song, name, made?.taps.length ? { ...more, taps: made.taps, tapSource: made.source } : more);
++  const now = btn("Tap it now", async () => {
++    now.disabled = true;
++    try {
++      const made = await openTapper({ mp3: song.mp3, info: song });
++      if (made) return onwards(made);
++    } catch (err) {
++      console.error(err);
++      wrong.textContent = err.message || "This didn't work.";
++    }
++    now.disabled = false;
++  }, { ico: "pencil", kind: "btn-primary" });
++  $("songBody").replaceChildren(head("songTitle", "Do you want to add a tap map?"),
++    note("A tap map is your taps to the melody or rhythm of the song. The suggested path turns on them, and you can change it later."),
++    el("div", { className: "stack" }, now,
++      btn("Make it for me", () => onwards({ taps: autoTaps(song), source: "auto" })),
++      btn("Skip", () => onwards(null))),
++    note("An automatic one is only a guess."), wrong);
++  hydrateIcons($("songBody"));
++}
++
++let playing = null; // the short listen in the song list
++function hush() {
++  if (!playing) return;
++  clearTimeout(playing.timer);
++  playing.audio.pause();
++  if (playing.url?.startsWith("blob:")) URL.revokeObjectURL(playing.url);
++  playing.button.lastChild.textContent = "Listen";
++  playing = null;
++}
++
++async function listen(button, source, from = 0) {
++  const again = playing?.button === button;
++  hush();
++  if (again) return;
++  const audio = new Audio(), one = (playing = { audio, button });
++  audio.volume = (settings.music ?? 100) / 100;
++  button.lastChild.textContent = "Stop";
++  try {
++    one.url = await source();
++    if (playing !== one) return;
++    audio.src = from ? `${one.url}#t=${from}` : one.url;
++    await audio.play();
++    one.timer = setTimeout(hush, 15000);
++  } catch (err) {
++    if (playing !== one) return;
++    hush();
++    toast(err.code ? err.message : "That one wouldn't play");
++  }
++}
++
++const trackOf = (def) => def.song.src && new URL(def.song.src, location.href).searchParams.get("file");
++
++async function pickSong() {
++  const list = el("div", { className: "song-list" }, note("Loading"));
++  $("songBody").replaceChildren(head("songTitle", "Pick a song"), list);
++  hydrateIcons($("songBody"));
++  let found = { songs: [], tracks: [] }, wrong = "";
++  try {
++    found = await openSongs();
++  } catch (err) {
++    wrong = err.message;
++  }
++  // Closed or gone elsewhere while it loaded
++  if (!list.isConnected) return;
++  const item = (title, about, source, from, use) => {
++    const play = btn("Listen", () => listen(play, source, from), { kind: "btn-small" });
++    return el("div", { className: "song" }, el("span", {}, title, el("small", { textContent: about })), play, btn("Use", use, { kind: "btn-small btn-primary" }));
++  };
++  const theirs = found.songs.map((s) => {
++    const title = s.title || "Song with no title";
++    const about = [s.artist, s.seconds && clock(s.seconds), s.taps ? "has a tap map" : "no tap map", s.listed === false && "not shared"].filter(Boolean).join(", ");
++    return item(title, about, async () => URL.createObjectURL(await songBlob(s.id)), 0, () => startPicked(s, title));
++  });
++  const ours = LEVELS.filter(trackOf).map((def) => item(def.name, found.tracks.includes(trackOf(def)) ? "has a tap map" : "no tap map",
++    async () => def.song.src, def.song.from, () => startBuiltIn(def)));
++  list.replaceChildren(...[el("h3", { textContent: "From players" }),
++    ...(theirs.length ? theirs : [note(wrong || "No songs have been shared yet.")]),
++    el("h3", { textContent: "Ours" }), ...ours].filter(Boolean));
++}
++
++// A progress view, and the signal that closing it sends
++function getting(title) {
++  hush();
++  working = new AbortController();
++  const meter = el("span", { className: "meter" }, el("span", {})), says = el("p", { className: "note", role: "status", textContent: "Getting the song" });
++  $("songBody").replaceChildren(head("songTitle", title), says, meter, note("Editing opens when this is done."));
++  hydrateIcons($("songBody"));
++  return { signal: working.signal, step(name, done) {
++    says.textContent = STEPS.find(([id]) => id === name)?.[1] ?? "Working";
++    meter.firstChild.style.width = `${Math.round(done * 100)}%`;
++  } };
++}
++
++function failed(err) {
++  if (!err.code) console.error(err);
++  newLevel();
++  $("songBody").querySelector(".wrong").textContent = err.message || "This song couldn't be opened.";
++}
++
++// A new level with a song another player shared, and its tap map. Nothing is uploaded again.
++async function startPicked(found, title) {
++  const { signal, step } = getting(title);
++  try {
++    const blob = await songBlob(found.id);
++    const map = found.taps ? await songTaps(found.id).catch(() => null) : null;
++    const song = await prepareSong(new File([blob], "song.mp3", { type: "audio/mpeg" }), { onStep: step, signal, maxBytes: MAX_FILE });
++    if (signal.aborted) return;
++    const more = { id: found.id, picked: true };
++    if (map?.taps) settle(song, title.slice(0, 40), { ...more, taps: map.taps, tapSource: map.source });
++    else askTaps(song, title.slice(0, 40), more);
++  } catch (err) {
++    if (!signal.aborted) failed(err);
++  }
++}
++
++// A new level with a built-in song, and no scenery
++async function startBuiltIn(def) {
++  const { signal, step } = getting(def.name);
++  try {
++    const [kept, map] = await Promise.all([builtInSong(def, step, signal), trackTaps(trackOf(def)).catch(() => null)]);
++    if (signal.aborted) return;
++    const song = { ...kept.info, mp3: kept.mp3 }, more = { base: def.id, from: def.song.from ?? 0, row: kept };
++    const taps = map?.taps ?? kept.taps;
++    if (taps) settle(song, def.name, { ...more, taps, tapSource: map?.taps ? map.source : kept.tapSource });
++    else askTaps(song, def.name, more);
++  } catch (err) {
++    if (!signal.aborted) failed(err);
++  }
++}
++
+ // The song is ready: which part of it, how hard, and whose path
+-function settle(song, name) {
+-  const plan = { name, difficulty: 3, from: 0, to: Math.min(song.duration, 180), mine: false };
++// more: taps and tapSource, id and picked for a shared song, base, from and row for a built-in one
++function settle(song, name, more = {}) {
++  working = null;
++  const from = Math.min(more.from ?? 0, Math.max(0, song.duration - 8));
++  const plan = { name, difficulty: 3, from, to: Math.min(song.duration, from + 180), mine: false };
+   const wrong = el("p", { className: "wrong", role: "alert" });
+   const start = btn("Start editing", async () => {
+     start.disabled = true;
+     try {
+-      const path = suggestPath(song, { difficulty: plan.difficulty, from: plan.from, to: plan.to });
++      const path = suggestPath(song, { difficulty: plan.difficulty, from: plan.from, to: plan.to, taps: more.taps });
+       const { mp3, ...info } = song;
+       const data = clean({
+         v: 1, name: plan.name, maker, difficulty: path.difficulty, seed: path.seed,
+-        song: { id: null, bpm: path.bpm, from: path.from, length: song.duration },
++        song: { id: more.id ?? null, base: more.base ?? null, bpm: path.bpm, from: path.from, length: song.duration },
+         speed: path.speed, width: path.width, dir: 0, thick: 1.2, track: path.track, ground: -7, water: null,
+         rise: [], looks: [], cameras: [{ beat: 0, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 42, lead: 7 }], things: [], moves: [],
+       });
+-      const songKey = newKey(), key = newKey();
+-      await saveSong({ key: songKey, name, mp3, info });
++      const songKey = more.row?.key ?? newKey(), key = newKey();
++      await saveSong({
++        ...(more.row ?? { key: songKey, name, mp3, info }),
++        ...(more.taps && { taps: more.taps, tapSource: more.tapSource }),
++        ...(more.picked && { picked: true }),
++      });
+       await saveLevel({ key, data, song: songKey, shared: null });
+       working = null;
+       closeModal("songModal");
+@@ -219,13 +368,14 @@ function settle(song, name) {
+       start.disabled = false;
+     }
+   }, { ico: "pencil", kind: "btn-primary" });
+-  $("songBody").replaceChildren(head("songTitle", "Your song is ready"),
++  $("songBody").replaceChildren(...[head("songTitle", "Your song is ready"),
+     note(`${clock(song.duration)} long, about ${Math.round(song.bpm)} beats a minute.`),
++    more.taps && note(`Tap map: ${more.taps.length} taps. The path turns on them, and difficulty sets how close together they can be.`),
+     words("Level name", name, 40, (v) => { plan.name = v; }),
+     two(num("From (seconds)", plan.from, (v) => { plan.from = v; }, { low: 0, high: song.duration - 8 }), num("To (seconds)", plan.to, (v) => { plan.to = v; }, { low: 8, high: song.duration })),
+     slide("Difficulty of the suggested path", 3, 1, 5, 1, (v) => { plan.difficulty = v; }),
+     tick("Make the path by playing", false, (on) => { plan.mine = on; }, "You'll still get a suggested path to play over"),
+-    wrong, start);
++    wrong, start].filter(Boolean));
+   hydrateIcons($("songBody"));
+ }
+ 
+@@ -240,10 +390,17 @@ async function copyText(text) {
+   }
+ }
+ 
+-function share(ed) {
++// What the server has of a tap map, to tell when it needs sending again
++const signature = (id, taps) => `${id}:${JSON.stringify(taps)}`;
++
++async function share(ed, problem = "") {
+   const { entry } = ed;
++  const kept = await getSong(entry.song);
++  // Only the device that uploads a song can share it or send its tap map
++  const uploader = kept && !entry.data.song.base && !kept.picked && !kept.copied && (!kept.sent || !entry.data.song.id || kept.sent === entry.data.song.id);
++  const open = { on: false, title: (kept?.name ?? "").slice(0, 60), artist: "" };
+   let agreed = Boolean(entry.data.song.id || entry.data.song.base);
+-  const wrong = el("p", { className: "wrong", role: "alert" });
++  const wrong = el("p", { className: "wrong", role: "alert", textContent: problem });
+   const meter = el("span", { className: "meter", hidden: true }, el("span", {}));
+   const mine = entry.shared && isMine(entry.shared);
+   const go = btn(mine ? "Update my link" : "Make a link", async () => {
+@@ -255,18 +412,23 @@ function share(ed) {
+       return;
+     }
+     if (!agreed) { wrong.textContent = "Tick the box about the song first."; return; }
++    if (open.on && !open.title.trim()) { wrong.textContent = "Give the song a title, so others can find it."; return; }
++    if (open.on && (hasRudeWord(open.title) || hasRudeWord(open.artist))) { wrong.textContent = "Pick a different title or artist."; return; }
+     go.disabled = true;
+     meter.hidden = false;
+     try {
+       await ed.save();
+       const song = await getSong(entry.song);
+-      const saved = await shareLevel({ id: entry.shared, data: ed.data, mp3: song.mp3, agreed, onProgress: (k) => { meter.firstChild.style.width = `${Math.round(k * 100)}%`; } });
++      // Another player's song is never uploaded again.
++      const saved = await shareLevel({ id: entry.shared, data: ed.data, mp3: song.picked ? null : song.mp3, agreed, onProgress: (k) => { meter.firstChild.style.width = `${Math.round(k * 100)}%`; } })
++        .catch((err) => { throw song.picked && err.code === "song_missing" ? Object.assign(err, { message: "That song isn't open to others any more." }) : err; });
+       entry.shared = saved.id;
+       // Only the song's id: the level may have been changed since.
+       ed.data.song.id = saved.data.song.id;
+       ed.past = ed.past.map((text) => { const d = JSON.parse(text); d.song.id = saved.data.song.id; return JSON.stringify(d); });
+       await ed.save();
+-      share(ed);
++      const missed = uploader ? await sendExtras(song, saved.data, open) : "";
++      await share(ed, missed);
+       toast(mine ? "Your link shows the new version" : "Your level is shared");
+     } catch (err) {
+       if (!err.code) console.error(err);
+@@ -291,6 +453,7 @@ function share(ed) {
+     mine && el("p", { className: "link", textContent: linkTo(entry.shared) }),
+     mine && row(btn("Copy the link", () => copyText(linkTo(entry.shared)), { ico: "copy" }), btn("Play it", () => window.open(`/?made=${entry.shared}`, "_blank", "noopener"), { ico: "play" })),
+     !entry.data.song.id && !entry.data.song.base && tick("I may share this song", agreed, (on) => { agreed = on; }, "It is mine, or its owner lets me"),
++    ...(uploader ? songChoices(ed, kept, open) : []),
+     wrong, meter, go, down || null,
+     note("Anyone with the link can play it and make their own copy. Only this device can change it. Links nobody opens for 90 days are deleted."),
+   ].filter(Boolean));
+@@ -298,6 +461,56 @@ function share(ed) {
+   openModal("shareModal");
+ }
+ 
++// The tap map and the box that lets others use the song
++function songChoices(ed, kept, open) {
++  const taps = kept.taps && note(`Your tap map (${kept.taps.length} taps) goes up with the song.`);
++  if (kept.share?.open) {
++    const stop = btn("Stop letting others use it", async () => {
++      stop.disabled = true;
++      try {
++        await setOpen(kept.sent, { open: false });
++        kept.share = { ...kept.share, open: false };
++        await saveSong(kept);
++        await share(ed);
++        toast("Others can no longer pick this song");
++      } catch (err) {
++        stop.disabled = false;
++        await share(ed, err.message);
++      }
++    });
++    return [taps, note(`Others can use this song and tap map as "${kept.share.title}" once an admin approves it.`), stop];
++  }
++  const names = el("div", { className: "stack", hidden: true },
++    words("Song title", open.title, 60, (v) => { open.title = v; }), words("Artist", "", 60, (v) => { open.artist = v; }, "If you know it"));
++  return [taps, tick("Let others use this song and tap map", false, (on) => { open.on = on; names.hidden = !on; },
++    "Only if it is yours, or its owner lets anyone use it. An admin checks it first."), names];
++}
++
++// Sends what goes with an uploaded song. Returns what didn't work, without undoing the share.
++async function sendExtras(song, data, open) {
++  const id = data.song.id, missed = [];
++  song.sent = id;
++  if (song.taps && song.sentTaps !== signature(id, song.taps)) {
++    try {
++      await sendTaps(id, { taps: song.taps, source: song.tapSource === "auto" ? "auto" : "player", name: data.maker });
++      song.sentTaps = signature(id, song.taps);
++    } catch (err) {
++      missed.push(`The tap map didn't go up. ${err.message}`);
++    }
++  }
++  if (open.on) {
++    const title = open.title.trim(), artist = open.artist.trim();
++    try {
++      await setOpen(id, { open: true, title, artist, seconds: song.info.duration, bpm: song.info.bpm });
++      song.share = { open: true, title, artist };
++    } catch (err) {
++      missed.push(`The song isn't shared with others. ${err.message}`);
++    }
++  }
++  await saveSong(song).catch(console.error);
++  return missed.join(" ");
++}
++
+ /* Someone's link */
+ 
+ async function openShared(id) {
+@@ -334,7 +547,7 @@ async function openShared(id) {
+       const song = await prepareSong(new File([await res.blob()], "song.mp3", { type: "audio/mpeg" }), { onStep: step });
+       const { mp3, ...info } = song;
+       const songKey = newKey(), key = newKey();
+-      await saveSong({ key: songKey, name: data.name, mp3, info });
++      await saveSong({ key: songKey, name: data.name, mp3, info, ...(!isMine(id) && { copied: true }) });
+       await saveLevel({ key, data: clean(data), song: songKey, shared: isMine(id) ? id : null });
+       history.replaceState(null, "", "/editor");
+       card.remove();
+diff --git a/main-site/js/editor/panels.js b/main-site/js/editor/panels.js
+index 1de4fd2..5d725d1 100644
+--- a/main-site/js/editor/panels.js
++++ b/main-site/js/editor/panels.js
+@@ -52,7 +52,7 @@ function path(ed) {
+   ed.panelBeat = () => show(ed.beat);
+   const again = (seed) => {
+     try {
+-      ed.suggested(suggestPath(ed.info, { difficulty: level, from: ed.data.song.from, to: ed.data.song.from + (ed.score.end * 60) / ed.data.song.bpm, seed }));
++      ed.suggested(suggestPath(ed.info, { difficulty: level, from: ed.data.song.from, to: ed.data.song.from + (ed.score.end * 60) / ed.data.song.bpm, seed, taps: ed.songRow.taps }));
+     } catch (err) {
+       ed.toast(err.message ?? "Couldn't make a path for this part");
+     }
+@@ -74,7 +74,7 @@ function path(ed) {
+     set("Suggest a path from the music",
+       slide("Difficulty", level, 1, 5, 1, (v) => { level = v; }),
+       row(btn("Use it", () => again(1)), btn("Try another", () => again(1 + Math.floor(Math.random() * 1e6)))),
+-      note("This replaces the whole path. Undo brings the old one back.")),
++      note(ed.songRow.taps ? "Turns follow your tap map. This replaces the whole path, and Undo brings the old one back." : "This replaces the whole path. Undo brings the old one back.")),
+     comingIn(ed),
+     btn(`End the level at ${at(Math.max(8, ed.beat))}`, () => ed.endHere(), { ico: "flag" }),
+   ];
+@@ -398,12 +398,21 @@ function whole(ed) {
+       two(num("Beats a minute", data.song.bpm, (v) => song("bpm", v), { low: 30, high: 320, step: 0.1 }), num("Starts at (seconds)", data.song.from, (v) => song("from", v), { low: 0, high: Math.max(0, info.duration - 8), step: 0.01 })),
+       row(btn("Half as many", () => { song("bpm", data.song.bpm / 2); ed.drawPanel(); }, { off: data.song.bpm < 60 }), btn("Twice as many", () => { song("bpm", data.song.bpm * 2); ed.drawPanel(); }, { off: data.song.bpm > 160 })),
+       note(`Found ${Math.round(info.bpm * 10) / 10} beats a minute. Listen with the note button: the lines on the timeline should fall on the beat.`)),
++    tapSet(ed),
+     set("How it holds up", ed.problem ? el("p", { className: "wrong", textContent: ed.problem }) : note("The line can get through from start to pyramid."),
+       note(`${ed.score.turns.length} turns, ${ed.score.marks.filter((m) => m.kind === "gem").length} gems, ${ed.score.marks.filter((m) => m.kind === "crown").length} crowns, ${Math.round(((ed.score.end - ed.score.start) * 60) / data.song.bpm)} seconds.`)),
+     keys(),
+   ];
+ }
+ 
++function tapSet(ed) {
++  const taps = ed.songRow.taps;
++  return set("Tap map",
++    note(taps ? `${taps.length} ${taps.length === 1 ? "tap" : "taps"}${ed.songRow.tapSource === "auto" ? ", made automatically" : ""}.` : "Tap along to the song, and the path can turn on your taps."),
++    row(btn(taps ? "Change it" : "Tap it now", () => ed.tapMap(), { ico: "pencil" }), !taps && btn("Make it for me", () => ed.tapMap(true))),
++    taps && btn("Make the path from it", () => ed.pathFromTaps()));
++}
++
+ function keys() {
+   const all = [["Drag", "look around"], ["Shift and drag, or two fingers", "slide the view"], ["Wheel, or pinch", "closer or further"], ["W, E, R", "move, turn, size"], ["X", "delete by tapping"], ["F", "go to what is selected"], ["V", "the player's view"], ["N", "snap on or off"], ["Space", "listen"], ["Enter", "play from here"], ["Ctrl+Z, Ctrl+Y", "undo, redo"], ["Ctrl+C, V, D, A", "copy, paste, double, all"]];
+   return set("Keys and fingers", ...all.map(([k, what]) => el("p", { className: "note" }, el("b", { textContent: k }), `: ${what}`)));
+diff --git a/main-site/js/editor/suggest.js b/main-site/js/editor/suggest.js
+index 1e808d1..987d89e 100644
+--- a/main-site/js/editor/suggest.js
++++ b/main-site/js/editor/suggest.js
+@@ -1,14 +1,17 @@
+ // Suggests a path for a prepared song: turns on its strong notes, with gems, crowns and jumps.
+ 
+ import { mulberry32 } from "../game/level.js";
++import { GAP, tapTurns } from "../made/taps.js";
+ 
+ const SLOTS = 12; // steps in a beat, so both halves and thirds fit
+ const BAR = SLOTS * 4;
+ const LEAD = 2; // seconds before the first turn and after the last
+ const TAIL = 2.5; // a longer run into the pyramid would pass it
++const TAPPED_LEAD = 1; // seconds before the first tapped turn
++const MOST_TURNS = 860; // a level holds 900 straights
++const LONGEST = 64; // beats in one straight
+ 
+ // By difficulty 1 to 5
+-const GAP = [0.85, 0.55, 0.35, 0.3, 0.25]; // least seconds between turns
+ const RATE = [0.7, 1.1, 1.6, 2.1, 2.6]; // most turns a second
+ const HEARD = [0.35, 0.28, 0.2, 0.14, 0.08]; // quietest note that gets a turn
+ const PLACES = [[0], [0, 6], [0, 3, 6, 9], [0, 3, 4, 6, 8, 9], [0, 3, 4, 6, 8, 9]];
+@@ -103,15 +106,27 @@ function chooseTurns(song, found, level, first, last, timeOf) {
+   return out;
+ }
+ 
++// A turn on each tap, spread thinner only when there are more than a level can hold.
++// The run into the pyramid has a set length, so the last corner falls on the beat `close`.
++function tappedTurns(taps, song, level, start, close) {
++  const how = { bpm: song.bpm, offset: song.offset, from: start + TAPPED_LEAD, to: close };
++  let gap = GAP[level], turns = tapTurns(taps, { ...how, gap });
++  while (turns.length > MOST_TURNS) turns = tapTurns(taps, { ...how, gap: (gap += 0.05) });
++  if (!turns.length) return turns;
++  while (turns.length && close - turns.at(-1) < GAP[level]) turns.pop();
++  return [...turns, close];
++}
++
+ /*
+  * song        what prepareSong() returned
+  * difficulty  1 to 5
+  * from, to    seconds of the song the level covers
++ * taps        a tap map to turn on, in seconds of the song
+  *
+  * Gives { bpm, speed, width, seed, difficulty, from, track }, the level file fields.
+  * Beat 0 of the track is `from` seconds into the song.
+  */
+-export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration, seed = 1 } = {}) {
++export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration, seed = 1, taps = null } = {}) {
+   const level = Math.max(0, Math.min(4, Math.round(difficulty) - 1));
+   const rand = mulberry32(seed);
+   const period = 60 / song.bpm, step = period / SLOTS;
+@@ -123,7 +138,8 @@ export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration
+   const found = candidates(song, period, level, rand);
+   const first = Math.ceil((start + LEAD - song.offset) / step);
+   const last = Math.floor((end - TAIL - song.offset) / period) * SLOTS;
+-  let turns = chooseTurns(song, found, level, first, last, timeOf).map(timeOf);
++  const tapped = taps?.length ? tappedTurns(taps, song, level, start, timeOf(last)) : [];
++  let turns = tapped.length > 1 ? tapped : chooseTurns(song, found, level, first, last, timeOf).map(timeOf);
+   const close = turns.at(-1);
+   const opening = turns[0], span = close - opening;
+ 
+@@ -154,6 +170,15 @@ export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration
+     wanted -= 1;
+   }
+ 
++  // A straight has a longest length, so a long quiet stretch gets a turn or two.
++  const marks = [start, ...turns, end];
++  const extra = [];
++  for (let i = 1; i < marks.length; i++) {
++    const parts = Math.ceil((marks[i] - marks[i - 1]) / period / LONGEST);
++    for (let k = 1; k < parts; k++) extra.push(marks[i - 1] + ((marks[i] - marks[i - 1]) * k) / parts);
++  }
++  turns = [...turns, ...extra].sort((a, b) => a - b);
++
+   // Straights, in beats from `start`.
+   const beatOf = (time) => tidy((time - start) / period);
+   const corners = [0, ...turns.map(beatOf), beatOf(end)];
+diff --git a/main-site/js/editor/tapper.js b/main-site/js/editor/tapper.js
+new file mode 100644
+index 0000000..642016a
+--- /dev/null
++++ b/main-site/js/editor/tapper.js
+@@ -0,0 +1,417 @@
++// The tapping screen: plays a song and takes a tap on each note wanted. Used by the editor and the admin page.
++// openTapper() resolves to { taps, source } when saved, or null.
++
++import { autoTaps, cleanTaps, LEAST_GAP, overdub } from "../made/taps.js";
++import { settings } from "../store.js";
++import { icon } from "../icons.js";
++import { el } from "../session.js";
++
++const SPAN = 6; // seconds of the song on screen
++const HEAD = 0.35; // where the playhead sits, as a share of the width
++const BACK = 5;
++const NUDGE = 0.01;
++const PICK = 14; // pixels from a mark that pick it up
++const PER_SECOND = 100;
++
++const clock = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
++
++function loudness(buffer) {
++  const data = buffer.getChannelData(0), size = Math.round(buffer.sampleRate / PER_SECOND);
++  const out = new Float32Array(Math.ceil(data.length / size));
++  let top = 0;
++  for (let i = 0; i < out.length; i++) {
++    for (let j = i * size, end = Math.min(data.length, j + size); j < end; j++) out[i] = Math.max(out[i], Math.abs(data[j]));
++    top = Math.max(top, out[i]);
++  }
++  return top ? out.map((v) => v / top) : out;
++}
++
++/*
++ * mp3      the song, as a Blob
++ * info     what prepareSong() found in it
++ * taps     a tap map to start from, with its source
++ * heading  the screen's title
++ * save     the words on the button that keeps it
++ */
++export async function openTapper({ mp3, info, taps = [], source = "player", heading = "Tap map", save = "Save tap map" }) {
++  const Context = window.AudioContext ?? window.webkitAudioContext;
++  const ctx = new Context();
++  ctx.resume().catch(() => {});
++  let buffer;
++  try {
++    buffer = await ctx.decodeAudioData(await mp3.arrayBuffer());
++  } catch (err) {
++    ctx.close();
++    throw new Error("This browser can't read that music file.", { cause: err });
++  }
++  const length = buffer.duration, peaks = loudness(buffer);
++  const out = ctx.createGain();
++  out.gain.value = (settings.music || 100) / 100;
++  out.connect(ctx.destination);
++  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
++  const beat = Math.min(0.7, Math.max(0.4, info?.bpm ? 60 / info.bpm : 0.5));
++
++  const start = cleanTaps(taps, length);
++  let list = start, from = source, changed = false;
++  let mode = "stopped"; // stopped, tapping or listening
++  let pos = 0; // where it is, while stopped
++  let run = null; // the take while it plays
++  let picked = null, drag = null;
++
++  const button = (text, onclick, { ico, kind = "", title } = {}) => {
++    const b = el("button", { type: "button", className: `btn btn-small ${kind}`, onclick });
++    if (ico) b.append(el("span", { innerHTML: icon(ico) }));
++    if (title) { b.title = title; b.setAttribute("aria-label", title); }
++    b.append(el("span", { textContent: text }));
++    return b;
++  };
++  const label = (b, text) => { b.lastChild.textContent = text; };
++  // A button that asks again before doing something that loses taps.
++  const sure = (b, ask, act) => {
++    const text = b.lastChild.textContent;
++    let armed = null;
++    b.onclick = () => {
++      if (armed || !ask.when()) {
++        clearTimeout(armed);
++        armed = null;
++        label(b, text);
++        return act();
++      }
++      label(b, ask.text);
++      armed = setTimeout(() => { armed = null; label(b, text); }, 3000);
++    };
++    return b;
++  };
++
++  const wave = el("canvas", { className: "tapper-wave", ariaLabel: "The song around this moment, with a mark at each tap" });
++  const whole = el("canvas", { className: "tapper-whole", ariaLabel: "The whole song" });
++  const time = el("span", {}), count = el("span", {});
++  const big = el("strong", {}), small = el("small", {});
++  const pad = el("button", { type: "button", className: "tapper-pad" }, big, small);
++  const says = el("p", { className: "note", role: "status" });
++
++  const tapBtn = button("Tap along", () => (mode === "tapping" ? stop() : play("tapping")), { kind: "btn-primary" });
++  const listenBtn = button("Listen", () => (mode === "listening" ? stop() : play("listening")), { ico: "play" });
++  const backBtn = button(`Back ${BACK} s`, () => jump(now() - BACK));
++  const firstBtn = button("Start", () => jump(0), { ico: "restart" });
++  const earlier = button("Earlier", () => nudge(-NUDGE));
++  const later = button("Later", () => nudge(NUDGE));
++  const remove = button("Delete tap", () => drop(), { ico: "trash" });
++  const auto = sure(button("Make it for me", () => {}), { when: () => list.length > 0, text: "Replace these?" }, () => {
++    stop();
++    set(autoTaps(info), "auto");
++    says.textContent = "This is only a guess from the sounds in the song. Listen to it and fix what is wrong.";
++  });
++  const clear = sure(button("Clear all", () => {}, { ico: "trash" }), { when: () => list.length > 0, text: "Really clear?" }, () => {
++    stop();
++    set([], "player");
++  });
++  auto.hidden = !info?.onsets?.length;
++
++  let done;
++  const result = new Promise((resolve) => { done = resolve; });
++  const cancel = sure(button("Cancel", () => {}), { when: () => changed, text: "Lose changes?" }, () => close(null));
++  const keep = button(save, () => (list.length ? close({ taps: list, source: from }) : (says.textContent = "Tap at least once first.")), { kind: "btn-primary" });
++
++  const card = el("div", { className: "tapper-card" },
++    el("h2", { textContent: heading, id: "tapperTitle" }),
++    whole, wave,
++    el("p", { className: "tapper-line" }, time, count),
++    pad, says,
++    el("div", { className: "tapper-row" }, tapBtn, listenBtn, backBtn, firstBtn),
++    el("div", { className: "tapper-row" }, earlier, later, remove),
++    el("div", { className: "tapper-row" }, auto, clear),
++    el("div", { className: "tapper-row end" }, cancel, keep));
++  const screen = el("div", { className: "tapper", role: "dialog" }, card);
++  screen.setAttribute("aria-modal", "true");
++  screen.setAttribute("aria-labelledby", "tapperTitle");
++  const before = document.activeElement;
++  document.body.append(screen);
++
++  /* Playing */
++
++  const late = () => ctx.outputLatency || ctx.baseLatency || 0;
++  const heard = (at) => at - run.zero - late();
++  function now() {
++    if (!run) return pos;
++    return Math.max(run.from, Math.min(length, heard(ctx.currentTime)));
++  }
++
++  function beep(at, high) {
++    const o = ctx.createOscillator(), g = ctx.createGain();
++    o.frequency.value = high;
++    g.gain.setValueAtTime(0.25, at);
++    g.gain.exponentialRampToValueAtTime(0.001, at + 0.06);
++    o.connect(g).connect(run.out);
++    o.start(at);
++    o.stop(at + 0.07);
++  }
++
++  function play(kind) {
++    halt();
++    ctx.resume().catch(() => {});
++    if (pos > length - 0.3) pos = 0;
++    const gate = ctx.createGain();
++    gate.connect(ctx.destination);
++    const lead = kind === "tapping" ? beat * 3 : 0.05;
++    const t0 = ctx.currentTime + 0.05 + lead;
++    const song = ctx.createBufferSource();
++    song.buffer = buffer;
++    song.connect(out);
++    song.start(t0, pos);
++    run = { from: pos, zero: t0 - pos, t0, song, out: gate, base: list, fresh: [], next: pos, seen: pos };
++    if (kind === "tapping") for (let i = 0; i < 3; i++) beep(t0 - lead + i * beat, i ? 880 : 1320);
++    song.onended = () => {
++      if (run?.song !== song) return;
++      stop();
++      pos = length;
++      show();
++    };
++    mode = kind;
++    picked = null;
++    says.textContent = kind === "tapping" ? "Tap the pad, or press Space, on each note you want. Old taps in the part you tap over are replaced." : "";
++    show();
++  }
++
++  function halt() {
++    if (!run) return;
++    const { song, out: gate } = run;
++    run = null;
++    song.onended = null;
++    try { song.stop(); } catch { /* not started */ }
++    gate.disconnect();
++  }
++
++  function stop() {
++    if (run) pos = now();
++    halt();
++    mode = "stopped";
++    show();
++  }
++
++  function jump(to) {
++    const kind = mode;
++    halt();
++    pos = Math.max(0, Math.min(length, to));
++    if (kind === "stopped") show();
++    else play(kind);
++  }
++
++  /* Taps */
++
++  function set(next, by) {
++    list = next;
++    from = by;
++    changed = true;
++    picked = null;
++    show();
++  }
++
++  function tap(stamp) {
++    if (mode === "stopped") return play("tapping");
++    if (mode !== "tapping") return;
++    // The sync delay comes off each tap. The saved offset is the other way round (game.js).
++    const t = heard(ctx.currentTime - (performance.now() - stamp) / 1000) + settings.offset / 1000;
++    if (t < run.from - 0.15 || t > length) return;
++    const at = Math.max(0, Math.round(t * 1000) / 1000);
++    if (run.fresh.some((o) => Math.abs(o - at) < LEAST_GAP)) return;
++    run.fresh.push(at);
++    set(overdub(run.base, run.fresh), "player");
++    flash();
++  }
++
++  let flashing = null;
++  function flash() {
++    if (calm) return;
++    clearTimeout(flashing);
++    pad.classList.add("hit");
++    flashing = setTimeout(() => pad.classList.remove("hit"), 90);
++  }
++
++  // Moves the picked tap, without passing its neighbours.
++  function moveTo(i, t) {
++    const low = i ? list[i - 1] + LEAST_GAP : 0, high = i < list.length - 1 ? list[i + 1] - LEAST_GAP : length;
++    const next = [...list];
++    next[i] = Math.round(Math.max(low, Math.min(high, t)) * 1000) / 1000;
++    set(next, "player");
++    picked = i;
++    show();
++  }
++  const nudge = (by) => picked != null && moveTo(picked, list[picked] + by);
++  const drop = () => picked != null && set(list.filter((_, i) => i !== picked), "player");
++
++  /* The pictures */
++
++  const size = (canvas) => {
++    const w = canvas.clientWidth, h = canvas.clientHeight, k = Math.min(2, devicePixelRatio || 1);
++    if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) [canvas.width, canvas.height] = [Math.round(w * k), Math.round(h * k)];
++    const g = canvas.getContext("2d");
++    g.setTransform(k, 0, 0, k, 0, 0);
++    g.clearRect(0, 0, w, h);
++    return { g, w, h };
++  };
++  const style = getComputedStyle(screen);
++  const ink = style.getPropertyValue("--ink").trim() || "#121815";
++  const brand = style.getPropertyValue("--brand-ink").trim() || "#1f6b3d";
++  const warm = style.getPropertyValue("--warn").trim() || "#a24b08";
++  const left = () => now() - SPAN * HEAD;
++
++  function draw() {
++    const at = now();
++    const { g, w, h } = size(wave);
++    const x = (t) => ((t - left()) / SPAN) * w;
++    g.fillStyle = ink;
++    g.globalAlpha = 0.3;
++    for (let px = 0; px < w; px += 2) {
++      const t = left() + (px / w) * SPAN;
++      if (t < 0 || t > length) continue;
++      let v = 0;
++      for (let i = Math.floor(t * PER_SECOND), end = i + Math.ceil((SPAN * PER_SECOND * 2) / w); i < end; i++) v = Math.max(v, peaks[i] ?? 0);
++      g.fillRect(px, h / 2 - v * h * 0.45, 1.5, Math.max(1, v * h * 0.9));
++    }
++    g.globalAlpha = 1;
++    list.forEach((t, i) => {
++      if (t < left() - 0.2 || t > left() + SPAN + 0.2) return;
++      g.fillStyle = i === picked ? warm : brand;
++      g.fillRect(x(t) - (i === picked ? 2 : 1), 0, i === picked ? 4 : 2, h);
++      g.beginPath();
++      g.arc(x(t), h - 9, i === picked ? 8 : 5, 0, Math.PI * 2);
++      g.fill();
++    });
++    g.fillStyle = ink;
++    g.fillRect(x(at) - 0.5, 0, 1.5, h);
++
++    const all = size(whole);
++    all.g.fillStyle = ink;
++    all.g.globalAlpha = 0.25;
++    for (let px = 0; px < all.w; px += 2) {
++      const i = Math.floor((px / all.w) * peaks.length), end = Math.floor(((px + 2) / all.w) * peaks.length);
++      let v = 0;
++      for (let k = i; k <= end; k++) v = Math.max(v, peaks[k] ?? 0);
++      all.g.fillRect(px, all.h / 2 - v * all.h * 0.45, 1.5, Math.max(1, v * all.h * 0.9));
++    }
++    all.g.globalAlpha = 1;
++    all.g.fillStyle = brand;
++    for (const t of list) all.g.fillRect((t / length) * all.w, all.h - 7, 1, 7);
++    all.g.fillStyle = ink;
++    all.g.fillRect((at / length) * all.w - 1, 0, 2, all.h);
++    time.textContent = `${clock(at)} of ${clock(length)}`;
++  }
++
++  function show() {
++    const counting = run && ctx.currentTime < run.t0;
++    const [word, more] = mode === "stopped" ? ["Tap here to start", `from ${clock(pos)}`]
++      : counting ? [String(Math.max(1, Math.min(3, Math.ceil((run.t0 - ctx.currentTime) / beat)))), "Get ready"]
++      : mode === "tapping" ? ["Tap", "on each note"] : ["Listening", "a click at each tap"];
++    if (big.textContent !== word) big.textContent = word;
++    if (small.textContent !== more) small.textContent = more;
++    label(tapBtn, mode === "tapping" ? "Pause" : "Tap along");
++    label(listenBtn, mode === "listening" ? "Pause" : "Listen");
++    count.textContent = `${list.length} ${list.length === 1 ? "tap" : "taps"}`;
++    for (const b of [earlier, later, remove]) b.disabled = picked == null;
++    draw();
++  }
++
++  let frame = 0;
++  function tick() {
++    frame = requestAnimationFrame(tick);
++    if (!run) return;
++    if (mode === "listening") {
++      // A click at each tap, set a little ahead of time
++      for (const t of list) {
++        if (t < run.next || t > heard(ctx.currentTime) + late() + 0.2) continue;
++        beep(Math.max(ctx.currentTime, run.zero + t), 1500);
++        run.next = t + 0.001;
++      }
++      const at = heard(ctx.currentTime);
++      if (list.some((t) => t > run.seen && t <= at)) flash();
++      run.seen = Math.max(run.seen, at);
++    }
++    show();
++  }
++
++  /* Fingers, mouse and keys */
++
++  let pressed = -Infinity;
++  pad.addEventListener("pointerdown", (e) => {
++    e.preventDefault();
++    if (e.button > 0) return;
++    pressed = e.timeStamp;
++    tap(e.timeStamp);
++  });
++  // For Enter, and helpers that click without a finger
++  pad.addEventListener("click", (e) => { if (e.timeStamp - pressed > 700) tap(e.timeStamp); });
++
++  wave.addEventListener("pointerdown", (e) => {
++    const box = wave.getBoundingClientRect(), x = e.clientX - box.left;
++    if (mode !== "stopped") stop();
++    const t = left() + (x / box.width) * SPAN, reach = (PICK / box.width) * SPAN;
++    let best = null;
++    list.forEach((o, i) => { if (Math.abs(o - t) <= reach && (best == null || Math.abs(o - t) < Math.abs(list[best] - t))) best = i; });
++    picked = best;
++    drag = { x: e.clientX, width: box.width, pos, tap: best == null ? null : list[best], moved: false };
++    wave.setPointerCapture(e.pointerId);
++    show();
++  });
++  wave.addEventListener("pointermove", (e) => {
++    if (!drag) return;
++    const by = ((e.clientX - drag.x) / drag.width) * SPAN;
++    if (!drag.moved && Math.abs(e.clientX - drag.x) < 4) return;
++    drag.moved = true;
++    if (drag.tap != null) moveTo(picked, drag.tap + by);
++    else {
++      pos = Math.max(0, Math.min(length, drag.pos - by));
++      show();
++    }
++  });
++  for (const name of ["pointerup", "pointercancel"]) wave.addEventListener(name, () => { drag = null; });
++
++  let scrubbing = false;
++  const scrub = (e) => {
++    const box = whole.getBoundingClientRect();
++    picked = null;
++    jump(((e.clientX - box.left) / box.width) * length);
++  };
++  whole.addEventListener("pointerdown", (e) => { stop(); scrubbing = true; whole.setPointerCapture(e.pointerId); scrub(e); });
++  whole.addEventListener("pointermove", (e) => scrubbing && scrub(e));
++  for (const name of ["pointerup", "pointercancel"]) whole.addEventListener(name, () => { scrubbing = false; });
++
++  // The page under this screen must not hear any key.
++  const keys = (e) => {
++    e.stopImmediatePropagation();
++    if (e.key === " " || e.code === "Space") {
++      e.preventDefault();
++      if (e.type === "keydown" && !e.repeat) tap(e.timeStamp);
++      return;
++    }
++    if (e.type !== "keydown") return;
++    if (e.key === "Escape") cancel.click();
++    else if (e.key === "Delete" || e.key === "Backspace") drop();
++    else if (e.key === "ArrowLeft") nudge(-NUDGE);
++    else if (e.key === "ArrowRight") nudge(NUDGE);
++  };
++  window.addEventListener("keydown", keys, true);
++  window.addEventListener("keyup", keys, true);
++  const away = () => document.hidden && stop();
++  document.addEventListener("visibilitychange", away);
++  const turned = () => draw();
++  window.addEventListener("resize", turned);
++
++  function close(value) {
++    halt();
++    cancelAnimationFrame(frame);
++    window.removeEventListener("keydown", keys, true);
++    window.removeEventListener("keyup", keys, true);
++    document.removeEventListener("visibilitychange", away);
++    window.removeEventListener("resize", turned);
++    ctx.close().catch(() => {});
++    screen.remove();
++    before?.focus?.();
++    done(value);
++  }
++
++  show();
++  tick();
++  pad.focus({ preventScroll: true });
++  return result;
++}
+diff --git a/main-site/js/made/cloud.js b/main-site/js/made/cloud.js
+index 13aa5da..62ee793 100644
+--- a/main-site/js/made/cloud.js
++++ b/main-site/js/made/cloud.js
+@@ -1,6 +1,7 @@
+ // Shared levels, for the pages: open, save, take down and report. The server does the checking.
+ 
+ import { ApiError, call } from "../api.js";
++import { authHeader } from "../session.js";
+ import { isLevelId, REASONS } from "./shared.js";
+ 
+ export { REASONS };
+@@ -59,7 +60,7 @@ function readable(err) {
+ 
+ async function send(method, path, body, timeout) {
+   try {
+-    return await call(method, path, body, null, { headers: { "x-maker-key": makerKey() }, timeout });
++    return await call(method, path, body, null, { headers: { ...authHeader(), "x-maker-key": makerKey() }, timeout });
+   } catch (err) {
+     throw readable(err);
+   }
+@@ -161,6 +162,28 @@ export async function shareLevel({ id, data, mp3, agreed, onProgress = () => {}
+   }
+ }
+ 
++/* Songs others may use, and tap maps */
++
++// { songs, tracks }: listed songs, and the site's tracks that have a tap map
++export const openSongs = () => send("GET", "/api/levels?songs=1");
++
++// The best tap map for a song or a track, or { taps: null }
++export const songTaps = (id) => send("GET", `/api/levels?taps=${encodeURIComponent(id)}`);
++export const trackTaps = (name) => send("GET", `/api/levels?track=${encodeURIComponent(name)}`);
++
++// The uploader's tap map goes up with their song.
++export const sendTaps = (song, { taps, source, name }) => send("POST", "/api/levels", { action: "taps", song, taps, source, name });
++
++// `open` true lets others use the song, once an admin approves it.
++export const setOpen = (song, { open, title, artist, seconds, bpm }) =>
++  send("POST", "/api/levels", { action: "open", song, open, agreed: open, title, artist, seconds, bpm });
++
++export async function songBlob(id) {
++  const res = await fetch(songUrl(id), { headers: { ...authHeader(), "x-maker-key": makerKey() } }).catch(() => null);
++  if (!res?.ok) throw readable(new ApiError(res?.status ?? 0, res ? "gone" : "offline", res ? "That song is gone." : ""));
++  return res.blob();
++}
++
+ export async function takeDown(id) {
+   try {
+     await send("DELETE", `/api/levels?id=${encodeURIComponent(id)}`);
+diff --git a/main-site/js/made/taps.js b/main-site/js/made/taps.js
+new file mode 100644
+index 0000000..84c2c89
+--- /dev/null
++++ b/main-site/js/made/taps.js
+@@ -0,0 +1,64 @@
++// Tap maps: the times someone tapped along to a song, in seconds from the start of its file.
++// Plain functions, used by the pages and the server.
++
++export const MOST_TAPS = 3000;
++export const LEAST_GAP = 0.08; // seconds between two taps
++export const GAP = [0.85, 0.55, 0.35, 0.3, 0.25]; // least seconds between turns, by difficulty 1 to 5
++const SNAP = 0.06; // a tap this close to the beat grid moves onto it
++const SPARE = 1e-6;
++
++const tidy = (v) => Math.round(v * 1000) / 1000;
++
++// Keeps the taps inside the song, rising and apart. Anything that isn't a list gives none.
++export function cleanTaps(list, seconds = Infinity) {
++  if (!Array.isArray(list)) return [];
++  const out = [];
++  for (const t of list.filter((v) => Number.isFinite(v) && v >= 0 && v <= seconds).map(tidy).sort((a, b) => a - b)) {
++    if (out.length && t - out.at(-1) < LEAST_GAP - SPARE) continue;
++    out.push(t);
++    if (out.length === MOST_TAPS) break;
++  }
++  return out;
++}
++
++// A part tapped over: old taps between the first and last new tap make way for the new ones.
++export function overdub(old, fresh) {
++  if (!fresh.length) return old;
++  const from = Math.min(...fresh) - LEAST_GAP, to = Math.max(...fresh) + LEAST_GAP;
++  return cleanTaps([...old.filter((t) => t <= from || t >= to), ...fresh]);
++}
++
++// The nearest half, third or quarter of a beat when it is very close, or the tapped time.
++export function snapTap(time, bpm, offset = 0) {
++  const beat = 60 / bpm;
++  let best = time, near = SNAP + SPARE;
++  for (const n of [2, 3, 4]) {
++    const on = offset + (Math.round(((time - offset) * n) / beat) * beat) / n;
++    if (Math.abs(on - time) < near) [best, near] = [on, Math.abs(on - time)];
++  }
++  return best;
++}
++
++// The times a level turns, from a tap map. `offset` is the time of one beat of the song.
++export function tapTurns(taps, { bpm, offset = 0, difficulty = 3, from = 0, to = Infinity, gap } = {}) {
++  const least = gap ?? GAP[Math.max(0, Math.min(4, Math.round(difficulty) - 1))];
++  const out = [];
++  for (const tap of cleanTaps(taps)) {
++    const t = snapTap(tap, bpm, offset);
++    if (t < from - SPARE || t > to + SPARE) continue;
++    if (out.length && t - out.at(-1) < least - 0.001) continue;
++    out.push(t);
++  }
++  return out;
++}
++
++// An automatic tap map from the notes found in a song. Only a guess.
++export function autoTaps(song) {
++  const taken = [];
++  const weight = (o) => o.strength + 0.5 * o.low;
++  for (const o of [...(song.onsets ?? [])].sort((a, b) => weight(b) - weight(a))) {
++    if (weight(o) < 0.3) break;
++    if (taken.every((t) => Math.abs(t - o.time) >= 0.3)) taken.push(o.time);
++  }
++  return cleanTaps(taken, song.duration);
++}
+diff --git a/main-site/js/session.js b/main-site/js/session.js
+index 8cd110d..8e65a4f 100644
+--- a/main-site/js/session.js
++++ b/main-site/js/session.js
+@@ -35,6 +35,8 @@ function keep(value) {
+ }
+ 
+ export const signedIn = () => Boolean(token);
++// Lets a signed-in admin use every uploaded song.
++export const authHeader = () => (token ? { Authorization: `Bearer ${token}` } : {});
+ export const ask = (method, path, body) => call(method, path, body, token);
+ export const whoAmI = async () => (await ask("GET", "/api/auth/me")).user;
+ 
+diff --git a/main-site/sw.js b/main-site/sw.js
+index ebd38bc..b6a5898 100644
+--- a/main-site/sw.js
++++ b/main-site/sw.js
+@@ -11,12 +11,14 @@ const ASSETS = [
+   "/script.js",
+   "/css/theme.css",
+   "/css/editor.css",
++  "/css/taps.css",
+   "/js/theme.js",
+   "/js/icons.js",
+   "/js/ui.js",
+   "/js/store.js",
+   "/js/account.js",
+   "/js/admin.js",
++  "/js/admin-songs.js",
+   "/js/session.js",
+   "/js/tray.js",
+   "/js/update-bar.js",
+@@ -42,6 +44,7 @@ const ASSETS = [
+   "/js/editor/recorder.js",
+   "/js/editor/remake.js",
+   "/js/editor/suggest.js",
++  "/js/editor/tapper.js",
+   "/js/editor/timeline.js",
+   "/js/editor/view.js",
+   "/js/game/audio.js",
+@@ -100,6 +103,7 @@ const ASSETS = [
+   "/js/game/piano.js",
+   "/js/game/props.js",
+   "/js/game/racing.js",
++  "/js/made/taps.js",
+   "/js/made/format.js",
+   "/js/made/cloud.js",
+   "/js/made/shared.js",
 diff --git a/migrations/006_dancingline_tap_maps.sql b/migrations/006_dancingline_tap_maps.sql
 new file mode 100644
 index 0000000..a8678de
@@ -87,3 +1953,299 @@ index 0000000..a8678de
 +grant select, insert, update, delete on table public.dancingline_tap_maps, public.dancingline_paths to service_role;
 +grant usage, select on sequence public.dancingline_tap_maps_id_seq, public.dancingline_paths_id_seq to service_role;
 +grant execute on function public.dancingline_tidy_levels() to service_role;
+diff --git a/tests/taps.test.mjs b/tests/taps.test.mjs
+new file mode 100644
+index 0000000..a1f5217
+--- /dev/null
++++ b/tests/taps.test.mjs
+@@ -0,0 +1,290 @@
++// Tap maps and shared songs. Run with: node --test tests/taps.test.mjs
++
++import test from "node:test";
++import assert from "node:assert/strict";
++import levels from "../main-site/api/levels.js";
++import adminLevels from "../main-site/api/admin/levels.js";
++import sounds from "../main-site/api/admin/sounds.js";
++import { autoTaps, cleanTaps, GAP, overdub, snapTap, tapTurns } from "../main-site/js/made/taps.js";
++import { suggestPath } from "../main-site/js/editor/suggest.js";
++import { clean, tryOut } from "../main-site/js/made/format.js";
++
++const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-3, `${a} is not ${b}`);
++
++test("a tap map is kept rising, apart, inside the song and no longer than 3000", () => {
++  assert.deepEqual(cleanTaps([3, 1, 1.05, -1, 2, NaN, "4", 99], 10), [1, 2, 3]);
++  assert.deepEqual(cleanTaps([1, 1.08, 1.16]), [1, 1.08, 1.16]);
++  assert.deepEqual(cleanTaps("no"), []);
++  assert.equal(cleanTaps(Array.from({ length: 4000 }, (_, i) => i * 0.1)).length, 3000);
++});
++
++test("tapping over a part replaces only that part", () => {
++  assert.deepEqual(overdub([1, 2, 3, 4, 5], [1.9, 3.1]), [1, 1.9, 3.1, 4, 5]);
++  assert.deepEqual(overdub([1, 2], []), [1, 2]);
++});
++
++test("taps snap to the grid only when close, and turns keep the difficulty's gap", () => {
++  // At 60 a minute the grid is halves, thirds and quarters of a second.
++  near(snapTap(1.04, 60, 0), 1);
++  near(snapTap(1.37, 60, 0), 1 + 1 / 3);
++  near(snapTap(1.13, 60, 0), 1.13);
++  near(snapTap(1.62, 60, 0.1), 1.6);
++  const turns = tapTurns([1, 1.2, 1.5, 2, 2.9, 3], { bpm: 60, difficulty: 1 });
++  assert.deepEqual(turns, [1, 2, 2.9]);
++  for (const t of tapTurns([1, 1.26, 1.51, 1.76], { bpm: 60, difficulty: 5 })) assert.ok(t >= 1);
++  assert.deepEqual(tapTurns([1, 5, 9], { bpm: 60, from: 2, to: 8 }), [5]);
++});
++
++// A made-up prepared song: a note on every beat at 120 a minute.
++const song = {
++  duration: 60, bpm: 120, offset: 0,
++  onsets: Array.from({ length: 118 }, (_, i) => ({ time: (i + 1) * 0.5, strength: i % 4 ? 0.5 : 0.9, low: i % 4 ? 0.1 : 0.8 })),
++  sections: [{ from: 0, to: 60, energy: 0.8 }],
++};
++
++function levelOf(path) {
++  return clean({
++    v: 1, name: "Tapped", difficulty: path.difficulty, seed: path.seed, song: { id: null, bpm: path.bpm, from: path.from, length: 60 },
++    speed: path.speed, width: path.width, thick: 1, track: path.track,
++  });
++}
++
++const turnTimes = (path) => {
++  let beat = 0;
++  return path.track.slice(0, -1).map((s) => path.from + ((beat += s.b ?? s) * 60) / path.bpm);
++};
++
++test("an automatic tap map comes from the song's notes", () => {
++  const taps = autoTaps(song);
++  assert.ok(taps.length > 50);
++  assert.ok(taps.every((t, i) => !i || t - taps[i - 1] >= 0.3 - 1e-6));
++});
++
++test("the suggested path turns on the tap map and can be finished at every difficulty", () => {
++  const taps = Array.from({ length: 30 }, (_, i) => 2.13 + i * 1.7);
++  for (let difficulty = 1; difficulty <= 5; difficulty++) {
++    const path = suggestPath(song, { difficulty, taps });
++    const times = turnTimes(path);
++    // Crowns and jumps clear a few turns, and every turn but the last is a tap.
++    assert.ok(times.length >= taps.length - 14);
++    for (const t of times.slice(0, -1)) assert.ok(taps.some((k) => Math.abs(k - t) <= 0.061), `${t} was not tapped`);
++    assert.ok(tryOut(levelOf(path)).ok);
++  }
++});
++
++test("very many or very far apart taps still make a level", () => {
++  const long = { ...song, duration: 590, sections: [{ from: 0, to: 590, energy: 1 }] };
++  const many = suggestPath(long, { difficulty: 5, taps: Array.from({ length: 2500 }, (_, i) => 1 + i * 0.23) });
++  assert.ok(many.track.length <= 900);
++  levelOf(many);
++  const few = levelOf(suggestPath(long, { difficulty: 3, taps: [2, 4] }));
++  assert.ok(few.track.every((s) => (s.b ?? s) <= 64));
++  near(few.track.reduce((sum, s) => sum + (s.b ?? s), 0), 1180);
++  assert.ok(GAP[0] > GAP[4]);
++});
++
++/* The server */
++
++const KEY = "k".repeat(43);
++const OTHER = "o".repeat(43);
++const MP3 = Buffer.concat([Buffer.from("ID3"), Buffer.alloc(500)]);
++const TABLES = { dancingline_songs: "songs", dancingline_levels: "levels", dancingline_tap_maps: "maps", dancingline_sessions: "sessions" };
++const NEW = /\b(open|approved_at|title|artist|seconds|bpm)\b|dancingline_tap_maps/;
++let db, files, limits, ready, next;
++
++function filtered(rows, params) {
++  return rows.filter((row) => [...params].every(([key, value]) => {
++    if (["select", "order", "limit"].includes(key)) return true;
++    const not = value.startsWith("not.");
++    const [op, ...rest] = value.slice(not ? 4 : 0).split(".");
++    const want = rest.join(".");
++    const yes = op === "eq" ? String(row[key]) === want : want === "null" ? row[key] == null : String(row[key]) === want;
++    return yes !== not;
++  }));
++}
++
++test.beforeEach(() => {
++  process.env.SUPABASE_URL = "http://db.invalid";
++  process.env.SUPABASE_SERVICE_KEY = "test-key";
++  db = { songs: [], levels: [], maps: [], sessions: [] };
++  files = new Map();
++  limits = new Map();
++  ready = true;
++  next = 1;
++  globalThis.fetch = async (address, init = {}) => {
++    const url = new URL(address);
++    const body = init.body && JSON.parse(init.body);
++    const send = (data, status = 200) => new Response(data === undefined ? null : JSON.stringify(data), { status });
++    const path = url.pathname;
++    if (path.includes("/storage/")) {
++      const name = decodeURIComponent(path.split("/").at(-1));
++      if (path.includes("/upload/sign/")) return send({ url: `/object/upload/sign/dancingline-audio/${name}?token=t` });
++      if (path.includes("/object/sign/")) return send({ signedURL: `/object/sign/dancingline-audio/${name}?token=t` });
++      if (path.includes("/list/")) return send([...files.keys()].map((n) => ({ name: n })));
++      if (init.method === "DELETE") return body.prefixes.forEach((n) => files.delete(n)), send([]);
++      return files.has(name) ? new Response(files.get(name)) : send({}, 400);
++    }
++    if (path.includes("/rpc/")) {
++      if (path.endsWith("dancingline_hit")) {
++        const hits = (limits.get(body.p_bucket) ?? 0) + 1;
++        limits.set(body.p_bucket, hits);
++        return send(hits <= body.p_max);
++      }
++      return send([]);
++    }
++    const table = TABLES[path.split("/").at(-1)];
++    // Before migration 006
++    if (!ready && (NEW.test(address) || (body && Object.keys(body).some((k) => NEW.test(k))))) {
++      return table === "maps" ? send({ code: "PGRST205" }, 404) : send({ code: "42703" }, 400);
++    }
++    if (table === "sessions") {
++      return send(url.searchParams.get("token_hash") && db.sessions.length ? [{ user: db.sessions[0] }] : []);
++    }
++    const rows = filtered(db[table], url.searchParams);
++    if (init.method === "POST") {
++      const extra = table === "songs" ? { ready: false, open: false, approved_at: null, title: "", artist: "" } : table === "maps" ? { id: next++ } : { official: false };
++      db[table].push({ ...extra, created_at: new Date().toISOString(), ...body });
++      return send(undefined, 201);
++    }
++    if (init.method === "PATCH") return rows.forEach((r) => Object.assign(r, body)), send([]);
++    if (init.method === "DELETE") {
++      db[table] = db[table].filter((r) => !rows.includes(r));
++      db.maps = db.maps.filter((m) => !m.song_id || db.songs.some((s) => s.id === m.song_id));
++      return send(rows);
++    }
++    const select = url.searchParams.get("select") ?? "";
++    return send(rows.map((r) => ({
++      ...r,
++      ...(select.includes("dancingline_tap_maps") && { maps: db.maps.filter((m) => m.song_id === r.id) }),
++      ...(select.includes("dancingline_levels") && { used: db.levels.filter((l) => l.song_id === r.id) }),
++    })));
++  };
++});
++
++async function call(handler, method, body, { key, query = {}, admin } = {}) {
++  const out = {};
++  const res = {
++    headersSent: false,
++    setHeader() {},
++    status(code) { out.status = code; return this; },
++    json(data) { out.body = data; this.headersSent = true; },
++    send(data) { out.body = data; this.headersSent = true; },
++  };
++  const headers = { "x-forwarded-for": "192.0.2.1", ...(key && { "x-maker-key": key }), ...(admin && { authorization: `Bearer ${"t".repeat(40)}` }) };
++  await handler({ method, body, query, headers }, res);
++  return out;
++}
++
++const post = (body, key = KEY) => call(levels, "POST", body, { key });
++const get = (query, key, admin) => call(levels, "GET", undefined, { query, key, admin });
++const boss = (method, body, query) => call(sounds, method, body, { query, admin: true });
++const signIn = () => db.sessions.push({ id: "u", username: "boss", is_approved: true, is_admin: true });
++const level = (id) => ({ v: 1, name: "Test", song: { id, bpm: 120, from: 0, length: 60 }, speed: 11, width: 2.7, thick: 1, track: [4, 2, 4, 2, 4, 2, 4] });
++
++// A song that has been uploaded and used by a level once, so it is ready.
++async function uploaded() {
++  const { body } = await post({ action: "song", bytes: MP3.length, agreed: true });
++  files.set(`made-${body.id}.mp3`, MP3);
++  await post({ action: "save", data: level(body.id) });
++  db.levels = [];
++  return body.id;
++}
++const share = (song, changes) => post({ action: "open", song, open: true, agreed: true, title: "A song", artist: "Someone", seconds: 60, bpm: 120, ...changes });
++
++test("only the uploader sends a tap map, and it is checked", async () => {
++  const id = await uploaded();
++  const send = (changes, key) => post({ action: "taps", song: id, taps: [2, 1, 1.01, 500], source: "player", name: "Me", ...changes }, key);
++  assert.equal((await send({}, OTHER)).status, 403);
++  assert.equal((await send({ taps: [] })).status, 400);
++  assert.equal((await send({ taps: ["1"] })).status, 400);
++  assert.equal((await send({ taps: Array(3001).fill(1) })).status, 400);
++  assert.equal((await send({})).status, 200);
++  assert.equal((await send({ source: "admin", taps: [3, 4] })).status, 200);
++  assert.equal(db.maps.length, 1);
++  assert.equal(db.maps[0].source, "player");
++  assert.deepEqual((await get({ taps: id }, KEY)).body, { taps: [3, 4], source: "player" });
++  assert.equal((await get({ taps: id }, OTHER)).status, 404);
++});
++
++test("a shared song is listed and usable only once an admin approves it", async () => {
++  const id = await uploaded();
++  assert.equal((await share(id, { agreed: false })).status, 400);
++  assert.equal((await share(id, { title: "" })).status, 400);
++  assert.equal((await share(id, { title: "fuck" })).status, 400);
++  assert.equal((await post({ action: "open", song: id, open: true, agreed: true, title: "A" }, OTHER)).status, 403);
++  assert.deepEqual((await share(id)).body, { open: true, approved: false });
++  await post({ action: "taps", song: id, taps: [1, 2], source: "auto" });
++  assert.deepEqual((await get({ songs: "1" })).body.songs, []);
++  assert.equal((await get({ song: id }, OTHER)).status, 404);
++  assert.equal((await post({ action: "save", data: level(id) }, OTHER)).status, 400);
++
++  signIn();
++  assert.equal((await boss("GET", undefined, { songs: "1" })).body.songs.length, 1);
++  assert.match((await boss("GET", undefined, { songs: "1", play: id })).body.url, /made-/);
++  assert.equal((await boss("POST", { action: "approve", id })).status, 200);
++  db.sessions = [];
++  const listed = (await get({ songs: "1" })).body.songs;
++  assert.deepEqual(listed, [{ id, title: "A song", artist: "Someone", seconds: 60, bpm: 120, taps: true }]);
++  assert.ok(!JSON.stringify(listed).includes("hash"));
++  assert.deepEqual((await get({ taps: id }, OTHER)).body, { taps: [1, 2], source: "auto" });
++  assert.equal((await get({ song: id }, OTHER)).status, 200);
++  assert.equal((await post({ action: "save", data: level(id) }, OTHER)).status, 200);
++
++  // Sharing the same words again keeps the approval, and new words need a new one.
++  assert.equal((await share(id)).body.approved, true);
++  assert.equal((await share(id, { title: "Another" })).body.approved, false);
++  assert.equal((await post({ action: "open", song: id, open: false })).status, 200);
++  assert.equal(db.songs[0].open, false);
++});
++
++test("a shared song outlives the levels that used it, and one in use can't be deleted", async () => {
++  const id = await uploaded();
++  await share(id);
++  const saved = await post({ action: "save", data: level(id) });
++  signIn();
++  assert.equal((await boss("DELETE", undefined, { song: id })).status, 409);
++  await call(adminLevels, "POST", { id: saved.body.id, action: "delete" }, { admin: true });
++  assert.equal(db.songs.length, 1);
++  assert.equal((await boss("DELETE", undefined, { song: id })).status, 200);
++  assert.equal(db.songs.length, 0);
++  assert.equal(files.size, 0);
++});
++
++test("a signed-in admin can use every song", async () => {
++  const id = await uploaded();
++  assert.equal((await get({ song: id }, OTHER, true)).status, 404);
++  signIn();
++  assert.equal((await get({ songs: "1" }, OTHER, true)).body.songs[0].listed, false);
++  assert.equal((await get({ song: id }, OTHER, true)).status, 200);
++});
++
++test("an admin's tap map for a track comes first and goes with the track", async () => {
++  assert.equal((await boss("POST", { action: "taps", track: "my-track", taps: [1] })).status, 401);
++  signIn();
++  assert.equal((await boss("POST", { action: "taps", track: "made-x", taps: [1] })).status, 400);
++  assert.equal((await boss("POST", { action: "taps", track: "my-track", taps: [1, 2] })).status, 200);
++  await boss("POST", { action: "taps", track: "my-track", taps: [3] });
++  assert.equal(db.maps.length, 1);
++  assert.deepEqual((await get({ track: "my-track" })).body, { taps: [3], source: "admin" });
++  assert.deepEqual((await get({ songs: "1" })).body.tracks, ["my-track"]);
++  assert.equal((await boss("GET", undefined, { track: "my-track" })).body.maps.length, 1);
++  await boss("DELETE", undefined, { name: "my-track" });
++  assert.equal(db.maps.length, 0);
++});
++
++test("before migration 006 it says so, and sharing levels works as before", async () => {
++  ready = false;
++  const id = await uploaded();
++  assert.equal((await post({ action: "save", data: level(id) })).status, 200);
++  for (const res of [await get({ songs: "1" }), await get({ track: "my-track" }), await share(id), await post({ action: "taps", song: id, taps: [1] })]) {
++    assert.equal(res.status, 503);
++    assert.equal(res.body.message, "Tap maps aren't available yet.");
++  }
++  assert.equal((await post({ action: "save", data: level(id) }, OTHER)).status, 200);
++  assert.equal((await get({ song: id }, OTHER)).status, 200);
++  db.levels = [];
++  assert.equal((await post({ action: "save", data: level(id) }, OTHER)).status, 400);
++  signIn();
++  assert.equal((await boss("GET")).status, 200);
++  assert.equal((await boss("GET", undefined, { songs: "1" })).status, 503);
++});
