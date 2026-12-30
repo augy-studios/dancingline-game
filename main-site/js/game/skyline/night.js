@@ -80,7 +80,7 @@ export function night(kit) {
   const planes = [[352, 1, 13, 4], [360, -1, 11, 2], [368, 1, 9, 6], [378, -1, 15, 3]].map(([b, side, far, up]) => (
     { b, p: beside(b, side * far, 0), y: height(b) + up, plane: model(b - 16, b + 18, "plane", 0, -99, 0, 0, 1.25, false) }
   ));
-  const trail = many(336, 398, (s) => s.rock(() => 0.3, 1, 1, 1, "#ffffff", { detail: 0 }), planes.length * 14, { mat: basic({ color: "#ffe6d2", transparent: true, opacity: 0.6, depthWrite: false }) });
+  const trail = many(336, 398, (s) => s.rock(() => 0.3, 1, 1, 1, "#ffffff", { detail: 0 }), planes.length * 14, { mat: basic({ color: "#ffc6ba", transparent: true, opacity: 0.6, depthWrite: false }) });
   move(336, 398, (b) => {
     planes.forEach((q, i) => {
       const on = world.calm ? 0 : flown(b - q.b, 2.4);

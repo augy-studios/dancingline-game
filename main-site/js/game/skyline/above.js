@@ -65,7 +65,18 @@ export function above(kit) {
     s.rock(rand, 2, 1.3, 2, "#ffffff", { low: "#c9c2e4", rough: 0.16 });
     s.at({ x: 0.7, z: 0.25 }, () => s.rock(rand, 1.3, 0.95, 1.3, "#ffffff", { low: "#c9c2e4", rough: 0.18, detail: 0 }));
   }, rising.length, { mat: soft });
+  // White in the mist, and as pink as the rest before the sea of cloud comes up
+  const white = new Color("#ffffff"), pink = new Color("#ffc9c4"), now = new Color();
+  let blush = -1;
+  rising.forEach((c, i) => climb.setColorAt(i, white));
   move(228, 308, (b, t) => {
+    const k = ease(b, 256.5, 262.5);
+    if (k !== blush) {
+      blush = k;
+      now.copy(white).lerp(pink, k);
+      rising.forEach((c, i) => climb.setColorAt(i, now));
+      climb.instanceColor.needsUpdate = true;
+    }
     rising.forEach((c, i) => {
       // Crowding the way, then swept apart as the line comes through
       const open = world.calm ? 1 : back(clamp01((b - c.b + 6) / 2.5));
@@ -302,7 +313,7 @@ export function above(kit) {
     const mid = beside(b + 8, 0, 10);
     return { b, side, mid, y: height(b) + up, plane: model(b - 12, b + 14, "plane", 0, -99, 0, 0, 1.5, false) };
   });
-  const smoke = many(262, 372, (s) => s.rock(() => 0.3, 1, 1, 1, "#ffffff", { detail: 0 }), planes.length * 20, { mat: kit.basic({ color: "#fff6ea", transparent: true, opacity: 0.7, depthWrite: false }) });
+  const smoke = many(262, 372, (s) => s.rock(() => 0.3, 1, 1, 1, "#ffffff", { detail: 0 }), planes.length * 20, { mat: kit.basic({ color: "#ffc6ba", transparent: true, opacity: 0.8, depthWrite: false }) });
   move(262, 372, (b) => {
     planes.forEach((p, i) => {
       // Across the view (to the left is +x, -z), weaving a little ahead and back
