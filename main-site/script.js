@@ -258,8 +258,18 @@ function syncStart() {
   if (on && document.activeElement === document.body) $("stage").focus({ preventScroll: true });
 }
 
+// The phone's status bar takes the colour of the sky while a level is open
+const bar = document.querySelector('meta[name="theme-color"]');
+let barFrames = 0;
+function paintBar(g) {
+  if (barFrames++ % 20) return;
+  const sky = `#${g.world.scene.background.getHexString()}`;
+  if (bar.content !== sky) bar.content = sky;
+}
+
 function onFrame(g) {
   syncStart();
+  paintBar(g);
   if (g.state === "playing") {
     const beat = g.time / g.level.spb;
     hint((g.level.def.hints || []).find((h) => beat >= h.beat && beat < h.until)?.text);
@@ -481,6 +491,8 @@ function goHome() {
   syncStart();
   meetOthers();
   document.body.classList.remove("playing");
+  bar.content = getComputedStyle(document.documentElement).getPropertyValue("--brand").trim();
+  barFrames = 0;
   $("game").classList.add("hidden");
   $("home").inert = false;
   drawLevels();

@@ -1,7 +1,7 @@
 // The rooftops: water tanks, gardens, washing and pigeons, with the city far below.
 
 import { block, glaze, within } from "./blocks.js";
-import { back, clamp01, color, ease, R, set, thump } from "./kit.js";
+import { back, clamp01, color, ease, heading, R, set, thump } from "./kit.js";
 import { DROP, GROW } from "./live.js";
 
 const BASE = -34;
@@ -9,7 +9,7 @@ const WALLS = ["#d98a6c", "#e8b98a", "#c97468", "#efd5ae", "#9db0bb", "#d6a07a"]
 const ROOFS = ["#8fa4ad", "#b9736a", "#c7a37e", "#7f93a6", "#a9b9a5"];
 
 export function roofs(kit) {
-  const { world, level, rand, pick, any, beside, part, loose, move, many, model, shower, twin, tiles, free, hides, height, split, flat } = kit;
+  const { world, level, rand, pick, any, beside, part, loose, move, many, model, shower, twin, tiles, free, hides, height, split, flat, solidTop, square } = kit;
   const FROM = 88, TO = 160;
 
   // Blocks of flats around the path, lower than it
@@ -22,8 +22,10 @@ export function roofs(kit) {
       const wide = Math.sqrt(c.size) / 2;
       while (top > y - 4 && hides(c.x, c.z, wide, top + 1.5, c.beat - 10, c.beat + 10)) top -= 1.5;
       const wall = any(WALLS), roof = any(ROOFS);
-      // It shoots up out of the city just ahead, and pumps to the drums, every other one off the beat
-      const rise = { kind: DROP, when: Math.floor((c.beat - 10 + (c.x > c.z ? 0.5 : 0)) * 2) / 2, over: 2.2, amt: -16, hub: [c.x, top, c.z], eq: (near ? 1 : pick(1.6, 2.8)) * (rand() < 0.5 ? 1 : -1) };
+      // It rises out of the city just ahead, then glides gently up and down
+      const rise = { kind: DROP, when: Math.floor((c.beat - 10 + (c.x > c.z ? 0.5 : 0)) * 2) / 2, over: 2.2, amt: -16, hub: [c.x, top, c.z], glide: (near ? 1 : pick(1.6, 2.8)) * (rand() < 0.5 ? 1 : -1) };
+      // Halfway down its glide
+      solidTop(c.poly, top + 0.05 - Math.min(Math.abs(rise.glide) * 0.35, 1) / 2, rise.when + rise.over, show[1]);
       s.live(rise, () => {
       block(s, c.poly, BASE, top, wall, roof);
       glaze(s, c.poly, top, near ? 5 : 4, "#5d7590", { lit: "#ffe9b0", rand });
@@ -36,7 +38,8 @@ export function roofs(kit) {
         // A water tank on legs
         const tall = hides(x, z, 1.3, top + 3.6, c.beat - 8, c.beat + 8) ? 0.45 : 1.1;
         if (top + tall + 2.3 < y - 0.3 || (c.far > 9 && !hides(x, z, 1.3, top + tall + 2.4, c.beat - 8, c.beat + 8))) {
-          s.live({ ...rise, hop: near ? 0.3 : 0.9 }, () => {
+          solidTop(square(x, z, 2.2), top + tall + 1.6, rise.when + rise.over, show[1], top + tall);
+          s.live(rise, () => {
           for (const [a, b] of [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]]) s.pole([x + a, top, z + b], [x + a * 0.8, top + tall, z + b * 0.8], 0.09, "#5a4a52", 0.09, 4);
           s.pole([x, top + tall, z], [x, top + tall + 1.6, z], 1.15, "#b98258", 1.1, 10);
           for (const h of [0.3, 1.2]) s.pole([x, top + tall + h, z], [x, top + tall + h + 0.12, z], 1.2, "#5a4a52", 1.2, 10);
@@ -106,6 +109,7 @@ export function roofs(kit) {
       if (hides(p.x, p.z, 1.2, y + 0.7, b - 6, b + 4)) continue;
       s.at({ x: p.x, z: p.z, y: y - 7 }, () => s.box(2.2, 6.8, 2.2, "#c9705a", "#b05e54", "#7d4650", true));
       s.at({ x: p.x, z: p.z, y: y - 0.2 }, () => s.box(2.5, 0.2, 2.5, "#e8c9a8", "#d9b496", "#d9b496", true));
+      solidTop(square(p.x, p.z, 2.5), y, -99, TO + 16);
       flocks.push({ x: p.x, y, z: p.z, b, side });
     }
   });
@@ -247,7 +251,8 @@ export function roofs(kit) {
       const u = (b - at - 0.5) * 7 * side;
       plane.visible = !world.calm;
       plane.position.set(mid.x + u * R, y + Math.sin(u * 0.12) * 0.6, mid.z - u * R);
-      plane.rotation.set(0, Math.atan2(R * side, -R * side) + Math.PI, ease(b, at - 2, at + 2) * Math.PI * 2 * side, "YXZ");
+      // Nose along the flight, with a barrel roll on the way past
+      plane.rotation.set(ease(b, at - 2, at + 2) * Math.PI * 2 * side, heading(side, -side), 0, "YXZ");
     });
     const trail = many(at - 10, at + 10, (s) => s.rock(() => 0.2, 1, 1, 1, "#ffffff", { detail: 0 }), 24, { mat: kit.basic({ color: "#fff2e4", transparent: true, opacity: 0.75, depthWrite: false }) });
     move(at - 10, at + 10, (b) => {

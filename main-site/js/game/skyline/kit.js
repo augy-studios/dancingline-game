@@ -9,6 +9,10 @@ import { geometry, loadModels } from "./models.js";
 export const clamp01 = (v) => Math.max(0, Math.min(1, v));
 export const smooth = (v) => v * v * (3 - 2 * v);
 export const ease = (t, a, b) => smooth(clamp01((t - a) / (b - a)));
+// Yaw that points a model along (vx, vz), for noses built along +x
+export const heading = (vx, vz) => Math.atan2(-vz, vx);
+// A slow swing between -1 and 1, once every `beats`
+export const swing = (b, beats, off = 0) => calm ? 0 : Math.sin((b / beats + off) * Math.PI * 2);
 // Reduced motion keeps everything still
 let calm = false;
 export const setCalm = (v) => { calm = v; };
@@ -77,6 +81,9 @@ export function makeKit(world, stage, salt) {
     const r = level.def.rise?.find((q) => t.beat >= q.from && t.beat < q.to);
     return !r || r.roll ? { kind: 0 } : { kind: TWIN, when: t.beat - r.ahead, over: r.over, amt: r.depth };
   };
+  // A flat top that can hold the line, between two beats
+  const solidTop = (pts, top, from, to, bottom = -34) => stage.tops.push({ pts, top, from, to, bottom });
+  const square = (x, z, w, d = w) => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]];
   // Bits thrown about by things that happen at a beat. `events` are { at, ... }; each
   // throws `n` bits which `put(event, j, beats since, bit)` places for `life` beats.
   const shower = (from, to, { events, n, life, live = 3, draw, mat = flat, colour, put }) => {
@@ -167,5 +174,5 @@ export function makeKit(world, stage, salt) {
   const split = (from, to, o) => pieces(level, { first: 0, from, to, rand, size: 9, reach: 30, gap: 1, ...o })
     .filter((c) => c.beat >= from && c.beat < to);
 
-  return { world, level, rand, pick, any, spot, centre, beside, group, solid, flat, owned, basic, add, part, move, loose, many, model, shower, twin, living, tiles, free, hides, height, split };
+  return { world, level, rand, pick, any, spot, centre, beside, group, solid, flat, owned, basic, add, part, move, loose, many, model, shower, twin, living, tiles, free, hides, height, split, solidTop, square };
 }

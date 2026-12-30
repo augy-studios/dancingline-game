@@ -3,7 +3,7 @@
 import { Color } from "../../../vendor/three.min.js";
 import { painted, shade } from "../sculpt.js";
 import { puff } from "./blocks.js";
-import { back, clamp01, ease, R, set, thump } from "./kit.js";
+import { back, clamp01, ease, heading, R, set, swing } from "./kit.js";
 import { DROP } from "./live.js";
 
 const SEA = 14;
@@ -54,8 +54,8 @@ export function above(kit) {
       // Crowding the way, then swept apart as the line comes through
       const open = world.calm ? 1 : back(clamp01((b - c.b + 6) / 2.5));
       const off = c.side * (open * 9 - 6);
-      const k = c.s * (1 + thump(b + c.k, 4) * 0.22);
-      set(climb, i, c.x + off * R + Math.sin(t * 0.3 + c.k) * 0.8, c.y + Math.sin(t * 0.5 + c.k) * 0.3 + (1 - clamp01(open)) * 2, c.z - off * R - Math.sin(t * 0.3 + c.k) * 0.8, c.k + off * 0.2, k, k * 0.8, k);
+      const k = c.s;
+      set(climb, i, c.x + off * R + Math.sin(t * 0.3 + c.k) * 0.8, c.y + swing(b, 8, c.k / 6.28) * 0.6 + (1 - clamp01(open)) * 2, c.z - off * R - Math.sin(t * 0.3 + c.k) * 0.8, c.k + off * 0.2, k, k * 0.8, k);
     });
     climb.instanceMatrix.needsUpdate = true;
   });
@@ -76,7 +76,7 @@ export function above(kit) {
     s.at({ x: 0.75, z: 0.2 }, () => s.rock(() => 0.4, 1.2, 0.95, 1.2, "#ffd9d4", { low: "#b97aa6", rough: 0.1, detail: 0 }));
   }, NEAR, { mat: soft });
   let from = -1;
-  move(262, END, (b, t) => {
+  move(262, END, (b) => {
     // It lies low while the line climbs, then fills out below it
     const rise = -7 * (1 - ease(b, 272, 290));
     const f = kit.world.focus, here = (f.x + f.z) * R;
@@ -87,9 +87,8 @@ export function above(kit) {
     for (let i = from; i < sea.length && n < NEAR; i++) {
       const c = sea[i];
       if (Math.abs(c.v) > 92 && c.u < here + 30) continue;
-      // A swell that runs towards the line each bar
-      const wave = world.calm ? 0 : Math.max(0, Math.sin((b / 4 + c.u * 0.022) * Math.PI * 2)) ** 6;
-      const lift = Math.sin(t * 0.55 + c.k + c.u * 0.07) * 0.6 + wave * 2.1 * ease(b, 290, 294);
+      // A long slow swell, neighbours a little out of step
+      const lift = swing(b, 10, c.u * 0.022 + c.k * 0.04) * 0.8;
       set(waves, n++, c.x, c.y + lift + rise, c.z, c.k, c.s, c.s * 0.42, c.s);
     }
     for (; n < NEAR; n++) set(waves, n, 0, -99, 0, 0, 0);
@@ -121,8 +120,6 @@ export function above(kit) {
           }
         }
         const kind = rand();
-        // The tops jump off and settle, in a wave going away
-        s.live({ ...rise, hop: 1.1 }, () => {
         if (kind < 0.4) {
           // A dome
           for (let i = 0; i < 4; i++) {
@@ -139,7 +136,6 @@ export function above(kit) {
           flags.push({ x: p.x, y: top + 4.2, z: p.z, colour: any(KITES), k: rand(), b: rise.when });
         }
         });
-        });
       }
     }
   });
@@ -150,7 +146,7 @@ export function above(kit) {
   }, flags.length, { mat: flat });
   flags.forEach((f, i) => banners.setColorAt(i, tint(f.colour)));
   move(250, END, (b, t) => {
-    flags.forEach((f, i) => set(banners, i, f.x, f.y, f.z, -0.4 + Math.sin(t * 2.2 + f.k * 6) * 0.3 + thump(b + f.k, 2) * 0.9, world.calm || b > f.b + 2 ? 1 + thump(b, 1) * 0.35 : 0, 1, 1));
+    flags.forEach((f, i) => set(banners, i, f.x, f.y, f.z, -0.4 + Math.sin(t * 2.2 + f.k * 6) * 0.3, world.calm || b > f.b + 2 ? 1 : 0, 1, 1));
     banners.instanceMatrix.needsUpdate = true;
   });
 
@@ -201,8 +197,8 @@ export function above(kit) {
       // A barrel roll as each phrase turns, one ship after another
       const spin = world.calm ? 0 : ease((((b - 304 - s.k * 2) % 16) + 16) % 16, 0, 3);
       s.ship.rotation.x = b > 303 ? spin * Math.PI * 2 : 0;
-      s.ship.position.y = s.y + Math.sin(t * 0.6 + s.k * 2) * 0.5 + thump(b, 4) * 1.1;
-      s.ship.rotation.z = Math.sin(t * 0.4 + s.k) * 0.02 + thump(b, 4) * 0.015;
+      s.ship.position.y = s.y + swing(b, 12, s.k * 0.23) * 0.8;
+      s.ship.rotation.z = Math.sin(t * 0.4 + s.k) * 0.02;
       s.screws.forEach((screw) => { screw.rotation.x = t * 11; });
     }
   });
@@ -232,7 +228,7 @@ export function above(kit) {
   });
   move(262, END, (b, t) => {
     kites.forEach((k, i) => {
-      const dip = thump(b + (i % 2), 2);
+      const dip = 0.5 + swing(b, 4, i * 0.3) * 0.5;
       const x = k.x + Math.sin(t * 0.9 + k.k) * 0.9, y = k.y + Math.sin(t * 1.3 + k.k) * 0.4 + dip * 0.7, z = k.z + Math.cos(t * 0.8 + k.k) * 0.6;
       const lean = Math.sin(t * 1.1 + k.k) * 0.25 + dip * 0.25 * k.side;
       const loop = world.calm ? 0 : ease((((b - k.k * 2) % 8) + 8) % 8, 0, 2) * Math.PI * 2;
@@ -264,11 +260,9 @@ export function above(kit) {
     }, { shadow: false });
     balloons.push({ mesh, y, k: balloons.length });
   }
-  move(262, END, (b, t) => {
+  move(262, END, (b) => {
     for (const q of balloons) {
-      const puffed = thump(b + q.k, 4);
-      q.mesh.position.y = q.y + Math.sin(t * 0.4 + q.k * 1.7) * 1.1 + puffed * 1.4;
-      q.mesh.scale.set(1 + puffed * 0.14, 1 - puffed * 0.08, 1 + puffed * 0.14);
+      q.mesh.position.y = q.y + swing(b, 16, q.k * 0.27) * 1.2;
     }
   });
 
@@ -280,12 +274,16 @@ export function above(kit) {
   const smoke = many(262, END, (s) => s.rock(() => 0.3, 1, 1, 1, "#ffffff", { detail: 0 }), planes.length * 20, { mat: kit.basic({ color: "#fff6ea", transparent: true, opacity: 0.7, depthWrite: false }) });
   move(262, END, (b) => {
     planes.forEach((p, i) => {
-      // Across the view: to the left is +x, -z
+      // Across the view (to the left is +x, -z), weaving a little ahead and back
+      const at = (u) => {
+        const ahead = Math.sin(u / 12) * 4;
+        return [p.mid.x + (u + ahead) * R, p.mid.z - (u - ahead) * R];
+      };
       const along = (b - p.b) * 3.2 * p.side;
-      const at = (u) => [p.mid.x + u * R, p.mid.z - u * R];
-      const [x, z] = at(along);
-      p.plane.position.set(x, p.y + thump(b, 2) * 0.25, z);
-      p.plane.rotation.set(0, Math.atan2(-R * p.side, R * p.side), thump(b, 4) * 0.12 * p.side, "YXZ");
+      const [x, z] = at(along), [nx, nz] = at(along + p.side * 0.5);
+      p.plane.position.set(x, p.y + swing(b, 8, i * 0.3) * 0.3, z);
+      // Nose along the flight, the inner wing dipped in the curves
+      p.plane.rotation.set(world.calm ? 0 : Math.sin(along / 12) * 0.35 * p.side, heading(nx - x, nz - z), 0, "YXZ");
       for (let j = 0; j < 20; j++) {
         const u = along - p.side * (3.5 + j * 1.5);
         const seen = b > p.b - 12 && b < p.b + 16;
