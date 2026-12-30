@@ -23,6 +23,7 @@ import { buildSkyline } from "./skyline.js";
 import { buildPiano } from "./piano.js";
 import { Water } from "./water.js";
 
+const NO_VEIL = { much: 0 }, GUIDE_INK = new Color();
 const FLOOR = -4.5;
 const DEEP_FLOOR = -46;
 const STAGES = { first: buildFirst, piano: buildPiano, chaos: buildChaos, journey: buildJourney, racing: buildRacing, dazzling: buildDazzling, skyline: buildSkyline, indian: buildIndian };
@@ -248,17 +249,23 @@ export class World {
     this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
   }
 
-  // A colour over the whole picture, for fades, dust and lightning.
-  drawVeil(beat) {
+  // The colour over the whole picture at a beat, and how thick it is.
+  veilAt(beat) {
     const keys = this.level.def.veil;
     const i = keys ? keys.findLastIndex(([at]) => at <= beat) : -1;
     const [at, colour, much] = keys?.[i] ?? [0, "#000000", 0];
     const [to, next, more] = keys?.[i + 1] ?? [at + 1, colour, much];
     const k = clamp01((beat - at) / (to - at));
+    return { colour: new Color(colour).lerp(new Color(next), k), much: i >= 0 ? much + (more - much) * k : 0 };
+  }
+
+  // Fades, dust and lightning.
+  drawVeil(beat) {
+    const { colour, much } = this.veilAt(beat);
     const { material } = this.veil;
-    material.color.set(colour).lerp(new Color(next), k);
-    material.opacity = much + (more - much) * k;
-    this.veil.visible = i >= 0 && material.opacity > 0.004;
+    material.color.copy(colour);
+    material.opacity = much;
+    this.veil.visible = much > 0.004;
     this.veil.position.copy(this.camera.position);
     this.veil.quaternion.copy(this.camera.quaternion);
     this.veil.translateZ(-this.camera.near * 1.01);
@@ -796,6 +803,21 @@ export class World {
     this.boxes.material.map = this.boxMaps[this.pale ? 1 : 0];
     this.boxes.material.opacity = this.pale ? 0.95 : 0.75;
     this.mat.guide.opacity = this.pale ? 0.9 : 0.6;
+    // Drawn over a fade, light on dark and dark on light, so the way ahead is never lost.
+    const veil = this.level.def.veil ? this.veilAt(beat) : NO_VEIL;
+    const over = clamp01((veil.much - 0.15) / 0.45);
+    if (over > 0) {
+      const ink = GUIDE_INK.set(veil.colour.getHSL({}).l < 0.5 ? "#fff3c8" : "#1c1d22");
+      for (const m of [this.mat.guide, this.boxes.material]) {
+        m.color.lerp(ink, over);
+        m.opacity += (0.95 - m.opacity) * over;
+      }
+    }
+    this.guides.renderOrder = over > 0 ? 100 : 0;
+    this.boxes.renderOrder = over > 0 ? 101 : 1;
+    this.effects.overVeil(over > 0);
+    // In the dark they lead the way over path that has yet to appear.
+    const shown = (at) => Math.abs(this.sunk(at, beat)) < 0.05 || at < beat + over * 7;
     // One the line went past without turning on goes with the dashes.
     const { turns, upb } = this.level;
     while (this.boxesFrom < turns.length && turns[this.boxesFrom].beat + TOUCH / upb < beat) {
@@ -809,9 +831,9 @@ export class World {
     if (old !== this.guidesFrom) this.guides.instanceMatrix.needsUpdate = true;
     if (this.level.def.rise) {
       let n = this.guidesFrom;
-      while (n < bits.length && Math.abs(this.sunk(bits[n].beat, beat)) < 0.05) n++;
+      while (n < bits.length && shown(bits[n].beat)) n++;
       this.guides.count = Math.max(1, n);
-      const hidden = this.level.turns.findIndex((t) => t.beat > beat && Math.abs(this.sunk(t.beat, beat)) >= 0.05);
+      const hidden = this.level.turns.findIndex((t) => t.beat > beat && !shown(t.beat));
       this.boxes.count = Math.max(1, hidden < 0 ? this.level.turns.length : hidden);
     }
   }

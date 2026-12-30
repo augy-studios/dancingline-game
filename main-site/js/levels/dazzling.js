@@ -1,35 +1,34 @@
 // Dazzling: a funfair from the last of the sun into the night, set to the song by Kei Morimoto.
-// The recording is cut from its fifth bar on, so beat 0 is there. Turns follow the notes of its lead melody,
-// and its drums only here and there.
+// The recording is cut from its fifth bar on, so beat 0 is there. The line turns on the notes of its
+// lead synth, and on its drums only where the lead rests, is too soft or runs too fast to tap.
 
 import { soundUrl } from "../sound-files.js";
 
 const BPM = 138;
 const END = 280;
 
-// The eighths of each bar of four beats that the line turns on. Most are notes of the lead,
-// so a phrase that comes back makes the same shape, and a held note is a long straight.
+// The eighths of each bar of four beats that the line turns on, one for each note of the lead.
 const SCORE = [
   // the gates
-  "5", "0135", "37", "1247",
+  "125", "013457", "2347", "1247",
   // the midway
-  "023", "16", "2457", "1257", "045", "0357", "247", "126",
+  "02356", "1346", "123567", "123457", "12356", "013457", "23457", "12567",
   // the drop, over the lake
-  "057", "1367", "023", "257", "16", "1367", "2357", "1356",
+  "057", "13456", "013467", "12357", "1236", "0123457", "03457", "12467",
   // the lake again
-  "056", "1357", "167", "27", "6", "0257", "7", "1257",
+  "0156", "013457", "156", "1357", "0156", "0347", "17", "1257",
   // the coaster and into the lantern tunnel
-  "046", "067", "046", "0456", "046", "067", "046", "0456",
+  "0124567", "04567", "04567", "0467", "14567", "04567", "04567", "0467",
   // the lantern tunnel
-  "046", "0", "046", "046", "046", "046", "046", "046",
+  "04567", "0457", "024567", "0457", "4567", "04567", "04567", "04567",
   // up past the great wheel
-  "057", "0467", "057", "0467", "057", "0467", "057", "3567",
+  "0567", "01457", "057", "0457", "157", "0467", "0567", "047",
   // the show
-  "057", "1367", "023", "257", "16", "1367", "2357", "1356",
+  "0567", "123457", "0134", "0123457", "15", "0123457", "023457", "12467",
   // the show again
-  "056", "1357", "167", "27", "6", "0257", "7", "1257",
+  "02356", "01345", "123567", "3457", "0156", "0347", "1347", "123567",
   // into the pyramid
-  "0",
+  "0", "",
 ];
 const CORNERS = SCORE.flatMap((bar, i) => [...bar].map((n) => i * 4 + n / 2)).filter((b) => b > 0);
 
@@ -79,7 +78,7 @@ export default {
   id: "dazzling",
   name: "Dazzling",
   blurb: "A funfair into a night of fireworks.",
-  difficulty: 3,
+  difficulty: 4,
   seed: 418,
   bpm: BPM,
   speed: 11.5,

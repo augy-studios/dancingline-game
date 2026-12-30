@@ -88,6 +88,11 @@ export class Effects {
     f.mesh.position.set(x, y + 0.055, z);
   }
 
+  // Lets that light through a fade as well.
+  overVeil(on) {
+    for (const f of this.flashes) f.mesh.renderOrder = on ? 102 : 2;
+  }
+
   update(dt, camera) {
     for (const g of this.glows) {
       const s = g.live;

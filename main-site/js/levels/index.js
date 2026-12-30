@@ -9,4 +9,4 @@ import thePiano from "./the-piano.js";
 import theIndianJourney from "./the-indian-journey.js";
 import skyline from "./skyline.js";
 
-export const LEVELS = [firstSteps, dazzling, thePiano, theJourney, skyline, theChaos, theRacing, theIndianJourney];
+export const LEVELS = [firstSteps, thePiano, theJourney, dazzling, skyline, theChaos, theRacing, theIndianJourney];
