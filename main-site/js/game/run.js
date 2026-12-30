@@ -172,7 +172,8 @@ export class Run {
     let top = this.level.openAt(this.beat) && p.y > -0.02 ? 0 : -Infinity;
     for (const t of this.level.tiles) {
       if (p.x < t.x0 - EDGE || p.x > t.x1 + EDGE || p.z < t.z0 - EDGE || p.z > t.z1 + EDGE) continue;
-      if (t.top <= p.y + 0.02 && t.top > top) top = t.top;
+      // a path that steps up a little is run up
+      if (t.top <= p.y + (t.step && p.grounded ? STEP : 0.02) && t.top > top) top = t.top;
     }
     if (top >= p.y - 0.02) return top;
     const { beat } = this;
@@ -193,7 +194,7 @@ export class Run {
     let low = Infinity;
     for (const t of this.level.tiles) {
       if (!t.under || p.x < t.x0 - EDGE || p.x > t.x1 + EDGE || p.z < t.z0 - EDGE || p.z > t.z1 + EDGE) continue;
-      if (t.bottom >= p.y - 0.02 && t.bottom < low) low = t.bottom;
+      if (t.bottom >= p.y - (t.step && p.grounded ? STEP : 0.02) && t.bottom < low) low = t.bottom;
     }
     return low;
   }
@@ -207,7 +208,7 @@ export class Run {
     const p = this.player;
     if (p.grounded) {
       if (this.held(p)) {
-        if (p.up > 0) p.y = Math.max(p.y, this.floorAt(p));
+        p.y = p.up > 0 ? Math.max(p.y, this.floorAt(p)) : Math.min(p.y, this.roofAt(p));
         return;
       }
       p.grounded = false;

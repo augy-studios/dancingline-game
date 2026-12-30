@@ -817,6 +817,7 @@ export function buildRacing(world) {
   const sun = new Mesh(new PlaneGeometry(1, 1), flare);
   sun.frustumCulled = false;
   sun.renderOrder = -1;
+  sun.userData.beam = { colour: [1, 1, 0.95] }; // Ultra's sunbeams
   group.add(sun);
 
   // A white light leaves each gem taken and floats off.

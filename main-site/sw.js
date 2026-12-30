@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v50";
+const VERSION = "dancingline-v51";
 const FONTS = "dancingline-fonts";
 const SOUNDS = "dancingline-sounds";
 
@@ -88,6 +88,8 @@ const ASSETS = [
   "/js/game/indian/caves.js",
   "/js/game/indian/city.js",
   "/js/game/indian/farm.js",
+  "/js/game/indian/festival.js",
+  "/js/game/indian/festival-plan.js",
   "/js/game/indian/garden.js",
   "/js/game/indian/harbour.js",
   "/js/game/indian/kit.js",
@@ -117,6 +119,7 @@ const ASSETS = [
   "/js/made/solid.js",
   "/js/game/made.js",
   "/js/game/pieces.js",
+  "/js/game/post.js",
   "/js/game/things.js",
   "/js/made/shelf.js",
   "/js/made/picture.js",

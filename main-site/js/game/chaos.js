@@ -317,6 +317,8 @@ export function buildChaos(world) {
     mesh.visible = false;
     mesh.frustumCulled = false;
     mesh.renderOrder = 8;
+    const tint = colour.match(/\w\w/g).map((v) => parseInt(v, 16) / 255);
+    mesh.userData.beam = { colour: tint };
     group.add(mesh);
     return { mesh, rows };
   });

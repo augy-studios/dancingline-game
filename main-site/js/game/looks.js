@@ -267,16 +267,24 @@ Object.assign(LOOKS, {
     a: "#b0764e", b: "#ffffff", c: "#8a7882", sun: "#fff4ee", light: 2.2, sky2: 1.4,
   },
   city: {
-    sky: "#f9f9fa", ground: "#d4d3d6", path: "#43373f", line: "#cf9870", ink: "#3a2a30", air: "#f4f3f5", fog: [10, 100],
-    a: "#cf9870", b: "#ffffff", c: "#6a5a66", sun: "#fff6f0", light: 2.2, sky2: 1.4,
+    sky: "#ffd9b8", ground: "#e8b896", path: "#4a2c50", line: "#ffd23c", ink: "#3a2440", guide: "#ffe9b0", air: "#f8e8de", fog: [20, 120],
+    a: "#ffae2b", b: "#ffffff", c: "#6a4a6a", sun: "#ffe0b8", light: 2.2, sky2: 1.4,
+  },
+  festive: {
+    sky: "#ffbd96", ground: "#e0a88e", path: "#45264e", line: "#ffd23c", ink: "#3a2440", guide: "#ffe9b0", air: "#f6d6ca", fog: [20, 120],
+    a: "#ffae2b", b: "#ffffff", c: "#6a4a6a", sun: "#ffc48c", light: 2.3, sky2: 1.35,
+  },
+  festplum: {
+    sky: "#8d5290", ground: "#9a6a8e", path: "#331c48", line: "#ffd23c", ink: "#fff0e0", guide: "#fff0c8", air: "#c9a0c8", fog: [20, 120],
+    a: "#ffae2b", b: "#ffffff", c: "#4a2c60", sun: "#ffa878", light: 2.0, sky2: 1.35,
   },
   stepwell: {
-    sky: "#fafaf8", ground: "#e0d4b8", path: "#8f5a52", line: "#d29a6c", ink: "#3a2a30", air: "#fafaf8", fog: [8, 80], deep: "#9fb4b0", shallow: "#e4e9e5",
-    a: "#d29a6c", b: "#ffffff", c: "#745a52", sun: "#fff2da", light: 2.2, sky2: 1.4,
+    sky: "#1d4a68", ground: "#4a4470", path: "#ecd3ae", line: "#e0207a", ink: "#ffffff", guide: "#6a1f4a", air: "#8c92c4", fog: [24, 130], deep: "#0e2b40", shallow: "#27708a",
+    a: "#e0207a", b: "#ffffff", c: "#4c3a62", sun: "#ffcf9a", light: 2, sky2: 1.7,
   },
   palace: {
-    sky: "#fafaf8", ground: "#e4dcc6", path: "#9a6a5c", line: "#d29a6c", ink: "#3a2a30", air: "#f9f6ec", fog: [30, 150],
-    a: "#d29a6c", b: "#ffffff", c: "#8a7a60", sun: "#fff4dc", light: 2.2, sky2: 1.4,
+    sky: "#171c48", ground: "#3d5274", path: "#e8c894", line: "#e0207a", ink: "#ffffff", guide: "#6a1f4a", air: "#8a86c4", fog: [30, 150],
+    a: "#e0207a", b: "#ffffff", c: "#4a3a66", sun: "#ffd9a0", light: 2, sky2: 1.8,
   },
 });
 

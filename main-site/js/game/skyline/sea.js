@@ -197,7 +197,8 @@ export function sea(kit) {
       s.pole([p.x, 4.5, p.z], [p.x, 4.7, p.z], 0.82, "#3d3a52", 0.82, 10);
       s.pole([p.x, 5.6, p.z], [p.x, 6.5, p.z], 0.78, "#8a3f4c", 0.05, 10);
     });
-    loose(-99, UNTIL, p.x, 5.15, p.z, (s) => s.pole([0, -0.45, 0], [0, 0.45, 0], 0.46, "#ffffff", 0.46, 8), { shadow: false, mat: kit.basic({ color: "#ffe6a0" }) });
+    const lamp = loose(-99, UNTIL, p.x, 5.15, p.z, (s) => s.pole([0, -0.45, 0], [0, 0.45, 0], 0.46, "#ffffff", 0.46, 8), { shadow: false, mat: kit.basic({ color: "#ffe6a0" }) });
+    lamp.userData.beam = { colour: [1, 0.85, 0.5], strength: 0.6 };
     const beam = loose(-99, UNTIL, p.x, 5.15, p.z, (s) => {
       for (const [a, c] of [[0.9, 0], [0, 0.9]]) s.quad([0, c / 4, a / 4], [13, c, a], [13, -c, -a], [0, -c / 4, -a / 4], "#8a7a50", "#000000");
     }, { shadow: false, mat: light({ opacity: 0.8, side: 2 }) });
@@ -261,6 +262,7 @@ export function sea(kit) {
   }
   halo.renderOrder = 1;
   sun.renderOrder = 2;
+  sun.userData.beam = { colour: [1, 0.72, 0.42] };
   const ROAD = 44;
   const roadMat = kit.basic({ color: "#ffd089", transparent: true, opacity: 0.7, blending: 2, depthWrite: false });
   const road = many(-99, 12, (s) => s.quad([-0.5, 0, -0.5], [-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 0, -0.5], "#ffffff"), ROAD, { mat: roadMat });

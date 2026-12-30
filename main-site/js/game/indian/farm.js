@@ -2,6 +2,7 @@
 
 import { Sculpt } from "../sculpt.js";
 import { clamp01, ease, FIRST } from "./kit.js";
+import { LANE, LANE_BALES, LANE_HALF, lane } from "../../levels/the-indian-journey-ground.js";
 
 export const FARM_Y = -0.3, TOWN_Y = 2.2;
 // Where the farm ends and the town's raised ground starts
@@ -159,10 +160,10 @@ function pergola(s, x0, x1, low, high, yLow, yHigh, step = 2.4) {
 
 // The second roof, seen end on: its slats run along x, over the bales
 function loft(s) {
-  for (let z = 36; z <= 49.5; z += 2.25) s.at({ x: 55, y: 13.4, z, rz: 0.07 }, () => s.box(17, 0.4, 1.35, SLAT, WOOD_SIDE, "#6a3526"));
+  for (let z = 34; z <= 47.5; z += 2.25) s.at({ x: 55, y: 13.4, z, rz: 0.07 }, () => s.box(17, 0.4, 1.35, SLAT, WOOD_SIDE, "#6a3526"));
   for (const x of [49.5, 61]) {
-    s.at({ x, y: x > 55 ? 13.3 : 12.5, z: 42.7 }, () => s.box(0.8, 0.8, 16, WOOD, WOOD_SIDE));
-    for (const z of [36.5, 49.6]) s.at({ x: x + (x > 55 ? 0 : 6), y: FARM_Y, z }, () => s.box(0.9, x > 55 ? 13.7 : 13.2, 0.9, WOOD, "#a2603f", WOOD_SIDE, true));
+    s.at({ x, y: x > 55 ? 13.3 : 12.5, z: 40.7 }, () => s.box(0.8, 0.8, 16, WOOD, WOOD_SIDE));
+    for (const z of [34.5, 47.6]) s.at({ x: x + (x > 55 ? 0 : 6), y: FARM_Y, z }, () => s.box(0.9, x > 55 ? 13.7 : 13.2, 0.9, WOOD, "#a2603f", WOOD_SIDE, true));
   }
 }
 
@@ -203,7 +204,7 @@ export function farm(kit) {
 
   // The first yard: huts, walls and the big bales
   part(-Infinity, 21, (s) => {
-    hut(s, rand, 15.8, 7.5, 9.8, 12.2);
+    hut(s, rand, 17.8, 5.5, 9.8, 12.2);
     wall(s, [[3, 8.6], [4.8, 16], [6, 22.6], [50, 23], [55, 17], [48, -28], [1.5, -28], [1.5, -9], [-2.5, -6.5]]);
     wall(s, [[-15.5, -5], [-7, -6], [-6.5, 4]]);
     wall(s, [[-7.8, 15], [-6.3, 34], [-5, 42]]);
@@ -215,22 +216,22 @@ export function farm(kit) {
     s.at({ x: -3.4, y: FARM_Y, z: 15.5, ry: -1.45 }, () => s.box(6.5, 0.8, 0.9, "#a9684a", "#743c2a", "#5a2a1c", true));
     for (const b of [[-18, -12.5, 4, 11, 13], [-12.5, -8.4, 7.5, 15, 8.5], [-17, -11.5, 14, 21.5, 12], [-12, -8.4, 17, 23.5, 5.5], [-23, -18, 9, 17, 8.5]]) stack(s, rand, b);
     // Under the first pergola, and ahead on the left
-    for (const b of [[6, 11, 35.5, 42, 3.4], [11, 17, 36.5, 43, 6], [17.5, 23, 37.5, 44, 4.6], [24, 29.5, 38.5, 45, 7.5], [29, 34, 40.5, 45, 4.5],
+    for (const b of [[-1, 4, 43.5, 50, 3.4], [4, 10, 44.5, 51, 6], [10.5, 16, 45.5, 52, 4.6], [22, 27.5, 41.5, 48, 7.5], [27, 32, 45.5, 50, 4.5],
       [30, 34.5, 21.5, 29.5, 5], [34.5, 40, 21, 30, 8.5], [40.5, 45.5, 21, 31, 11], [46, 52, 24, 33, 6.5]]) stack(s, rand, b);
-    pergola(s, 5, 28.5, 30.5, 46, 9.8, 15);
+    pergola(s, -2, 21.5, 38.5, 54, 9.8, 15);
     // The low board the first snake's pot stands on
     straw(s, 0.3, 5.2, FARM_Y, 1.3, 32.3, 37, rand);
   });
 
   // The middle of the farm
   part(-1, 24, (s) => {
-    for (const b of [[38.5, 44, 30, 37, 9.5], [44.5, 49.5, 35, 44, 5.5], [39.5, 44, 38.5, 44.5, 3.6], [46, 52, 30, 35, 11.5], [33, 38.5, 33, 37.5, 4.5],
+    for (const b of [[38.5, 44, 30, 37, 9.5], [44.5, 49.5, 35, 44, 5.5], [39.5, 44, 38.5, 44.5, 3.6], [46, 52, 30, 35, 11.5], [33, 38.5, 32, 36.5, 4.5],
       [50, 55.5, 40, 47.5, 6.5], [56, 62, 44, 51, 4.4]]) stack(s, rand, b);
     loft(s);
-    hut(s, rand, 42.4, 68, 9.5, 14.5);
+    hut(s, rand, 38.4, 70, 9.5, 14.5);
     trestle(s, [26.5, 58.5, 10.6], [23.5, 44, 12.5]);
     // The crate that holds the pot
-    stack(s, rand, [55.4, 60, 56.6, 60.4, 4.9]);
+    stack(s, rand, [55.4, 60, 56.6, 60.4, 0.6]);
   });
 
   // The far yard, seen as the line climbs out
@@ -244,33 +245,28 @@ export function farm(kit) {
     trestle(s, [81, 47, 11], [83, 33, 12]);
   });
 
-  // Crates under the line as it climbs, each step's top just under the path
   // the near bales of the far yard, out of the way before the view swings low over them
   part(2, 13.5, (s) => {
     for (const b of [[82, 88, 55, 61, 9], [76, 82, 54.5, 60, 6], [88, 94, 60, 66, 11.5], [83, 89, 62.5, 68, 5], [76, 81, 52, 57, 4]]) stack(s, rand, b);
   });
-  part(8, 27, (s) => {
-    const climb = (from, to, half) => {
-      for (let b = from; b < to - 0.01; b += 0.5) {
-        const p = kit.spot(b + 0.25), q = kit.spot(Math.min(to, b + 0.5));
-        // never higher than any stretch of path over this step
-        let low = Math.min(kit.spot(b + 0.05).y, q.y);
-        for (let a = 12.5; a < 18; a += 0.1) {
-          const r = kit.spot(a);
-          if (Math.abs(r.x - p.x) < half + 1 && Math.abs(r.z - p.z) < half + 1) low = Math.min(low, r.y);
+  // A lane of straw that rises in small steps to the town's ground, with low bales beside it
+  part(-Infinity, 30, (s) => {
+    s.at({ ry: Math.PI / 4 }, () => {
+      for (const { u0, u1, top } of lane(level)) {
+        const mid = LANE - LANE_HALF;
+        // stripes keep their places from step to step
+        for (let k = 0; k < 15; k++) {
+          const x0 = mid + k, x1 = x0 + 1;
+          s.quad([x0, top, u1], [x1, top, u1], [x1, top, u0], [x0, top, u0], k % 2 ? "#e9ba80" : "#fbdcab");
+          s.quad([x0, top, u0], [x1, top, u0], [x1, FARM_Y, u0], [x0, FARM_Y, u0], k % 2 ? "#dca870" : "#eec28c");
         }
-        const top = Math.max(FARM_Y + 0.3, low - 0.35);
-        stack(s, rand, [p.x - half, p.x + half, p.z - half, p.z + half, top]);
+        for (const [x, way] of [[mid, -1], [LANE + LANE_HALF, 1]]) {
+          const q = [[x, top, u0], [x, top, u1], [x, FARM_Y, u1], [x, FARM_Y, u0]];
+          s.quad(...(way < 0 ? q : q.reverse()), "#bc8550");
+        }
       }
-    };
-    climb(13.5, 14.5, 2.6);
-    climb(14.5, 15.5, 3);
-    climb(15.5, 17, 3.2);
-    // Short timbers lying on the steps
-    for (const b of [14.6, 15.7]) {
-      const p = kit.spot(b);
-      s.at({ x: p.x + 2.8, y: p.y - 0.3, z: p.z - 1.2, ry: 0.1 }, () => s.box(1.1, 0.9, 4, "#a96a46", "#7a3f2a", "#5a2a1c", true));
-    }
+      for (const [, , x0, x1, z0, z1, top] of LANE_BALES) straw(s, x0, x1, FARM_Y, top, z0, z1, rand);
+    });
   });
 
   // The two cobra pots, and the pair further on
@@ -303,7 +299,10 @@ export function farm(kit) {
       const k = clamp01((b - 8.4) / 0.38);
       // a small bounce as it lands
       const bounce = b > 8.78 && b < 9.05 ? Math.sin(((b - 8.78) / 0.27) * Math.PI) * 0.07 : 0;
-      mesh.rotation.z = -(150 * Math.PI) / 180 * k * k * (3 - 2 * k) + bounce;
+      const turn = k * k * (3 - 2 * k);
+      // it lands flat, clear of the path
+      mesh.rotation.z = -Math.PI * turn + bounce;
+      mesh.position.z = 58.6 - 4.8 * turn;
     });
     return [mesh];
   });
@@ -314,7 +313,7 @@ export function farm(kit) {
 
   // The pot on the crate is knocked off, tumbles and breaks in two
   part(-1, 24, () => {
-    const pot = loose(new Sculpt().at({}, (p) => lathe(p, 0, -1.5, 0, potRows(1))), 57.6, 6.4, 58.6);
+    const pot = loose(new Sculpt().at({}, (p) => lathe(p, 0, -1.5, 0, potRows(1))), 57.6, 2.1, 58.6);
     const half = (turn) => new Sculpt().at({}, (p) => {
       // half a pot, lying open
       const rows = potRows(1.05), sides = 9;
@@ -330,7 +329,7 @@ export function farm(kit) {
     move(-1, 24, (b) => {
       pot.visible = b < 9.4;
       const u = clamp01((b - 8.8) / 0.6);
-      pot.position.set(57.6 + 1.4 * u, 6.4 + 2.2 * u - 7.5 * u * u, 58.6 + 8.4 * u);
+      pot.position.set(57.6 + 1.4 * u, 2.1 + 2.2 * u - 3.2 * u * u, 58.6 + 8.4 * u);
       pot.rotation.set(u * 4.2, 0, -u * 1.3);
       const v = clamp01((b - 9.4) / 0.3);
       for (const d of shards) {

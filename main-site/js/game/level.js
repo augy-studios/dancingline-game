@@ -75,6 +75,7 @@ export function compileLevel(def) {
     let topY = y;
     const heights = [];
 
+    let stepped = false; // the next tile starts a small step up
     const addTile = (a, b) => {
       const p = at(a), q = at(b);
       out.tiles.push({
@@ -82,7 +83,9 @@ export function compileLevel(def) {
         z0: Math.min(p.z, q.z) - dx * h, z1: Math.max(p.z, q.z) + dx * h,
         top: up > 0 ? topY : topY + THIN, beat: beat + Math.max(0, a) / upb, dir,
         ...(up < 0 && { under: true, bottom: topY }),
+        ...(stepped && { step: true }),
       });
+      stepped = false;
     };
 
     const features = [];
@@ -133,6 +136,7 @@ export function compileLevel(def) {
         addTile(from, a);
         heights.push({ a, land: a, y: topY, vy: 0, dy: f.dy });
         from = a;
+        stepped = f.dy * up > 0;
       }
       topY += f.dy;
     }

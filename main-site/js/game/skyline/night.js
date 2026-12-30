@@ -252,6 +252,7 @@ export function night(kit) {
   const sunMat = flatMat({ vertexColors: true });
   const sun = inSky(336, 424, (s) => disc(s, 2.9, "#fff0b8", "#ffb45a"), sunMat);
   const sunGlow = inSky(336, 424, (s) => glow(s, 8, "#a0502c", false, 24), light({ opacity: 0.6 }));
+  sun.userData.beam = { colour: [1, 0.72, 0.42] };
   move(336, 424, (b) => {
     const down = ease(b, 352, 416);
     place(0.66, 0.72 - down * 0.6, FAR, at);
@@ -285,6 +286,7 @@ export function night(kit) {
     }
   }, moonMat);
   const moonGlow = inSky(430, END, (s) => glow(s, 6.5, "#4a5a98", false, 28), light({ opacity: 0.8 }));
+  moon.userData.beam = { colour: [0.6, 0.7, 1], strength: 0.6 };
   move(430, END, (b) => {
     const up = ease(b, 436, 470), in_ = ease(b, 436, 450);
     moon.position.copy(place(0.6, 0.52 + up * 0.22, FAR, at));

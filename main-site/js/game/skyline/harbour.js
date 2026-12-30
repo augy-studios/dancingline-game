@@ -214,6 +214,7 @@ export function harbour(kit) {
       if (i % 2) s.tri([Math.cos(a) * 13, Math.sin(a) * 13, 0], [Math.cos(c) * 13, Math.sin(c) * 13, 0], [Math.cos((a + c) / 2) * 19, Math.sin((a + c) / 2) * 19, 0], "#ffffff");
     }
   }, { shadow: false, mat: kit.basic({ color: "#ffe6a8", fog: false }) });
+  sunrise.userData.beam = { colour: [1, 0.86, 0.55] };
   move(-99, 40, (b) => {
     const f = world.focus;
     sunrise.position.set(f.x + 92, f.y - 27 + ease(b, -4, 30) * 17, f.z + 92);
