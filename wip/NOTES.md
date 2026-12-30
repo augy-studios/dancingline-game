@@ -16,7 +16,11 @@ Audio and video never go into the repo. The songs are in the private Supabase bu
 
 ## Pick up here (30 December, second session)
 
-All eight updates listed before are on `main`. Now running, one worktree each in the scratchpad (`patches/<name>.patch` here, notes in `progress/<name>.md`): `journey`, `dazzling`, `skyline`, `indian` get the owner's tapped path first (step 1), then their pop-ins fixed (step 2); `road` (The Chaos, The Racing) does both; `piano` (The Piano, First Steps) pop-ins; `misc` the difficulty scale. Rules for helpers: `JOBS.md`. What is asked: the end of `TODO.md`. The Journey's step 1 is done (`patches/journey-step1.patch`, on 1e681ad), its step 2 running on top of it.
+Live on `main` (up to a6f2ad0): tapped paths of The Journey, Dazzling, Skyline, The Chaos and The Racing; pop-ins fixed in The Chaos, The Racing, The Piano and First Steps; difficulty by taps per second; the Light line; bigger songs, upload bar, Sounds tabs; the new icon.
+
+Being shipped after that: The Indian Journey's tapped path (`patches/indian-step1.patch`), the Skins page and Slither. Once live: set `dancingline_paths` rows 5 and 6 to `done` and remove the-indian-journey's old scores.
+
+Still to do: pop-ins (step 2) in `journey`, `dazzling`, `skyline`, `indian`, each a helper in its own worktree on top of its step 1, saved as `patches/<name>.patch`, notes in `progress/`. Rules for helpers: `JOBS.md`. Then the screenshots, last. What is asked: the end of `TODO.md`.
 
 Measured so far:
 

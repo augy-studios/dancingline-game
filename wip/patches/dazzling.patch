@@ -1,76 +1,1228 @@
-diff --git a/main-site/js/levels/dazzling.js b/main-site/js/levels/dazzling.js
-index 6b35657..ae2b21b 100644
---- a/main-site/js/levels/dazzling.js
-+++ b/main-site/js/levels/dazzling.js
-@@ -7,43 +7,52 @@ import { soundUrl } from "../sound-files.js";
- const BPM = 138;
- const START = -16, END = 302;
+diff --git a/main-site/js/game/dazzling/after.js b/main-site/js/game/dazzling/after.js
+index d0cd35f..9eaad9c 100644
+--- a/main-site/js/game/dazzling/after.js
++++ b/main-site/js/game/dazzling/after.js
+@@ -2,7 +2,7 @@
+ // and the last paper lanterns go up.
  
--// The eighths of each bar of four beats that the line turns on, one for each note of the lead.
-+// Where the line turns: a string for each bar, a group of four for each beat, an x on each
-+// sixteenth with a note.
- const SCORE = [
-   // the road to the fair
--  "24567", "13457", "0134567", "13457",
-+  ".... .... x.x. x.x.", "..x. ..x. x.x. x.x.", "x... ..x. x.x. x.x.", "..x. ..x. x.xx xxx.",
-   // the gates
--  "125", "013457", "2347", "1247",
-+  "..x. x.x. ..x. x...", "x.x. ..x. x.x. x.x.", "..x. x.x. x... ..x.", "..x. x.x. .x.. .x.x",
-   // the midway
--  "02356", "1346", "123567", "123457", "12356", "013457", "23457", "12567",
-+  ".x.x .x.. x.x. x.x.", "..x. ..x. x.x. x.x.", "..x. x.x. ..x. x.x.", "..x. x.x. ..xx x.x.",
-+  "x.x. x.x. ..x. x...", "x... x.x. x.x. x.x.", ".... x.x. x... ..x.", "..x. x... ..x. x.x.",
-   // the drop, over the lake
--  "057", "13456", "013467", "12357", "1236", "0123457", "03457", "12467",
-+  "x... .... x.x. x.x.", "..x. ..xx x.x. xx..", "x... ..x. x.x. x.x.", "..x. ..xx xxx. x.x.",
-+  "..x. x.x. .x.x x...", "x.x. ..x. x.x. x.x.", "..x. x.x. x... .x..", "..x. xxx. xxxx ...x",
-   // the lake again
--  "0156", "013457", "156", "1357", "0156", "0347", "17", "1257",
-+  "x.x. x... .... xxx.", "..x. ..x. x.x. x.x.", "..x. x... ..x. x.x.", "..x. x.x. ..x. xxx.",
-+  "x.x. x... ..x. x...", "x... x.x. x.x. x.x.", "..x. .... .... .x..", "..x. x... ..x. x.x.",
-   // the coaster and into the lantern tunnel
--  "0124567", "04567", "04567", "0467", "14567", "04567", "04567", "0467",
-+  "x... x... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.",
-+  "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.",
-   // the lantern tunnel
--  "04567", "0457", "024567", "0457", "4567", "04567", "04567", "04567",
-+  "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.",
-+  "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.",
-   // up past the great wheel
--  "0567", "01457", "057", "0457", "157", "0467", "0567", "047",
-+  "x... .... .x.x .x.x", "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.",
-+  "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.", "x... .... x.x. x.x.",
-   // the show
--  "0567", "123457", "0134", "0123457", "15", "0123457", "023457", "12467",
-+  "x... .... ..x. x.x.", "..x. ..xx x.x. xx.x", ".... .... x.x. x.x.", "..x. ..xx x.xx x.x.",
-+  "..x. x... ..x. xx..", "x.x. ..x. x.x. x.x.", "..x. x.x. x... ..x.", "..x. xx.x xxxx ..x.",
-   // the show again
--  "02356", "01345", "123567", "3457", "0156", "0347", "1347", "123567",
-+  "x.xx .xx. x.x. x.x.", "..x. ..x. x.x. x.x.", "..x. x.x. ..x. x.x.", "..x. x.x. ..x. xxx.",
-+  "x.x. x... ..x. x...", "x... x.x. x.x. x.x.", "..x. x.x. x... ..x.", "..x. x... ..x. x.x.",
-   // after the fireworks, and into the pyramid
--  "024567", "13457", "0134567", "13457",
--  "1236", "014", "", "",
-+  "x... x... x... ....", "x... .... x... ....", "x... .... x... ....", "x... .... x... ....",
-+  "x... .... x... ....", "x... .... x... ....", ".... .... .... ....", ".... .... .... ....",
- ];
--const CORNERS = SCORE.flatMap((bar, i) => [...bar].map((n) => START + i * 4 + n / 2));
-+const CORNERS = SCORE.flatMap((bar, i) => [...bar.replaceAll(" ", "")].flatMap((c, n) => (c === "x" ? [START + i * 4 + n / 4] : [])));
+ import { Sculpt } from "../sculpt.js";
+-import { put } from "./kit.js";
++import { come, put, risen, sunk } from "./kit.js";
+ import { ease } from "./anim.js";
+ import { floating, swans } from "./lake.js";
+ import { release } from "./lively.js";
+@@ -13,7 +13,7 @@ export function after(kit) {
+   const { world, part, move, pick, rand, cloth, level } = kit;
+   const TO = level.beats + 40, last = level.pyramid.beat;
+   swans(kit, [[277, -12], [279, -15], [285, 13], [287.5, 16], [293, -17]], FROM, TO);
+-  floating(kit, 270, last + 6, 46, 6.5, 30);
++  floating(kit, 270, last + 6, 46, 6.5, 30, TO);
+   release(kit, 110, 278, 22, FROM, TO, 276, [8, 30]);
  
- // Jumps, each from one beat: beats in the air, height gained and how high.
- const JUMPS = [
--  [49, 1, 0, 2.2],
--  [81, 1, 1, 1.4], [89, 1, 0.9, 1.3], [97, 1, 0.8, 1.2], [105, 1, -2.7, 0.9],
--  [177, 1, 1.4, 1.6], [185, 1, 1.4, 1.6], [193, 1, 1.4, 1.6], [201, 1, 1.4, 1.6],
--  [209, 1, -2.9, 1.8], [225, 1, -2.7, 1.2], [257, 1, 0, 2],
-+  [49, 0.75, 0, 2.2],
-+  [81.25, 1, 1, 1.4], [89.25, 1, 0.9, 1.3], [97.25, 1, 0.8, 1.2], [105, 1, -2.7, 0.9],
-+  [177, 1, 1.4, 1.6], [185, 0.75, 1.4, 1.6], [193, 0.75, 1.4, 1.6], [201, 0.75, 1.4, 1.6],
-+  [209, 1, -2.9, 1.8], [225.25, 1, -2.7, 1.2], [257.25, 1, 0, 2],
- ];
- const GEMS = [10, 33, 59, 70, 100.5, 134, 166.5, 182.5, 238, 287];
--const CROWNS = [94, 151, 219];
-+const CROWNS = [94, 153, 217];
+   // Lilies: pads lying on the water, their petals opening as the line comes up to them
+@@ -30,7 +30,9 @@ export function after(kit) {
+   for (let b = 272; b < last + 1; b += 1) {
+     for (const side of [-1, 1]) {
+       const p = kit.beside(b + pick(-0.4, 0.4), side * pick(4.4, 9.5));
+-      if (kit.clear(p.x, p.z, 1.3) && !spots.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 2.3)) spots.push({ ...p, b, size: pick(0.8, 1.25), k: rand() * 6 });
++      if (!kit.clear(p.x, p.z, 1.3) || spots.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 2.3)) continue;
++      const r = { ...come(FROM, TO + 99, { lead: 11, after: 999 })(b, side > 0 ? 0 : 0.5), depth: 2 };
++      spots.push({ ...p, b, r, size: pick(0.8, 1.25), k: rand() * 6 });
+     }
+   }
+   const EACH = 8;
+@@ -41,15 +43,17 @@ export function after(kit) {
+   move(FROM, TO, (b, t) => {
+     const sea = (level.waterAt(b)?.y ?? -0.55) + 0.07;
+     spots.forEach((p, i) => {
+-      const open = world.calm ? 1 : ease(b, p.b - 5, 3), y = sea + (world.calm ? 0 : Math.sin(t * 0.9 + p.k) * 0.03);
+-      put(pads, i, p.x, y, p.z, p.size * 1.15, 1, p.size * 1.15, p.k);
++      // surfacing shut, then opening
++      const up = risen(b, p.r), grown = Math.min(1, up * 3);
++      const open = world.calm ? 1 : ease(b, p.b - 5, 3), y = sea + (world.calm ? 0 : Math.sin(t * 0.9 + p.k) * 0.03) - sunk(p.r, up, 0);
++      put(pads, i, p.x, y, p.z, p.size * 1.15 * grown, 1, p.size * 1.15 * grown, p.k);
+       for (let n = 0; n < EACH; n++) {
+         // closed up, then leaning out
+-        put(petals, i * EACH + n, p.x, y + 0.05, p.z, p.size * (0.7 + open * 0.3), p.size * (0.7 + open * 0.3), p.size, p.k + (n / EACH) * 6.283, 0.1 + open * (n % 2 ? 0.95 : 0.6));
++        put(petals, i * EACH + n, p.x, y + 0.05, p.z, p.size * (0.7 + open * 0.3) * grown, p.size * (0.7 + open * 0.3) * grown, p.size * grown, p.k + (n / EACH) * 6.283, 0.1 + open * (n % 2 ? 0.95 : 0.6));
+       }
+-      put(hearts, i, p.x, y + 0.22 * p.size, p.z, 0.16 * p.size * open);
++      put(hearts, i, p.x, y + 0.22 * p.size, p.z, 0.16 * p.size * open * grown);
+     });
+     pads.instanceMatrix.needsUpdate = petals.instanceMatrix.needsUpdate = hearts.instanceMatrix.needsUpdate = true;
+   });
+-  kit.halos(FROM, TO, spots.map((p) => ({ x: p.x, y: 0, z: p.z, colour: "#ff8ac8", size: 1.3, strength: 0.3, wake: p.b - 1, slow: true })));
++  kit.halos(FROM, TO, spots.map((p) => ({ x: p.x, y: 0, z: p.z, colour: "#ff8ac8", size: 1.3, strength: 0.3, wake: p.b - 1, slow: true, r: p.r })));
+ }
+diff --git a/main-site/js/game/dazzling/coaster.js b/main-site/js/game/dazzling/coaster.js
+index d50b811..c96c4b0 100644
+--- a/main-site/js/game/dazzling/coaster.js
++++ b/main-site/js/game/dazzling/coaster.js
+@@ -1,13 +1,14 @@
+ // The climb over the water: wooden trestles under the path, two coaster tracks and a train that races past.
  
- // How a piece of path arrives, from `u` = 1 (still away) down to 0 (in place), as
- // [dx, dy, dz, rx, ry, rz, size]. One list is filled over and over.
+ import { Matrix4, Quaternion, Vector3 } from "../../../vendor/three.min.js";
+-import { COLOURS, R } from "./kit.js";
++import { COLOURS, come, R, risen, sunk } from "./kit.js";
++import { ease } from "./anim.js";
+ import { floating, shore } from "./lake.js";
+ 
+ const FROM = 80, TO = 112;
+ 
+ // Posts and cross braces under a raised stretch of path, down to the water or the ground.
+-export function trestle(kit, s, from, to, foot = -2) {
++export function trestle(kit, s, from, to, foot = -2, up) {
+   const { line, level } = kit;
+   let last = null;
+   for (let b = from; b <= to; b += 0.75) {
+@@ -20,6 +21,8 @@ export function trestle(kit, s, from, to, foot = -2) {
+     // Under the far edges only, so nothing comes up through the path.
+     const pair = [[p.x - 0.9 * R, p.z + 0.9 * R], [p.x + 0.9 * R, p.z - 0.9 * R]];
+     const top = p.y - 0.45;
++    // each pair of posts comes and goes on its own
++    kit.up(s, up?.(b), () => {
+     for (const [x, z] of pair) s.pole([x, foot, z], [x, top, z], 0.09, "#8a5478", 0.09, 4);
+     s.pole([pair[0][0], top - 0.2, pair[0][1]], [pair[1][0], top - 0.2, pair[1][1]], 0.07, "#a3668c", 0.07, 3);
+     if (last) {
+@@ -28,10 +31,17 @@ export function trestle(kit, s, from, to, foot = -2) {
+         if (Math.hypot(X - x, Z - z) < 5) s.pole([x, foot + 0.5, z], [X, Y, Z], 0.05, "#70406a", 0.05, 3);
+       }
+     }
++    });
+     last = { pair, top };
+   }
+ }
+ 
++// A length of a loop, drawn out from its lower end: up both sides to the top, and back again.
++function hoopPiece(point, a, b, on, off) {
++  const low = Math.cos(a) > Math.cos(b) ? a : b, high = (1 - Math.cos((a + b) / 2)) / 2;
++  return { from: point(low), on: on + high * 3, off: off + (1 - high) * 3, over: 0.8 };
++}
++
+ // A great loop standing to one side, with cars going round it, over once a bar.
+ function loop(kit, beat, across, radius, tone) {
+   const { draw, borrow, move, cloth, centre } = kit;
+@@ -42,17 +52,23 @@ function loop(kit, beat, across, radius, tone) {
+     return [x + (along + side + (a / (Math.PI * 2) - 0.5) * 2.4) * R, y - Math.cos(a) * r, z + (along - side - (a / (Math.PI * 2) - 0.5) * 2.4) * R];
+   };
+   const lamps = [];
+-  draw(FROM - 14, TO + 6, (s) => {
++  const on = beat - 18, off = beat + 8;
++  draw(on, off + 8, (s) => {
++    for (const side of [-2.4, 2.4]) {
++      kit.up(s, { on, off: off + 3, over: 2 }, () => s.pole([x + side * R, -2, z - side * R], [x, y, z], 0.22, "#8d6aa8", 0.16, 5));
++    }
+     for (let i = 0; i < 28; i++) {
+       const a = (i / 28) * Math.PI * 2, b = ((i + 1) / 28) * Math.PI * 2;
+-      for (const side of [-0.55, 0.55]) s.pole(point(a, side), point(b, side), 0.15, tone, 0.15, 4);
+-      s.pole(point(a, -0.55), point(a, 0.55), 0.08, "#f4d58a", 0.08, 3);
++      const r = hoopPiece(point, a, b, on + 0.5, off);
++      kit.up(s, r, () => {
++        for (const side of [-0.55, 0.55]) s.pole(point(a, side), point(b, side), 0.15, tone, 0.15, 4);
++        s.pole(point(a, -0.55), point(a, 0.55), 0.08, "#f4d58a", 0.08, 3);
++      });
+       const l = point(a, 0, radius + 0.45);
+-      lamps.push({ x: l[0], y: l[1], z: l[2], colour: COLOURS[i % 3], size: 0.2 });
++      lamps.push({ x: l[0], y: l[1], z: l[2], colour: COLOURS[i % 3], size: 0.2, r });
+     }
+-    for (const side of [-2.4, 2.4]) s.pole([x + side * R, -2, z - side * R], [x, y, z], 0.22, "#8d6aa8", 0.16, 5);
+   }, cloth, false);
+-  kit.bulbs(FROM - 14, TO + 6, lamps);
++  kit.bulbs(on, off + 8, lamps);
+   const m4 = new Matrix4(), q = new Quaternion(), pos = new Vector3(), size = new Vector3(1.6, 1.6, 1.6);
+   const side = new Vector3(R, 0, -R), up = new Vector3(), back = new Vector3();
+   let cars = null;
+@@ -62,6 +78,9 @@ function loop(kit, beat, across, radius, tone) {
+     for (let i = 0; i < 3; i++) {
+       const a = (b / 4) * Math.PI * 2 - i * (2.3 / radius);
+       const p = point(a);
++      // the cars come once the loop is whole
++      const grown = ease(b, on + 4, 1.5) * (1 - ease(b, off - 1.5, 1.5));
++      size.setScalar(1.6 * grown);
+       // up is towards the middle of the loop
+       back.set(-Math.cos(a) * R, -Math.sin(a), -Math.cos(a) * R);
+       up.crossVectors(back, side);
+@@ -87,20 +106,24 @@ function overLoop(kit, beat, hit, tone) {
+     return out;
+   };
+   const lamps = [];
+-  draw(hit - 14, hit + 7, (s) => {
++  const on = hit - 14, off = hit + 7;
++  draw(on, off + 6, (s) => {
+     for (let i = 0; i < 40; i++) {
+       const a = (i / 40) * Math.PI * 2, b = ((i + 1) / 40) * Math.PI * 2;
+-      for (const side of [-0.7, 0.7]) s.pole(point(a, side), point(b, side), 0.17, tone, 0.17, 4);
+-      if (i % 2 === 0) s.pole(point(a, -0.7), point(a, 0.7), 0.09, "#f4d58a", 0.09, 3);
++      const r = hoopPiece(point, a, b, on + 0.5, off);
++      kit.up(s, r, () => {
++        for (const side of [-0.7, 0.7]) s.pole(point(a, side), point(b, side), 0.17, tone, 0.17, 4);
++        if (i % 2 === 0) s.pole(point(a, -0.7), point(a, 0.7), 0.09, "#f4d58a", 0.09, 3);
++      });
+       const l = point(a, 0.9);
+-      lamps.push({ x: l[0], y: l[1], z: l[2], colour: COLOURS[i % 3], size: 0.24, n: i, wake: hit - 6 + i / 8 });
++      lamps.push({ x: l[0], y: l[1], z: l[2], colour: COLOURS[i % 3], size: 0.24, n: i, wake: hit - 6 + i / 8, r });
+     }
+     for (const a of [-1.9, 1.9]) {
+       const q = point(a);
+-      s.pole([q[0], -3, q[2]], q, 0.3, "#8d6aa8", 0.2, 5);
++      kit.up(s, { on, off: off + 3, over: 2 }, () => s.pole([q[0], -3, q[2]], q, 0.3, "#8d6aa8", 0.2, 5));
+     }
+   }, cloth, false);
+-  kit.bulbs(hit - 14, hit + 7, lamps);
++  kit.bulbs(on, off + 6, lamps);
+   const m4 = new Matrix4(), q = new Quaternion(), pos = new Vector3(), size = new Vector3(1.9, 1.9, 1.9);
+   const side = new Vector3(), up = new Vector3(), back = new Vector3();
+   let cars = null;
+@@ -108,6 +131,7 @@ function overLoop(kit, beat, hit, tone) {
+   borrow("car", hit - 8, hit + 7, 6, (m) => { cars = m; }, cloth);
+   move(hit - 8, hit + 7, (b) => {
+     if (!cars) return;
++    size.setScalar(1.9 * ease(b, hit - 8, 2) * (1 - ease(b, off - 2, 2)));
+     for (let i = 0; i < cars.count; i++) {
+       // slow at the top, quick at the bottom
+       const t = (world.calm ? 0 : b - hit) * 0.95;
+@@ -133,6 +157,16 @@ export function coaster(kit) {
+     const p = centre(b);
+     way.push({ d: (p.x + p.z) * R, o: (p.x - p.z) * R });
+   }
++  // The beat the line is level with a distance, and the wave that builds the ride ahead of it.
++  const beatAt = (d) => {
++    const i = Math.max(0, way.findLastIndex((w) => w.d <= d));
++    const a = way[i], b = way[i + 1] ?? a, k = b.d > a.d ? (d - a.d) / (b.d - a.d) : d - a.d;
++    return FROM - 24 + i + k;
++  };
++  const wave = (d) => {
++    const beat = beatAt(d);
++    return { on: Math.max(FROM - 14 + Math.max(0, beat - (FROM - 18)) * 0.25, beat - 14), off: Math.min(beat + 9, TO + 2 + Math.max(0, beat - TO) * 0.1), over: 2.5 };
++  };
+   const offAt = (d) => {
+     const i = Math.max(0, way.findLastIndex((w) => w.d <= d));
+     const a = way[i], b = way[i + 1] ?? a, k = b.d > a.d ? Math.max(0, Math.min(1, (d - a.d) / (b.d - a.d))) : 0;
+@@ -160,18 +194,21 @@ export function coaster(kit) {
+         const len = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1;
+         const sx = (q[2] - p[2]) / len * 0.6, sz = -(q[0] - p[0]) / len * 0.6;
+         const rails = [[p[0] + sx, p[1], p[2] + sz], [p[0] - sx, p[1], p[2] - sz]];
+-        if (last) for (let i = 0; i < 2; i++) s.pole(last[i], rails[i], 0.13, tone, 0.13, 4);
+-        s.pole([rails[0][0], rails[0][1] - 0.1, rails[0][2]], [rails[1][0], rails[1][1] - 0.1, rails[1][2]], 0.08, "#f4d58a", 0.08, 3);
+-        if (n % 3 === 0 && clear(p[0], p[2], 0.5)) {
+-          s.pole([p[0], -2, p[2]], [p[0], p[1] - 0.15, p[2]], 0.14, "#8d6aa8", 0.11, 4);
+-          if (p[1] > 2) s.pole([p[0] - sx * 2.5, -2, p[2] - sz * 2.5], [p[0], p[1] * 0.6, p[2]], 0.07, "#7a5a96", 0.07, 3);
+-        }
+-        if (n % 2 === 0) lamps.push({ x: rails[1][0], y: p[1] + 0.12, z: rails[1][2], colour: COLOURS[curve === high ? 0 : 2], wake: FROM + (d - zero) / kit.level.upb / 1.41 - 4 });
+-        if (n % 9 === 0) posts.push({ x: p[0], z: p[2], colour: COLOURS[curve === high ? 0 : 2], long: p[1] * 2 + 4, wide: 1.6, strength: 0.4 });
++        const r = wave(d);
++        kit.up(s, r, () => {
++          if (last) for (let i = 0; i < 2; i++) s.pole(last[i], rails[i], 0.13, tone, 0.13, 4);
++          s.pole([rails[0][0], rails[0][1] - 0.1, rails[0][2]], [rails[1][0], rails[1][1] - 0.1, rails[1][2]], 0.08, "#f4d58a", 0.08, 3);
++          if (n % 3 === 0 && clear(p[0], p[2], 0.5)) {
++            s.pole([p[0], -2, p[2]], [p[0], p[1] - 0.15, p[2]], 0.14, "#8d6aa8", 0.11, 4);
++            if (p[1] > 2) s.pole([p[0] - sx * 2.5, -2, p[2] - sz * 2.5], [p[0], p[1] * 0.6, p[2]], 0.07, "#7a5a96", 0.07, 3);
++          }
++        });
++        if (n % 2 === 0) lamps.push({ x: rails[1][0], y: p[1] + 0.12, z: rails[1][2], colour: COLOURS[curve === high ? 0 : 2], wake: FROM + (d - zero) / kit.level.upb / 1.41 - 4, r });
++        if (n % 9 === 0) posts.push({ x: p[0], z: p[2], colour: COLOURS[curve === high ? 0 : 2], long: p[1] * 2 + 4, wide: 1.6, strength: 0.4, r });
+         last = rails;
+       }
+     }
+-    trestle(kit, s, FROM, TO + 3);
++    trestle(kit, s, FROM, TO + 3, -2, come(FROM - 14, TO + 8, { lead: 13, after: 8 }));
+   }, cloth, false);
+   kit.bulbs(FROM - 14, TO + 6, lamps);
+   kit.shine(FROM - 14, TO + 6, posts);
+@@ -180,7 +217,7 @@ export function coaster(kit) {
+   const m4 = new Matrix4(), q = new Quaternion(), pos = new Vector3(), size = new Vector3(1.9, 1.9, 1.9);
+   const ahead = new Vector3(), side = new Vector3(), up = new Vector3(), UP = new Vector3(0, 1, 0);
+   const a = [], b = [];
+-  const ride = (curve, mesh, first, d) => {
++  const ride = (curve, mesh, first, d, beat, rel) => {
+     for (let i = 0; i < mesh.count; i++) {
+       const at = d - (first + i) * 2.65;
+       curve(at - 0.5, a);
+@@ -191,7 +228,11 @@ export function coaster(kit) {
+       up.crossVectors(ahead, side);
+       q.setFromRotationMatrix(m4.makeBasis(side, up, ahead));
+       curve(at, a);
+-      pos.set(a[0], a[1] + 0.15, a[2]);
++      // only where the track is up, and not at once at either end of its sweep
++      const r = wave(at), k = risen(beat, r), r0 = rel - (first + i) * 2.65;
++      const there = k * ease(r0, -44, 8) * (1 - ease(r0, 48, 10)) * ease(beat, FROM - 8, 2) * (1 - ease(beat, TO + 2, 2));
++      pos.set(a[0], a[1] + 0.15 - (1 - k) * (a[1] + 4), a[2]);
++      size.setScalar(1.9 * Math.min(1, there));
+       mesh.setMatrixAt(i, m4.compose(pos, q, size));
+     }
+     mesh.instanceMatrix.needsUpdate = true;
+@@ -211,11 +252,12 @@ export function coaster(kit) {
+     move(FROM - 8, TO + 4, (beat) => {
+       const k = (((beat - phase) % 8) + 8) % 8 / 8;
+       // In from behind the camera and away ahead
+-      const d = here(beat) + (-34 + k * 92) * dir;
+-      if (front) ride(curve, front, 0, d);
+-      if (cars) ride(curve, cars, 1, d);
++      const rel = (-34 + k * 92) * dir, d = here(beat) + rel;
++      if (front) ride(curve, front, 0, d, beat, rel);
++      if (cars) ride(curve, cars, 1, d, beat, rel);
+       curve(d + 1, a);
+-      Object.assign(beam[0], { x: a[0], y: a[1] + 0.5, z: a[2] });
++      const lit = risen(beat, wave(d)) * ease(rel, -44, 8) * (1 - ease(rel, 48, 10)) * ease(beat, FROM - 8, 2) * (1 - ease(beat, TO + 2, 2));
++      Object.assign(beam[0], { x: a[0], y: a[1] + 0.5, z: a[2], size: 2.6 * lit });
+     });
+   }
+ 
+@@ -223,13 +265,13 @@ export function coaster(kit) {
+   overLoop(kit, 109, 104, "#ff5f8f");
+   loop(kit, 92, -18, 5.5, "#ffb347");
+   loop(kit, 104, 17, 6.5, "#b98cff");
+-  floating(kit, FROM - 4, TO + 4, 30, 13, 30);
++  floating(kit, FROM - 6, TO + 8, 30, 13, 30);
+   const far = [];
+-  draw(FROM - 12, TO + 8, (s) => shore(kit, s, FROM - 4, TO + 24, far), cloth, false);
++  draw(FROM - 12, TO + 8, (s) => shore(kit, s, FROM - 4, TO + 24, far, come(FROM - 12, TO + 8, { lead: 17, after: 12 })), cloth, false);
+   kit.bulbs(FROM - 12, TO + 8, far);
+   kit.halos(FROM - 14, TO + 6, [84, 92, 100, 108].map((beat, i) => {
+     const p = centre(beat);
+-    const at = high((p.x + p.z) * R);
+-    return { x: at[0], y: at[1], z: at[2], colour: COLOURS[i % 3], size: 3, strength: 0.3 };
++    const d = (p.x + p.z) * R, at = high(d);
++    return { x: at[0], y: at[1], z: at[2], colour: COLOURS[i % 3], size: 3, strength: 0.3, r: wave(d) };
+   }));
+ }
+diff --git a/main-site/js/game/dazzling/fair.js b/main-site/js/game/dazzling/fair.js
+index db9dd6f..fdcca10 100644
+--- a/main-site/js/game/dazzling/fair.js
++++ b/main-site/js/game/dazzling/fair.js
+@@ -2,7 +2,7 @@
+ 
+ import { Color, Group } from "../../../vendor/three.min.js";
+ import { Sculpt } from "../sculpt.js";
+-import { COLOURS, put, R } from "./kit.js";
++import { COLOURS, put, R, risen } from "./kit.js";
+ import { ease, pop, ramp, spray, thump } from "./anim.js";
+ import { rig } from "./horse.js";
+ 
+@@ -55,13 +55,15 @@ function confetti(kit) {
+ function strongmen(kit, spots) {
+   const { world, part, move, draw, cloth, lit, bulbMat, room } = kit;
+   const at = spots.map(([hit, across]) => ({ hit, p: room(hit + 5, across, 1.6, 0) })).filter((q) => q.p);
++  // Each tower comes up out of the ground well ahead and goes back down behind the line.
++  for (const a of at) a.r = { on: a.hit - 14, off: a.hit + 7.5, over: 2.5, depth: 14 };
+   draw(spots[0][0] - 16, spots.at(-1)[0] + 10, (s) => {
+-    for (const { p } of at) {
+-      s.at({ x: p.x, y: -0.65, z: p.z, ry: Math.PI / 4 }, () => {
++    for (const { p, r } of at) {
++      kit.up(s, r, () => s.at({ x: p.x, y: -0.65, z: p.z, ry: Math.PI / 4 }, () => {
+         s.box(3, 0.6, 2.2, "#8a3f8f", "#5a2a68", "#4a2058", true);
+         for (let i = 0; i < 10; i++) s.at({ y: 1.1 + i * 0.95 }, () => s.box(1 - i * 0.04, 0.95, 0.35, ["#ff4f6d", "#fff0dc", "#ffd27a"][i % 3]));
+         for (const x of [-0.75, 0.75]) s.pole([x, 0.5, 0.25], [x, 10.6, 0.25], 0.09, "#f4d58a", 0.09, 4);
+-      });
++      }));
+     }
+   }, cloth, false);
+   const weight = new Sculpt();
+@@ -81,16 +83,16 @@ function strongmen(kit, spots) {
+   const mauls = world.instanced(hammer.geometry(), cloth, at.length);
+   part(spots[0][0] - 16, spots.at(-1)[0] + 10, [pucks, bells, mauls]);
+   move(spots[0][0] - 16, spots.at(-1)[0] + 10, (b) => {
+-    at.forEach(({ p, hit }, i) => {
+-      const t = world.calm ? -9 : b - hit;
++    at.forEach(({ p, hit, r }, i) => {
++      const t = world.calm ? -9 : b - hit, low = -(1 - risen(b, r)) * r.depth;
+       // up in a third of a beat or so, then sliding back down
+       const high = t < 0 ? 0 : t < 0.8 ? 1 - (1 - t / 0.8) ** 2 : Math.max(0, 1 - (t - 1.6) / 3);
+       const rung = t > 0.8 ? Math.sin((t - 0.8) * 3) * 0.5 * Math.max(0, 1 - (t - 0.8) / 4) : 0;
+-      put(pucks, i, p.x - 0.35, 0.2 + high * 9.4, p.z - 0.35, 1 + rung * 0.2, 1, 1, Math.PI / 4);
+-      put(bells, i, p.x, 11.2, p.z, 1 + Math.abs(rung) * 0.25, undefined, undefined, Math.PI / 4, 0, rung * 0.7);
++      put(pucks, i, p.x - 0.35, 0.2 + high * 9.4 + low, p.z - 0.35, 1 + rung * 0.2, 1, 1, Math.PI / 4);
++      put(bells, i, p.x, 11.2 + low, p.z, 1 + Math.abs(rung) * 0.25, undefined, undefined, Math.PI / 4, 0, rung * 0.7);
+       // lifted over the beat before, then down hard
+       const swing = t < -1 ? 0.6 : t < -0.15 ? 0.6 - (t + 1) * 1.1 : t < 0 ? -0.34 + (t + 0.15) * 12 : 1.45;
+-      put(mauls, i, p.x - 2.4 * R - 0.6, -0.1, p.z + 2.4 * R - 0.6, 1, 1, 1, Math.PI / 4, 0, -swing);
++      put(mauls, i, p.x - 2.4 * R - 0.6, -0.1 + low, p.z + 2.4 * R - 0.6, 1, 1, 1, Math.PI / 4, 0, -swing);
+     });
+     pucks.instanceMatrix.needsUpdate = bells.instanceMatrix.needsUpdate = mauls.instanceMatrix.needsUpdate = true;
+   });
+@@ -130,8 +132,8 @@ function teacups(kit, beat, across, from, to) {
+   part(from, to, [disc, cups]);
+   move(from, to, (b) => {
+     // the ones by the lake spin away at the drop
+-    const out = beat > 48 ? 0 : world.calm ? Number(b > 48) : ease(b, 47, 1.5);
+-    const k = (world.calm ? 1 : pop(b, beat - 9, 1.6)) * (1 - out);
++    const out = ease(b, beat > 48 ? to - 2 : Math.min(47, to - 2), 1.5);
++    const k = (world.calm ? ease(b, beat - 9, 1.6) : pop(b, beat - 9, 1.6)) * (1 - out);
+     const step = world.calm ? 0 : b;
+     disc.rotation.y = step * 0.5 + out * 9;
+     disc.scale.setScalar(k);
+@@ -220,6 +222,7 @@ function cannon(kit, beat, across, from, to) {
+   barrel.rotation.y = ry;
+   part(from, to, [cart, barrel, flier]);
+   const FLY = 3.5, HIGH = 11;
++  const rise = { on: from, off: to - 2.5, over: 2, depth: 7 };
+   const where = (k, out) => {
+     out.x = at.x + (end.x - at.x) * k;
+     out.z = at.z + (end.z - at.z) * k;
+@@ -230,6 +233,9 @@ function cannon(kit, beat, across, from, to) {
+   move(from, to, (b) => {
+     const k = (b - beat) / FLY;
+     const kick = b >= beat ? Math.max(0, 1 - (b - beat) * 2) : 0;
++    const low = -(1 - risen(b, rise)) * rise.depth;
++    cart.position.y = -0.1 + low;
++    barrel.position.y = 0.2 + low;
+     barrel.rotation.z = -0.7 + (world.calm ? 0 : kick * 0.35);
+     barrel.scale.set(1 + kick * 0.35, 1 - kick * 0.2 + ease(b, beat - 1, 1) * (b < beat ? -0.15 : 0), 1 + kick * 0.35);
+     flier.visible = !world.calm && k > 0 && k < 1;
+diff --git a/main-site/js/game/dazzling/gate.js b/main-site/js/game/dazzling/gate.js
+index 553b6c7..8f64f7a 100644
+--- a/main-site/js/game/dazzling/gate.js
++++ b/main-site/js/game/dazzling/gate.js
+@@ -2,7 +2,7 @@
+ 
+ import { Color, CylinderGeometry, Group, IcosahedronGeometry } from "../../../vendor/three.min.js";
+ import { Sculpt } from "../sculpt.js";
+-import { COLOURS, FACING, put, R } from "./kit.js";
++import { COLOURS, FACING, put, R, risen } from "./kit.js";
+ import { eaves, festoon, pitch, unroll } from "./gear.js";
+ import { ease, pop, spray, thump } from "./anim.js";
+ 
+@@ -45,6 +45,10 @@ export function carousel(kit, beat, across, from, to, fly = Infinity) {
+     turning.quad(ring(i + 1, R0 * 1.12, 5.6), ring(i, R0 * 1.12, 5.6), ring(i, R0 * 1.12, 5.1), ring(i + 1, R0 * 1.12, 5.1), i % 2 ? "#f4d58a" : "#8a3f8f");
+   }
+   turning.pole([0, 7.9, 0], [0, 9.3, 0], 0.1, "#f4d58a", 0.05, 4);
++  // Up out of the ground, horses and all, and down again before it is done with.
++  const rise = { on: from, off: to - 1, over: 2.5, depth: 10 };
++  // (one that flies has left already)
++  if (fly < Infinity) rise.off = undefined;
+   const spin = new Group();
+   spin.add(turning.mesh(cloth, true));
+   // One that flies off takes its lamps with it.
+@@ -76,7 +80,7 @@ export function carousel(kit, beat, across, from, to, fly = Infinity) {
+     // winding up, then away, faster and faster
+     const wound = world.calm ? 0 : Math.max(0, b - fly + 4);
+     const off = world.calm ? 0 : Math.max(0, b - fly);
+-    const lift = off * off * 0.55 + off * 0.8;
++    const lift = off * off * 0.55 + off * 0.8 - (1 - risen(b, rise)) * rise.depth;
+     const turn = world.calm ? 0 : b * 0.16 + wound * wound * 0.09;
+     spin.rotation.set(off ? Math.sin(off * 2) * 0.08 : 0, -turn, off ? Math.cos(off * 2) * 0.08 : 0);
+     spin.position.y = y + lift;
+@@ -96,9 +100,9 @@ export function carousel(kit, beat, across, from, to, fly = Infinity) {
+   const lamps = [], glows = [];
+   for (let i = 0; i < 24; i++) {
+     const a = (i / 24) * Math.PI * 2;
+-    lamps.push({ x: at.x + Math.cos(a) * R0 * 1.14, y: y + 5.35, z: at.z + Math.sin(a) * R0 * 1.14, colour: COLOURS[i % 3], wake: beat - 8, size: 0.2 });
++    lamps.push({ x: at.x + Math.cos(a) * R0 * 1.14, y: y + 5.35, z: at.z + Math.sin(a) * R0 * 1.14, colour: COLOURS[i % 3], wake: beat - 8, size: 0.2, r: rise });
+   }
+-  glows.push({ x: at.x, y: y + 3.2, z: at.z, colour: "#ffb45e", size: 6, strength: 0.35, wake: beat - 8 });
++  glows.push({ x: at.x, y: y + 3.2, z: at.z, colour: "#ffb45e", size: 6, strength: 0.35, wake: beat - 8, r: rise });
+   if (!flies) {
+     kit.bulbs(from, to, lamps);
+     kit.halos(from, to, glows);
+@@ -125,6 +129,8 @@ function balloons(kit, spots, from, to) {
+   part(from, to, [mesh, strings]);
+   move(from, to, (b, t) => {
+     spots.forEach((p, n) => {
++      // blown up from their ties well ahead, and gone small before they are done with
++      const grown = ease(b, Math.max(from, p.beat - 13), 2.5) * (1 - ease(b, to - 4, 3.5));
+       for (let k = 0; k < each; k++) {
+         const i = n * each + k, a = k * 2.3;
+         const nod = world.calm ? 0 : Math.sin(Math.PI * b + n) * 0.09;
+@@ -134,9 +140,9 @@ function balloons(kit, spots, from, to) {
+         const wide = p.side * gone * gone * 0.45 * R;
+         const x = p.x + wide + Math.cos(a) * 0.7 + Math.sin(t * 1.3 + i) * 0.18;
+         const z = p.z - wide + Math.sin(a) * 0.7 + Math.cos(t * 1.1 + i) * 0.18;
+-        const y = 2.6 + (k % 3) * 0.6 + nod + gone * gone * 0.35 + gone;
+-        put(mesh, i, x + gone * Math.cos(a) * 0.3, y, z + gone * Math.sin(a) * 0.3, 0.48, 0.6, 0.48);
+-        put(strings, i, (x + p.x) / 2, (y - 0.6 - 0.65) / 2, (z + p.z) / 2, 1, gone ? 0 : y - 0.6 + 0.65, 1);
++        const y = 2.6 + (k % 3) * 0.6 + nod + gone * gone * 0.35 + gone - (1 - grown) * 3;
++        put(mesh, i, x + gone * Math.cos(a) * 0.3, y, z + gone * Math.sin(a) * 0.3, 0.48 * grown, 0.6 * grown, 0.48 * grown);
++        put(strings, i, (x + p.x) / 2, (y - 0.6 - 0.65) / 2, (z + p.z) / 2, 1, gone ? 0 : (y - 0.6 + 0.65) * Math.min(1, grown * 3), 1);
+       }
+     });
+     mesh.instanceMatrix.needsUpdate = strings.instanceMatrix.needsUpdate = true;
+@@ -168,13 +174,15 @@ export function gate(kit) {
+ 
+   // Fences of posts and strings from the car park to the midway
+   const flags = [];
+-  draw(-20, 52, (s) => {
++  // They stand from the start and sink behind the line.
++  const sinks = (beat) => ({ off: beat + 10, over: 2.5 });
++  draw(-20, 58, (s) => {
+     for (const across of [6.4, -6.4]) {
+-      const { list } = festoon(kit, s, across > 0 ? -5 : -4, 44, across, { every: 4, tall: 2.4, flags });
+-      kit.bulbs(-20, 52, list);
++      const { list } = festoon(kit, s, across > 0 ? -5 : -4, 44, across, { every: 4, tall: 2.4, flags, up: sinks });
++      kit.bulbs(-20, 58, list);
+     }
+   });
+-  unroll(kit, flags, -20, 52);
++  unroll(kit, flags, -20, 58);
+   // Booths by the gate, stalls down the midway
+   const stalls = { booth: [[2, 10], [2, -10], [12, -9.5]], food: [[20, 9.5], [34, -9], [45, 9]], drinks: [[23, -9], [37, 9.5], [48, -9.5]] };
+   for (const [name, list] of Object.entries(stalls)) {
+@@ -185,10 +193,10 @@ export function gate(kit) {
+       if (!shops) return;
+       // They spin open, their fronts ending up back towards the camera and in to the path.
+       spots.forEach(({ p, b }, i) => {
+-        const k = world.calm ? 1 : pop(beat, b - 8, 1.6);
++        const k = world.calm ? ease(beat, b - 8, 1.6) : pop(beat, b - 8, 1.6);
+         const knock = world.calm ? 0 : thump(beat / 2) * 0.02;
+         // At the drop they spin down into the lake.
+-        const out = world.calm ? Number(beat > 48) : ease(beat, 47 + (i % 3) * 0.4, 1.5);
++        const out = ease(beat, 47 + (i % 3) * 0.4, 1.5);
+         const w = 2.7 * k * (1 - out);
+         put(shops, i, p.x, -0.65 - out * 2, p.z, w, w * (1 + knock), w, Math.PI + FACING + (1 - k) * 5 + out * 8);
+       });
+@@ -197,7 +205,7 @@ export function gate(kit) {
+     kit.halos(-20, 58, spots.map(({ p, b }) => ({ x: p.x - R, y: 2.2, z: p.z - R, colour: "#ffcf80", size: 2, strength: 0.2, wake: b - 4 })));
+   }
+ 
+-  carousel(kit, 27, 12, 6, 46);
++  carousel(kit, 27, 12, 6, 48.5);
+   carousel(kit, 41, -12.5, 20, 58, 36);
+ 
+   // Tents near and far
+diff --git a/main-site/js/game/dazzling/gear.js b/main-site/js/game/dazzling/gear.js
+index 58e8929..05fef21 100644
+--- a/main-site/js/game/dazzling/gear.js
++++ b/main-site/js/game/dazzling/gear.js
+@@ -2,7 +2,7 @@
+ 
+ import { Sculpt } from "../sculpt.js";
+ import { COLOURS, FACING, put, R } from "./kit.js";
+-import { pop, ramp, thump } from "./anim.js";
++import { ease, pop, ramp, thump } from "./anim.js";
+ 
+ const CLOTHS = [["#ff4f6d", "#fff0dc"], ["#2fb6c8", "#fff0dc"], ["#8a5ad8", "#ffd27a"], ["#ff8a3d", "#fff0dc"]];
+ 
+@@ -73,7 +73,7 @@ export function swan(s) {
+ }
+ 
+ // Posts with strings of lamps and flags between them, along one side of the way.
+-export function festoon(kit, s, from, to, across, { every = 4, tall = 3.4, foot = -0.65, flags = null, sea = false } = {}) {
++export function festoon(kit, s, from, to, across, { every = 4, tall = 3.4, foot = -0.65, flags = null, sea = false, up } = {}) {
+   const list = [], under = [];
+   let last = null;
+   for (let b = from; b <= to; b += every) {
+@@ -82,13 +82,18 @@ export function festoon(kit, s, from, to, across, { every = 4, tall = 3.4, foot
+       last = null;
+       continue;
+     }
+-    s.pole([p.x, foot - 1.4, p.z], [p.x, tall, p.z], 0.1, "#3f2a55", 0.07, 4);
++    const r = up?.(b, across > 0 ? 0 : 0.6);
++    kit.up(s, r, () => s.pole([p.x, foot - 1.4, p.z], [p.x, tall, p.z], 0.1, "#3f2a55", 0.07, 4));
+     const top = [p.x, tall, p.z];
+     if (last) {
+-      kit.string(list, last, top, 0.8, 9, "#ffd58a", b - every);
+-      if (flags) bunting(s, last, top, 1.5, 9, flags, b - every);
++      // The cord runs out from the post before, once this one is up.
++      const run = r && { from: last, on: (r.on ?? -1e9) + 1, off: (r.off ?? 1e9) - 1, over: r.over };
++      kit.string(list, last, top, 0.8, 9, "#ffd58a", b - every, run);
++      const n = flags?.length;
++      if (flags) kit.up(s, run, () => bunting(s, last, top, 1.5, 9, flags, b - every));
++      if (run) flags?.slice(n).forEach((f) => (f.off = run.off - 0.5));
+     }
+-    if (sea) under.push({ x: p.x, z: p.z, colour: "#ffb45e", long: 6, wide: 1.4, wake: b });
++    if (sea) under.push({ x: p.x, z: p.z, colour: "#ffb45e", long: 6, wide: 1.4, wake: b, r });
+     last = top;
+   }
+   return { list, under };
+@@ -108,8 +113,8 @@ export function pitch(kit, list, from, to) {
+     move(from, to, (beat) => {
+       mine.forEach((t, i) => {
+         // diving away, it shoots up a touch first
+-        const out = t.off === undefined ? 0 : world.calm ? Number(beat > t.off) : ramp(beat, t.off, 1.6);
+-        const k = (world.calm ? 1 : pop(beat, t.up, 1.5)) * (1 - out * out);
++        const out = t.off === undefined ? 0 : ramp(beat, t.off, 1.6);
++        const k = (world.calm ? ease(beat, t.up, 1.5) : pop(beat, t.up, 1.5)) * (1 - out * out);
+         const knock = world.calm ? 0 : thump((beat + (i % 2)) / 2) * 0.03 * (i % 3 ? 1 : 1.6);
+         const wide = t.r * k * (1 - knock * 0.5);
+         const hop = Math.sin(Math.min(1, out * 2) * Math.PI) * 1.5 - out * out * 3;
+@@ -132,7 +137,7 @@ export function unroll(kit, flags, from, to) {
+   part(from, to, [mesh]);
+   move(from, to, (beat) => {
+     flags.forEach((f, i) => {
+-      const k = world.calm ? 1 : pop(beat, f.beat - 8 + (i % 9) * 0.12, 0.8);
++      const k = (world.calm ? 1 : pop(beat, f.beat - 8 + (i % 9) * 0.12, 0.8)) * (f.off === undefined ? 1 : 1 - ease(beat, f.off + (i % 9) * 0.06, 0.8));
+       const wave = world.calm ? 0 : Math.sin(Math.PI * beat - i * 0.7) * 0.45;
+       put(mesh, i, f.x, f.y, f.z, 1, k, 1, f.ry, wave);
+     });
+diff --git a/main-site/js/game/dazzling/kit.js b/main-site/js/game/dazzling/kit.js
+index 51d1159..2433896 100644
+--- a/main-site/js/game/dazzling/kit.js
++++ b/main-site/js/game/dazzling/kit.js
+@@ -11,6 +11,26 @@ import { model } from "./models.js";
+ export const R = Math.SQRT1_2;
+ export const clamp01 = (v) => Math.max(0, Math.min(1, v));
+ export const smooth = (v) => v * v * (3 - 2 * v);
++// Scenery comes up at beat `on` and goes down at `off`, each over `over` beats: 0 is away, 1 in place.
++// One with `from` grows out of that point, any other rises `depth` from under the ground or water.
++export const risen = (beat, r) => !r ? 1
++  : smooth(clamp01((beat - (r.on ?? -1e9)) / (r.over ?? 2))) * (1 - smooth(clamp01((beat - (r.off ?? 1e9)) / (r.over ?? 2))));
++export const sunk = (r, k, y) => (r && !r.from ? (1 - k) * (r.depth ?? y + 3.4) : 0);
++// Where a small thing of a risen piece is.
++const spot = [0, 0, 0];
++function placed(r, k, x, y, z) {
++  const a = r?.from;
++  spot[0] = a ? a[0] + (x - a[0]) * k : x;
++  spot[1] = a ? a[1] + (y - a[1]) * k : y - sunk(r, k, y);
++  spot[2] = a ? a[2] + (z - a[2]) * k : z;
++  return spot;
++}
++// When the things of one stretch come and go: each a while before the line and after it, none together.
++export const come = (from, to, { lead = 10, after = 9, over = 2 } = {}) => (beat, later = 0) => ({
++  on: Math.max(beat - lead, from + Math.max(0, beat - from) * 0.2) + later,
++  off: Math.min(beat + after, to - over - 1) + later,
++  over,
++});
+ // Turns a thing so its x runs across the way ahead and its front faces back down it.
+ export const FACING = Math.PI / 4;
+ export const COLOURS = ["#ffd27a", "#ff5f8f", "#63e0ff", "#b98cff", "#8dff9c"];
+@@ -129,7 +149,39 @@ export function makeKit(world, stage) {
+   const draw = (from, to, fn, mat = solid, shadow = true) => {
+     const s = new Sculpt();
+     fn(s);
+-    if (s.pos.length) part(from, to, [s.mesh(mat, shadow)]);
++    if (!s.pos.length) return;
++    const mesh = s.mesh(mat, shadow);
++    part(from, to, [mesh]);
++    if (s.risers) raise(from, to, mesh.geometry, s.risers);
++  };
++  // Draws with `fn` a piece that comes and goes as `r` says (see `risen`).
++  const up = (s, r, fn) => {
++    const i = s.pos.length;
++    fn(s);
++    if (r && s.pos.length > i) (s.risers ??= []).push({ i, j: s.pos.length, r });
++  };
++  // Moves the pieces of a drawn mesh, each as one.
++  const raise = (from, to, geo, pieces) => {
++    const attr = geo.attributes.position, base = attr.array.slice();
++    let deepest = 0;
++    for (const { i, j, r } of pieces) {
++      if (r.from) continue;
++      for (let n = i + 1; n < j; n += 3) r.depth = Math.max(r.depth ?? 0, base[n] + 3.4);
++      deepest = Math.max(deepest, r.depth);
++    }
++    geo.computeBoundingSphere();
++    geo.boundingSphere.radius += deepest;
++    const was = new Array(pieces.length).fill(1);
++    movers.push({ from, to, move: (beat) => {
++      pieces.forEach(({ i, j, r }, n) => {
++        const k = risen(beat, r);
++        if (k === was[n]) return;
++        was[n] = k;
++        const a = r.from, v = attr.array;
++        for (let p = i; p < j; p++) v[p] = a ? a[p % 3] + (base[p] - a[p % 3]) * k : p % 3 === 1 ? base[p] - (1 - k) * r.depth : base[p];
++        attr.needsUpdate = true;
++      });
++    } });
+   };
+   const move = (from, to, fn) => movers.push({ from, to, move: fn });
+ 
+@@ -159,18 +211,26 @@ export function makeKit(world, stage) {
+       mesh.setColorAt(i, base[i]);
+     });
+     part(from, to, [mesh]);
+-    let shown = NaN;
++    let shown = NaN, was = NaN;
++    const moving = list.map((b) => b.r ?? (b.up !== undefined || b.off !== undefined ? { on: b.up, off: b.off, over: 1, depth: 0 } : null));
+     move(from, to, (beat) => {
+       const step = world.calm ? 0 : Math.floor(beat);
+-      if (step === shown) return;
++      let sum = 0;
++      moving.forEach((r, i) => { if (r) sum += risen(beat, r) * (1 + (i % 7)); });
++      if (step === shown && sum === was) return;
+       shown = step;
++      was = sum;
+       list.forEach((b, i) => {
+         const on = b.wake === undefined || beat >= b.wake - 3;
+-        if (b.up !== undefined) put(mesh, i, b.x, b.y, b.z, (beat >= b.up + 1 || world.calm) && !(beat > b.off) ? b.size ?? 0.16 : 0);
+-        mesh.instanceMatrix.needsUpdate = true;
++        const r = moving[i];
++        if (r) {
++          const k = risen(beat, r), p = placed(r, k, b.x, b.y, b.z);
++          put(mesh, i, p[0], p[1], p[2], (b.size ?? 0.16) * Math.min(1, k * 3));
++        }
+         const k = !on ? 0.16 : (((b.n ?? i) - step) % 3 + 3) % 3 === 0 ? 1.15 : 0.62;
+         mesh.setColorAt(i, paint.copy(base[i]).multiplyScalar(k));
+       });
++      mesh.instanceMatrix.needsUpdate = true;
+       mesh.instanceColor.needsUpdate = true;
+     });
+     return mesh;
+@@ -189,8 +249,9 @@ export function makeKit(world, stage) {
+         const off = h.off === undefined || world.calm ? 0 : smooth(clamp01(beat - h.off));
+         const on = (h.wake === undefined ? 1 : smooth(clamp01((beat - h.wake + 4) / 1.5))) * (1 - off);
+         // breathing over two beats, or four for the slow ones
+-        const k = h.size * on * (1 + (world.calm ? 0 : 0.07 * Math.sin((Math.PI * beat) / (h.slow ? 2 : 1))));
+-        m4.compose(at.set(h.x, h.y, h.z), c, size.set(k, k, k));
++        const up = risen(beat, h.r), p = placed(h.r, up, h.x, h.y, h.z);
++        const k = h.size * on * Math.min(1, up * 1.5) * (1 + (world.calm ? 0 : 0.07 * Math.sin((Math.PI * beat) / (h.slow ? 2 : 1))));
++        m4.compose(at.set(p[0], p[1], p[2]), c, size.set(k, k, k));
+         mesh.setMatrixAt(i, m4);
+       });
+       mesh.instanceMatrix.needsUpdate = true;
+@@ -219,7 +280,7 @@ export function makeKit(world, stage) {
+         const wide = h.wide * (1 + 0.12 * Math.sin(t * (h.slow ? 1 : 2.4) + i * 2.1));
+         const long = h.long * (1 + 0.08 * Math.sin(t * (h.slow ? 0.7 : 1.6) + i));
+         const off = h.off === undefined || world.calm ? 0 : clamp01(beat - h.off);
+-        const on = (h.wake === undefined ? 1 : clamp01((beat - h.wake + 4) / 1.5)) * (1 - off);
++        const on = (h.wake === undefined ? 1 : clamp01((beat - h.wake + 4) / 1.5)) * (1 - off) * risen(beat, h.r);
+         put(mesh, i, h.x - (sx * long) / 2, sea.y + 0.2, h.z - (sz * long) / 2, wide * on, 1, long * on, yaw);
+       });
+       mesh.instanceMatrix.needsUpdate = true;
+@@ -228,17 +289,17 @@ export function makeKit(world, stage) {
+ 
+   // A lamp post with its glow, and its picture in the water if there is any.
+   const lamps = [];
+-  const lamp = (s, x, z, { y = 0, tall = 3, colour = "#ffd27a", wake, sea = false, foot = y - 0.6 } = {}) => {
+-    s.pole([x, foot, z], [x, y + tall, z], 0.1, "#3a2a52", 0.07, 4);
+-    lamps.push({ x, y: y + tall + 0.2, z, colour, wake, sea });
++  const lamp = (s, x, z, { y = 0, tall = 3, colour = "#ffd27a", wake, sea = false, foot = y - 0.6, r } = {}) => {
++    up(s, r, () => s.pole([x, foot, z], [x, y + tall, z], 0.1, "#3a2a52", 0.07, 4));
++    lamps.push({ x, y: y + tall + 0.2, z, colour, wake, sea, r });
+   };
+   // Strings of bulbs hanging from one point to another.
+-  const string = (list, a, b, sag, n, colour, wake) => {
++  const string = (list, a, b, sag, n, colour, wake, r) => {
+     for (let i = 0; i <= n; i++) {
+       const k = i / n;
+       list.push({
+         x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k - sag * 4 * k * (1 - k),
+-        z: a[2] + (b[2] - a[2]) * k, colour: typeof colour === "string" ? colour : colour[i % colour.length], wake,
++        z: a[2] + (b[2] - a[2]) * k, colour: typeof colour === "string" ? colour : colour[i % colour.length], wake, r,
+       });
+     }
+   };
+@@ -294,7 +355,7 @@ export function makeKit(world, stage) {
+   };
+ 
+   return {
+-    world, level, rand, pick, any, centre, beside, line, clear, hides, room, part, draw, move, borrow, bulbs, halos, shine,
++    world, level, rand, pick, any, centre, beside, line, clear, hides, room, part, draw, up, move, borrow, bulbs, halos, shine,
+     lamp, light, string, finish, plane, bead, matrix, own, group, colour: new Color(), ...mats,
+   };
+ }
+diff --git a/main-site/js/game/dazzling/lake.js b/main-site/js/game/dazzling/lake.js
+index d9b1df1..12bdd5a 100644
+--- a/main-site/js/game/dazzling/lake.js
++++ b/main-site/js/game/dazzling/lake.js
+@@ -2,13 +2,17 @@
+ 
+ import { BoxGeometry, Color } from "../../../vendor/three.min.js";
+ import { Sculpt } from "../sculpt.js";
+-import { COLOURS, put, R } from "./kit.js";
++import { COLOURS, come, put, risen, R, sunk } from "./kit.js";
+ import { deck, eaves, festoon, swan, tent } from "./gear.js";
+ 
+ // Swan boats circling where there is room, as [beat, across].
+ export function swans(kit, spots, from, to) {
+   const { world, part, move, cloth, level } = kit;
+-  const at = spots.map(([b, across]) => kit.room(b, across, 3.4, 0)).filter(Boolean);
++  const when = come(from, to);
++  const at = spots.map(([b, across], i) => {
++    const p = kit.room(b, across, 3.4, 0);
++    return p && { ...p, r: { ...when(b, (i % 3) * 0.4), depth: 4.5 } };
++  }).filter(Boolean);
+   if (!at.length) return;
+   const s = new Sculpt();
+   swan(s);
+@@ -20,58 +24,75 @@ export function swans(kit, spots, from, to) {
+     at.forEach((p, i) => {
+       const a = i * 2.1 + (world.calm ? 0 : b * 0.12) * (i % 2 ? 1 : -1);
+       const nod = world.calm ? 0 : Math.sin(Math.PI * (b + i)) * 0.07;
+-      put(mesh, i, p.x + Math.cos(a) * 1.6, y + nod, p.z + Math.sin(a) * 1.6, 1.15, 1.15, 1.15, (i % 2 ? -1 : 1) * Math.PI / 2 - a, 0, nod * 0.4);
++      const k = risen(b, p.r), size = 1.15 * Math.min(1, k * 3);
++      put(mesh, i, p.x + Math.cos(a) * 1.6, y + nod - sunk(p.r, k, y), p.z + Math.sin(a) * 1.6, size, size, size, (i % 2 ? -1 : 1) * Math.PI / 2 - a, 0, nod * 0.4);
+     });
+     mesh.instanceMatrix.needsUpdate = true;
+   });
+ }
+ 
+-// Paper lanterns drifting on the water.
+-export function floating(kit, from, to, count, near = 7, far = 26) {
++// Paper lanterns drifting on the water, surfacing ahead of the line. `until` keeps them up to the end.
++export function floating(kit, from, to, count, near = 7, far = 26, until) {
+   const { world, own, part, move, pick, rand, level, bulbMat } = kit;
+   const bits = [];
+   for (let n = 0; bits.length < count && n < count * 4; n++) {
+-    const p = kit.beside(pick(from + 4, to - 4), (rand() > 0.5 ? 1 : -1) * pick(near, far), pick(-4, 4));
+-    if (kit.clear(p.x, p.z, 1)) bits.push({ ...p, k: rand() * 6, colour: ["#ffb45e", "#ff8a6a", "#ffd58a"][bits.length % 3] });
++    const beat = pick(from + 4, to - 4);
++    const p = kit.beside(beat, (rand() > 0.5 ? 1 : -1) * pick(near, far), pick(-4, 4));
++    if (!kit.clear(p.x, p.z, 1)) continue;
++    const r = { ...come(from, until ?? to)(beat, (bits.length % 5) * 0.25), depth: 2.4 };
++    if (until) r.off = undefined;
++    bits.push({ ...p, r, k: rand() * 6, colour: ["#ffb45e", "#ff8a6a", "#ffd58a"][bits.length % 3] });
+   }
++  const end = until ?? to;
+   const mesh = world.instanced(new BoxGeometry(0.42, 0.5, 0.42), bulbMat, bits.length);
+   const c = new Color();
+   bits.forEach((p, i) => mesh.setColorAt(i, c.set(p.colour)));
+-  part(from, to, [mesh]);
+-  move(from, to, (b, t) => {
++  part(from, end, [mesh]);
++  move(from, end, (b, t) => {
+     const y = (level.waterAt(b)?.y ?? -0.55) + 0.42;
+-    bits.forEach((p, i) => put(mesh, i, p.x + Math.sin(t * 0.3 + p.k) * 0.5, y + Math.sin(t * 1.4 + p.k) * 0.08, p.z + Math.cos(t * 0.25 + p.k) * 0.5, 1, 1, 1, p.k + t * 0.1));
++    bits.forEach((p, i) => {
++      const k = risen(b, p.r), size = Math.min(1, k * 3);
++      put(mesh, i, p.x + Math.sin(t * 0.3 + p.k) * 0.5, y + Math.sin(t * 1.4 + p.k) * 0.08 - sunk(p.r, k, y), p.z + Math.cos(t * 0.25 + p.k) * 0.5, size, size, size, p.k + t * 0.1);
++    });
+     mesh.instanceMatrix.needsUpdate = true;
+   });
+-  kit.halos(from, to, bits.map((p) => ({ x: p.x, y: 0, z: p.z, colour: p.colour, size: 0.95, strength: 0.4 })));
+-  kit.shine(from, to, bits.map((p) => ({ x: p.x, z: p.z, colour: p.colour, long: 3, wide: 0.9, strength: 0.45 })));
++  kit.halos(from, end, bits.map((p) => ({ x: p.x, y: 0, z: p.z, colour: p.colour, size: 0.95, strength: 0.4, r: p.r })));
++  kit.shine(from, end, bits.map((p) => ({ x: p.x, z: p.z, colour: p.colour, long: 3, wide: 0.9, strength: 0.45, r: p.r })));
+ }
+ 
+ // The far shore: dark tents with a few lit windows.
+-export function shore(kit, s, from, to, list) {
++export function shore(kit, s, from, to, list, up) {
+   const { beside, pick, rand } = kit;
+   for (let beat = from; beat < to; beat += 2.4) {
+     for (const side of [-1, 1]) {
+       const p = beside(beat + pick(-1, 1), side * pick(38, 54), pick(-4, 4));
+       if (!kit.clear(p.x, p.z, 5)) continue;
+       const r = pick(2.2, 4.6);
+-      s.at({ x: p.x, z: p.z, y: -0.8 }, () => s.shard(r, r * pick(0.8, 1.5), "#2c1f55", "#46306e", 7));
+-      s.at({ x: p.x, z: p.z, y: -0.8 }, () => s.box(r * 2.6, 0.9, r * 2.6, "#1d1440", "#181038"));
+-      for (let i = 0; i < 3; i++) list.push({ x: p.x + pick(-r, r), y: pick(0.4, 1.8), z: p.z + pick(-r, r), colour: COLOURS[Math.floor(rand() * 2)], size: 0.22 });
++      const when = up?.(beat, pick(0, 1.5));
++      kit.up(s, when, () => {
++        s.at({ x: p.x, z: p.z, y: -0.8 }, () => s.shard(r, r * pick(0.8, 1.5), "#2c1f55", "#46306e", 7));
++        s.at({ x: p.x, z: p.z, y: -0.8 }, () => s.box(r * 2.6, 0.9, r * 2.6, "#1d1440", "#181038"));
++      });
++      for (let i = 0; i < 3; i++) list.push({ x: p.x + pick(-r, r), y: pick(0.4, 1.8), z: p.z + pick(-r, r), colour: COLOURS[Math.floor(rand() * 2)], size: 0.22, r: when });
+     }
+   }
+ }
+ 
+-export function piers(kit, s, spots, from, to) {
++export function piers(kit, s, spots, from, to, up) {
+   const near = [];
+   spots.forEach(([beat, across, style], i) => {
+     const p = kit.room(beat, across, 4, 4.5);
+     if (!p) return;
+-    deck(s, p.x, p.z, 6, 4.5, -0.1);
+-    for (const k of [-2.7, 2.7]) kit.lamp(s, p.x + k * R - 1.4 * R, p.z - k * R - 1.4 * R, { y: -0.1, tall: 2.6, colour: COLOURS[i % 2], wake: beat - 3, sea: true });
++    const r = up?.(beat);
++    kit.up(s, r, () => deck(s, p.x, p.z, 6, 4.5, -0.1));
++    for (const k of [-2.7, 2.7]) kit.lamp(s, p.x + k * R - 1.4 * R, p.z - k * R - 1.4 * R, { y: -0.1, tall: 2.6, colour: COLOURS[i % 2], wake: beat - 3, sea: true, r });
+     if (style !== undefined) {
+-      tent(s, p.x + R, p.z + R, 1.8, -0.1, style, 1.6);
++      // the tent goes up once its deck is out
++      const later = r && { ...r, on: r.on + 0.8, off: r.off - 0.5 };
++      kit.up(s, later, () => tent(s, p.x + R, p.z + R, 1.8, -0.1, style, 1.6));
++      const n = near.length;
+       eaves(near, p.x + R, p.z + R, 1.8, -0.1, beat - 3, 1.6);
++      for (const lamp of near.slice(n)) lamp.r = later;
+     }
+   });
+   kit.bulbs(from, to, near);
+@@ -81,18 +102,20 @@ export function piers(kit, s, spots, from, to) {
+ export function lake(kit) {
+   const { draw, cloth } = kit;
+   const far = [], strings = [], under = [];
+-  draw(44, 86, (s) => {
++  // It all comes up out of the lake as the drop lands, and sinks again behind the line.
++  const up = come(48, 92);
++  draw(44, 92, (s) => {
+     for (const across of [7, -7]) {
+-      const got = festoon(kit, s, 50, 78, across, { every: 4, tall: 2.8, sea: true });
++      const got = festoon(kit, s, 50, 78, across, { every: 4, tall: 2.8, sea: true, up });
+       strings.push(...got.list);
+       under.push(...got.under);
+     }
+-    piers(kit, s, [[50, 11, 0], [54, -11.5, 1], [60, 12, 2], [65, -12, 3], [71, 11.5, 1], [76, -11, 0], [80, 13]], 44, 86);
++    piers(kit, s, [[50, 11, 0], [54, -11.5, 1], [60, 12, 2], [65, -12, 3], [71, 11.5, 1], [76, -11, 0], [80, 13]], 44, 92, up);
+   }, cloth);
+-  kit.bulbs(44, 86, strings);
+-  kit.shine(44, 86, under);
+-  draw(44, 86, (s) => shore(kit, s, 46, 92, far), cloth, false);
+-  kit.bulbs(44, 86, far);
+-  swans(kit, [[57, -18], [63, 15], [68, -16], [74, 17], [53, 20]], 46, 86);
+-  floating(kit, 46, 82, 34);
++  kit.bulbs(44, 92, strings);
++  kit.shine(44, 92, under);
++  draw(44, 92, (s) => shore(kit, s, 46, 92, far, come(48, 92, { lead: 16, after: 14 })), cloth, false);
++  kit.bulbs(44, 92, far);
++  swans(kit, [[57, -18], [63, 15], [68, -16], [74, 17], [53, 20]], 48, 90);
++  floating(kit, 48, 84, 34);
+ }
+diff --git a/main-site/js/game/dazzling/lively.js b/main-site/js/game/dazzling/lively.js
+index 424de1d..67edb1d 100644
+--- a/main-site/js/game/dazzling/lively.js
++++ b/main-site/js/game/dazzling/lively.js
+@@ -3,6 +3,7 @@
+ import { BoxGeometry, Color, CylinderGeometry } from "../../../vendor/three.min.js";
+ import { Sculpt } from "../sculpt.js";
+ import { put, R } from "./kit.js";
++import { ease } from "./anim.js";
+ import { spray } from "./anim.js";
+ import { swan } from "./gear.js";
+ 
+@@ -45,13 +46,14 @@ function takeoff(kit, flights, from, to) {
+   move(from, to, (b) => {
+     birds.forEach((s, n) => {
+       const t = world.calm ? 0 : Math.max(0, b - s.hit);
+-      const gone = t > 9 || b < s.hit - 12;
++      // up out of the water, and dwindling once well away
++      const up = ease(b, s.hit - 12 + s.i * 0.2, 2), size = 1.2 * Math.min(1, up * 3) * (1 - ease(t, 8, 2));
+       // forwards and outwards, climbing
+       const x = s.x + t * t * 0.14 + t * 1.6 + s.side * t * 0.7 * R;
+       const z = s.z + t * t * 0.14 + t * 1.6 - s.side * t * 0.7 * R;
+-      const y = -0.45 + t * t * 0.17;
++      const y = -0.45 + t * t * 0.17 - (1 - up) * 3.5;
+       const flap = t > 0 ? Math.sin(t * Math.PI * 1.6 + s.i) * 0.85 : -1.2;
+-      const k = gone ? 0 : 1.2;
++      const k = size;
+       put(bodies, n, x, y, z, k, k, k, -Math.PI / 4, 0, Math.min(0.35, t * 0.12));
+       for (let w = 0; w < 2; w++) {
+         put(wings, n * 2 + w, x, y + 0.75, z, k, k, k * (w ? -1 : 1) * (t > 0 ? 1 : 0.3), -Math.PI / 4, -flap * (w ? -1 : 1));
+@@ -84,11 +86,12 @@ export function release(kit, count, start, sweep, from, to, at, spread = [9, 34]
+     const t = world.calm ? 0 : b;
+     bits.forEach((p, i) => {
+       const age = world.calm ? 0 : Math.max(0, b - p.up) * level.spb;
+-      // a little hop as it is let go, then steadily up
+-      const y = sea + 0.4 + Math.min(age, 1) * 0.5 + age * p.v + Math.sin(t * 1.3 + p.sway) * 0.08;
++      // they surface first, a little hop as each is let go, then steadily up
++      const on = ease(b, from + (i % 17) * 0.15, 2), size = p.size * Math.min(1, on * 3) * (1 - ease(b, to - 4, 4));
++      const y = sea + 0.4 + Math.min(age, 1) * 0.5 + age * p.v + Math.sin(t * 1.3 + p.sway) * 0.08 - (1 - on) * 2.4;
+       const x = p.x + Math.sin(t * 0.2 + p.sway) * (0.4 + age * 0.15), z = p.z + Math.cos(t * 0.17 + p.sway) * (0.4 + age * 0.15);
+-      put(mesh, i, x, y, z, p.size);
+-      put(flame, i, x, y - 0.42 * p.size, z, p.size);
++      put(mesh, i, x, y, z, size);
++      put(flame, i, x, y - 0.42 * p.size, z, size);
+     });
+     mesh.instanceMatrix.needsUpdate = flame.instanceMatrix.needsUpdate = true;
+   });
+diff --git a/main-site/js/game/dazzling/show.js b/main-site/js/game/dazzling/show.js
+index c5ab80e..0d4e6ab 100644
+--- a/main-site/js/game/dazzling/show.js
++++ b/main-site/js/game/dazzling/show.js
+@@ -2,7 +2,7 @@
+ // and beams of light behind the pyramid.
+ 
+ import { OctahedronGeometry } from "../../../vendor/three.min.js";
+-import { clamp01, COLOURS, put, R } from "./kit.js";
++import { clamp01, come, COLOURS, put, R } from "./kit.js";
+ import { beams } from "./wheels.js";
+ import { floating, piers, shore, swans } from "./lake.js";
+ import { festoon } from "./gear.js";
+@@ -153,23 +153,25 @@ export function fireworks(kit) {
+ export function show(kit) {
+   const { draw, cloth, level } = kit;
+   const strings = [], under = [], far = [];
++  // Up out of the new lake after the flash, and down again behind the line.
++  const up = come(208.2, 290, { lead: 12 });
+   draw(206, 290, (s) => {
+     for (const across of [7, -7]) {
+-      const got = festoon(kit, s, 214, 266, across, { every: 4, tall: 2.8, sea: true });
++      const got = festoon(kit, s, 214, 266, across, { every: 4, tall: 2.8, sea: true, up });
+       strings.push(...got.list);
+       under.push(...got.under);
+     }
+-    piers(kit, s, [[214, 11.5, 3], [220, -12.5, 1], [228, 12, 0], [234, -12.5, 2], [242, 11, 1], [248, -11.5, 3], [256, 12, 2], [262, -11, 0], [268, 13, 3]], 206, 290);
++    piers(kit, s, [[214, 11.5, 3], [220, -12.5, 1], [228, 12, 0], [234, -12.5, 2], [242, 11, 1], [248, -11.5, 3], [256, 12, 2], [262, -11, 0], [268, 13, 3]], 206, 290, up);
+   }, cloth);
+   kit.bulbs(206, 290, strings);
+   kit.shine(206, 290, under);
+-  draw(206, 345, (s) => shore(kit, s, 212, 316, far), cloth, false);
++  draw(206, 345, (s) => shore(kit, s, 212, 316, far, come(208.2, 999, { lead: 16, after: 999 })), cloth, false);
+   kit.bulbs(206, 345, far);
+   swans(kit, [[218, -17], [231, 17], [240, -18], [254, 16], [266, -16]], 208, 290);
+   floating(kit, 208, 272, 44);
+   const spots = [[220, 19], [228, -20], [238, 24], [246, -18], [256, 21], [262, -23], [272, 17], [276, -16]]
+     .map(([b, across], i) => ({ ...kit.beside(b, across, 6), colour: COLOURS[i % 5] }));
+-  beams(kit, spots, 208, 290, 0.24);
++  beams(kit, spots, 208.2, 290, 0.24);
+   fireworks(kit);
+ 
+   // Behind the pyramid: a fan of beams and a great soft glow
+@@ -180,18 +182,19 @@ export function show(kit) {
+     return { x: mid.x + 14 * R + k * 5 * R, z: mid.z + 14 * R - k * 5 * R, colour: COLOURS[(i + 7) % 5] };
+   });
+   beams(kit, fan, 244, 345, 0.3);
++  const dawn = { on: 244, over: 4, depth: 0 };
+   kit.halos(244, 345, [
+-    { x: mid.x, y: y + tall * 0.45, z: mid.z, colour: "#ff9ac0", size: 30, strength: 0.28 },
+-    { x: mid.x, y: y + tall + 1, z: mid.z, colour: "#fff0c0", size: 7, strength: 0.9 },
++    { x: mid.x, y: y + tall * 0.45, z: mid.z, colour: "#ff9ac0", size: 30, strength: 0.28, r: dawn },
++    { x: mid.x, y: y + tall + 1, z: mid.z, colour: "#fff0c0", size: 7, strength: 0.9, r: dawn },
+   ]);
+-  kit.shine(244, 345, [{ x: x + 2, z: z + 2, colour: "#ffc860", long: 22, wide: 14, strength: 0.5 }]);
++  kit.shine(244, 345, [{ x: x + 2, z: z + 2, colour: "#ffc860", long: 22, wide: 14, strength: 0.5, r: dawn }]);
+ 
+   // Lamps running up the pyramid's near edge and round its foot
+   const edge = [];
+   for (let i = 0; i < 26; i++) {
+     const k = i / 26;
+     for (const [fx, fz] of [[size, 0], [0, size]]) {
+-      edge.push({ x: x + fx + (size / 2 - fx) * k - 0.25, y: y + tall * k, z: z + fz + (size / 2 - fz) * k - 0.25, colour: COLOURS[i % 3], size: 0.3, n: -i });
++      edge.push({ x: x + fx + (size / 2 - fx) * k - 0.25, y: y + tall * k, z: z + fz + (size / 2 - fz) * k - 0.25, colour: COLOURS[i % 3], size: 0.3, n: -i, up: 236 + i * 0.15 });
+     }
+   }
+   kit.bulbs(236, 345, edge);
+diff --git a/main-site/js/game/dazzling/sky.js b/main-site/js/game/dazzling/sky.js
+index 9fa417d..5f00156 100644
+--- a/main-site/js/game/dazzling/sky.js
++++ b/main-site/js/game/dazzling/sky.js
+@@ -81,8 +81,11 @@ export function sky(kit) {
+     sun.lookAt(world.camera.position);
+     sunMat.color.set("#ffe2a0").lerp(d.set("#ff5f6a"), down);
+     sun.visible = beat < 58;
++    // the moon comes up slowly
++    const moonrise = smooth(clamp01((beat - 112) / 10));
+     moon.visible = beat > 112;
+-    moon.position.set(f.x + 112, f.y + 17, f.z + 62);
++    moonMat.opacity = moonrise;
++    moon.position.set(f.x + 112, f.y + 3 + moonrise * 14, f.z + 62);
+     moon.lookAt(world.camera.position);
+     stars.position.set(f.x, f.y - 6, f.z);
+     starMat.opacity = clamp01((beat - 40) / 70);
+diff --git a/main-site/js/game/dazzling/tunnel.js b/main-site/js/game/dazzling/tunnel.js
+index 55892b0..6cef5ac 100644
+--- a/main-site/js/game/dazzling/tunnel.js
++++ b/main-site/js/game/dazzling/tunnel.js
+@@ -16,6 +16,8 @@ const gone = (beat) => beat + 7;
+ export function tunnel(kit) {
+   const { world, centre, part, move, cloth, bulbMat } = kit;
+   const hung = [], glows = [], under = [], panes = [];
++  // Up out of the water a little ahead of the line, and back under once it is past.
++  const stands = (b, beat) => ease(b, Math.max(FROM - 4 + (beat - 114) * 0.15, beat - 13), 2.5) * (1 - ease(b, beat + 8, 2.5));
+ 
+   // A rib, built from its foot: x is out from the path. It rises from the water and curls in,
+   // open along the top so the line stays in sight.
+@@ -31,7 +33,7 @@ export function tunnel(kit) {
+     const p = centre(beat);
+     for (const side of [-1, 1]) {
+       const colour = TONES[n % 4];
+-      const rib = { beat, side, p, rz: 0, x: p.x + side * FOOT * R, z: p.z - side * FOOT * R };
++      const rib = { beat, side, p, rz: 0, y: -2, x: p.x + side * FOOT * R, z: p.z - side * FOOT * R };
+       ribs.push(rib);
+       for (const [x, y, dx, drop] of DROPS) hung.push({ x: 0, y: 0, z: 0, rib, at: [x + dx, y - drop - 0.35], colour, beat, side });
+       under.push({ x: p.x + side * 6.6 * R, z: p.z - side * 6.6 * R, colour, long: 7, wide: 1.6, wake: beat, off: gone(beat), slow: true });
+@@ -44,7 +46,8 @@ export function tunnel(kit) {
+     ribs.forEach((r, i) => {
+       const k = world.calm ? 1 : ease(b, r.beat - 11, 3.5);
+       r.rz = -(1 - k) * 1.5 - (world.calm ? 0 : Math.sin((Math.PI * (b + r.beat / 2)) / 4) * 0.012);
+-      put(frames, i, r.x, -2, r.z, 1, 1, 1, Math.PI / 4 + (r.side < 0 ? Math.PI : 0), 0, r.rz);
++      r.y = -2 - (1 - stands(b, r.beat)) * 11;
++      put(frames, i, r.x, r.y, r.z, 1, 1, 1, Math.PI / 4 + (r.side < 0 ? Math.PI : 0), 0, r.rz);
+     });
+     frames.instanceMatrix.needsUpdate = true;
+   });
+@@ -56,7 +59,7 @@ export function tunnel(kit) {
+       const swing = world.calm ? 0 : Math.sin((Math.PI * (b - h.beat / 2)) / 4) * 0.16;
+       const out = h.side * (x * c - y * s + swing) * R;
+       h.x = h.rib.x + out;
+-      h.y = -2 + x * s + y * c;
++      h.y = h.rib.y + x * s + y * c;
+       h.z = h.rib.z - out;
+     }
+   };
+@@ -78,7 +81,7 @@ export function tunnel(kit) {
+   // Each rises from the water, and a wave of them flips over every two bars.
+   move(FROM - 4, LAST, (b) => {
+     panes.forEach((m, i) => {
+-      const up = world.calm ? 1 : ease(b, m.beat - 11, 2.5);
++      const up = stands(b, m.beat);
+       const wave = 120 + (m.beat - 115) / 8;
+       const flips = world.calm || b < wave ? 0 : Math.floor((b - wave) / 8) + ease(b - wave - Math.floor((b - wave) / 8) * 8, 0, 1.5);
+       m.turn = m.ry + flips * Math.PI;
+@@ -119,8 +122,9 @@ export function tunnel(kit) {
+   move(FROM - 4, LAST, (b) => {
+     hang(b);
+     hung.forEach((h, i) => {
+-      put(bodies, i, h.x, h.y, h.z, 1);
+-      put(caps, i, h.x, h.y - 0.45, h.z, 1);
++      const size = Math.min(1, stands(b, h.beat) * 3);
++      put(bodies, i, h.x, h.y, h.z, size);
++      put(caps, i, h.x, h.y - 0.45, h.z, size);
+       // A soft wave of light down the tunnel
+       const on = world.calm ? Number(b >= h.beat - 7) : ease(b, h.beat - 8, 2);
+       const wave = world.calm ? 0 : Math.max(0, Math.cos((Math.PI * (h.beat / 2 - b)) / 2)) ** 2;
+diff --git a/main-site/js/game/dazzling/wheels.js b/main-site/js/game/dazzling/wheels.js
+index 25834c6..bcd12a6 100644
+--- a/main-site/js/game/dazzling/wheels.js
++++ b/main-site/js/game/dazzling/wheels.js
+@@ -2,7 +2,7 @@
+ 
+ import { CanvasTexture, CylinderGeometry, Group, MeshBasicMaterial, OctahedronGeometry } from "../../../vendor/three.min.js";
+ import { Sculpt } from "../sculpt.js";
+-import { COLOURS, put, R } from "./kit.js";
++import { COLOURS, come, put, R, risen } from "./kit.js";
+ import { trestle } from "./coaster.js";
+ import { ease, pop, spray, thump } from "./anim.js";
+ import { eaves, festoon, pitch, unroll } from "./gear.js";
+@@ -11,7 +11,8 @@ import { carousel } from "./gate.js";
+ const CARS = 12;
+ 
+ // Faces back down the way, its middle `high` above the ground. `from` and `to` are the beats it is shown.
+-export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity, power = -Infinity) {
++// It is put up on `rise.on`, the legs first and then the wheel, and goes down again on `rise.off`.
++export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity, power = -Infinity, rise = {}) {
+   const { world, own, part, move, cloth, lit, bulbMat, rand } = kit;
+   const foot = -3;
+   const still = new Sculpt();
+@@ -50,13 +51,19 @@ export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity, pow
+   car.at({ y: -0.75 }, () => car.box(2.1, 0.22, 1.6, "#ff5f8f", "#d8437a"));
+   car.at({ y: -1.35, z: -0.68 }, () => car.box(1.2, 0.5, 0.06, "#ffd27a"));
+   const cars = world.instanced(car.geometry(), cloth, CARS);
+-  part(from, to, [still.mesh(cloth, false), frame, cars]);
++  const legs = still.mesh(cloth, false);
++  part(from, to, [legs, frame, cars]);
++  const { on, off: down, over = 3 } = rise;
++  const stand = { on, off: down === undefined ? undefined : down + 0.5, over, depth: high + 4 };
++  const hoist = { on: on === undefined ? undefined : on + 0.8, off: down, over, depth: high + radius + 4 };
+ 
+   const colour = kit.colour, size = radius > 12 ? 0.3 : 0.24;
+   let shown = NaN;
+   move(from, to, (b) => {
+     // Once it is off: a hop, a half turn to face its way, then away down the fair.
+     const off = world.calm ? 0 : Math.max(0, b - roll);
++    legs.position.y = -(1 - risen(b, stand)) * stand.depth;
++    const lift = -(1 - risen(b, hoist)) * hoist.depth;
+     const gone = off < 2 ? off * off * 1.4 : (off - 2) * 5.6 + 5.6;
+     const ry = (Math.PI / 4) * (1 - ease(off, 0, 1.5));
+     // faster than the line, and a little out from it
+@@ -64,7 +71,7 @@ export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity, pow
+     const hop = Math.sin(Math.min(1, off) * Math.PI) * 3 + (off > 1 ? Math.abs(Math.sin((off - 1) * Math.PI)) * 0.8 : 0);
+     const turn = (world.calm ? 0 : b * 0.055) - gone / radius;
+     rim.rotation.z = turn;
+-    const x0 = at.x + ax, z0 = at.z + az, y0 = high + hop, cos = Math.cos(ry), sin = Math.sin(ry);
++    const x0 = at.x + ax, z0 = at.z + az, y0 = high + hop + lift, cos = Math.cos(ry), sin = Math.sin(ry);
+     frame.position.set(x0, y0, z0);
+     frame.rotation.y = ry;
+     for (let i = 0; i < CARS; i++) {
+@@ -85,12 +92,12 @@ export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity, pow
+     lamps.instanceMatrix.needsUpdate = lamps.instanceColor.needsUpdate = true;
+   });
+ 
+-  kit.halos(from, to, [{ x: at.x - R, y: high, z: at.z - R, colour: "#b98cff", size: radius * 0.75, strength: 0.22 }]);
++  kit.halos(from, to, [{ x: at.x - R, y: high, z: at.z - R, colour: "#b98cff", size: radius * 0.75, strength: 0.22, r: hoist }]);
+   if (sea) {
+     const under = [];
+     for (let i = -3; i <= 3; i++) {
+       const x = (i / 3) * radius * 0.85;
+-      under.push({ x: at.x + x * R, z: at.z - x * R, colour: COLOURS[(i + 8) % 4], long: radius * 1.6 * (1 - Math.abs(i) / 7), wide: 2.2, strength: 0.4 });
++      under.push({ x: at.x + x * R, z: at.z - x * R, colour: COLOURS[(i + 8) % 4], long: radius * 1.6 * (1 - Math.abs(i) / 7), wide: 2.2, strength: 0.4, r: hoist });
+     }
+     kit.shine(from, to, under);
+   }
+@@ -106,6 +113,7 @@ function lean(figure, b, i, count, out) {
+ }
+ 
+ // Searchlights standing by the fair, moving in formation.
++// They grow from their lamps one after another, and draw back in before `to`.
+ export function beams(kit, spots, from, to, strength = 0.2) {
+   const { world, own, part, move } = kit;
+   const mat = own(new MeshBasicMaterial({ transparent: true, blending: 2, depthWrite: false, fog: false, map: fade() }));
+@@ -122,7 +130,8 @@ export function beams(kit, spots, from, to, strength = 0.2) {
+       const a = lean(n - 1, b, i, spots.length, was), z = lean(n, b, i, spots.length, now);
+       const rx = world.calm ? 0.12 : a[0] + (z[0] - a[0]) * blend;
+       const rz = world.calm ? (i - spots.length / 2) * 0.12 : a[1] + (z[1] - a[1]) * blend;
+-      put(mesh, i, p.x, -0.6, p.z, 1, 1, 1, 0, rx, rz);
++      const k = risen(b, { on: from + i * 0.4, off: to - 3 - (spots.length - i) * 0.2, over: 2.5 });
++      put(mesh, i, p.x, -0.6, p.z, Math.min(1, k * 3), k, Math.min(1, k * 3), 0, rx, rz);
+     });
+     mesh.instanceMatrix.needsUpdate = true;
+   });
+@@ -161,9 +170,9 @@ function hoops(kit, beats) {
+     }
+     const hoop = ring.mesh(cloth, false);
+     hoop.add(lamps.mesh(lit, false));
+-    part(beat - 14, Math.min(beat + 6, 208.3), [hoop]);
+-    move(beat - 14, Math.min(beat + 6, 208.3), (b) => {
+-      const k = world.calm ? 1 : pop(b, beat - 9, 1.8);
++    part(beat - 14, Math.min(beat + 6, 208.4), [hoop]);
++    move(beat - 14, Math.min(beat + 6, 208.4), (b) => {
++      const k = (world.calm ? ease(b, beat - 9, 1.8) : pop(b, beat - 9, 1.8)) * (1 - ease(b, Math.min(beat + 4, 206.8), 1.5));
+       const knock = world.calm ? 0 : thump(b / 2) * 0.02;
+       hoop.position.set(p.x, p.y + 2 - (1 - k) * 11, p.z);
+       hoop.scale.setScalar(Math.max(0.01, k + knock));
+@@ -174,10 +183,10 @@ function hoops(kit, beats) {
+ export function wheels(kit) {
+   // Far off across the lake as the drop lands, and again for the show
+   const first = kit.beside(78, 24, 22);
+-  wheel(kit, first, 13, 13, 44, 84, true);
++  wheel(kit, first, 13, 13, 44, 86, true, Infinity, -Infinity, { on: 48, off: 82 });
+   // The great wheel itself, which the climb goes up beside
+   const great = kit.beside(194, 26, 10);
+-  wheel(kit, great, 17, 17, 122, 208.3, false, 196, 152);
++  wheel(kit, great, 17, 17, 122, 211, false, 196, 152, { off: 207.6 });
+   spray(kit, Array.from({ length: 12 }, (_, i) => {
+     const gone = i < 2 ? i * i * 1.4 : (i - 2) * 5.6 + 5.6;
+     return { beat: 196 + i, x: great.x + gone * 0.79, y: -0.4, z: great.z + gone * 0.61, colour: ["#ffd27a", "#ffffff", "#b98cff"], speed: 7, up: 7, fall: 14, size: 0.36 };
+@@ -185,53 +194,57 @@ export function wheels(kit) {
+   hoops(kit, [182, 190, 198, 206]);
+   const { draw, cloth, pick, rand } = kit;
+   const near = [], stand = [], flags = [];
+-  draw(122, 208.3, (s) => trestle(kit, s, 176, 207, -0.7), cloth, false);
+-  draw(122, 208.3, (s) => {
++  // What is still up at the drop goes down behind the line, one thing after another.
++  const down = (beat) => ({ off: Math.min(beat + 9, 207 + (((beat * 7) % 5) + 5) % 5 * 0.3), over: 2.2 });
++  draw(122, 212, (s) => trestle(kit, s, 176, 207, -0.7, (b) => ({ off: b + 4, over: 2 })), cloth, false);
++  draw(122, 212, (s) => {
+     for (const [beat, across, r, style] of [
+       [150, 11, 3.2, 0], [153, -12, 3, 1], [160, 14, 4, 2], [164, -10, 2.8, 3], [172, -14, 3.8, 0], [176, 13, 3, 1],
+       [184, -12, 3, 2], [194, -15, 4, 3], [202, -11, 3, 0], [206, 15, 3.6, 2],
+     ]) {
+       const p = kit.room(beat, across, r * 1.25, r * 2);
+       if (!p) continue;
+-      stand.push({ x: p.x, z: p.z, r, cloth: style, up: beat - 9 });
++      const off = down(beat).off;
++      stand.push({ x: p.x, z: p.z, r, cloth: style, up: beat - 9, off });
+       const from = near.length;
+       eaves(near, p.x, p.z, r, -0.65, beat - 4);
+-      for (let n = from; n < near.length; n++) near[n].up = beat - 9;
++      for (let n = from; n < near.length; n++) Object.assign(near[n], { up: beat - 9, off });
+     }
+     for (let i = 0; i < 70; i++) {
+       const p = kit.beside(pick(146, 212), (rand() > 0.5 ? 1 : -1) * pick(27, 55), pick(-6, 8)), r = pick(1.8, 4);
+       if (!kit.clear(p.x, p.z, r) || Math.hypot(p.x - great.x, p.z - great.z) < 14) continue;
+       // Ones in the way of the rolling wheel duck out of it just before it arrives.
+       const dx = p.x - great.x, dz = p.z - great.z, along = dx * 0.79 + dz * 0.61;
+-      const off = along > -4 && Math.abs(dx * 0.61 - dz * 0.79) < 10 ? 195.5 + Math.max(0, along - 5.6) / 5.6 : undefined;
++      const off = along > -4 && Math.abs(dx * 0.61 - dz * 0.79) < 10 ? 195.5 + Math.max(0, along - 5.6) / 5.6 : 206.8 + (i % 7) * 0.3;
+       stand.push({ x: p.x, z: p.z, r, cloth: i, off, up: 146 + Math.max(0, (p.x + p.z) * R - (kit.centre(146).x + kit.centre(146).z) * R) * 0.04 + (i % 5) * 0.4 });
+-      if (off === undefined) near.push({ x: p.x - r, y: r * 0.6, z: p.z - r, colour: COLOURS[i % 2], size: 0.24 });
++      near.push({ x: p.x - r, y: r * 0.6, z: p.z - r, colour: COLOURS[i % 2], size: 0.24, off });
+     }
+     for (const across of [7, -7]) {
+-      const got = festoon(kit, s, 146, 172, across, { every: 4, tall: 2.6, flags });
++      const got = festoon(kit, s, 146, 172, across, { every: 4, tall: 2.6, flags, up: down });
+       near.push(...got.list);
+     }
+     // Paving, and lamp posts down both sides
+     for (let i = 0; i < 620; i++) {
+       const p = kit.beside(pick(142, 212), pick(-24, 24), pick(-3, 3)), w = pick(0.5, 1.6);
+-      s.quad([p.x - w, -0.64, p.z], [p.x, -0.64, p.z + w], [p.x + w, -0.64, p.z], [p.x, -0.64, p.z - w], ["#3a3f80", "#444a92", "#303670"][i % 3]);
++      // the last of the stones go under with everything else
++      kit.up(s, { off: 207.6 + (i % 7) * 0.3, over: 2 }, () => s.quad([p.x - w, -0.64, p.z], [p.x, -0.64, p.z + w], [p.x + w, -0.64, p.z], [p.x, -0.64, p.z - w], ["#3a3f80", "#444a92", "#303670"][i % 3]));
+     }
+     for (let beat = 146, n = 0; beat < 206; beat += 4, n++) {
+       for (const across of [10, -10]) {
+         const p = kit.room(beat + (across > 0 ? 0 : 2), across, 1, 4);
+-        if (p) kit.lamp(s, p.x, p.z, { y: -0.6, tall: 3.4, colour: COLOURS[(n + (across > 0 ? 0 : 1)) % 4], wake: beat - 3 });
++        if (p) kit.lamp(s, p.x, p.z, { y: -0.6, tall: 3.4, colour: COLOURS[(n + (across > 0 ? 0 : 1)) % 4], wake: beat - 3, r: down(beat) });
+       }
+     }
+   }, cloth, false);
+-  pitch(kit, stand, 122, 208.3);
+-  unroll(kit, flags, 122, 180);
+-  kit.light(122, 208.3);
+-  kit.bulbs(122, 208.3, near);
+-  beams(kit, [[176, 26], [184, -20], [196, -24], [204, 30], [212, -22]].map(([b, across], i) => ({ ...kit.beside(b, across, 10), colour: COLOURS[i % 4] })), 168, 208.3);
++  pitch(kit, stand, 122, 212);
++  unroll(kit, flags, 122, 212);
++  kit.light(122, 212);
++  kit.bulbs(122, 212, near);
++  beams(kit, [[176, 26], [184, -20], [196, -24], [204, 30], [212, -22]].map(([b, across], i) => ({ ...kit.beside(b, across, 10), colour: COLOURS[i % 4] })), 168, 209.5);
+ 
+   carousel(kit, 166, -12, 122, 192, 160);
+-  carousel(kit, 199, -13, 172, 208.3, 193);
++  carousel(kit, 199, -13, 172, 210, 193);
+ 
+   const last = kit.beside(248, 26, 20);
+-  wheel(kit, last, 13, 13, 214, 262, true);
++  wheel(kit, last, 13, 13, 214, 264, true, Infinity, -Infinity, { on: 214, off: 260 });
+ }

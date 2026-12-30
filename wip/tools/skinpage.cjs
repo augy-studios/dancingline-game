@@ -1,0 +1,8 @@
+const {chromium}=require('playwright');const fs=require('fs'),http=require('http'),path=require('path');const root=process.env.ROOT;const T={'.js':'text/javascript','.html':'text/html','.css':'text/css','.png':'image/png','.webp':'image/webp'};
+(async()=>{const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];let f=path.join(root,u==='/'?'index.html':u);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end('{}')}r.writeHead(200,{'content-type':T[path.extname(f)]||'x/y'});r.end(fs.readFileSync(f))}).listen(0);
+const b=await chromium.launch();
+await Promise.all([[390,844,'light'],[1280,720,'dark'],[844,390,'light']].map(async([w,h,m])=>{const c=await b.newContext({viewport:{width:w,height:h},serviceWorkers:'block'});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.addInitScript(m=>localStorage.setItem('dancingline.mode',m),m);
+await p.goto('http://localhost:'+srv.address().port+'/',{waitUntil:'domcontentloaded'});await p.waitForTimeout(2000);await p.screenshot({path:`shots/sk-${w}-home.png`});await p.click('#skinsBtn');await p.waitForTimeout(700);
+await p.click('[data-line=light]');await p.waitForTimeout(400);await p.screenshot({path:`shots/sk-${w}.png`});
+console.log(w,await p.evaluate(()=>[JSON.parse(localStorage['dancingline.settings']).line,document.activeElement.textContent,document.querySelector('#skinsModal .modal').scrollWidth<=innerWidth]));
+await p.click('#skinsModal [data-close-modal]');await p.waitForTimeout(300);console.log(await p.evaluate(()=>[document.querySelector('#skinsModal').className,document.activeElement.id]));await c.close()}));await b.close();srv.close()})().catch(e=>{console.log('FAIL',e.message.slice(0,500));process.exit(1)});
