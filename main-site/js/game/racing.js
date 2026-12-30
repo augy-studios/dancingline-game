@@ -216,12 +216,13 @@ export function buildRacing(world) {
 
   /* Cars */
 
-  for (const it of cars) {
+  for (const [n, it] of cars.entries()) {
     const s = new Sculpt();
     c.car(s, it.kind, it.colour, it.stripe);
     const mesh = s.mesh(solid);
     mesh.frustumCulled = false;
     mesh.scale.setScalar(1.3);
+    mesh.userData.solid = `c${n}`; // what the rules call it
     group.add(mesh);
     movers.push([it.from - FIRST, it.to - FIRST, (b) => {
       const p = it.at(b + FIRST), [x, z] = p.road.out(p.x, p.z);

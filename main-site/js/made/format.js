@@ -22,7 +22,7 @@ import { compileLevel } from "../game/level.js";
 import { Run } from "../game/run.js";
 import { LEVELS } from "../levels/index.js";
 
-export const MOST = { bytes: 200_000, track: 900, things: 500, moves: 400, looks: 40, cameras: 80, rise: 40, seconds: 600, pieces: 400 };
+export const MOST = { bytes: 200_000, track: 900, things: 500, moves: 400, looks: 40, cameras: 80, rise: 40, seconds: 600, pieces: 400, holds: 300 };
 export const VIEWS = ["3d", "2d", "iso"];
 export const EASES = ["smooth", "straight", "bounce", "spring"];
 
@@ -81,18 +81,20 @@ export const PLAIN_LOOK = {
   sky: "#c4e8f4", ground: "#86cdb4", path: "#fffdf2", line: "#d8503f", pads: "#ffd166", sun: "#fff4d8", gem: "#f7f02a",
 };
 
-// Changed scenery pieces. One that is as it was isn't kept.
-function changed(v) {
-  const keys = new Set();
+// Changed scenery pieces. One that is as it was isn't kept, unless a move names it.
+function changed(v, moves) {
+  const keys = new Set(), named = new Set((Array.isArray(moves) ? moves : []).flatMap((m) => (Array.isArray(m?.who) ? m.who : [])));
   return list(v, MOST.pieces, "changed scenery pieces").map((c) => {
     const key = c?.key;
     if (typeof key !== "string" || !/^[a-z0-9]{1,16}(\.[a-z0-9]{1,16}){1,2}$/.test(key) || keys.has(key)) bad("A part of this level is broken.");
     keys.add(key);
+    // The solid parts that go with it, and where it rests
+    const holds = Array.isArray(c.home) && c.home.length === 4 ? list(c.holds, MOST.holds, "solid parts in a piece").filter((n) => /^[gsc][a-z0-9]{1,8}$/.test(n)) : [];
     return {
       key, at: point(c.at, -500, 500, 0), turn: point(c.turn, -3600, 3600, 0), size: point(c.size, 0.05, 40, 1), colour: colour(c.colour, null),
-      ...(c.gone && { gone: true }),
+      ...(c.gone && { gone: true }), ...(holds.length && { home: c.home.map((n) => number(n, -5000, 5000, 0)), holds }),
     };
-  }).filter((c) => c.gone || c.colour || c.at.some(Boolean) || c.turn.some(Boolean) || c.size.some((n) => n !== 1));
+  }).filter((c) => c.gone || c.colour || named.has(c.key) || c.at.some(Boolean) || c.turn.some(Boolean) || c.size.some((n) => n !== 1));
 }
 
 const builtIn = (id) => LEVELS.find((l) => l.id === id) ?? null;
@@ -127,6 +129,8 @@ export function clean(data) {
   if (!cameras.length && !base) cameras.push({ beat: start, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 34, lead: 5.5 });
   if (looks.length) looks[0].beat = start;
   if (cameras.length) cameras[0].beat = start;
+  const pieces = base && data.pieces != null ? changed(data.pieces, data.moves) : null;
+  for (const c of pieces ?? []) if (!c.gone) ids.add(c.key);
   const out = {
     v: 1,
     name: text(data.name, 40) || "My level",
@@ -142,9 +146,9 @@ export function clean(data) {
     track,
     rise: list(data.rise, MOST.rise, "parts that come in").map((r) => ({ from: number(r?.from, start, 5000), to: number(r?.to, start, 5000), way: oneOf(r?.way, ["up", "down"]) })).filter((r) => r.to > r.from),
     ground: maybe(data.ground, -60, -0.6), water: maybe(data.water, -60, -0.6),
-    base, ...(base && data.pieces != null && { pieces: changed(data.pieces) }), looks, cameras, things,
+    base, ...(pieces && { pieces }), looks, cameras, things,
     moves: inOrder(list(data.moves, MOST.moves, "moves").map((m) => ({
-      who: [...new Set(list(m?.who, MOST.things, "things in a move"))].filter((id) => ids.has(id)),
+      who: [...new Set(list(m?.who, MOST.things + MOST.pieces, "things in a move"))].filter((id) => ids.has(id)),
       beat: number(m?.beat, -16, 5000, 0), over: number(m?.over, 0, 256, 1),
       at: point(m?.at, -500, 500, 0), turn: point(m?.turn, -7200, 7200, 0), size: number(m?.size, 0.01, 100, 1),
       ease: oneOf(m?.ease, EASES), every: number(m?.every, 0, 256, 0), back: Boolean(m?.back),

@@ -139,8 +139,9 @@ function things(ed) {
     if (scenery.length) {
       const def = builtIn(ed.data.base);
       return set(title, ...shape,
-        (def?.solids || def?.grounds) && note("Where the line stands or bumps stays put, even if you move what you see there."),
-        row(btn("Put it back as it was", () => ed.putBack()), btn("Delete", () => ed.drop(), { ico: "trash" })));
+        (def?.solids || def?.grounds) && note("If the line can stand on it or bump into it, that moves with it."),
+        row(btn("Animate", () => ed.setTab("moves"), { ico: "play", kind: "btn-primary" }), btn("Put it back as it was", () => ed.putBack())),
+        row(btn("Delete", () => ed.drop(), { ico: "trash" })));
     }
     return set(title, ...shape,
       row(btn("Double", () => ed.paste(ed.things), { ico: "copy" }), btn("Copy", () => ed.copy()), btn("Paste", () => ed.paste(), { off: !ed.clip.length })),
@@ -188,8 +189,7 @@ function next() {
 
 function moves(ed) {
   const { data } = ed;
-  // Scenery pieces can't be animated.
-  const ids = ed.ids.filter((id) => typeof id === "number");
+  const { ids } = ed;
   const mine = data.moves.filter((m) => m.who.some((id) => ids.includes(id)));
   const move = data.moves.includes(ed.item) ? ed.item : null;
   const say = (m) => {
@@ -211,8 +211,8 @@ function moves(ed) {
   show();
   ed.panelBeat = show;
   const add = (preset) => {
-    const rows = preset.make({ things: ed.added, beat: ed.beat, over: presetLong || undefined, level: { bpm: data.song.bpm } });
-    if (ed.change("things", (d) => d.moves.push(...rows))) {
+    const rows = preset.make({ things: ed.things, beat: ed.beat, over: presetLong || undefined, level: { bpm: data.song.bpm } });
+    if (ed.animate(rows)) {
       ed.select(ids);
       ed.drawPanel();
       ed.view.setBeat(ed.beat - 1);
@@ -232,7 +232,7 @@ function moves(ed) {
   })();
   if (!ids.length) {
     return [
-      note(ed.ids.length ? "Scenery pieces can't be animated. Pick a thing you added." : "Tap a thing in the level to animate it. To pick several, turn on Pick several or hold Shift."),
+      note("Tap a thing in the level to animate it. To pick several, turn on Pick several or hold Shift."),
       data.moves.length ? set("All moves", list(data.moves)) : null,
     ];
   }
@@ -244,7 +244,7 @@ function moves(ed) {
       num("Lasts (beats, 0: its own)", presetLong, (v) => { presetLong = v; }, { low: 0, high: 256, step: 0.5 }),
       btn("A move of my own", () => {
         const m = { who: [...ids], beat: ed.beat, over: 2, at: [0, 3, 0], turn: [0, 0, 0], size: 1, ease: "smooth", every: 0, back: true };
-        if (!ed.change("things", (d) => d.moves.push(m))) return;
+        if (!ed.animate([m])) return;
         const text = JSON.stringify(m);
         ed.select(ids, ed.data.moves.findLast((o) => JSON.stringify(o) === text) ?? null);
         ed.drawPanel();

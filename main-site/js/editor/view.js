@@ -79,6 +79,14 @@ export class View {
     this.dirty = true;
     // Scenery pieces are only known once a frame has been drawn.
     if (this.world.dressing && this.on) this.draw(0);
+    this.hold();
+  }
+
+  // Works out which solid parts go with the changed scenery pieces.
+  hold() {
+    if (!this.on) return;
+    this.world.dressing?.hold(this.data.pieces);
+    this.level.refit();
   }
 
   // Things and moves only, which is much quicker
@@ -86,7 +94,8 @@ export class View {
     this.data = data;
     this.world.made?.sync?.(data);
     this.level.def.made = data;
-    this.world.dressing?.set(data.pieces);
+    this.world.dressing?.set(data.pieces, data.moves);
+    this.hold();
     this.dirty = true;
   }
 

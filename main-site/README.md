@@ -46,7 +46,8 @@ The Dancing Line Fan-made PWA.
 | `js/made/report.js` | The window for reporting a made level |
 | `api/levels.js`, `api/_lib/made.js` | Shared levels and their songs, see "Shared levels" below |
 | `js/made/moves.js` | How things in a player-made level move: the pose at any beat, and ready-made moves |
-| `js/game/pieces.js` | A built-in level's scenery split into pieces, so a player's copy can move, turn, size, colour and remove them |
+| `js/made/solid.js` | What the line stands on or bumps into, carried along when a player's copy moves, turns, sizes, animates or removes the scenery it belongs to |
+| `js/game/pieces.js` | A built-in level's scenery split into pieces, so a player's copy can move, turn, size, colour, animate and remove them |
 | `js/game/made.js`, `things.js` | Scenery for player-made levels, and the library of things a player can put in one |
 | `js/game/sculpt.js` | Low-poly modelling: blocks, rocks and crystals |
 | `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |
