@@ -98,9 +98,10 @@ function comingIn(ed) {
 
 function things(ed) {
   const all = ed.things, one = all[0];
+  const scenery = all.filter((t) => t.piece);
   const tile = (kind) => {
     const box = el("button", { type: "button", className: "kind", onclick: () => {
-      if (all.length && ed.swapping) {
+      if (all.length && ed.swapping && !scenery.length) {
         ed.swapping = false;
         ed.change("things", (d) => { for (const t of d.things) if (ed.ids.includes(t.id)) t.kind = kind; });
       } else {
@@ -120,7 +121,7 @@ function things(ed) {
   const kinds = Object.keys(THINGS).filter((k) => THINGS[k].group === group);
   const picked = one && (() => {
     const same = (key) => all.every((t) => t[key] === one[key]);
-    const put = (what, tag, work) => ed.change("things", (d) => { for (const t of d.things) if (ed.ids.includes(t.id)) work(t); }, `${what}-${tag}`);
+    const put = (what, tag, work) => ed.edit(work, `${what}-${tag}`);
     // With several picked, the boxes show the first, and the rest move along with it.
     const by = (key, i, v) => {
       const d = v - ed.things[0][key][i];
@@ -129,16 +130,26 @@ function things(ed) {
     const place = xyz(one.at, (i, v) => by("at", i, v), { step: 0.5 }), turn = xyz(one.turn, (i, v) => by("turn", i, v), { step: 15 });
     const size = xyz(one.size, (i, v) => put("size", i, (t) => { t.size[i] = v; }), { low: 0.05, high: 40, step: 0.1 });
     ed.panelThings = () => { const t = ed.things[0]; if (t) { place.show(t.at); turn.show(t.turn); size.show(t.size); } };
-    return set(all.length > 1 ? `${all.length} things` : THINGS[one.kind]?.name ?? one.kind,
+    const title = all.length > 1 ? `${all.length} things` : one.piece ? "Scenery piece" : THINGS[one.kind]?.name ?? one.kind;
+    const shape = [
       note("Place"), place, note("Turned (degrees)"), turn, note("Size"), size,
-      two(colour("Colour", one.colour ?? THINGS[one.kind]?.colour ?? "#ffffff", (v) => put("colour", 0, (t) => { t.colour = v; })),
+      two(colour("Colour", one.colour ?? one.shade ?? THINGS[one.kind]?.colour ?? "#ffffff", (v) => put("colour", 0, (t) => { t.colour = v; })),
         btn("Own colour", () => { put("plain", 0, (t) => { t.colour = null; }); ed.drawPanel(); }, { off: same("colour") && one.colour === null })),
+    ];
+    if (scenery.length) {
+      const def = builtIn(ed.data.base);
+      return set(title, ...shape,
+        (def?.solids || def?.grounds) && note("Where the line stands or bumps stays put, even if you move what you see there."),
+        row(btn("Put it back as it was", () => ed.putBack()), btn("Delete", () => ed.drop(), { ico: "trash" })));
+    }
+    return set(title, ...shape,
       row(btn("Double", () => ed.paste(ed.things), { ico: "copy" }), btn("Copy", () => ed.copy()), btn("Paste", () => ed.paste(), { off: !ed.clip.length })),
       row(btn("Onto the ground", () => ed.settle()), btn("Swap for another", () => { ed.swapping = true; ed.toast("Pick what it should become"); })),
       row(btn("Animate", () => ed.setTab("moves"), { ico: "play", kind: "btn-primary" }), btn("Delete", () => ed.drop(), { ico: "trash" })));
   })();
   return [
     picked,
+    !one && ed.data.pieces ? sceneryNote(ed) : null,
     ed.brush && set(`Placing: ${THINGS[ed.brush].name}`,
       two(num("Height", ed.brushHeight ?? ed.data.ground ?? ed.data.water ?? 0, (v) => { ed.brushHeight = v; }, { step: 0.5 }),
         num("Turned", ed.brushTurn ?? 0, (v) => { ed.brushTurn = v; }, { step: 15 })),
@@ -148,6 +159,14 @@ function things(ed) {
     !one && ed.clip.length ? btn("Paste", () => ed.paste()) : null,
     note(`${ed.data.things.length} of ${MOST.things} things used.`),
   ];
+}
+
+// What has been done to the scenery, with a way back
+function sceneryNote(ed) {
+  const n = ed.data.pieces.length;
+  return set("Scenery",
+    note(n ? `${n} ${n === 1 ? "piece" : "pieces"} changed. Tap the scenery to change more.` : "Tap anything in the scenery to move, turn, size, colour or delete it."),
+    n ? btn("Put all scenery back", () => ed.putBack(true)) : null);
 }
 
 const queue = [];
@@ -169,7 +188,9 @@ function next() {
 
 function moves(ed) {
   const { data } = ed;
-  const mine = data.moves.filter((m) => m.who.some((id) => ed.ids.includes(id)));
+  // Scenery pieces can't be animated.
+  const ids = ed.ids.filter((id) => typeof id === "number");
+  const mine = data.moves.filter((m) => m.who.some((id) => ids.includes(id)));
   const move = data.moves.includes(ed.item) ? ed.item : null;
   const say = (m) => {
     const parts = [m.at.some(Boolean) && "moves", m.turn.some(Boolean) && "turns", m.size !== 1 && (m.size > 1 ? "grows" : "shrinks")].filter(Boolean);
@@ -190,9 +211,9 @@ function moves(ed) {
   show();
   ed.panelBeat = show;
   const add = (preset) => {
-    const rows = preset.make({ things: ed.things, beat: ed.beat, over: presetLong || undefined, level: { bpm: data.song.bpm } });
+    const rows = preset.make({ things: ed.added, beat: ed.beat, over: presetLong || undefined, level: { bpm: data.song.bpm } });
     if (ed.change("things", (d) => d.moves.push(...rows))) {
-      ed.select(ed.ids);
+      ed.select(ids);
       ed.drawPanel();
       ed.view.setBeat(ed.beat - 1);
       ed.view.listen();
@@ -209,9 +230,9 @@ function moves(ed) {
       tick("There and back", move.back, (on) => change("back", on)),
       row(btn("Watch it", () => { ed.view.setBeat(move.beat - 1); ed.view.listen(); }, { ico: "play" }), btn("Delete", () => ed.drop(), { ico: "trash" })));
   })();
-  if (!ed.ids.length) {
+  if (!ids.length) {
     return [
-      note("Tap a thing in the level to animate it. To pick several, turn on Pick several or hold Shift."),
+      note(ed.ids.length ? "Scenery pieces can't be animated. Pick a thing you added." : "Tap a thing in the level to animate it. To pick several, turn on Pick several or hold Shift."),
       data.moves.length ? set("All moves", list(data.moves)) : null,
     ];
   }
@@ -222,14 +243,14 @@ function moves(ed) {
       two(...PRESETS.filter((p) => p.group === presetGroup).map((p) => btn(p.name, () => add(p)))),
       num("Lasts (beats, 0: its own)", presetLong, (v) => { presetLong = v; }, { low: 0, high: 256, step: 0.5 }),
       btn("A move of my own", () => {
-        const m = { who: [...ed.ids], beat: ed.beat, over: 2, at: [0, 3, 0], turn: [0, 0, 0], size: 1, ease: "smooth", every: 0, back: true };
+        const m = { who: [...ids], beat: ed.beat, over: 2, at: [0, 3, 0], turn: [0, 0, 0], size: 1, ease: "smooth", every: 0, back: true };
         if (!ed.change("things", (d) => d.moves.push(m))) return;
         const text = JSON.stringify(m);
-        ed.select(ed.ids, ed.data.moves.findLast((o) => JSON.stringify(o) === text) ?? null);
+        ed.select(ids, ed.data.moves.findLast((o) => JSON.stringify(o) === text) ?? null);
         ed.drawPanel();
       }, { ico: "plus" })),
-    mine.length ? set(ed.ids.length > 1 ? "Their moves" : "Its moves", list(mine), btn("Delete all of these", () => {
-      const gone = new Set(ed.ids);
+    mine.length ? set(ids.length > 1 ? "Their moves" : "Its moves", list(mine), btn("Delete all of these", () => {
+      const gone = new Set(ids);
       ed.item = null;
       ed.change("things", (d) => { for (const m of d.moves) m.who = m.who.filter((id) => !gone.has(id)); });
       ed.drawPanel();
@@ -331,27 +352,41 @@ function camera(ed) {
 
 /* Level */
 
+const SCENERY = [
+  ["keep", "Keep it as it is", "The level's own scenery, unchanged."],
+  ["pieces", "Edit its pieces", "Tap anything in it to move, turn, size, colour or delete it."],
+  ["out", "Leave it out", "Only the path, the colours and the camera stay, for a world of your own."],
+];
+
+function scenery(ed, from, way) {
+  ed.select();
+  ed.change("path", (d) => {
+    d.base = way === "out" ? null : from.id;
+    if (way === "pieces") d.pieces ??= [];
+    else delete d.pieces;
+    if (way !== "out") return;
+    if (!d.looks.length) d.looks = looksOf(from);
+    if (!d.cameras.length) d.cameras = camerasOf(from);
+    d.thick ??= 1.2;
+    d.ground ??= -7;
+  });
+  ed.drawPanel();
+}
+
 function whole(ed) {
   const { data, info } = ed;
   const change = (what, key, v, tag = key) => ed.change(what, (d) => { d[key] = v; }, tag);
   const start = builtIn(data.base), from = builtIn(data.song.base);
   const song = (key, v) => ed.change("path", (d) => { d.song[key] = v; }, key);
+  const now = !start ? "out" : data.pieces ? "pieces" : "keep";
   return [
     set("Name", words("Level name", data.name, 40, (v) => { if (v.trim()) change("none", "name", v); }), words("Made by", data.maker, 20, (v) => { ed.keepMaker?.(v); change("none", "maker", v); }, "Your name, if you like"),
       slide("Difficulty shown", data.difficulty, 1, 5, 1, (v) => change("none", "difficulty", v))),
     from && set(`Made from ${from.name}`,
-      tick("Keep its scenery", Boolean(start), (on) => {
-        ed.select();
-        ed.change("path", (d) => {
-          d.base = on ? from.id : null;
-          if (on) return;
-          if (!d.looks.length) d.looks = looksOf(from);
-          if (!d.cameras.length) d.cameras = camerasOf(from);
-          d.thick ??= 1.2;
-          d.ground ??= -7;
-        });
-        ed.drawPanel();
-      }, "Off: only the path, the colours and the camera stay, for a world of your own"),
+      el("div", { className: "stack" }, ...SCENERY.map(([way, text]) => btn(text, () => scenery(ed, from, way), { press: way === now }))),
+      note(SCENERY.find(([way]) => way === now)[2]),
+      data.pieces?.length ? note("Choosing another way drops your changes to the scenery. Undo brings them back.") : null,
+      data.pieces?.length ? btn("Put all scenery back", () => ed.putBack(true)) : null,
       start && note("The scenery was made for the original path. Where you change the path a lot, it may no longer fit.")),
     set("The line and its path",
       two(num("Speed", data.speed, (v) => change("path", "speed", v), { low: 5, high: 22, step: 0.5 }), num("Path width", data.width, (v) => change("path", "width", v), { low: 1.2, high: 9, step: 0.1 })),

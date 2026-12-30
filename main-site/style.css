@@ -186,7 +186,7 @@ a.btn { text-decoration: none; }
 /* Game */
 #game { position: fixed; inset: 0; z-index: 20; background: var(--panel); transition: opacity 0.2s ease, visibility 0s; }
 #game.hidden { opacity: 0; visibility: hidden; }
-#stage { width: 100%; height: 100%; display: block; touch-action: none; outline-offset: -4px; }
+#stage { width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 body.playing { overflow: hidden; overscroll-behavior: none; }
 
 .hud {
