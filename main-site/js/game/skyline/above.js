@@ -1,12 +1,15 @@
 // Into the cloud and out over it: tower tops in a sea of cloud, airships, kites and planes.
 
 import { Color } from "../../../vendor/three.min.js";
+import { mulberry32 } from "../level.js";
 import { painted, shade } from "../sculpt.js";
 import { puff } from "./blocks.js";
 import { back, clamp01, ease, heading, R, set, swing } from "./kit.js";
 import { DROP } from "./live.js";
 
 const SEA = 14;
+// Where the level once ended. What was built to it stays as it was; the night is in night.js.
+const OLD = 358;
 const STONE = ["#c98d9c", "#b87f9a", "#d29a98"];
 const GOLD = "#ffc648", DOME = ["#d96c6c", "#4f9a9c", "#8a5c9c", "#e89a4f"];
 const KITES = ["#e2453c", "#ffd23a", "#2f9ca8", "#8a4fb0", "#ff8a5c"];
@@ -16,13 +19,23 @@ export function above(kit) {
   const END = level.beats + 30;
   const soft = kit.world.haze.add(painted({ emissive: "#4c3452" }));
   kit.owned.push(soft);
+  // The cloud turns blue as night falls
+  const blue = new Color("#8894e6"), glowDay = new Color("#4c3452"), glowNight = new Color("#161c4a");
+  move(-99, END, (b) => {
+    const night = ease(b, 396, 448);
+    soft.color.setRGB(1, 1, 1).lerp(blue, night);
+    soft.emissive.copy(glowDay).lerp(glowNight, night);
+  });
   const tints = new Map();
   const tint = (c) => tints.get(c) ?? tints.set(c, new Color(c)).get(c);
 
   // A tapering white tower under the path, down into the cloud
   const column = (s, t, foot, stone, band) => {
     const w = t.x1 - t.x0, d = t.z1 - t.z0, x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2;
-    s.live(twin(t), () => {
+    // Under path that drops from the sky, the tower still comes up out of the cloud to meet it
+    const how = twin(t);
+    if (how.amt < 0) how.amt = -how.amt;
+    s.live(how, () => {
     s.at({ x, z, y: t.top - 0.78 }, () => s.box(w + 0.14, 0.26, d + 0.14, band, band, band, true));
     s.at({ x, z, y: t.top - 3.2 }, () => s.box(w - 0.1, 2.7, d - 0.1, stone, stone, shade(stone, 0.8), true));
     s.at({ x, z, y: t.top - 3.5 }, () => s.box(w + 0.1, 0.3, d + 0.1, band, band, band, true));
@@ -32,7 +45,11 @@ export function above(kit) {
   };
   part(228, 296, (s) => { for (const t of tiles(256, 288)) column(s, t, -34, "#e8e4f2", "#ffffff"); });
   part(254, 340, (s) => { for (const t of tiles(288, 320)) column(s, t, 4, "#9a5f8a", GOLD); });
-  part(286, END, (s) => { for (const t of tiles(320, END)) column(s, t, 4, "#8a5084", GOLD); });
+  part(286, 402, (s) => { for (const t of tiles(320, 352)) column(s, t, 4, "#8a5084", GOLD); });
+  part(312, 418, (s) => { for (const t of tiles(352, 384)) column(s, t, 4, "#8a5084", GOLD); });
+  for (let from = 384; from < level.pyramid.beat; from += 32) {
+    part(from - 40, from + 62, (s) => { for (const t of tiles(from, from + 32)) column(s, t, 4, from < 416 ? "#77488a" : "#4a3f7a", GOLD); });
+  }
 
   // Cloud all round the way up
   const rising = [];
@@ -62,12 +79,22 @@ export function above(kit) {
 
   // The sea of cloud, rolling slowly
   const sea = [];
-  const a = spot(276), z = spot(level.beats);
-  for (let d = (a.x + a.z) * R - 30; d < (z.x + z.z) * R + 190; d += 10) {
+  // (the old end lay six beats past its last corner, on the slant: x + z ran further there)
+  const a = spot(276), z = spot(OLD - 6), past = 6 * level.upb;
+  for (let d = (a.x + a.z) * R - 30; d < (z.x + z.z) * R + past + 190; d += 10) {
     for (let c = -110; c <= 110; c += 10) {
       // Placed along the whole zigzag, ahead and across
       const u = d + pick(-3, 3), v = c + pick(-3, 3);
       sea.push({ x: (u + v) * R, z: (u - v) * R, u, v, s: pick(5, 7.6), k: rand() * 6.28, y: SEA + pick(-1.6, 0.6) + (Math.abs(v) > 40 ? pick(-0.5, 2.5) : 0) });
+    }
+  }
+  // And on under the evening and the night
+  const more = mulberry32(level.def.seed + 977), span = (lo, hi) => lo + more() * (hi - lo);
+  const far = spot(level.beats);
+  for (let d = sea.at(-1).u + 10; d < (far.x + far.z) * R + 200; d += 10) {
+    for (let c = -110; c <= 110; c += 10) {
+      const u = d + span(-3, 3), v = c + span(-3, 3);
+      sea.push({ x: (u + v) * R, z: (u - v) * R, u, v, s: span(5, 7.6), k: more() * 6.28, y: SEA + span(-1.6, 0.6) + (Math.abs(v) > 40 ? span(-0.5, 2.5) : 0) });
     }
   }
   const NEAR = 220;
@@ -140,12 +167,12 @@ export function above(kit) {
     }
   });
   crowns(280, 320, [250, 340]);
-  crowns(320, level.beats + 22, [288, END]);
-  const banners = many(250, END, (s) => {
+  crowns(320, OLD + 22, [288, 402]);
+  const banners = many(250, 402, (s) => {
     s.tri([0, 0, 0], [1.9, -0.35, 0], [0, -0.8, 0], "#ffffff").tri([1.9, -0.35, 0], [0, 0, 0], [0, -0.8, 0], "#eeeeee");
   }, flags.length, { mat: flat });
   flags.forEach((f, i) => banners.setColorAt(i, tint(f.colour)));
-  move(250, END, (b, t) => {
+  move(250, 402, (b, t) => {
     flags.forEach((f, i) => set(banners, i, f.x, f.y, f.z, -0.4 + Math.sin(t * 2.2 + f.k * 6) * 0.3, world.calm || b > f.b + 2 ? 1 : 0, 1, 1));
     banners.instanceMatrix.needsUpdate = true;
   });
@@ -173,11 +200,11 @@ export function above(kit) {
   for (const [b, across, up, colour, band, size, turn, show] of [
     [297, 23, 1, "#fff2dc", "#e2453c", 1.15, 0.35, [258, 330]],
     [316, -22, 3.5, "#ffd8a8", "#2f9ca8", 1, 1.25, [280, 344]],
-    [338, 24, -0.5, "#f4c0c8", "#8a4fb0", 1.25, 0.6, [300, END]],
-    [362, -27, 6, "#fff2dc", "#ffb020", 1.3, 1.1, [320, END]],
-    [330, -48, 9, "#e8d4f0", "#e2453c", 1.4, 0.4, [270, END]],
+    [338, 24, -0.5, "#f4c0c8", "#8a4fb0", 1.25, 0.6, [300, 396]],
+    [362, -27, 6, "#fff2dc", "#ffb020", 1.3, 1.1, [320, 396]],
+    [330, -48, 9, "#e8d4f0", "#e2453c", 1.4, 0.4, [270, 396]],
   ]) {
-    const p = beside(b, across, 3), y = height(Math.min(b, level.beats)) + up;
+    const p = beside(b, across, 3), y = height(Math.min(b, OLD)) + up;
     const ship = loose(show[0], show[1], p.x, y, p.z, (s) => envelope(s, colour, band));
     ship.scale.setScalar(size);
     ship.rotation.y = -Math.PI / 4 + turn * Math.sign(across);
@@ -191,7 +218,7 @@ export function above(kit) {
     });
     ships.push({ ship, screws, y, x: p.x, z: p.z, k: ships.length, show });
   }
-  move(250, END, (b, t) => {
+  move(250, 396, (b, t) => {
     for (const s of ships) {
       if (b < s.show[0] || b > s.show[1]) continue;
       // A barrel roll as each phrase turns, one ship after another
@@ -205,28 +232,28 @@ export function above(kit) {
 
   // Kites on long strings, dipping on the beat
   const kites = [];
-  for (let b = 294, n = 0; b < level.beats + 8; b += 5.2, n++) {
+  for (let b = 294, n = 0; b < OLD + 8; b += 5.2, n++) {
     const side = n % 2 ? 1 : -1;
     const p = beside(b, side * pick(8.5, 14), pick(-2, 2));
-    const y = height(Math.min(b, level.beats)) + pick(1.5, 4.5);
+    const y = height(Math.min(b, OLD)) + pick(1.5, 4.5);
     if (hides(p.x, p.z, 1.6, y + 1.8, b - 6, b + 5) || !free(p.x, p.z, 2)) continue;
     kites.push({ x: p.x, y, z: p.z, colour: KITES[n % KITES.length], side, k: rand() * 6, size: pick(1, 1.5) });
   }
-  const sails = many(262, END, (s) => {
+  const sails = many(262, 402, (s) => {
     const p = [[0, 1.5, 0], [1, 0.2, 0], [0, -1.3, 0], [-1, 0.2, 0]];
     s.tri(p[0], p[3], p[1], "#ffffff").tri(p[1], p[3], p[2], "#d8d8d8").tri(p[0], p[1], p[3], "#ffffff").tri(p[1], p[2], p[3], "#d8d8d8");
     s.pole([0, 1.5, 0], [0, -1.3, 0], 0.04, "#8a6a58", 0.04, 3).pole([-1, 0.2, 0], [1, 0.2, 0], 0.04, "#8a6a58", 0.04, 3);
   }, kites.length, { mat: flat });
-  const tails = many(262, END, (s) => {
+  const tails = many(262, 402, (s) => {
     s.tri([-0.3, 0.14, 0], [0, 0, 0], [-0.3, -0.14, 0], "#ffffff").tri([0.3, -0.14, 0], [0, 0, 0], [0.3, 0.14, 0], "#ffffff");
     s.tri([-0.3, -0.14, 0], [0, 0, 0], [-0.3, 0.14, 0], "#ffffff").tri([0.3, 0.14, 0], [0, 0, 0], [0.3, -0.14, 0], "#ffffff");
   }, kites.length * 7, { mat: flat });
-  const strings = many(262, END, (s) => s.pole([0, 0, 0], [0, -1, 0], 0.025, "#7a4a68", 0.025, 3), kites.length);
+  const strings = many(262, 402, (s) => s.pole([0, 0, 0], [0, -1, 0], 0.025, "#7a4a68", 0.025, 3), kites.length);
   kites.forEach((k, i) => {
     sails.setColorAt(i, tint(k.colour));
     for (let j = 0; j < 7; j++) tails.setColorAt(i * 7 + j, tint(j % 2 ? "#ffffff" : k.colour));
   });
-  move(262, END, (b, t) => {
+  move(262, 402, (b, t) => {
     kites.forEach((k, i) => {
       const dip = 0.5 + swing(b, 4, i * 0.3) * 0.5;
       const x = k.x + Math.sin(t * 0.9 + k.k) * 0.9, y = k.y + Math.sin(t * 1.3 + k.k) * 0.4 + dip * 0.7, z = k.z + Math.cos(t * 0.8 + k.k) * 0.6;
@@ -246,8 +273,8 @@ export function above(kit) {
   // Hot air balloons far off
   const balloons = [];
   for (const [b, across, up, colour, band] of [[300, -34, 6, "#e2453c", "#ffd23a"], [322, 40, 9, "#2f9ca8", "#fff2dc"], [344, -44, 3, "#8a4fb0", "#ff8a5c"], [368, 30, 9, "#ffb020", "#e2453c"], [372, -16, 14, "#e2453c", "#fff2dc"]]) {
-    const p = beside(b, across, 10), y = height(Math.min(b, level.beats)) + up;
-    const mesh = loose(262, END, p.x, y, p.z, (s) => {
+    const p = beside(b, across, 10), y = height(Math.min(b, OLD)) + up;
+    const mesh = loose(262, 402, p.x, y, p.z, (s) => {
       const RING = [[0.25, -1], [0.75, -0.55], [1, 0.05], [0.85, 0.6], [0.45, 0.92], [0.02, 1]];
       for (let i = 0; i < RING.length - 1; i++) {
         for (let j = 0; j < 10; j++) {
@@ -260,7 +287,7 @@ export function above(kit) {
     }, { shadow: false });
     balloons.push({ mesh, y, k: balloons.length });
   }
-  move(262, END, (b) => {
+  move(262, 402, (b) => {
     for (const q of balloons) {
       q.mesh.position.y = q.y + swing(b, 16, q.k * 0.27) * 1.2;
     }
@@ -271,8 +298,8 @@ export function above(kit) {
     const mid = beside(b + 8, 0, 10);
     return { b, side, mid, y: height(b) + up, plane: model(b - 12, b + 14, "plane", 0, -99, 0, 0, 1.5, false) };
   });
-  const smoke = many(262, END, (s) => s.rock(() => 0.3, 1, 1, 1, "#ffffff", { detail: 0 }), planes.length * 20, { mat: kit.basic({ color: "#fff6ea", transparent: true, opacity: 0.7, depthWrite: false }) });
-  move(262, END, (b) => {
+  const smoke = many(262, 372, (s) => s.rock(() => 0.3, 1, 1, 1, "#ffffff", { detail: 0 }), planes.length * 20, { mat: kit.basic({ color: "#fff6ea", transparent: true, opacity: 0.7, depthWrite: false }) });
+  move(262, 372, (b) => {
     planes.forEach((p, i) => {
       // Across the view (to the left is +x, -z), weaving a little ahead and back
       const at = (u) => {
@@ -296,7 +323,7 @@ export function above(kit) {
 
   // Flocks passing under the line
   const BIRDS = 24;
-  const gulls = many(262, END, (s) => {
+  const gulls = many(262, 384, (s) => {
     const p = [[-0.1, 0, 0], [0.2, 0, 0], [-0.15, 0, 0.8]];
     s.tri(...p, "#ffffff").tri(...[...p].reverse(), "#f0d8e0");
   }, BIRDS * 2, { mat: flat });
@@ -304,7 +331,7 @@ export function above(kit) {
     const g = Math.floor(i / 8), lead = beside(302 + g * 17, (g % 2 ? -1 : 1) * 11, 4), k = i % 8;
     return { x: lead.x - Math.ceil(k / 2) * 0.9 - (k % 2 ? 0 : 0.3), z: lead.z - Math.ceil(k / 2) * 0.9 - (k % 2) * 0.9 + (k % 2 ? 0 : 0.9), y: height(302 + g * 17) - 3 + g, b: 302 + g * 17, k: i * 0.7 };
   });
-  move(262, END, (b, t) => {
+  move(262, 384, (b, t) => {
     birds.forEach((d, i) => {
       const u = (b - d.b) * 0.8, x = d.x + u * R, z = d.z + u * R, flap = Math.sin(t * 8 + d.k) * 0.5;
       set(gulls, i * 2, x, d.y, z, -Math.PI / 4, 1, 1, 1, -flap);
@@ -342,7 +369,7 @@ export function above(kit) {
       whale.rotation.set((u - 0.5) * 0.9 * w.side, Math.PI / 4, Math.cos(u * Math.PI) * 0.95);
     });
   }
-  shower(286, END, {
+  shower(286, 348, {
     events: breaches.flatMap((w) => [{ ...w, at: w.at - 0.6, off: -5.5 }, { ...w, at: w.at + 5.6, off: 5.5 }]), n: 22, life: 3.4, live: 4, mat: soft,
     draw: (s) => s.rock(() => 0.3, 1, 1, 1, "#ffe4e0", { low: "#d8a8c4", detail: 0 }),
     put(ev, j, t, o) {
@@ -355,21 +382,21 @@ export function above(kit) {
   });
 
   // The sun going down behind it all
-  const sun = loose(286, END, 0, 0, 0, (s) => {
+  const sun = loose(286, 396, 0, 0, 0, (s) => {
     for (let i = 0; i < 40; i++) {
       const a = (i / 40) * 6.283, c = ((i + 1) / 40) * 6.283;
       s.tri([0, 0, 0], [Math.cos(c) * 13, Math.sin(c) * 13, 0], [Math.cos(a) * 13, Math.sin(a) * 13, 0], "#ffffff");
     }
   }, { shadow: false, mat: kit.basic({ color: "#fff0b8", fog: false }) });
-  move(286, END, () => {
+  move(286, 396, (b) => {
     const f = kit.world.focus;
-    sun.position.set(f.x + 150 * R - 26 * R, f.y - 24, f.z + 150 * R + 26 * R);
+    sun.position.set(f.x + 150 * R - 26 * R, f.y - 24 - 30 * ease(b, 356, 392), f.z + 150 * R + 26 * R);
     sun.rotation.y = -Math.PI * 0.75;
   });
 
   // The highest roof, under the pyramid
   const { x: px, y: py, z: pz } = level.pyramid;
-  part(304, END, (s) => {
+  part(430, END, (s) => {
     const square = (from, to, y, h, colour, side) => {
       const poly = [[px - from, pz - from], [px + to, pz - from], [px + to, pz + to], [px - from, pz + to]];
       s.prism(poly, y - h, y, { cap: colour, high: side, low: shade(side, 0.7) });

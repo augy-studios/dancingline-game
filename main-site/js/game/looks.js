@@ -138,6 +138,10 @@ Object.assign(LOOKS, {
 
 Object.assign(LOOKS, {
   // Skyline, from dawn at the harbour to the evening above the clouds
+  preDawn: {
+    sky: "#1b2450", ground: "#1c2348", path: "#c3cbee", line: "#141a40", ink: "#232c5c", fog: [16, 76], air: "#8290cc",
+    a: "#2f6f8a", b: "#ffcf6e", c: "#3a3560", sun: "#aebcf0", light: 1.3, sky2: 1.35, deep: "#081432", shallow: "#1c3a68",
+  },
   harbourDawn: {
     sky: "#ffc7ae", ground: "#8d7390", path: "#fff5e4", line: "#1d3b66", ink: "#6a3d4e", fog: [14, 80],
     a: "#2f8f8a", b: "#ffcf6e", c: "#9a5b57", sun: "#ffd2a6", light: 2.3, sky2: 1.45, deep: "#1f4f6e", shallow: "#73b4b8",
@@ -173,6 +177,18 @@ Object.assign(LOOKS, {
   lastLight: {
     sky: "#ff9f7e", ground: "#c9718c", path: "#fffaee", line: "#4d1658", ink: "#5e2348", air: "#e4bcd0", fog: [44, 170],
     a: "#a8507a", b: "#ffd062", c: "#66356a", sun: "#ffd29c", light: 2.5, sky2: 1.55,
+  },
+  sunsetFleet: {
+    sky: "#e5708a", ground: "#8d4f7e", path: "#fff2e6", line: "#38104c", ink: "#4a184a", air: "#d8a6c6", fog: [34, 135],
+    a: "#8a3f74", b: "#ffc85a", c: "#4c2860", sun: "#ffb286", light: 2.2, sky2: 1.55,
+  },
+  duskTurn: {
+    sky: "#3b3478", ground: "#40427e", path: "#e8e4ff", line: "#2a0c46", ink: "#2c1c5a", air: "#a6a4e4", fog: [26, 100],
+    a: "#59508e", b: "#ffcf6a", c: "#2c2860", sun: "#c4b4ff", light: 1.6, sky2: 1.7,
+  },
+  starNight: {
+    sky: "#0d1236", ground: "#1d2552", path: "#cfd8ff", line: "#22084a", ink: "#20185a", air: "#8494d8", fog: [24, 92],
+    a: "#37408a", b: "#ffd47a", c: "#1c2050", sun: "#c2d0ff", light: 1.75, sky2: 1.85,
   },
 
   // Dazzling: from the last of the sun to the fireworks

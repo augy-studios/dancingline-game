@@ -53,7 +53,7 @@ export function show(kit) {
   });
 
   // Puffs where the path comes up out of the cloud
-  shower(270, END, {
+  shower(270, 362, {
     events: arrivals(289, 350, 0.45), n: 12, life: 3.5, live: 5, draw: lump, mat: basic({ color: "#ffeae4" }),
     put(ev, j, t, o) {
       const u = t / 3.5, a = (j / 12) * 6.283 + ev.at, out = 1.8 + u * 4;
@@ -90,8 +90,9 @@ export function show(kit) {
 
   // Fireworks over the cloud: one every other beat, three at once as each phrase turns
   const rockets = [];
-  for (let at = 288, n = 0; at < level.beats + 24; at += 2, n++) {
-    const big = at % 16 === 0 || at >= level.beats - 2;
+  // They die away as the drop goes by; nothing here looks like an end
+  for (let at = 288, n = 0; at < 346; at += 2, n++) {
+    const big = at % 16 === 0;
     for (let k = 0; k < (big ? 3 : 1); k++) {
       const side = (n + k) % 2 ? 1 : -1, ahead = pick(30, 52);
       const b = Math.min(level.beats, at + 6);
@@ -101,7 +102,7 @@ export function show(kit) {
   }
   const spark = (s) => s.rock(() => 0, 0.5, 0.5, 1.5, "#ffffff", { detail: 0 });
   const glow = basic({ color: "#ffffff", fog: false });
-  shower(283, END, {
+  shower(283, 356, {
     events: rockets, n: 48, life: 6, live: 8, draw: spark, mat: glow,
     colour: (ev, j) => (j % 6 ? ev.colour : "#fff6d8"),
     put(ev, j, t, o) {
@@ -129,39 +130,40 @@ export function show(kit) {
     },
   });
 
-  // The end: beams up round the pyramid and rings of sparks going out from it
+  // The end: the pyramid glows, with slow rings of light going out from it
   const { x, y, z } = level.pyramid;
   const last = level.beats;
-  shower(last - 8, END, {
-    events: [last - 6, last - 4, last - 2, last - 1, last, last + 1, last + 2, last + 4, last + 6, last + 8].map((at, i) => ({ at, i })),
-    n: 64, life: 7, live: 8, draw: spark, mat: glow,
-    colour: (ev, j) => PARTY[(ev.i + (j >> 3)) % PARTY.length],
+  const CALM = ["#fff0b8", "#cfe0ff", "#ffd47a", "#ffffff"];
+  shower(last - 12, END, {
+    events: [last - 6, last - 2, last + 2, last + 6].map((at, i) => ({ at, i })),
+    n: 64, life: 12, live: 4, draw: spark, mat: glow,
+    colour: (ev, j) => CALM[(ev.i + (j >> 4)) % CALM.length],
     put(ev, j, t, o) {
-      const a = (j / 64) * 6.283 + ev.i * 0.3, out = 4 + (1 - Math.exp(-t * 0.5)) * 17;
+      const a = (j / 64) * 6.283 + ev.i * 0.3 + t * 0.03, out = 4 + (1 - Math.exp(-t * 0.25)) * 18;
       o.x = x + 13 + Math.cos(a) * out;
       o.z = z + 13 + Math.sin(a) * out;
-      o.y = y + 6 + (ev.i % 3) * 3 + Math.sin((t / 7) * 3.14) * 6;
+      o.y = y + 5 + (ev.i % 3) * 3 + t * 0.35;
       o.ry = -a;
-      o.sx = o.sy = o.sz = clamp01((7 - t) / 3) * 0.9;
+      o.sx = o.sy = o.sz = clamp01((12 - t) / 5) * clamp01(t) * 0.55;
     },
   });
   const beam = (s) => {
     for (let i = 0; i < 6; i++) {
       const p = (k, r, h) => [Math.cos((k / 6) * 6.283) * r, h, Math.sin((k / 6) * 6.283) * r];
-      s.quad(p(i + 1, 0.25, 0), p(i, 0.25, 0), p(i, 1.3, 48), p(i + 1, 1.3, 48), "#fff2b8", "#3a2a18");
+      s.quad(p(i + 1, 0.25, 0), p(i, 0.25, 0), p(i, 1.3, 48), p(i + 1, 1.3, 48), "#8a80a8", "#100a20");
     }
   };
-  const light = basic({ vertexColors: true, transparent: true, opacity: 0.4, depthWrite: false, blending: 2, fog: false });
-  shower(last - 16, END, {
-    events: [[30, -2], [-2, 30], [31, 13], [13, 31], [31, 31]].map(([a, c], i) => ({ at: last - 12 + i * 1.5, x: x + a, z: z + c, i, life: 99 })),
+  const light = basic({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, blending: 2, fog: false });
+  shower(last - 20, END, {
+    events: [[30, -2], [-2, 30], [31, 13], [13, 31], [31, 31]].map(([a, c], i) => ({ at: last - 9 + i * 1.5, x: x + a, z: z + c, i, life: 99 })),
     n: 1, life: 99, live: 5, draw: beam, mat: light,
     put(ev, j, t, o) {
       o.x = ev.x;
       o.z = ev.z;
       o.y = y - 1;
-      o.sy = clamp01(t / 3);
-      o.rx = Math.sin(t * 0.5 + ev.i) * 0.22;
-      o.rz = Math.sin(t * 0.37 + ev.i * 2) * 0.22;
+      o.sy = clamp01(t / 6);
+      o.rx = Math.sin(t * 0.2 + ev.i) * 0.14;
+      o.rz = Math.sin(t * 0.15 + ev.i * 2) * 0.14;
     },
   });
 }
