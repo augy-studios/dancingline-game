@@ -14,7 +14,7 @@ const R = Math.SQRT1_2;
 const SUN = new Vector3(23, 26, -13).normalize().toArray();
 
 export function desert(kit) {
-  const { rand, centre, beside, part, move, loose, parts, group, world, level, solid, basic } = kit;
+  const { rand, centre, beside, part, move, loose, parts, group, world, level, solid, basic, rising, piece } = kit;
 
   const spot3 = (b, across, ahead, y) => {
     const p = beside(b, across, ahead);
@@ -64,7 +64,15 @@ export function desert(kit) {
 
   /* Sand */
 
-  part(123.5, 169.6, (s) => {
+  // The sand falls away into the canyon
+  const sand = (draw) => part(123.5, 172.5, () => {
+    const s = new Sculpt();
+    draw(s);
+    const mesh = s.mesh(solid);
+    move(123.5, 172.5, (b) => { mesh.position.y = -45 * ease(b, 168.4, 172.4); });
+    return [mesh];
+  });
+  sand((s) => {
     const a = centre(124), end = centre(167), drop = centre(160.5), step = 7;
     const X0 = a.x - 60, Z0 = a.z - 60, N = 34;
     for (let i = 0; i < N; i++) {
@@ -79,7 +87,7 @@ export function desert(kit) {
       }
     }
   });
-  part(123.5, 168, (s) => {
+  sand((s) => {
     const colours = [SAND, RIDGE, RIDGE, LEE];
     for (let b = 124; b < 163; b++) {
       BANK.slice(1).forEach(([a, y], i) => {
@@ -105,11 +113,16 @@ export function desert(kit) {
 
   /* Rock */
 
-  const rocks = (s, carry) => {
-    for (const r of desertRocks(level)) if (Boolean(r.carry) === carry) slab(s, r.top, r.foot, r);
-  };
-  part(136, 172, (s) => { rocks(s, false); });
-  part(148, 170, (s) => { rocks(s, true); });
+  part(123.5, 176, () => {
+    const s = new Sculpt(), list = [];
+    for (const r of desertRocks(level)) {
+      const deep = Math.max(...r.top.map((p) => p[1])) - SAND_LOW + 1.5;
+      piece(s, list, () => slab(s, r.top, r.foot, r), r.come, deep, r.go, 45, 2.5);
+    }
+    const mesh = s.mesh(solid);
+    rising(mesh, list, 123.5, 176);
+    return [mesh];
+  });
 
   /* The ruins */
 
@@ -212,7 +225,7 @@ export function desert(kit) {
     move(134, 153, (b) => {
       for (const c of cacti) {
         const t = b - c.born;
-        const k = t < 0 ? 0 : t < 0.2 ? 0.1 : t < 0.3 ? 0.1 + (t - 0.2) * 9 : 1;
+        const k = ease(t, 0, 0.9);
         if (k === c.k) continue;
         c.k = k;
         c.mesh.setMatrixAt(c.n, m.compose(c.at, c.turn, size.setScalar(k * c.size)));
@@ -220,22 +233,27 @@ export function desert(kit) {
       }
     });
   }
-  part(139, 153, (s) => {
-    for (const [b, across, ahead, wide] of BALLS) {
-      s.at({ ...beside(b, across, ahead), y: groundAt(across) + wide * 0.4 }, () => s.rock(rand, wide, wide, wide, "#b4bd3e", { rough: 0.06, low: "#5c6a26" }));
-    }
+  part(136.4, 153, () => {
+    const s = new Sculpt(), list = [];
+    BALLS.forEach(([b, across, ahead, wide], i) => {
+      piece(s, list, () => s.at({ ...beside(b, across, ahead), y: groundAt(across) + wide * 0.4 }, () => s.rock(rand, wide, wide, wide, "#b4bd3e", { rough: 0.06, low: "#5c6a26" })),
+        136.4 + i * 0.35, wide * 1.6 + 0.6, Infinity, 0, 1.5);
+    });
+    const mesh = s.mesh(solid);
+    rising(mesh, list, 136.4, 153);
+    return [mesh];
   });
 
   /* The red balloon */
 
-  part(123.5, 139, () => {
+  part(123.5, 141.5, () => {
     const s = new Sculpt();
     s.at({ y: 1.3, s: 0.75 }, () => props.balloon(s, rand, "#ff7050", 3.1));
     const mesh = loose(s, 0, 0, 0);
     // [beat, across, height of its middle]
-    const KEYS = [[128, 5, 0.5], [132, 3.8, 1.2], [134, 2.7, 2.8], [135.5, 2.1, 6.3], [136, 1.7, 7.6], [137.2, 0.3, 10.2], [138.5, -0.5, 17]];
+    const KEYS = [[128, 5, 0.5], [132, 3.8, 1.2], [134, 2.7, 2.8], [135.5, 2.1, 6.3], [136, 1.7, 7.6], [137.2, 0.3, 10.2], [138.5, -0.5, 17], [141.5, -1.7, 42]];
     const c = centre(136);
-    move(123.5, 139, (b, t) => {
+    move(123.5, 141.5, (b, t) => {
       let i = 1;
       while (i < KEYS.length - 1 && KEYS[i][0] < b) i++;
       const [f, a, y] = KEYS[i - 1], [g, d, z] = KEYS[i];
@@ -269,7 +287,7 @@ export function desert(kit) {
 
   /* The fallen "A", grey far off and navy close to */
 
-  part(151, 163.6, () => {
+  part(149.4, 164.8, () => {
     const s = new Sculpt();
     // Its shape, one unit tall from the feet to the peak, seen from the front
     const plate = (outline, deep = 0.22) => {
@@ -290,10 +308,10 @@ export function desert(kit) {
     const base = col.array.slice();
     const grey = rgb("#9a8468"), navy = rgb("#5c68a0");
     // Where its peak shows in the recording, and how tall it looks: [beat, x, y, height] on a 960 by 540 view
-    const KEYS = [[151, 570, -8, 46], [152, 575, 10, 60], [154, 581, 12, 80], [157, 612, 28, 108], [160, 614, 98, 128], [162, 620, 238, 108], [163.6, 660, 500, 105]];
+    const KEYS = [[149.4, 565, -130, 42], [151, 570, -8, 46], [152, 575, 10, 60], [154, 581, 12, 80], [157, 612, 28, 108], [160, 614, 98, 128], [162, 620, 238, 108], [163.6, 660, 500, 105], [164.8, 690, 820, 105]];
     const spot = new Vector3();
     let was = -1;
-    move(151, 163.6, (b) => {
+    move(149.4, 164.8, (b) => {
       let i = 1;
       while (i < KEYS.length - 1 && KEYS[i][0] < b) i++;
       const p = KEYS[i - 1], q = KEYS[i], k = Math.max(0, Math.min(1, (b - p[0]) / (q[0] - p[0])));
@@ -317,10 +335,12 @@ export function desert(kit) {
 
   /* The navy wall the desert ends in */
 
-  part(150, 170.5, () => {
+  part(143.5, 174.5, () => {
     const s = new Sculpt();
     const TONES = ["#5a66a0", "#535e8e", "#48527e", "#475280", "#424c76"];
-    for (const [b, deep, tone, outline] of WALL) {
+    const list = [];
+    WALL.forEach(([b, deep, tone, outline], n) => {
+      const from = s.pos.length;
       const front = outline.map(([across, y]) => spot3(Math.floor(b), across, (b % 1) * level.upb, y));
       const back = front.map(([x, y, z]) => [x + deep * R, y, z + deep * R]);
       const mid = [0, 1, 2].map((k) => front.reduce((t, p) => t + p[k], 0) / front.length);
@@ -338,13 +358,15 @@ export function desert(kit) {
         tri(p, back[i], back[j], TONES[tone]);
         tri(p, back[j], front[j], TONES[tone]);
       });
-    }
+      list.push([from, s.pos.length, 144 + (n % 5) * 0.6, 27, 170 + (n % 4) * 0.2, 80, 2.6]);
+    });
     // Lost in a sandy haze until it is near
     const mesh = s.mesh(solid, false);
     const col = mesh.geometry.attributes.color;
     const base = col.array.slice(), dust = rgb("#8a7658");
     let was = -1;
-    move(150, 170.5, (b) => {
+    rising(mesh, list, 143.5, 174.5);
+    move(143.5, 174.5, (b) => {
       const n = Math.round((1 - ease(b, 158, 165)) * 30) / 30;
       if (n === was) return;
       was = n;

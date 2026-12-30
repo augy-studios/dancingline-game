@@ -6,8 +6,16 @@ import { DIRS, mulberry32 } from "../level.js";
 
 export const FIRST = 11.6325;
 const R = Math.SQRT1_2;
+// The way runs this far left of the recording it was traced from: [ahead, across]
+const SLIDE = [[575, 5.76], [590, 5.12], [600, 5.12], [615, 4], [655, 4], [665, 3.4], [675, 3.34], [685, 2.46]];
+const slide = (a) => {
+  const i = SLIDE.findIndex(([at]) => at > a);
+  if (i < 1) return SLIDE.at(i)[1];
+  const [p, u] = SLIDE[i - 1], [q, v] = SLIDE[i];
+  return u + ((v - u) * (a - p)) / (q - p);
+};
 // Places are [ahead, across, height]: along the road, left of it, and up
-export const P = (a, c, y) => [(a + c) * R, y, (a - c) * R];
+export const P = (a, c, y) => [(a + c + slide(a)) * R, y, (a - c - slide(a)) * R];
 export const triples = (list, from = 0) => Array.from({ length: (list.length - from) / 3 }, (_, i) => list.slice(from + i * 3, from + i * 3 + 3));
 const pairs = (list, from = 0) => Array.from({ length: (list.length - from) / 2 }, (_, i) => list.slice(from + i * 2, from + i * 2 + 2));
 const mean = (list) => list.reduce((t, v) => t + v, 0) / list.length;
@@ -286,7 +294,7 @@ export const canyonShapes = (level) => keep(level, "canyon", () => {
       const p = centre(b), a = (p.x + p.z) * R;
       if (Math.abs(a - a0) < best) [near, best] = [(p.x - p.z) * R, Math.abs(a - a0)];
     }
-    const side = c0 > near ? 0.5 : -0.5;
+    const side = c0 + slide(a0) > near ? 0.5 : -0.5;
     return ring.map(([a, c, y]) => {
       if (y > -0.06) for (let i = 0; i < 40 && clear(a, c) < 1.6; i++) c += side;
       return [a, c, y];
@@ -309,7 +317,8 @@ export const canyonShapes = (level) => keep(level, "canyon", () => {
     const [x, , z] = P(a, c, 0), ry = pick(0.4, 1.2), cos = Math.cos(ry), sin = Math.sin(ry);
     const foot = [[-w * 0.5, -d * 0.2], [-w * 0.2, -d * 0.5], [w * 0.45, -d * 0.35], [w * 0.5, d * 0.3], [-w * 0.1, d * 0.5]].map(([px, pz]) => {
       const X = x + px * cos + pz * sin, Z = z - px * sin + pz * cos;
-      return [(X + Z) * R, (X - Z) * R, y];
+      const ahead = (X + Z) * R;
+      return [ahead, (X - Z) * R - slide(ahead), y];
     });
     const am = mean(foot.map((q) => q[0])), cm = mean(foot.map((q) => q[1]));
     floor.push({ ring: foot.map(([pa, pc]) => [am + (pa - am) * 0.8, cm + (pc - cm) * 0.8, y]), foot, bottom: y - 22 });
@@ -341,7 +350,8 @@ export const canyonShapes = (level) => keep(level, "canyon", () => {
   if (bridge) {
     const ring = [[-10, -13], [7, -13], [7, -2.6], [0.9, -2.6], [0.9, 6], [-10, 6]].map(([x, z]) => {
       const X = bridge.x + x, Z = bridge.z + z;
-      return [(X + Z) * R, (X - Z) * R, -0.03];
+      const a = (X + Z) * R;
+      return [a, (X - Z) * R - slide(a), -0.03];
     });
     great.push({ ring, bottom: -34, inner: true });
   }
@@ -480,7 +490,7 @@ export function journeyGrounds(level) {
   const add = (span, pts, top, bottom, from = span[0]) => {
     if (pts.length > 2) out.push({ pts, top, bottom, from: from + FIRST, to: span[1] + FIRST });
   };
-  const world = (ring) => ring.map(([a, c]) => [(a + c) * R, (a - c) * R]);
+  const world = (ring) => ring.map(([a, c]) => P(a, c, 0)).map(([x, , z]) => [x, z]);
   const rock = (span) => (r) => add(span, world(r.ring), mean(r.ring.map((p) => p[2])), r.bottom);
   const box = (span) => (b) => {
     const cos = Math.cos(b.ry), sin = Math.sin(b.ry);

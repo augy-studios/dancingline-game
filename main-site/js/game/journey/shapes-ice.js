@@ -286,6 +286,19 @@ export function desertRocks(level) {
     out.push({ top, foot: -14, edge: 0.2, flare: -0.1, colour: any(["#ffa45c", "#ff9e58", "#ffaa63"]), carry: true });
   }
   const list = out.filter((r) => r.top.length > 2);
+  // Each comes up out of the sand a little ahead of the line, and sinks as the canyon opens.
+  const { spot } = around(level, FIRST), way = [];
+  for (let b = 100; b <= 200; b += 0.25) {
+    const p = spot(b);
+    way.push([b, (p.x + p.z) * R]);
+  }
+  const reach = (far) => (way.find((w) => w[1] >= far) ?? way[way.length - 1])[0];
+  list.forEach((r, i) => {
+    const ahead = r.top.map((p) => (p[0] + p[2]) * R);
+    const come = reach(Math.min(...ahead)) - 8 + (i % 4) * 0.25;
+    r.come = come > 125 ? come : 100;
+    r.go = (r.carry ? Math.max(169, reach(Math.max(...ahead)) + 1) : 168.4) + (i % 5) * 0.2;
+  });
   made.set(level, list);
   return list;
 }
@@ -319,7 +332,7 @@ export function iceGrounds(level) {
   }
   // Wreckage and the rocks tumbling in the storm
   add(put(290.3, 284, (-3 * Math.PI) / 4, box(7.2, 3.5)), 2.5, 106, 126, -2);
-  add(put(305.2, 291, (-3 * Math.PI) / 4, box(5.4, 3)), 2.5, 106, 126, -2);
+  add(put(308.6, 291, (-3 * Math.PI) / 4, box(5.4, 3)), 2.5, 106, 126, -2);
   for (const [b, across, ahead] of [[115, -17, 2], [117, -21, 5], [118, -15, 9]]) {
     const p = beside(b, across, ahead);
     add(put(p.x, p.z, 0, round(1.3)), 1.6, 108, 126, -2);
@@ -376,7 +389,7 @@ export function iceGrounds(level) {
   }
 
   // Rock slabs, as wide as they are where the line would meet them
-  const windows = (r) => (r.carry ? [148, 170] : [136, 172]);
+  const windows = (r) => [Math.max(123.5, r.come + 2), r.go];
   for (const r of desertRocks(level)) {
     const top = r.top.reduce((t, p) => t + p[1] / r.top.length, 0), lip = top - r.edge * 1.1;
     const low = r.flare * Math.max(0, Math.min(1, (lip + 0.06) / (lip - r.foot || 1)));
@@ -403,7 +416,7 @@ export function iceGrounds(level) {
 
   // Cacti, from when they stand, and the round ones
   for (const [b, across, ahead, tall, , , born] of CACTI) stand(b, across, ahead, 0, round((0.62 * tall) / 7.4), tall, born + 0.3, 153);
-  for (const [b, across, ahead, wide] of BALLS) stand(b, across, ahead, 0, round(wide * 0.45), wide * 0.8, 139, 153);
+  for (const [b, across, ahead, wide] of BALLS) stand(b, across, ahead, 0, round(wide * 0.45), wide * 0.8, 139.3, 153);
 
   // The navy wall, where it crosses the height of the line
   for (const [b, deep, , face] of WALL) {
@@ -415,7 +428,7 @@ export function iceGrounds(level) {
     const p = beside(Math.floor(b), 0, (b % 1) * level.upb);
     const [lo, hi] = [Math.min(...cross), Math.max(...cross)];
     const corner = (across, d) => [p.x + (across + d) * R, p.z + (d - across) * R];
-    add([corner(lo, 0), corner(hi, 0), corner(hi, deep), corner(lo, deep)], Math.max(...face.map((v) => v[1])), 150, 170.5, Math.min(...face.map((v) => v[1])));
+    add([corner(lo, 0), corner(hi, 0), corner(hi, deep), corner(lo, deep)], Math.max(...face.map((v) => v[1])), 148, 170.3, Math.min(...face.map((v) => v[1])));
   }
   return out;
 }
