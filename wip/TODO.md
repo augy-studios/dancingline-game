@@ -14,12 +14,12 @@ Everything asked for in one message, with the exact words where they matter. Tic
 ## Already agreed, was being built when this list came in
 
 - [x] The old scores of Lantern Garden, and those of Dazzling and Skyline from before their longer versions, are removed
-- [ ] Remade levels: moving or deleting a solid piece of original scenery also moves or removes what the line stands on or crashes into, "so what looks solid is solid". Design below
-- [ ] Remade levels: original scenery pieces can be animated like things a player adds. Design below
+- [x] Remade levels: moving or deleting a solid piece of original scenery also moves or removes what the line stands on or crashes into, "so what looks solid is solid". Design below
+- [x] Remade levels: original scenery pieces can be animated like things a player adds. Design below
 
 ## The Piano (seen at about 80%)
 
-- [ ] "Why are there hammers in the background at the bottom of the scene? There should not be hammers stationary there. They should be the ones that's animating and coming up towards the strings and hitting the strings, and the strings should also vibrate as the hammers hit those strings." So: no still hammers (`js/game/piano.js`, the still rows), every hammer strikes, every struck string vibrates
+- [x] "Why are there hammers in the background at the bottom of the scene? There should not be hammers stationary there. They should be the ones that's animating and coming up towards the strings and hitting the strings, and the strings should also vibrate as the hammers hit those strings." So: no still hammers (`js/game/piano.js`, the still rows), every hammer strikes, every struck string vibrates
 
 ## Graphics
 
@@ -28,7 +28,7 @@ Everything asked for in one message, with the exact words where they matter. Tic
 
 ## Skyline
 
-- [ ] "When the hot air balloons light up, their lighted up round ball thing is placed slightly lower than their actual model" (`js/game/skyline/night.js`)
+- [x] "When the hot air balloons light up, their lighted up round ball thing is placed slightly lower than their actual model" (`js/game/skyline/night.js`)
 
 ## The Indian Journey
 
