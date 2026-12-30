@@ -4,6 +4,8 @@
 
 -- New accounts work at once. Admins are still made by hand.
 alter table public.dancingline_users alter column is_approved set default true;
+-- is_approved false now means blocked, so ones still waiting are let in. Only they never signed in.
+update public.dancingline_users set is_approved = true where not is_approved and last_login_at is null;
 
 -- Who a level or song belongs to. Empty for ones shared before accounts, which go by key_hash.
 alter table public.dancingline_songs add column if not exists owner_id uuid references public.dancingline_users(id) on delete set null;
