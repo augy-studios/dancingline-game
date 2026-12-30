@@ -1,0 +1,15 @@
+# Rules for every helper (30 December, second round)
+
+The project: a fan-made Dancing Line web game, vanilla ES modules, no build step, cut-down three.js in `main-site/vendor/three.min.js` (check its exports before importing; no Vector2, DoubleSide, AdditiveBlending: use `side: 2`, `blending: 2`). S = /tmp/claude-0/s/758853651028/scratchpad. Work ONLY in your worktree, S/wt/<yours>. The owner's words for your job are in /home/user/dancingline-game/wip/TODO.md: read your section first. Do what the owner describes, exactly.
+
+- Don't touch git (no commits, no stash, no checkout), don't start other agents, don't touch other worktrees or /home/user/dancingline-game. Never kill processes you didn't start.
+- Rules files (js/game/run.js, level.js, ground.js, check-run.js, js/levels/*, js/made/*) must not import three.js.
+- Short plain code comments (one short line, no decorated headings beyond the style already there), no em dashes anywhere, no names of AI models or assistants, no audio or video files in the repo, no new dependencies, no new README files. Site text is short and plain. Never write anything on the site or in a README about autoplay.
+- A new site file needs a line in ASSETS in `main-site/sw.js` and a row in `main-site/README.md`. Don't change VERSION in sw.js.
+- Everything that moves gets its pose from the beat only, so replays and jumps in time look right, and moves smoothly (no shaking, no sudden jumps). `world.calm` is reduced motion: skip flashes and shakes.
+- "Solid objects should always be solid even when off the path": flat tops the line can stand on are in the level's `grounds`; if you move or remove scenery, update them.
+- Keep each command to about a minute. Four processor cores are shared by eight helpers: run at most one browser at a time and only the tests you need.
+- Pictures: from S run `ROOT=S/wt/<yours>/main-site node look.cjs <level index> cube <w> <h> <beats,comma separated> <yours>-x 1` (full paths; writes S/shots/<yours>-x-<beat>.jpg; the first frame at exactly the start beat is blank). `GFX=high` or `low` picks the graphics. Beats here are the level's own (not video beats). Several pictures in one sheet: `bp/v/bin/python sheet.py <out> <cols> <w> <h> <prefix> <beats>` from S. Level indexes: 0 first-steps, 1 piano, 2 journey, 3 dazzling, 4 skyline, 5 chaos, 6 racing, 7 indian journey. The owner plays on a phone: check 390x844 as well as 1280x720.
+- The Indian Journey: video beats (0 = first corner) are the level's own beats minus 2.813. S/INDIAN.md says how its section files work and S/indian/inventory.md what the recording shows. `blocked.cjs` in S (read its top) finds beats where scenery covers the line; `smooth.cjs` finds camera jumps.
+- Look at your pictures yourself and fix what is wrong before you finish. Before finishing, run the test files that touch your work: `node --test --test-name-pattern="<level id>" tests/levels.test.mjs` for a level.
+- Final report, short: what you changed (files), what you checked and how, what you did not check, anything still wrong.

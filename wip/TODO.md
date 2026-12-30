@@ -2,6 +2,15 @@
 
 Everything asked for in one message, with the exact words where they matter. Tick a line when it is live on `main`. Beats of The Indian Journey count from its first corner (`at(beat)` in the level file adds 2.813).
 
+## The owner's answers (picker)
+
+- Songs: "Uploader chooses": a tick box "Let others use this song and tap map" when uploading, then a song list in the editor after an admin approves. The admin can always use all of them
+- The Indian Journey from the bus stops to the end: "Festival night". Plan in `FESTIVAL.md`
+- `migrations/006`: run it through the connector once it is ready
+- Ultra: glow, soft shading in corners, light colour polish, and sunbeams. No blurred background
+
+`JOBS.md` holds the rules the helpers work by. S in it is a scratch directory.
+
 ## Already agreed, was being built when this list came in
 
 - [x] The old scores of Lantern Garden, and those of Dazzling and Skyline from before their longer versions, are removed

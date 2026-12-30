@@ -1,0 +1,12 @@
+# Festival night: The Indian Journey from the bus stops to the end
+
+The owner on this stretch (video beat 134 on): "I want you to go crazy with the design and the animations, because the original recording, the camera kind of go a little bit too crazy. So I want you to change the design a bit, but I want you to also follow the original recordings tapping to the melody", and: change it "so that it doesn't copy exactly to the original. So it's actually a fan-made version of the game". They picked this theme: "Dusk falls over the city as a festival starts: buses turn into parade floats, elephants with moving legs, lantern strings, kites and colour powder. The stepwell fills with floating candles, and fireworks go off over a glowing palace."
+
+Story, one line from start to finish: a traveller off the train (day) arrives in the city as the sun sinks (126 to 134), the street parade starts (134 to 149), the line goes down into the stepwell with the candles at blue hour (149 to 186), and comes out to the palace gardens at night, where the festival ends with fireworks as the palace doors open (186 to 221).
+
+Fixed: every corner keeps its beat (the melody). The path keeps its place unless your job says otherwise. Gems, crowns and percentages stay on or beside the path, readable.
+Camera: calmer. Few, long, smooth moves; no fast swings; the line and the next 4 beats of path always in clear view on a phone (390x844). Rewrite your rows of `flight` in the level file (yaw mostly 35 to 60, changes slower than about 12 degrees a beat, distance changes gentle).
+Look: low poly, flat shaded, own designs (nothing copied from the recording's scenery). Palette: sky from peach (134) to plum (149), deep blue teal (160 on), night indigo with gold light (186 on); accents marigold #ffae2b, magenta #e23c8a, turquoise #27c4b8, leaf green #57a85a, warm lamp light #ffd27a. The line must stand out everywhere: check its colour in looks.js for your scenes and change it if it doesn't. The path a clear step lighter or darker than the ground.
+Animation: something new starts on nearly every strong beat, tied to the line's coming; everything also breathes gently in between. Smooth easing. Animals and people walk with moving legs, never hop or slide stiffly. Nothing just appears: it unfolds, rises, lights up, or walks in. Every pose from the beat only.
+Scenery must not cover the line. Solid things have grounds.
+Budget: under about 60k triangles in view, few draw calls (merge, instance).

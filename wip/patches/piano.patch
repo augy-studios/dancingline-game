@@ -1,0 +1,235 @@
+diff --git a/main-site/js/game/piano.js b/main-site/js/game/piano.js
+index af13183..d8d3858 100644
+--- a/main-site/js/game/piano.js
++++ b/main-site/js/game/piano.js
+@@ -1,7 +1,7 @@
+ // Scenery for The Piano: keys along the path, then strings and hammers below it.
+ 
+ import {
+-  BoxGeometry, Color, CylinderGeometry, Group, Matrix4, Mesh, MeshLambertMaterial, Quaternion, Vector3,
++  BoxGeometry, Color, CylinderGeometry, Group, Matrix4, Mesh, MeshLambertMaterial, Quaternion, Vector3, Vector4,
+ } from "../../vendor/three.min.js";
+ import { mulberry32, pointAt } from "./level.js";
+ 
+@@ -14,6 +14,10 @@ const HINGE = 40; // from a key's front edge to where it tips
+ const PRESS = 1.5; // how far a struck key's front edge goes down
+ const SHANK = 24;
+ const REST = 0.36; // how far a hammer leans back between strikes
++const DEPTH = 6; // how far under the path the low hammers strike
++const PEG = 1.5; // how far under the path their strings end
++const SINK = 30; // how far a low hammer comes up from
++const RING = 1.5; // beats a struck string shakes for
+ 
+ const smooth = (v) => v * v * (3 - 2 * v);
+ const clamp01 = (v) => Math.max(0, Math.min(1, v));
+@@ -24,6 +28,9 @@ const pressed = (t) => ease(t, -0.08, 0.2) - ease(t, 0.46, 0.94);
+ const swung = (t) => clamp01((t + 0.55) / 0.48) ** 1.6 - ease(t, -0.04, 0.42);
+ 
+ const away = (t) => 1 - ease(t, -1.9, -0.8) + ease(t, 0.8, 2.2); // out of sight below
++// The low ones never stop: still rising as they swing, sinking as they fall back.
++const farSwung = (t) => clamp01((t + 0.9) / 0.9) ** 1.8 - ease(t, 0, 0.55);
++const farAway = (t) => 1 - ease(t, -2.6, -0.35) + ease(t, 0.1, 2.4);
+ 
+ // A hammer's head: a felt bulb around a strip of wood, with its flat sides across.
+ // It points along +x, and turns on a hinge a shank's length below.
+@@ -36,24 +43,42 @@ function hammerParts() {
+   }
+   felt.computeVertexNormals();
+   const box = (w, h, d, x, y) => new BoxGeometry(w, h, d).translate(x, y, 0);
+-  // The still ones are fat and rounded at the sides.
+-  const fat = new CylinderGeometry(1, 1, 2, 14, 3).rotateX(Math.PI / 2);
+-  const q = fat.attributes.position;
+-  for (let i = 0; i < q.count; i++) {
+-    const x = q.getX(i), z = q.getZ(i), round = Math.abs(z) > 0.9 ? 0.72 : 1;
+-    q.setXYZ(i, x * 4.3 * round + 4.9, q.getY(i) * 3.2 * round * (x < 0 ? 1 + x * 0.55 : 1) + SHANK, z * 1.75);
+-  }
+-  fat.computeVertexNormals();
+   return {
+     felt,
+-    fat,
+-    rail: box(13, 0.45, 0.9, -5.4, SHANK - 0.9),
+     core: box(6.4, 0.36, 2.06, 3, SHANK),
+     tail: box(3.4, 1.3, 1.7, -0.6, SHANK),
+     shank: box(0.75, SHANK, 0.75, -0.2, SHANK / 2 - 0.5),
+   };
+ }
+ 
++// A struck string bends the way it was hit and rings, still at both ends of the bend.
++// Each one's `struck` is beat, height of the hit, and the way it was pushed.
++function ringing(material, struck, now) {
++  material.onBeforeCompile = (shader) => {
++    Object.assign(shader.uniforms, { struck: { value: struck }, now });
++    shader.vertexShader = shader.vertexShader
++      .replace("#include <common>", `#include <common>
++        uniform vec4 struck[${struck.length}];
++        uniform vec3 now; // beat, and how strongly to shake`)
++      .replace("#include <begin_vertex>", `#include <begin_vertex>
++        vec4 hit = struck[gl_InstanceID];
++        float tall = instanceMatrix[1][1];
++        bool low = tall < 100.0; // a low one narrows to a point at its top
++        if (low) transformed.xz *= clamp((0.5 - transformed.y) * tall / 1.6, 0.0, 1.0);
++        float since = now.x - hit.x;
++        if (since > 0.0 && since < ${RING.toFixed(2)}) {
++          float off = instanceMatrix[3][1] + transformed.y * tall - hit.y;
++          float reach = off < 0.0 ? 14.0 : low ? ${(DEPTH - PEG).toFixed(2)} : 14.0;
++          float bend = cos(1.5708 * clamp(off / reach, -1.0, 1.0));
++          float fade = 1.0 - since / ${RING.toFixed(2)};
++          float shake = sin(since * 28.56) * fade * fade * bend * now.y * (low ? 1.1 : 0.65);
++          transformed.x += shake * hit.z / instanceMatrix[0][0];
++          transformed.z += shake * hit.w / instanceMatrix[2][2];
++        }`);
++  };
++  return material;
++}
++
+ export function buildPiano(world) {
+   const { level } = world;
+   const group = new Group();
+@@ -63,7 +88,6 @@ export function buildPiano(world) {
+     wood: new MeshLambertMaterial({ color: "#fbe3b6" }),
+     string: new MeshLambertMaterial({ color: "#63483a" }),
+     felt: new MeshLambertMaterial({ color: "#f1f2ea", emissive: "#20201e" }),
+-    still: new MeshLambertMaterial({ color: "#e4e5df", emissive: "#1c1c1a" }),
+     arm: new MeshLambertMaterial({ color: "#d9b898" }),
+     shank: new MeshLambertMaterial({ color: "#ecdfc6" }),
+     lid: new MeshLambertMaterial({ color: "#fbe3b6" }),
+@@ -166,57 +190,78 @@ export function buildPiano(world) {
+   const lid = solid({ x0: first.x + 1, x1: first.x + 36, z0: first.z + h + 0.1, z1: first.z + 64, top: 0.9, bottom: -7 }, mat.lid);
+   const lidY = lid.position.y;
+ 
+-  /* Strings beside every corner of the middle section */
++  /* Strings beside every corner of the middle section, and low ones further out */
+ 
+   const middle = level.turns.map((t, i) => ({ ...t, dir: level.segments[i + 1].dir }))
+     .filter((t) => t.beat > FIRST + 64.5 && t.beat < FIRST + 127);
+-  const strings = world.instanced(box(), mat.string, Math.max(1, middle.length));
+-  middle.forEach((t, i) => {
+-    const out = (h + 0.45) * (t.dir === 1 ? 1 : -1);
+-    world.place(strings, i, t.x + out, t.y + 24, t.z - out, 0.42, 120, 0.42);
+-  });
+-  strings.castShadow = true;
+-  group.add(strings);
+-
+-  /* Hammers: each corner has one that strikes its string, over a still row far below */
+-
+-  const parts = hammerParts();
++  // Each corner has a hammer that strikes its string, head on, the way the line comes.
+   const hammers = middle.map((t) => {
+     const side = t.dir === 1 ? 1 : -1;
+     const out = h + 0.45;
+-    // It comes at the string head on, the way the line does.
+     return {
+-      x: t.x + side * out + (side > 0 ? 9.4 : 0), y: t.y + 1.4, z: t.z - side * out + (side > 0 ? 0 : 9.4),
+-      side, beat: t.beat, lean: null,
++      x: t.x + side * out, y: t.y + 1.4, z: t.z - side * out,
++      side, beat: t.beat, lean: null, big: 1, top: t.y + 84, tall: 120,
+     };
+   });
+-  // The still ones stand side by side in a long row on each side, facing away.
+-  for (let b = FIRST + 62; b < FIRST + 140; b += 1.05) {
+-    const p = pointAt(level, b);
+-    const mid = (p.x + p.z) / 2, off = (p.x - p.z) / 2;
+-    for (const side of [-1, 1]) {
+-      const wide = side * 24;
+-      hammers.push({ x: mid + off * 0.15 + wide, y: p.y - 13, z: mid - off * 0.15 - wide, side, beat: null, big: 1.05 });
++  // Is a low string here, with its hammer out past it, clear of the path and both beds?
++  const clear = (x, z, side) => [0, 4, 8].every((out) => {
++    const px = x + (side > 0 ? out : 0), pz = z + (side > 0 ? 0 : out);
++    if (px < first.x + h + 1 && pz < first.z + h + 1) return false;
++    if (px > second.x - level.def.landing - 1.4 && pz > second.z + level.def.landing - 1.4) return false;
++    for (let b = FIRST + 56; b < FIRST + 140; b += 0.25) {
++      const p = pointAt(level, b);
++      if (Math.hypot(p.x - px, p.z - pz) < 3.4) return false;
++    }
++    return true;
++  });
++  // Low ones: a corner's beat each, side about, well under the line so their strings never cross it.
++  let last = 0, side = 1;
++  for (const t of level.turns) {
++    if (t.beat < FIRST + 62 || t.beat > FIRST + 136 || t.beat - last < 0.99) continue;
++    // Beside the middle of the zigzag around that beat
++    const p = pointAt(level, t.beat), mid = (p.x + p.z) / 2;
++    let off = 0;
++    for (let d = -3.5; d <= 3.5; d++) {
++      const q = pointAt(level, t.beat + d);
++      off += (q.x - q.z) / 16;
++    }
++    for (const [at, wide] of [side, -side].flatMap((at) => [4, 5.5, 7, 8.5].map((wide) => [at, wide]))) {
++      const x = mid + off + at * wide, z = mid - off - at * wide;
++      if (!clear(x, z, at)) continue;
++      // Under the lowest step nearby
++      const floor = Math.min(...[-4, -2, 0, 2, 4].map((d) => pointAt(level, t.beat + d).y));
++      hammers.push({ x, y: floor - DEPTH, z, side: at, beat: t.beat, lean: null, big: 0.9, top: floor - PEG, tall: 44, far: true });
++      last = t.beat;
++      side = -at;
++      break;
+     }
+   }
++
++  const struckAt = hammers.map((n) => new Vector4(n.beat, n.y, n.side > 0 ? -1 : 0, n.side > 0 ? 0 : -1));
++  const now = { value: new Vector3() };
++  const strings = world.instanced(new BoxGeometry(1, 1, 1, 1, 64, 1), ringing(mat.string, struckAt, now), hammers.length);
++  hammers.forEach((n, i) => world.place(strings, i, n.x, n.top - n.tall / 2, n.z, n.far ? 0.5 : 0.42, n.tall, n.far ? 0.5 : 0.42));
++  strings.castShadow = true;
++  group.add(strings);
++
++  /* Hammers */
++
++  const parts = hammerParts();
++  // Each stands a hammer's length out from its string.
++  for (const n of hammers) n[n.side > 0 ? "x" : "z"] += 9.4 * n.big;
+   const pieces = [[parts.felt, mat.felt], [parts.core, mat.arm], [parts.tail, mat.arm], [parts.shank, mat.shank]]
+     .map(([shape, material]) => world.instanced(shape, material, hammers.length));
+-  const stout = world.instanced(parts.fat, mat.still, Math.max(1, hammers.length - middle.length));
+-  const rails = world.instanced(parts.rail, mat.shank, Math.max(1, hammers.length - middle.length));
++  // The low ones are darker, to show through the haze.
++  const plain = new Color("#ffffff"), shade = new Color("#a89c8c");
++  pieces.forEach((mesh) => hammers.forEach((n, i) => mesh.setColorAt(i, n.far ? shade : plain)));
+   const UP = new Vector3(0, 1, 0), lean = new Quaternion(), one = new Vector3(1, 1, 1);
+   // Turned to face the string, then leaned back by `back` and lowered by `low`.
+-  const setHammer = (n, i, back, low = 0) => {
+-    const turn = n.beat === null ? (n.side > 0 ? 0.25 : -0.75) * Math.PI : n.side > 0 ? Math.PI : Math.PI / 2, big = n.big ?? 1;
+-    tip.setFromAxisAngle(UP, turn).multiply(lean.setFromAxisAngle(Z, back));
+-    m.compose(at.set(n.x, n.y - SHANK * big - low, n.z), tip, one.setScalar(low > 21.9 ? 0 : big));
++  const setHammer = (n, i, back, low, gone) => {
++    tip.setFromAxisAngle(UP, n.side > 0 ? Math.PI : Math.PI / 2).multiply(lean.setFromAxisAngle(Z, back));
++    m.compose(at.set(n.x, n.y - SHANK * n.big - low, n.z), tip, one.setScalar(gone ? 0 : n.big));
+     pieces.forEach((mesh) => mesh.setMatrixAt(i, m));
+-    if (n.beat !== null) return;
+-    stout.setMatrixAt(i - middle.length, m);
+-    rails.setMatrixAt(i - middle.length, m);
+   };
+-  hammers.forEach((n, i) => setHammer(n, i, n.beat === null ? 0.5 : REST, n.beat === null ? 0 : 22));
+-  for (const mesh of pieces.slice(0, 3)) mesh.count = middle.length; // the still ones have their own heads
+-  group.add(...pieces, stout, rails);
++  group.add(...pieces);
+ 
+   /* Splinters of each gem taken stay on the path */
+ 
+@@ -255,6 +300,7 @@ export function buildPiano(world) {
+       const since = Math.max(0, beat - FIRST - 60.5);
+       lid.visible = since < 4;
+       strings.visible = beat > FIRST + 61.2;
++      now.value.set(beat, world.calm ? 0.3 : 1, 0);
+       lid.position.y = lidY + 3.4 * since * since;
+       lidColour.copy(colours.path);
+       mat.wood.color.copy(lidColour);
+@@ -268,12 +314,13 @@ export function buildPiano(world) {
+         whites.instanceMatrix.needsUpdate = true;
+       }
+       hammers.forEach((n, i) => {
+-        if (n.beat === null) return;
+         const t = beat - n.beat;
+-        const back = REST * (1 - swung(t)), low = away(t) * 22;
+-        if (back + low === n.lean) return;
+-        n.lean = back + low;
+-        setHammer(n, i, back, low);
++        const much = n.far ? farAway(t) : away(t);
++        const back = n.far ? 0.5 * (1 - farSwung(t)) : REST * (1 - swung(t));
++        const low = much * (n.far ? SINK : 22), key = back + low;
++        if (key === n.lean) return;
++        n.lean = key;
++        setHammer(n, i, back, low, much > 0.995);
+         moved = true;
+       });
+       if (moved) pieces.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });

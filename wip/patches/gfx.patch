@@ -1,0 +1,120 @@
+diff --git a/main-site/js/game/world.js b/main-site/js/game/world.js
+index 6665e6e..d17598c 100644
+--- a/main-site/js/game/world.js
++++ b/main-site/js/game/world.js
+@@ -40,6 +40,8 @@ const LANES = [0.85, -0.85, 1.2, -1.2, 1.55, -1.55, 1.9];
+ const AHEAD = 7;
+ const VIEW = { fov: 36, lead: 5.5 };
+ const SUN = [-8, 34, 16];
++const SHADOW_STEP = 1.25; // the shadow box grows and shrinks by this much at a time
++const SHADOW_CASTERS = 90; // how far towards the sun something can stand and still cast into view
+ const FOG = [14, 62];
+ const WATER = { deep: "#0b4460", shallow: "#4fc3cf" };
+ const CORNER_SPIKES = 5;
+@@ -62,6 +64,9 @@ const KINDS = { "2d": { yaw: 45, pitch: 90 }, iso: { yaw: 45, pitch: 35.26 } };
+ const GLASS = 0.3; // how solid the path is while the line hangs under it
+ const UP = new Vector3(0, 1, 0);
+ const HIDDEN = new Matrix4().makeScale(0, 0, 0);
++const CORNERS = Array.from({ length: 8 }, () => new Vector3()), EDGES = [];
++for (let a = 0; a < 8; a++) for (const bit of [1, 2, 4]) if (!(a & bit)) EDGES.push([a, a | bit]);
++const sunAway = new Vector3(), sunRight = new Vector3(), sunUp = new Vector3(), cut = new Vector3();
+ 
+ const m4 = new Matrix4();
+ const quat = new Quaternion();
+@@ -181,14 +186,8 @@ export class World {
+ 
+     this.hemi = new HemisphereLight(0xffffff, 0xffffff, 1.6);
+     this.sun = new DirectionalLight(0xffffff, 2.4);
+-    this.sun.shadow.mapSize.set(1024, 1024);
+-    const s = this.sun.shadow.camera;
+-    s.left = s.bottom = -30;
+-    s.right = s.top = 30;
+-    s.near = 1;
+-    s.far = 90;
+-    this.sun.shadow.bias = -0.0006;
+-    this.sun.shadow.normalBias = 0.03;
++    this.sun.shadow.mapSize.set(2048, 2048);
++    this.shadowBox = [0, 0]; // its width and height, fitted to the view each frame
+     this.scene.add(this.hemi, this.sun, this.sun.target);
+ 
+     this.mat = {};
+@@ -253,6 +252,69 @@ export class World {
+     this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+   }
+ 
++  // Fits the sun's shadow box to all the camera sees, out to where the haze hides it.
++  // `sx, sy, sz` is where the sun stands from the line.
++  fitShadow(sx, sy, sz) {
++    const { camera, sun, focus } = this;
++    camera.updateMatrixWorld();
++    const far = Math.max(camera.near + 1, Math.min(camera.far, this.scene.fog.far));
++    const k = (far - camera.near) / (camera.far - camera.near);
++    for (let i = 0; i < 4; i++) {
++      const x = i & 1 ? 1 : -1, y = i & 2 ? 1 : -1;
++      CORNERS[i].set(x, y, -1).unproject(camera);
++      CORNERS[i + 4].set(x, y, 1).unproject(camera).sub(CORNERS[i]).multiplyScalar(k).add(CORNERS[i]);
++    }
++    sunAway.set(sx - 4, sy, sz - 4).normalize();
++    sunRight.set(sunAway.z, 0, -sunAway.x).normalize();
++    sunUp.crossVectors(sunAway, sunRight);
++    // Only the layer that has things in it: from the ground to a way above the line
++    const low = this.ground.visible ? Math.min(this.ground.position.y, focus.y - 4) : focus.y - 12, high = focus.y + 14;
++    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity, w0 = Infinity, w1 = -Infinity;
++    const take = (p) => {
++      const u = p.dot(sunRight), v = p.dot(sunUp), w = p.dot(sunAway);
++      u0 = Math.min(u0, u); u1 = Math.max(u1, u);
++      v0 = Math.min(v0, v); v1 = Math.max(v1, v);
++      w0 = Math.min(w0, w); w1 = Math.max(w1, w);
++    };
++    for (const p of CORNERS) if (p.y >= low && p.y <= high) take(p);
++    for (const [a, b] of EDGES) {
++      const p = CORNERS[a], q = CORNERS[b];
++      for (const at of [low, high]) if ((p.y - at) * (q.y - at) < 0) take(cut.lerpVectors(p, q, (at - p.y) / (q.y - p.y)));
++    }
++    if (u0 > u1) CORNERS.forEach(take);
++    // Sizes go in steps and the middle moves by whole texels, so shadow edges never crawl.
++    const box = this.shadowBox;
++    [u1 - u0 + 1, v1 - v0 + 1].forEach((need, i) => {
++      if (need > box[i] || need < box[i] / SHADOW_STEP ** 1.5) box[i] = 24 * SHADOW_STEP ** Math.max(0, Math.ceil(Math.log(need / 24) / Math.log(SHADOW_STEP)));
++    });
++    const [wide, tall] = box;
++    // A finer map for a wide view
++    const widest = Math.max(wide, tall), shadow = sun.shadow;
++    let size = shadow.mapSize.x;
++    if (widest > 120 && this.renderer.capabilities.maxTextureSize >= 4096) size = 4096;
++    else if (widest < 100) size = 2048;
++    if (size !== shadow.mapSize.x) {
++      shadow.mapSize.set(size, size);
++      shadow.map?.dispose();
++      shadow.map = null;
++    }
++    const tx = wide / size, ty = tall / size;
++    const u = Math.round((u0 + u1) / 2 / tx) * tx, v = Math.round((v0 + v1) / 2 / ty) * ty;
++    const top = w1 + SHADOW_CASTERS;
++    sun.position.set(0, 0, 0).addScaledVector(sunRight, u).addScaledVector(sunUp, v).addScaledVector(sunAway, top);
++    sun.target.position.copy(sun.position).sub(sunAway);
++    const eye = shadow.camera;
++    eye.left = -wide / 2;
++    eye.right = wide / 2;
++    eye.top = tall / 2;
++    eye.bottom = -tall / 2;
++    eye.near = 1;
++    eye.far = top - w0 + 4;
++    eye.updateProjectionMatrix();
++    shadow.bias = -0.05 / eye.far;
++    shadow.normalBias = Math.max(0.03, Math.max(tx, ty) * 0.6);
++  }
++
+   // The colour over the whole picture at a beat, and how thick it is.
+   veilAt(beat) {
+     const keys = this.level.def.veil;
+@@ -1320,8 +1382,7 @@ export class World {
+     this.haze.set(haze, this.focus, this.colours);
+     const { sun } = this.level.def;
+     const [sx, sy, sz] = (Array.isArray(sun?.[0]) ? sun.findLast(([from]) => beat >= from)?.[1] : sun) || SUN;
+-    this.sun.position.set(this.focus.x + sx, this.focus.y + sy, this.focus.z + sz);
+-    this.sun.target.position.set(this.focus.x + 4, this.focus.y, this.focus.z + 4);
++    this.fitShadow(sx, sy, sz);
+ 
+     const sea = this.level.waterAt(beat);
+     this.water.show(Boolean(sea) && !sea.hidden);
