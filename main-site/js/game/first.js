@@ -356,6 +356,8 @@ export function buildFirst(world) {
     let [tx, tz] = spot(u + 0.25);
     let look = facing(x, z, hx + (tx - hx) * (1 - near) + 0.001, hz + (tz - hz) * (1 - near));
     const shown = sights.find((s) => beat > s.at.beat - 3.2 && beat < s.at.beat + 1.4);
+    // How much it is showing it off, eased in and out
+    const showing = shown ? ease(beat, shown.at.beat - 3.2, shown.at.beat - 2.6) * (1 - ease(beat, shown.at.beat + 0.8, shown.at.beat + 1.4)) : 0;
     if (shown) look = turnTo(look, facing(x, z, shown.at.x, shown.at.z), 1 - going);
     if (beat >= home - 0.5) look = turnTo(look, facing(x, z, family[0].x, family[0].z), arrived);
     if (beat < 1) look = -2.2;
@@ -370,11 +372,11 @@ export function buildFirst(world) {
     head.position.set(0.34 - 0.06 * (1 - wake), 0.86 - 0.3 * (1 - wake), 0);
     // Nods on the beat while it waits, to say "look here"
     const still = wake * (1 - going) * (1 - arrived);
-    head.rotation.z = -0.5 * (1 - wake) - (calm || !shown ? 0 : 0.28 * still * (0.5 - 0.5 * Math.cos(beat * Math.PI * 2)));
+    head.rotation.z = -0.5 * (1 - wake) - (calm ? 0 : 0.28 * showing * still * (0.5 - 0.5 * Math.cos(beat * Math.PI * 2)));
     awake.visible = wake > 0.5;
     asleep.visible = !awake.visible;
     const stretched = arc(beat, 0.7, 1.9);
-    const flap = calm ? 0 : Math.max(stretched, clamp01(hop * 1.4), shown ? still * 0.6 : 0, arrived);
+    const flap = calm ? 0 : Math.max(stretched, clamp01(hop * 1.4), still * 0.6 * showing, arrived);
     const beatWing = 0.5 - 0.5 * Math.cos(beat * Math.PI * 2);
     for (const w of wings) w.rotation.x = -w.userData.side * flap * (0.25 + 0.95 * beatWing);
     // Each foot is planted and pushed back, then lifted and swung ahead. In the air they paddle.
@@ -384,7 +386,9 @@ export function buildFirst(world) {
       const swing = planted ? 1 - (k / 0.45) * 2 : -Math.cos(((k - 0.45) / 0.55) * Math.PI);
       const lift = planted ? 0 : Math.sin(((k - 0.45) / 0.55) * Math.PI);
       const paddle = Math.sin(seconds * 22 + i * Math.PI);
-      f.visible = wake > 0.5;
+      // The feet come out from under it as it wakes.
+      f.visible = wake > 0;
+      f.scale.setScalar(Math.max(wake, 0.001));
       f.position.x = run * swing * 0.52 + fly * (-0.28 + 0.16 * paddle);
       f.position.y = run * lift * 0.34 + fly * 0.06;
       f.rotation.z = run * (lift * -0.9 + (planted ? 0 : 0.35 * swing)) + fly * (-0.8 + 0.5 * paddle);

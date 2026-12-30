@@ -1044,6 +1044,7 @@ export class World {
   resetBoxes(beat) {
     this.boxesFrom = 0;
     this.boxesUsed = new Set();
+    this.boxesReset = beat;
     const size = (BOX * 2) / BOX_FILL;
     this.level.turns.forEach((t, i) => {
       // The final corner turns by itself, so it has no box.
@@ -1071,10 +1072,10 @@ export class World {
     if (this.boxes.visible) this.effects.box(t.x, t.up > 0 ? t.y : t.y - 0.11, t.z, BOX);
   }
 
-  drawGuide(b, i) {
+  drawGuide(b, i, k = 1) {
     const sea = this.level.waterAt(b.beat);
     const bold = (sea && !sea.plain) || this.look(b.beat).path.getHSL({}).l > 0.62 ? 2.2 : 1;
-    place(this.guides, i, b.x, b.y + 0.045 * b.up, b.z, b.w, 1, b.d * bold, b.turn);
+    place(this.guides, i, b.x, b.y + 0.045 * b.up, b.z, b.w * k, 1, b.d * bold * k, b.turn);
   }
 
   // Everything the line has passed is cleared away.
@@ -1117,7 +1118,29 @@ export class World {
       this.guides.count = Math.max(1, n);
       const hidden = this.level.turns.findIndex((t) => t.beat > beat && !shown(t.beat));
       this.boxes.count = Math.max(1, hidden < 0 ? this.level.turns.length : hidden);
+      this.growGuides(beat, over * 7);
     }
+  }
+
+  // Guides on path that has just risen grow in, rather than being there all at once.
+  growGuides(beat, early) {
+    const grown = (at) => {
+      const r = this.riseAt(at);
+      if (!r || this.calm) return 1;
+      const landed = at - r.ahead + (r.over ?? 1) * (1 - Math.cbrt(0.05 / Math.abs(r.depth ?? 30)));
+      return clamp01(Math.max(beat - landed, beat + early - at) / 0.6);
+    };
+    const bits = this.guideBits, { turns } = this.level;
+    for (let n = this.guidesFrom; n < bits.length && bits[n].beat < beat + 16; n++) {
+      if (this.riseAt(bits[n].beat)) this.drawGuide(bits[n], n, grown(bits[n].beat));
+    }
+    for (let n = this.boxesFrom; n < turns.length - 1 && turns[n].beat < beat + 16; n++) {
+      const t = turns[n];
+      if (t.beat <= this.boxesReset || this.boxesUsed.has(n) || !this.riseAt(t.beat)) continue;
+      const size = ((BOX * 2) / BOX_FILL) * grown(t.beat);
+      place(this.boxes, n, t.x, t.y + 0.05 * t.up, t.z, size, 1, size);
+    }
+    this.guides.instanceMatrix.needsUpdate = this.boxes.instanceMatrix.needsUpdate = true;
   }
 
   /* Path that rises into place just ahead of the line */
