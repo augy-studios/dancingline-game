@@ -29,7 +29,7 @@ function chosen(ed) {
   const change = (key, v) => { it[key] = v; ed.change("path", null, `${kind}-${key}`); };
   return set(NAMES[kind],
     two(
-      num("Beat", it.b, (v) => { shift(ed.score, it, v); ed.view.at = it.b; ed.change("path", null, "beat"); }, { low: 0, step: ed.step || 0.05 }),
+      num("Beat", it.b, (v) => { shift(ed.score, it, v); ed.view.at = it.b; ed.change("path", null, "beat"); }, { low: ed.data.start, step: ed.step || 0.05 }),
       turn && num("Path width after it", it.wide ?? ed.data.width, (v) => change("wide", v === ed.data.width ? null : v), { low: 1.2, high: 9, step: 0.1 }),
       (kind === "jump" || kind === "flip") && num("Beats in the air", it.air, (v) => change("air", v), { low: 0.2, high: 8, step: 0.25 }),
       kind === "jump" && num("Lands higher or lower", it.dy ?? 0, (v) => change("dy", v), { low: -12, high: 12, step: 0.5 }),
@@ -84,7 +84,7 @@ function comingIn(ed) {
   const rows = ed.data.rise.map((r, i) => {
     const change = (key, v) => ed.change("path", (d) => { d.rise[i][key] = v; }, `rise-${i}-${key}`);
     return el("div", { className: "stack" }, three(
-      num("From beat", r.from, (v) => change("from", v), { low: 0 }), num("To beat", r.to, (v) => change("to", v), { low: 0 }),
+      num("From beat", r.from, (v) => change("from", v), { low: ed.data.start }), num("To beat", r.to, (v) => change("to", v), { low: ed.data.start }),
       pick("It", r.way, [["up", "rises"], ["down", "drops in"]], (v) => change("way", v)),
     ), btn("Remove", () => { ed.change("path", (d) => d.rise.splice(i, 1)); ed.drawPanel(); }, { ico: "trash" }));
   });
@@ -177,7 +177,7 @@ function moves(ed) {
   };
   const list = (rows) => el("div", { className: "listed" }, ...rows.map((m) => {
     const b = el("button", { type: "button", onclick: () => {
-      ed.view.setBeat(Math.max(0, m.beat));
+      ed.view.setBeat(m.beat);
       ed.time.setBeat(ed.view.beat);
       ed.select(m.who, m);
       ed.drawPanel();
@@ -194,7 +194,7 @@ function moves(ed) {
     if (ed.change("things", (d) => d.moves.push(...rows))) {
       ed.select(ed.ids);
       ed.drawPanel();
-      ed.view.setBeat(Math.max(0, ed.beat - 1));
+      ed.view.setBeat(ed.beat - 1);
       ed.view.listen();
     }
   };
@@ -207,7 +207,7 @@ function moves(ed) {
       two(num("Grows to (1: stays)", move.size, (v) => change("size", v), { low: 0.01, high: 100, step: 0.1 }), pick("Pace", move.ease, EASE_NAMES, (v) => change("ease", v)),
         num("Again every (0: once)", move.every, (v) => change("every", v), { low: 0, high: 256 })),
       tick("There and back", move.back, (on) => change("back", on)),
-      row(btn("Watch it", () => { ed.view.setBeat(Math.max(0, move.beat - 1)); ed.view.listen(); }, { ico: "play" }), btn("Delete", () => ed.drop(), { ico: "trash" })));
+      row(btn("Watch it", () => { ed.view.setBeat(move.beat - 1); ed.view.listen(); }, { ico: "play" }), btn("Delete", () => ed.drop(), { ico: "trash" })));
   })();
   if (!ed.ids.length) {
     return [
@@ -276,7 +276,7 @@ function look(ed) {
     }))),
     set(now === data.looks[0] ? "Colours from the start" : `Colours from ${at(now.beat)}`,
       three(paint("sky", "Sky"), paint("ground", "Ground"), paint("path", "Path"), paint("line", "Line"), paint("pads", "Jump pads"), paint("sun", "Sunlight"), now === data.looks[0] && paint("gem", "Gems")),
-      now !== data.looks[0] && two(num("Starts at beat", now.beat, (v) => change("beat", v), { low: 0.1 }), num("Fades in over", now.over, (v) => change("over", v), { low: 0, high: 64 })),
+      now !== data.looks[0] && two(num("Starts at beat", now.beat, (v) => change("beat", v), { low: data.start + 0.1 }), num("Fades in over", now.over, (v) => change("over", v), { low: 0, high: 64 })),
       row(btn("Change colours here", add, { ico: "plus" }), now !== data.looks[0] && btn("Delete", () => ed.drop(), { ico: "trash" }))),
     start ? btn(`Back to the colours of ${start.name}`, () => { ed.item = null; ed.change("path", (d) => { d.looks = []; }); ed.drawPanel(); }) : set("Below the path", row1, row2),
   ];
@@ -314,7 +314,7 @@ function camera(ed) {
       now.kind !== "3d" && slide("Around", now.yaw, -180, 180, 45, (v) => change("yaw", v), (v) => `${v}°`),
       slide("Distance", now.dist, 8, 90, 1, (v) => change("dist", v)),
       slide("Looks ahead", now.lead, -10, 30, 0.5, (v) => change("lead", v)),
-      !first && two(num("Starts at beat", now.beat, (v) => change("beat", v), { low: 0.1 }), num("Glides over (beats)", now.over, (v) => change("over", v), { low: 0, high: 64 })),
+      !first && two(num("Starts at beat", now.beat, (v) => change("beat", v), { low: data.start + 0.1 }), num("Glides over (beats)", now.over, (v) => change("over", v), { low: 0, high: 64 })),
       row(btn("New camera here", () => add(), { ico: "plus" }), !first && btn("Delete", () => ed.drop(), { ico: "trash" })),
       ed.view.free && now.kind === "3d" && btn("Use the angle I see now", () => {
         const { yaw, pitch, dist } = ed.view.eye;
@@ -364,7 +364,7 @@ function whole(ed) {
       row(btn("Half as many", () => { song("bpm", data.song.bpm / 2); ed.drawPanel(); }, { off: data.song.bpm < 60 }), btn("Twice as many", () => { song("bpm", data.song.bpm * 2); ed.drawPanel(); }, { off: data.song.bpm > 160 })),
       note(`Found ${Math.round(info.bpm * 10) / 10} beats a minute. Listen with the note button: the lines on the timeline should fall on the beat.`)),
     set("How it holds up", ed.problem ? el("p", { className: "wrong", textContent: ed.problem }) : note("The line can get through from start to pyramid."),
-      note(`${ed.score.turns.length} turns, ${ed.score.marks.filter((m) => m.kind === "gem").length} gems, ${ed.score.marks.filter((m) => m.kind === "crown").length} crowns, ${Math.round((ed.score.end * 60) / data.song.bpm)} seconds.`)),
+      note(`${ed.score.turns.length} turns, ${ed.score.marks.filter((m) => m.kind === "gem").length} gems, ${ed.score.marks.filter((m) => m.kind === "crown").length} crowns, ${Math.round(((ed.score.end - ed.score.start) * 60) / data.song.bpm)} seconds.`)),
     keys(),
   ];
 }

@@ -1,5 +1,5 @@
 // The story of the night: a red balloon slips off its post as the gates open and leads the line
-// through the fair. Its glow is all that shows when the power goes, and at the end it joins the others.
+// through the fair. At the end it joins the others.
 
 import {
   CylinderGeometry, IcosahedronGeometry, Matrix4, Mesh, OctahedronGeometry, PlaneGeometry, Quaternion, Vector3,
@@ -111,14 +111,12 @@ export function balloon(kit) {
       top.copy(end);
     }
     cord.instanceMatrix.needsUpdate = true;
-    // Brightest in the dark of the power cut
-    const dark = ease(beat, 140, 3) * (1 - ease(beat, 150, 8));
     const night = ease(beat, 40, 80);
     // just in front of the balloon, so its middle glows too
     glow.position.copy(here).lerp(world.camera.position, 1.1 / here.distanceTo(world.camera.position));
     glow.quaternion.copy(world.camera.quaternion);
-    glow.scale.setScalar(2 + night * 0.8 + dark * 1.2);
-    glowMat.color.set("#ff3a4a").multiplyScalar(0.16 + night * 0.22 + dark * 0.5);
+    glow.scale.setScalar(2 + night * 0.8);
+    glowMat.color.set("#ff3a4a").multiplyScalar(0.16 + night * 0.22);
   });
 
   others(kit);

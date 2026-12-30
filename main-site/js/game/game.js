@@ -115,7 +115,7 @@ export class Game extends Run {
     this.state = "playing";
     this.last = performance.now();
     this.audio.unlock();
-    this.audio.play(this.song, this.time);
+    this.sing(this.time);
     this.emit("start", this);
   }
 
@@ -140,7 +140,7 @@ export class Game extends Run {
     this.state = "playing";
     this.last = performance.now();
     this.audio.unlock();
-    this.audio.play(this.song, this.time);
+    this.sing(this.time);
   }
 
   // Leaves the line to run on with no more taps, so the log still replays.
@@ -157,6 +157,11 @@ export class Game extends Run {
     return { run: this.tries, t: this.time, x, y, z, d: dir, s: this.state, air: !grounded, best: this.score.best };
   }
 
+  // Plays the song from a time in the level. The song's first sound is the level's first beat.
+  sing(time) {
+    this.audio.play(this.song, time - this.level.begin);
+  }
+
   /* Time */
 
   advance(now) {
@@ -167,11 +172,12 @@ export class Game extends Run {
     this.leg.ms += dt * 1000;
 
     // Follow the song clock gently; jump the song if a stall broke the link.
-    const heard = this.audio.time();
-    if (heard !== null && heard > 0.05) {
+    const played = this.audio.time();
+    if (played !== null && played > 0.05) {
+      const heard = played + this.level.begin;
       const shown = this.time + this.carry + dt;
       const drift = heard + this.options.offset - shown;
-      if (Math.abs(drift) > 0.2) this.audio.play(this.song, shown);
+      if (Math.abs(drift) > 0.2) this.sing(shown);
       else dt = Math.max(dt * 0.5, dt + Math.max(-0.004, Math.min(0.004, drift * 0.1)));
     }
 
@@ -184,7 +190,7 @@ export class Game extends Run {
 
   get progress() {
     if (this.state === "done") return 1;
-    return Math.max(0, Math.min(0.99, this.time / this.level.duration));
+    return Math.max(0, Math.min(0.99, (this.time - this.level.begin) / this.level.length));
   }
 
   frame(now) {
@@ -214,7 +220,7 @@ export class Game extends Run {
     const ghosts = this.company?.ghosts(this.level.def.speed) ?? [];
     // Once out of a race, watch whoever is furthest ahead.
     const lead = this.race && this.out ? ghosts.filter((g) => g.on).sort((a, b) => b.time - a.time)[0] : null;
-    if (lead && !this.watching) this.audio.play(this.song, lead.time);
+    if (lead && !this.watching) this.sing(lead.time);
     if (!lead && this.watching) this.audio.stop(0.8);
     this.watching = Boolean(lead);
     const p = this.player;

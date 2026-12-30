@@ -41,7 +41,7 @@ export class Timeline {
   at(x) { return x / this.zoom + this.scroll; }
 
   scrollBy(px) {
-    this.scroll = Math.max(-2, Math.min(this.score.end + 2 - Math.min(this.score.end, (this.wide * 0.5) / this.zoom), this.scroll + px / this.zoom));
+    this.scroll = Math.max(this.score.start - 2, Math.min(this.score.end + 2 - Math.min(this.score.end, (this.wide * 0.5) / this.zoom), this.scroll + px / this.zoom));
     this.draw();
   }
 
@@ -136,7 +136,7 @@ export class Timeline {
     }
 
     // Beats, bars and numbers
-    const first = Math.max(0, Math.floor(this.scroll)), last = Math.min(score.end, this.at(w));
+    const first = Math.max(score.start, Math.floor(this.scroll)), last = Math.min(score.end, this.at(w));
     const every = [1, 4, 16, 64].find((n) => n * this.zoom >= 34) ?? 256;
     g.font = "10px Quicksand, sans-serif";
     g.textAlign = "left";
@@ -153,7 +153,7 @@ export class Timeline {
     }
     g.globalAlpha = 0.12;
     g.fillRect(this.x(score.end), 0, w, h);
-    if (this.scroll < 0) g.fillRect(0, 0, this.x(0), h);
+    if (this.scroll < score.start) g.fillRect(0, 0, this.x(score.start), h);
 
     // What is placed on it
     g.textAlign = "center";

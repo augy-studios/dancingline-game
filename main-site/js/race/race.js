@@ -95,7 +95,7 @@ export function cleanState(m, levels) {
 
 // Best first. Equal points go to whoever lasted longer.
 export function ranked(players) {
-  const time = (p) => p.pos?.t ?? 0;
+  const time = (p) => p.pos?.t ?? -999;
   return players
     .filter((p) => p.racing)
     .sort((a, b) => (b.result?.points ?? 0) - (a.result?.points ?? 0) || time(b) - time(a) || a.seat - b.seat);
@@ -243,10 +243,10 @@ export class Match {
       if (now < this.until) return;
       this.phase = "playing";
       this.began = now;
-      this.until = now + this.compiled.duration * 1000 + 15000;
+      this.until = now + this.compiled.length * 1000 + 15000;
     } else if (this.phase === "playing") {
       for (const p of racers.filter((r) => r.bot && !r.result)) {
-        const t = (now - this.began) / 1000;
+        const t = (now - this.began) / 1000 + this.compiled.begin;
         p.pos = p.run.at(t);
         if (t >= p.run.seconds) this.score(p, p.run.score, "");
       }

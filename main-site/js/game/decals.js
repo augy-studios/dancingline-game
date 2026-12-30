@@ -2,7 +2,7 @@
 
 import { CanvasTexture, SRGBColorSpace } from "../../vendor/three.min.js";
 
-const FONT = '300 150px "Quicksand", "Segoe UI Light", "Helvetica Neue", sans-serif';
+const FONT = '500 156px "Quicksand", "Segoe UI Light", "Helvetica Neue", sans-serif';
 
 function drawn(w, h, draw) {
   const canvas = document.createElement("canvas");

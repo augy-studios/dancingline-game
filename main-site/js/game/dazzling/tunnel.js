@@ -7,11 +7,11 @@ import { Sculpt } from "../sculpt.js";
 import { floating } from "./lake.js";
 import { ease, ramp } from "./anim.js";
 
-const FROM = 110, TO = 146;
+const FROM = 110, TO = 146, LAST = TO + 9;
 const TONES = ["#ffb45e", "#ff6f9e", "#63e0ff", "#b98cff"];
 
-// The power goes out down the tunnel, one pair of lanterns after another.
-const gone = (beat) => 139.5 + Math.max(0, beat - 134) * 0.25;
+// Each pair of lanterns fades once the line is well past it.
+const gone = (beat) => beat + 7;
 
 export function tunnel(kit) {
   const { world, centre, part, move, cloth, bulbMat } = kit;
@@ -38,9 +38,9 @@ export function tunnel(kit) {
     }
   }
   const frames = world.instanced(shape.geometry(), cloth, ribs.length);
-  part(FROM - 4, TO + 2, [frames]);
+  part(FROM - 4, LAST, [frames]);
   // Curls up as the line comes, then sways, slowly.
-  move(FROM - 4, TO + 2, (b) => {
+  move(FROM - 4, LAST, (b) => {
     ribs.forEach((r, i) => {
       const k = world.calm ? 1 : ease(b, r.beat - 11, 3.5);
       r.rz = -(1 - k) * 1.5 - (world.calm ? 0 : Math.sin((Math.PI * (b + r.beat / 2)) / 4) * 0.012);
@@ -74,9 +74,9 @@ export function tunnel(kit) {
     }
   }
   const golds = world.instanced(gilt.geometry(), cloth, panes.length);
-  part(FROM - 4, TO + 2, [golds]);
+  part(FROM - 4, LAST, [golds]);
   // Each rises from the water, and a wave of them flips over every two bars.
-  move(FROM - 4, TO + 2, (b) => {
+  move(FROM - 4, LAST, (b) => {
     panes.forEach((m, i) => {
       const up = world.calm ? 1 : ease(b, m.beat - 11, 2.5);
       const wave = 120 + (m.beat - 115) / 8;
@@ -96,8 +96,8 @@ export function tunnel(kit) {
   panes.forEach((m, i) => glass.setColorAt(i, c.set("#1a1c48")));
   const glints = world.instanced(new BoxGeometry(0.08, 5.6, 0.22), glass.material, panes.length * 2);
   for (let i = 0; i < glints.count; i++) glints.setColorAt(i, c.set("#4a5cc8"));
-  part(FROM - 4, TO + 2, [glass, glints]);
-  move(FROM - 4, TO + 2, (b) => {
+  part(FROM - 4, LAST, [glass, glints]);
+  move(FROM - 4, LAST, (b) => {
     panes.forEach((m, i) => {
       put(glass, i, m.x, m.y, m.z, 1, 1, 1, m.turn);
       for (let k = 0; k < 2; k++) {
@@ -115,13 +115,13 @@ export function tunnel(kit) {
     caps.setColorAt(i, c.set("#ffe0a0"));
     bodies.setColorAt(i, c.set(h.colour));
   });
-  part(FROM - 4, TO + 2, [bodies, caps]);
-  move(FROM - 4, TO + 2, (b) => {
+  part(FROM - 4, LAST, [bodies, caps]);
+  move(FROM - 4, LAST, (b) => {
     hang(b);
     hung.forEach((h, i) => {
       put(bodies, i, h.x, h.y, h.z, 1);
       put(caps, i, h.x, h.y - 0.45, h.z, 1);
-      // A soft wave of light down the tunnel, until the power goes
+      // A soft wave of light down the tunnel
       const on = world.calm ? Number(b >= h.beat - 7) : ease(b, h.beat - 8, 2);
       const wave = world.calm ? 0 : Math.max(0, Math.cos((Math.PI * (h.beat / 2 - b)) / 2)) ** 2;
       const off = world.calm ? 0 : ease(b, gone(h.beat), 1);
@@ -132,7 +132,7 @@ export function tunnel(kit) {
     bodies.instanceMatrix.needsUpdate = caps.instanceMatrix.needsUpdate = true;
     bodies.instanceColor.needsUpdate = caps.instanceColor.needsUpdate = true;
   });
-  kit.halos(FROM - 4, TO + 2, hung.map((h) => Object.assign(h, { size: 1.5, strength: 0.42, wake: h.beat - 5, off: gone(h.beat), slow: true })));
-  kit.shine(FROM - 4, TO + 2, under);
+  kit.halos(FROM - 4, LAST, hung.map((h) => Object.assign(h, { size: 1.5, strength: 0.42, wake: h.beat - 5, off: gone(h.beat), slow: true })));
+  kit.shine(FROM - 4, LAST, under);
   floating(kit, FROM, TO, 26, 13, 24);
 }

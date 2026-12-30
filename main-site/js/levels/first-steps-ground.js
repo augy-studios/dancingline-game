@@ -64,7 +64,7 @@ function build(level) {
   const marks = [...level.gems, ...level.lanterns, ...level.pads];
   // Where the percentage and crown marks are likely to lie
   const signs = [
-    ...Array.from({ length: 9 }, (_, i) => pointAt(level, ((i + 1) / 10) * level.beats)),
+    ...Array.from({ length: 9 }, (_, i) => pointAt(level, level.part((i + 1) / 10))),
     ...level.lanterns.map((l) => pointAt(level, l.beat + 2.4 / level.upb)),
   ];
   const fits = (px, pz) =>

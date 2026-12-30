@@ -12,7 +12,7 @@ export function remake(def, { maker = "", length = 0 } = {}) {
   return clean({
     v: 1, name: `My ${def.name}`.slice(0, 40), maker, difficulty: def.difficulty, seed: def.seed, base: def.id,
     song: { id: null, base: def.id, bpm: def.bpm, from: def.song.from ?? 0, length },
-    speed: def.speed, width: def.width, dir: def.dir ?? 0, thick: null, track: def.track,
+    speed: def.speed, width: def.width, start: def.start ?? 0, dir: def.dir ?? 0, thick: null, track: def.track,
     rise: [], ground: null, water: null, looks: [], cameras: [], things: [], moves: [],
   });
 }
@@ -30,14 +30,15 @@ const WIDE = Math.tan((40 * Math.PI) / 180) / Math.tan((18 * Math.PI) / 180); //
 
 // The built-in camera's way as camera points
 export function camerasOf(def) {
+  const start = def.start ?? 0;
   const rows = def.flight
     ? def.flight.map(([beat, yaw, pitch, dist, lead = 0]) => ({ beat, yaw, pitch, dist: dist * WIDE, lead }))
-    : (def.camera ?? [{ beat: 0 }]).map((c) => ({ ...c, dist: (c.dist ?? 34) * (Math.tan(((c.fov ?? 36) * Math.PI) / 360) / Math.tan((18 * Math.PI) / 180)) }));
+    : (def.camera ?? [{ beat: start }]).map((c) => ({ ...c, dist: (c.dist ?? 34) * (Math.tan(((c.fov ?? 36) * Math.PI) / 360) / Math.tan((18 * Math.PI) / 180)) }));
   const every = Math.ceil(rows.length / MOST.cameras);
   return rows.filter((r, i) => i % every === 0).map((r, i, all) => {
     // A flight reaches each point at its beat, a camera point sets off at its own.
-    const before = def.flight && i ? Math.max(0, all[i - 1].beat) : r.beat;
-    const point = { beat: Math.max(0, before), over: def.flight && i ? Math.min(64, Math.max(0, r.beat - before)) : r.over ?? 0, kind: r.kind ?? "3d" };
+    const before = def.flight && i ? Math.max(start, all[i - 1].beat) : r.beat;
+    const point = { beat: Math.max(start, before), over: def.flight && i ? Math.min(64, Math.max(0, r.beat - before)) : r.over ?? 0, kind: r.kind ?? "3d" };
     for (const [key, low, high] of [["yaw", -720, 720], ["pitch", 5, 90], ["dist", 8, 90], ["lead", -10, 30]]) if (r[key] != null) point[key] = Math.max(low, Math.min(high, r[key]));
     return point;
   }).filter((p, i, all) => !i || p.beat !== all[i - 1].beat);

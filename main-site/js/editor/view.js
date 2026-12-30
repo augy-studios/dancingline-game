@@ -71,7 +71,7 @@ export class View {
     const level = compileLevel(toDef(data));
     this.data = data;
     this.level = level;
-    this.audio.from = data.song.from;
+    this.audio.from = data.song.from + level.begin;
     this.world.build(level, this.line);
     this.game.level = level;
     this.game.song = this.audio.song;
@@ -118,7 +118,7 @@ export class View {
   }
 
   setBeat(beat) {
-    this.beat = Math.max(0, Math.min(this.level.beats, beat));
+    this.beat = Math.max(this.level.start, Math.min(this.level.beats, beat));
     this.snap();
     this.dirty = true;
   }
@@ -168,7 +168,7 @@ export class View {
     if (this.mode === "play") return; // the game draws itself
     let player = null;
     if (this.mode === "listen" || this.mode === "record") {
-      const heard = this.audio.time();
+      const played = this.audio.time(), heard = played === null ? null : played + this.level.begin;
       this.clock += wall;
       if (heard !== null && heard > this.since) this.clock += Math.abs(heard - this.clock) > 0.12 ? heard - this.clock : (heard - this.clock) * 0.1;
       this.beat = this.clock / this.level.spb;
@@ -297,12 +297,12 @@ export class View {
   begin(mode) {
     this.stop();
     this.audio.unlock();
-    if (this.beat >= this.level.beats - 1) this.setBeat(0);
+    if (this.beat >= this.level.beats - 1) this.setBeat(this.level.start);
     this.mode = mode;
     this.clock = this.since = this.beat * this.level.spb;
     if (!this.free) this.snap();
     this.world.clearTrail();
-    this.audio.play(this.audio.song, this.clock);
+    this.audio.play(this.audio.song, this.clock - this.level.begin);
     this.emit("mode", mode);
   }
 
@@ -316,7 +316,7 @@ export class View {
   }
 
   // Tries the level out from a beat, with the real rules.
-  play(beat = 0) {
+  play(beat = this.level.start) {
     this.stop();
     const { game } = this;
     this.audio.unlock();
@@ -328,7 +328,7 @@ export class View {
     this.gizmo.put(null);
     game.graphics ??= "ultra";
     game.toStart();
-    if (beat > 0) {
+    if (beat > this.level.start) {
       // On a straight, never halfway through a jump
       const seg = this.level.segments.slice(0, -1).findLast((s) => s.beat <= beat) ?? this.level.segments[0];
       const a = (beat - seg.beat) * this.level.upb;

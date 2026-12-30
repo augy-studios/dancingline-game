@@ -44,7 +44,7 @@ export function compileLevel(def) {
     segments: [], tiles: [], walls: [], pads: [], gems: [], lanterns: [], turns: [], keys: [],
   };
 
-  let x = 0, y = 0, z = 0, beat = 0, dir = def.dir ?? 0;
+  let x = 0, y = 0, z = 0, beat = def.start ?? 0, dir = def.dir ?? 0;
   let up = 1; // -1 while the line hangs under the path
 
   raw.forEach((s, i) => {
@@ -246,8 +246,14 @@ export function compileLevel(def) {
   }
   // Solid ground below the path, which ends a fall with a crash.
   out.bedAt = (b) => (def.bed ?? []).find((w) => b >= w.from && b < w.to);
+  // A level may start before its beat 0: `start` is that beat, `begin` its time and `length` how long it all takes.
+  out.start = def.start ?? 0;
+  out.begin = out.start * spb;
   out.beats = beat;
   out.duration = beat * spb;
+  out.length = out.duration - out.begin;
+  // The beat at a fraction of the way through
+  out.part = (k) => out.start + (beat - out.start) * k;
   out.finish = { x, y, z, dir: EXIT, h: half(raw.length - 1) };
   return out;
 }

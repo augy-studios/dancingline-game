@@ -57,13 +57,13 @@ export class AudioEngine {
     return this.songs.get(id);
   }
 
-  // A level may start `from` seconds into its recording and `fade` out as it ends.
+  // A level's beat 0 is `from` seconds into its recording, which may `fade` out as it ends.
   cut(buffer, level) {
     const { from = 0, fade = 0 } = level.def.song;
     if (!from && !fade) return buffer;
     const rate = buffer.sampleRate;
-    const start = Math.round(from * rate);
-    const length = Math.min(buffer.length - start, Math.ceil((level.duration + Math.max(TAIL, fade - 1)) * rate));
+    const start = Math.max(0, Math.round((from + level.begin) * rate));
+    const length = Math.min(buffer.length - start, Math.ceil((level.length + Math.max(TAIL, fade - 1)) * rate));
     const out = this.ctx.createBuffer(buffer.numberOfChannels, length, rate);
     const tail = Math.min(length, Math.round(fade * rate)), rise = start ? Math.round(0.01 * rate) : 0;
     for (let c = 0; c < buffer.numberOfChannels; c++) {

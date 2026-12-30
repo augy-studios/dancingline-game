@@ -1,6 +1,6 @@
 // The path as the editor changes it: turns and marks by beat, rather than straights.
 //
-// { dir, wide, end, turns: [{ b, wide?, wall? }], marks: [{ kind, b, ... }] }
+// { dir, wide, start, end, turns: [{ b, wide?, wall? }], marks: [{ kind, b, ... }] }
 //   wide   path width from the start, or from that turn on, null for the level's own
 //   marks  gem, crown, jump { air, dy, high }, flip { air }, drop { down } and glide { air, down }
 // `over`, on some built-in levels, makes a straight longer than the line needs.
@@ -10,9 +10,9 @@ const LEAST = 0.1; // beats between two turns
 const byBeat = (a, b) => a.b - b.b;
 const rows = (v) => (!v ? [] : Array.isArray(v[0]) ? v : [v]);
 
-export function toScore(track, dir = 0) {
-  const score = { dir, wide: null, end: 0, turns: [], marks: [] };
-  let beat = 0;
+export function toScore(track, dir = 0, start = 0) {
+  const score = { dir, wide: null, start, end: 0, turns: [], marks: [] };
+  let beat = start;
   track.forEach((straight, i) => {
     const s = typeof straight === "number" ? { b: straight } : straight;
     const wide = s.w ?? null;
@@ -34,10 +34,10 @@ export function toScore(track, dir = 0) {
 }
 
 export function toTrack(score) {
-  const turns = score.turns.filter((t) => t.b >= LEAST && t.b <= score.end - LEAST).sort(byBeat)
+  const turns = score.turns.filter((t) => t.b >= score.start + LEAST && t.b <= score.end - LEAST).sort(byBeat)
     .filter((t, i, all) => !i || t.b - all[i - 1].b >= LEAST - 1e-6);
   const track = [];
-  let from = 0;
+  let from = score.start;
   for (let i = 0; i <= turns.length; i++) {
     const last = i === turns.length;
     // Rounded against the sum so far, so a long level never drifts off its song.
@@ -66,7 +66,7 @@ export function toTrack(score) {
 }
 
 export function addTurn(score, b) {
-  if (b < LEAST || b > score.end - LEAST || score.turns.some((t) => Math.abs(t.b - b) < LEAST)) return null;
+  if (b < score.start + LEAST || b > score.end - LEAST || score.turns.some((t) => Math.abs(t.b - b) < LEAST)) return null;
   const wide = score.turns.findLast((t) => t.b < b)?.wide ?? score.wide;
   const turn = { b: tidy(b), wide, wall: false };
   score.turns.push(turn);
@@ -78,10 +78,10 @@ export function addTurn(score, b) {
 export function shift(score, item, b) {
   if (score.turns.includes(item)) {
     const i = score.turns.indexOf(item);
-    const low = (score.turns[i - 1]?.b ?? 0) + LEAST, high = (score.turns[i + 1]?.b ?? score.end) - LEAST;
+    const low = (score.turns[i - 1]?.b ?? score.start) + LEAST, high = (score.turns[i + 1]?.b ?? score.end) - LEAST;
     item.b = tidy(Math.max(low, Math.min(high, b)));
   } else {
-    item.b = tidy(Math.max(0, Math.min(score.end - LEAST, b)));
+    item.b = tidy(Math.max(score.start, Math.min(score.end - LEAST, b)));
     score.marks.sort(byBeat);
   }
 }
@@ -93,7 +93,7 @@ export function remove(score, item) {
 
 export function addMark(score, mark) {
   const m = { ...mark, b: tidy(mark.b) };
-  if (m.b < 0 || m.b > score.end - LEAST || score.marks.some((o) => o.kind === m.kind && Math.abs(o.b - m.b) < 0.05)) return null;
+  if (m.b < score.start || m.b > score.end - LEAST || score.marks.some((o) => o.kind === m.kind && Math.abs(o.b - m.b) < 0.05)) return null;
   score.marks.push(m);
   score.marks.sort(byBeat);
   return m;

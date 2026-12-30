@@ -31,5 +31,5 @@ export function botRun(level, random = Math.random) {
     run.step();
   }
   const end = at();
-  return { score: run.score, seconds: run.time, at: (t) => (t >= run.time ? end : path[Math.max(0, Math.floor(t / (STEP * TICK)))]) };
+  return { score: run.score, seconds: run.time, at: (t) => (t >= run.time ? end : path[Math.max(0, Math.floor((t - level.begin) / (STEP * TICK)))]) };
 }

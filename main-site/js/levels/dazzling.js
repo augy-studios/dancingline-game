@@ -99,11 +99,8 @@ export default {
   // The path arrives just ahead of the line, a different way in each part of the fair.
   rise: [
     rises(12, 48, plate), rises(52, 80, surface), rises(84, 112, swing), rises(114, 142, fold),
-    rises(148, 176, plate), rises(178, 208, swing), rises(214, 270, surface),
+    rises(142, 176, plate), rises(178, 208, swing), rises(214, 270, surface),
   ],
-
-  // The fair past the tunnel is not there at all until the dark of the power cut.
-  unshown: { from: 144, until: 143.55 },
 
   stage: "dazzling",
   ground: -0.65,
@@ -112,7 +109,7 @@ export default {
   faces: { first: "#ffcf5a", second: "#ff5fa8", foot: "#fff4cf" },
   slabs: [[0, 0.65], [48, 0.4], [144, 0.65], [208, 0.4]],
   water: [
-    { y: -0.55, from: 48, to: 144, swell: 0.8, glint: 0.35 },
+    { y: -0.55, from: 48, to: 144, ebb: 4, swell: 0.8, glint: 0.35 },
     { y: -0.55, from: 208, swell: 0.8, glint: 0.35 },
   ],
   // The paving of the two dry stretches, which ends a fall with a crash.
@@ -129,10 +126,9 @@ export default {
     { ...at(143), look: "fairwheel", over: 3 },
     { ...at(208), look: "fairshow", over: 1.5 },
   ],
-  // [beat, colour, how much]: a flash on each drop, and the dip between tunnel and wheel
+  // [beat, colour, how much]: a flash on each drop
   veil: [
     [0, "#ffffff", 0], [49.25, "#e8d8ff", 0], [50, "#e8d8ff", 0.35], [50.25, "#e8d8ff", 0.35], [51.25, "#e8d8ff", 0],
-    [141.5, "#05030f", 0], [143.5, "#05030f", 1], [144.4, "#05030f", 1], [146.5, "#05030f", 0],
     [207.25, "#ffe9c8", 0], [208, "#ffe9c8", 0.35], [208.5, "#ffe9c8", 0.35], [209.25, "#ffe9c8", 0],
   ],
   // beat, yaw, pitch, distance, lead
