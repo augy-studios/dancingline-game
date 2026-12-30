@@ -22,7 +22,9 @@ const WAY = [
   [200, 202.5, -3.5, 5.5], [207, 209, -2, 4.5],
   // the show
   [210, 213, -3, 7], [218, 220.5, 4.5, 5], [226, 228.5, -4.5, 6], [234, 236.5, 4, 4.5], [242, 244.5, -4, 6], [250, 252.5, 4.5, 5],
-  [258, 260.5, -3.5, 5.5], [265, 268, 3, 6], [272, 273.5, 2.6, 6], [280, 272.5, 2.4, 7.5], [296, 272, 2, 9], [340, 272, 2, 13],
+  [258, 260.5, -3.5, 5.5], [265, 268, 3, 6], [272, 274.5, -3, 5],
+  // over the quiet lake, and up to where the others wait
+  [281, 283.5, 3.2, 3.8], [290, 291.5, -2.6, 4.4], [298, 295, 2.4, 6.5], [306, 294.5, 2.4, 7.5], [322, 294, 2, 9], [366, 294, 2, 13],
 ];
 
 // Smooth through the keys, at rest where two of them match.
@@ -131,7 +133,7 @@ function others(kit) {
   skin.emissive.set("#3a1830");
   const spots = Array.from({ length: 18 }, (_, i) => {
     const side = i % 2 ? 1 : -1, across = side * (3.2 + (i % 5) * 1.5 + rand()), ahead = -1 + (i % 4) * 1.6;
-    return { x: x + (ahead + across) * R, z: z + (ahead - across) * R, high: 3.5 + (i % 6) * 1.5 + rand(), up: 258 + i * 0.7 };
+    return { x: x + (ahead + across) * R, z: z + (ahead - across) * R, high: 3.5 + (i % 6) * 1.5 + rand(), up: 280 + i * 0.7 };
   });
   const balls = world.instanced(new IcosahedronGeometry(1, 1), skin, spots.length);
   const cords = world.instanced(new CylinderGeometry(0.03, 0.03, 2, 3), kit.bulbMat, spots.length);
@@ -139,10 +141,10 @@ function others(kit) {
     balls.setColorAt(i, kit.colour.set(COLOURS[i % COLOURS.length]));
     cords.setColorAt(i, kit.colour.set("#c9a8c8"));
   });
-  part(254, level.beats + 99, [balls, cords]);
+  part(274, level.beats + 99, [balls, cords]);
   const base = level.pyramid.y;
-  move(254, level.beats + 99, (beat, t) => {
-    const lift = Math.max(0, beat - 280);
+  move(274, level.beats + 99, (beat, t) => {
+    const lift = Math.max(0, beat - level.beats);
     spots.forEach((p, i) => {
       const k = world.calm ? Number(beat > p.up) : ease(beat, p.up, 8);
       const sway = world.calm ? 0 : Math.sin(t * 0.8 + i * 1.7) * 0.25;

@@ -1,14 +1,16 @@
 // Dazzling: a funfair from the last of the sun into the night, set to the song by Kei Morimoto.
-// The recording is cut from its fifth bar on, so beat 0 is there. The line turns on the notes of its
+// It opens with the song's own first note, and beat 0 is the fifth bar. The line turns on the notes of its
 // lead synth, and on its drums only where the lead rests, is too soft or runs too fast to tap.
 
 import { soundUrl } from "../sound-files.js";
 
 const BPM = 138;
-const END = 280;
+const START = -16, END = 302;
 
 // The eighths of each bar of four beats that the line turns on, one for each note of the lead.
 const SCORE = [
+  // the road to the fair
+  "24567", "13457", "0134567", "13457",
   // the gates
   "125", "013457", "2347", "1247",
   // the midway
@@ -27,10 +29,11 @@ const SCORE = [
   "0567", "123457", "0134", "0123457", "15", "0123457", "023457", "12467",
   // the show again
   "02356", "01345", "123567", "3457", "0156", "0347", "1347", "123567",
-  // into the pyramid
-  "0", "",
+  // after the fireworks, and into the pyramid
+  "024567", "13457", "0134567", "13457",
+  "1236", "014", "", "",
 ];
-const CORNERS = SCORE.flatMap((bar, i) => [...bar].map((n) => i * 4 + n / 2)).filter((b) => b > 0);
+const CORNERS = SCORE.flatMap((bar, i) => [...bar].map((n) => START + i * 4 + n / 2));
 
 // Jumps, each from one beat: beats in the air, height gained and how high.
 const JUMPS = [
@@ -39,7 +42,7 @@ const JUMPS = [
   [177, 1, 1.4, 1.6], [185, 1, 1.4, 1.6], [193, 1, 1.4, 1.6], [201, 1, 1.4, 1.6],
   [209, 1, -2.9, 1.8], [225, 1, -2.7, 1.2], [257, 1, 0, 2],
 ];
-const GEMS = [10, 33, 59, 70, 100.5, 134, 166.5, 182.5, 238, 262];
+const GEMS = [10, 33, 59, 70, 100.5, 134, 166.5, 182.5, 238, 287];
 const CROWNS = [94, 151, 219];
 
 // How a piece of path arrives, from `u` = 1 (still away) down to 0 (in place), as
@@ -83,9 +86,10 @@ export default {
   bpm: BPM,
   speed: 11.5,
   width: 2.9,
+  start: START,
   dir: 1,
 
-  track: [0, ...CORNERS].map((from, i, all) => {
+  track: [START, ...CORNERS].map((from, i, all) => {
     const to = all[i + 1] ?? END;
     const jump = JUMPS.find(([b]) => b > from && b < to);
     return {
@@ -99,7 +103,7 @@ export default {
   // The path arrives just ahead of the line, a different way in each part of the fair.
   rise: [
     rises(12, 48, plate), rises(52, 80, surface), rises(84, 112, swing), rises(114, 142, fold),
-    rises(142, 176, plate), rises(178, 208, swing), rises(214, 270, surface),
+    rises(142, 176, plate), rises(178, 208, swing), rises(214, 286, surface),
   ],
 
   stage: "dazzling",
@@ -118,22 +122,24 @@ export default {
   shade: 0.6,
 
   scenes: [
-    { ...at(0), look: "fairsun" },
+    { ...at(START), look: "fairroad" },
+    { ...at(-5), look: "fairsun", over: 8 },
     { ...at(14), look: "fairrose", over: 12 },
     { ...at(48), look: "fairlake", over: 1 },
     { ...at(78), look: "fairtwilight", over: 4 },
     { ...at(111), look: "fairtunnel", over: 3 },
     { ...at(143), look: "fairwheel", over: 3 },
     { ...at(208), look: "fairshow", over: 1.5 },
+    { ...at(274), look: "fairquiet", over: 14 },
   ],
   // [beat, colour, how much]: a flash on each drop
   veil: [
-    [0, "#ffffff", 0], [49.25, "#e8d8ff", 0], [50, "#e8d8ff", 0.35], [50.25, "#e8d8ff", 0.35], [51.25, "#e8d8ff", 0],
+    [START, "#ffffff", 0], [49.25, "#e8d8ff", 0], [50, "#e8d8ff", 0.35], [50.25, "#e8d8ff", 0.35], [51.25, "#e8d8ff", 0],
     [207.25, "#ffe9c8", 0], [208, "#ffe9c8", 0.35], [208.5, "#ffe9c8", 0.35], [209.25, "#ffe9c8", 0],
   ],
   // beat, yaw, pitch, distance, lead
   flight: [
-    [0, 45, 33, 16, 5], [6, 45, 34, 17, 5], [14, 42, 42, 18, 5], [22, 30, 45, 19, 5], [30, 36, 40, 19, 5],
+    [-24, 45, 26, 21, 6], [-16, 45, 29, 19, 5], [-10, 40, 34, 18, 5], [-4, 45, 34, 17, 5], [0, 45, 33, 16, 5], [6, 45, 34, 17, 5], [14, 42, 42, 18, 5], [22, 30, 45, 19, 5], [30, 36, 40, 19, 5],
     [38, 58, 42, 19, 5], [46, 50, 38, 18, 5], [50, 45, 34, 20, 6],
     [58, 62, 37, 20, 6], [68, 58, 40, 20, 5], [78, 40, 45, 20, 5],
     [86, 28, 42, 21, 5], [98, 26, 38, 22, 5], [108, 40, 40, 19, 5],
@@ -142,8 +148,9 @@ export default {
     [180, 62, 36, 21, 5], [192, 60, 38, 22, 5], [204, 48, 42, 21, 5], [208.5, 45, 40, 21, 5],
     [208.5, 45, 27, 18, 7], [216, 45, 29, 20, 7], [224, 34, 33, 20, 6], [232, 30, 42, 20, 5],
     [240, 52, 36, 21, 6], [248, 60, 31, 21, 6], [256, 45, 34, 22, 6], [264, 45, 38, 22, 5],
-    [272, 45, 34, 26, 6], [278, 45, 28, 30, 6], [284, 45, 22, 33, 6], [300, 45, 20, 34, 6],
+    [272, 45, 34, 25, 6], [280, 38, 34, 23, 6],
+    [288, 45, 34, 25, 6], [294, 45, 32, 27, 6], [300, 45, 27, 30, 6], [306, 45, 22, 33, 6], [322, 45, 20, 34, 6],
   ],
 
-  song: { src: soundUrl("kei-morimoto-dazzling"), from: 6.977, fade: 4 },
+  song: { src: soundUrl("kei-morimoto-dazzling"), from: 6.977, fade: 6 },
 };

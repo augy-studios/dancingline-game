@@ -46,6 +46,12 @@ export function compileLevel(def) {
 
   let x = 0, y = 0, z = 0, beat = def.start ?? 0, dir = def.dir ?? 0;
   let up = 1; // -1 while the line hangs under the path
+  // Whatever its opening, beat 0 is at the middle of the world.
+  for (let i = 0, b = beat, d = dir; b < 0 && i < raw.length; b += raw[i++].b, d ^= 1) {
+    const len = Math.min(raw[i].b, -b) * upb;
+    x -= DIRS[d][0] * len;
+    z -= DIRS[d][1] * len;
+  }
 
   raw.forEach((s, i) => {
     const len = s.b * upb;

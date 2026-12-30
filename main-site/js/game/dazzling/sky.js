@@ -7,7 +7,7 @@ import { clamp01, COLOURS, put, smooth } from "./kit.js";
 import { thump } from "./anim.js";
 
 // [beat, colour of the glow along the horizon]
-const BAND = [[0, "#ffc06a"], [20, "#ff8a7a"], [50, "#a86ac8"], [80, "#5c48a8"], [115, "#3a2a70"], [145, "#38408c"], [208, "#3a2a74"]];
+const BAND = [[-16, "#ffe6a8"], [0, "#ffc06a"], [20, "#ff8a7a"], [50, "#a86ac8"], [80, "#5c48a8"], [115, "#3a2a70"], [145, "#38408c"], [208, "#3a2a74"]];
 
 function gradient(stops) {
   const c = document.createElement("canvas");
@@ -75,7 +75,7 @@ export function sky(kit) {
     band.position.set(f.x, f.y + 6, f.z);
     // The sun goes down ahead and to the left over the first bars.
     const down = smooth(clamp01(beat / 56));
-    sun.position.set(f.x + 62 + down * 4, f.y + 9 - down * 15, f.z + 100);
+    sun.position.set(f.x + 62 + down * 4, f.y + 9 - down * 15 + Math.max(0, -beat) * 0.35, f.z + 100);
     sun.lookAt(world.camera.position);
     sunMat.color.set("#ffe2a0").lerp(d.set("#ff5f6a"), down);
     sun.visible = beat < 58;
