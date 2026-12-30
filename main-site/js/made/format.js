@@ -69,7 +69,7 @@ function straight(s) {
   if (s.jump) {
     out.jump = rows(s.jump, ([a, air, dy, high]) => [at(a), number(air, 0.2, 8), number(dy, -12, 12, 0), ...(high ? [number(high, 0.3, 14)] : [])]);
   }
-  if (s.drop) out.drop = rows(s.drop, ([a, down]) => [at(a), number(down, 0.1, 3)]);
+  if (s.drop) out.drop = rows(s.drop, ([a, down]) => [at(a), number(down, -0.25, 3)]);
   if (s.flip) out.flip = rows(s.flip, ([a, air]) => [at(a), number(air, 0.2, 8)]);
   if (s.glide) out.glide = rows(s.glide, ([a, air, down]) => [at(a), number(air, 0.2, 16), number(down, -12, 12)]);
   if (s.over) out.over = [0, 1].map((i) => number(s.over[i], 0, 8, 0));

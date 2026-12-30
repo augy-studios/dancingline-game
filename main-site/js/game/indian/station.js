@@ -1,4 +1,4 @@
-// The station, beats 117.25 to 125.25. It is cut in and cut out like a film cut.
+// The station, beats 117.25 to 125.5. It is cut in and cut out like a film cut.
 // Places are (A, U, y): A is screen left, U is screen up, both measured from the world's origin.
 
 import { Group, Mesh } from "../../../vendor/three.min.js";
@@ -7,7 +7,7 @@ import { mixed, painted, Sculpt } from "../sculpt.js";
 const R = Math.SQRT1_2;
 const X = (A, U) => (U + A) * R, Z = (A, U) => (U - A) * R;
 const P = (A, U, y) => [X(A, U), y, Z(A, U)];
-const FROM = 117.25, TO = 125.25;
+const FROM = 117.25, TO = 125.4995;
 // across: the platform's edges and the middle of each track
 const LEFT = -51, RIGHT = -77.5, TRACK_L = -43.5, TRACK_R = -83.5;
 // the right hand track lies deeper, so more of a train's side shows past the platform
@@ -159,7 +159,8 @@ export function station(kit) {
         mesh.receiveShadow = false;
         mesh.position.z = 16.2 + i * 31;
         // the others are wider and taller than drawn, standing on the rails
-        if (sunk) mesh.position.x = 3.5;
+        // low enough that its roof never covers the line before the cut
+        if (sunk) mesh.position.set(3.5, -2, mesh.position.z);
         else {
           mesh.scale.set(wider, 1.45, 1);
           mesh.position.y = -BED * 0.45 + 0.4 - (sinks ? 2 : 0);
@@ -168,10 +169,8 @@ export function station(kit) {
       }
       train.rotation.y = Math.PI / 4;
       group.add(train);
-      // the last view before the city has its right hand rails clear
-      const to = A === TRACK_R ? 124.875 : TO;
-      parts.push({ from: 118.5, to, meshes: [train] });
-      move(118.5, to, (b) => {
+      parts.push({ from: 118.5, to: TO, meshes: [train] });
+      move(118.5, TO, (b) => {
         const U = nose - speed * (b - beat);
         train.position.set(X(A, U), 0, Z(A, U));
       });

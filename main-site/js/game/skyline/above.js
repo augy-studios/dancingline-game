@@ -388,6 +388,7 @@ export function above(kit) {
       s.tri([0, 0, 0], [Math.cos(c) * 13, Math.sin(c) * 13, 0], [Math.cos(a) * 13, Math.sin(a) * 13, 0], "#ffffff");
     }
   }, { shadow: false, mat: kit.basic({ color: "#fff0b8", fog: false }) });
+  sun.userData.beam = { colour: [1, 0.93, 0.7] };
   move(286, 396, (b) => {
     const f = kit.world.focus;
     sun.position.set(f.x + 150 * R - 26 * R, f.y - 24 - 30 * ease(b, 356, 392), f.z + 150 * R + 26 * R);

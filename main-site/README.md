@@ -24,6 +24,8 @@ The Dancing Line Fan-made PWA.
 | `js/game/piano.js`, `chaos.js`, `journey.js`, `racing.js` | Scenery for The Piano, The Chaos, The Journey and The Racing |
 | `js/game/journey/` | The Journey's sections, one file each, `kit.js`, which they all build with, and `shapes-ice.js` and `shapes.js`, the ice, sand, rock and grass that hold the line up |
 | `js/game/indian.js`, `js/game/indian/` | Scenery for The Indian Journey, one file for each section. They build with The Journey's `kit.js` and their own |
+| `js/game/indian/festival.js` | The city's festival in The Indian Journey: people, elephants, floats, umbrellas and lanterns |
+| `js/game/indian/festival-plan.js` | Where the solid things of the stepwell and the palace gardens stand, shared by the scenery and the grounds |
 | `js/game/skyline.js`, `js/game/skyline/` | Scenery for Skyline: its sections, `show.js` for what bursts and flies all the way through, `kit.js`, which they build with, `live.js`, which moves buildings in the vertex shader, and `models.js`, which loads its models |
 | `js/game/skyline/sea.js`, `js/game/skyline/night.js` | Skyline's two ends: the sea before dawn, and the evening and starry night that lead into the pyramid |
 | `js/levels/skyline-ground.js` | The flat tops of Skyline's scenery that hold the line up beside the path |
@@ -52,6 +54,7 @@ The Dancing Line Fan-made PWA.
 | `js/made/moves.js` | How things in a player-made level move: the pose at any beat, and ready-made moves |
 | `js/made/solid.js` | What the line stands on or bumps into, carried along when a player's copy moves, turns, sizes, animates or removes the scenery it belongs to |
 | `js/game/pieces.js` | A built-in level's scenery split into pieces, so a player's copy can move, turn, size, colour, animate and remove them |
+| `js/game/post.js` | Ultra graphics only: bloom, shade in corners, sunbeams and a light grade over the drawn scene |
 | `js/game/made.js`, `things.js` | Scenery for player-made levels, and the library of things a player can put in one |
 | `js/game/sculpt.js` | Low-poly modelling: blocks, rocks and crystals |
 | `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |

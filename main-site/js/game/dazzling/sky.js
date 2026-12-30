@@ -51,6 +51,8 @@ export function sky(kit) {
   const moonMat = flat({ map: disc(0.42), color: "#eef0ff" });
   const moon = new Mesh(new PlaneGeometry(13, 13), moonMat);
   sun.renderOrder = moon.renderOrder = -1;
+  sun.userData.beam = { colour: [1, 0.8, 0.5] };
+  moon.userData.beam = { colour: [0.6, 0.68, 1], strength: 0.6 };
   const STARS = 220;
   const starMat = flat({ color: "#ffffff" });
   const stars = world.instanced(new OctahedronGeometry(1), starMat, STARS);

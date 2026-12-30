@@ -133,13 +133,14 @@ export function town(kit) {
   }, { shadow: false });
 
   // The first block: the house with its tank, the tall brown one, a tin roofed yard
-  part(17, 34, (s) => {
+  // there from the start of the raised ground, so the 10% lies on its step
+  part(9, 34, (s) => {
     house(s, 121, 141, 71, 101, 7, MAUVE, rand);
     s.at({ x: 117, y: G, z: 96 }, () => s.box(8, 4.8, 9, "#c9abb0", "#b4949c", "#8a6a70", true));
     s.at({ x: 111, y: G, z: 95 }, () => s.box(4, 2.5, 7, "#c9abb0", "#b4949c", "#8a6a70", true));
     drum(s, 130, 11.1, 75, "#7f9c9c", 1);
-    house(s, 110.5, 128.5, 129, 150, 12.8, BROWN, rand);
-    stairs(s, 105, 110.5, 129, 148, 15, "#b08468", "#c9a8a0");
+    house(s, 107.5, 125.5, 129, 150, 12.8, BROWN, rand);
+    stairs(s, 102, 107.5, 129, 148, 15, "#b08468", "#c9a8a0");
     wall(s, [[111, 126], [100.5, 126], [100.5, 153], [110, 153]], G, 3.8, "#b4928c", "#d8b8b0");
     house(s, 147, 157, 108, 127, 5.6, DEEP, rand);
     tin(s, 139, 161, 100, 122, 8);
@@ -156,8 +157,8 @@ export function town(kit) {
   // The middle of the town
   part(17, 45, (s) => {
     // the mauve house with the blue drum, and the dark red one
-    house(s, 147.5, 165.3, 156.5, 180, 7.8, GREY, rand);
-    drum(s, 153, 12.4, 172, "#1d62ac", 1.3);
+    house(s, 145.5, 163.3, 158.5, 182, 7.8, GREY, rand);
+    drum(s, 151, 12.4, 174, "#1d62ac", 1.3);
     house(s, 168, 188, 126, 144.5, 9, MAROON, rand);
     laundry(s, rand, 163.5, 151, 180, 139.5);
     // the bright red roof
@@ -179,7 +180,7 @@ export function town(kit) {
     stairs(s, 191.5, 196.5, 178.5, 197, 11, "#696f60", "#b59a90");
     wall(s, [[206.5, 164], [206.5, 172], [200, 172]], G, 3.2, "#b4928c", "#d8b8b0");
     s.at({ x: 206.5, y: G + 3.3, z: 168, ry: -1.57 }, () => s.box(3.4, 0.6, 1, "#c65238"));
-    laundry(s, rand, 205, 190.5, 197, 207);
+    laundry(s, rand, 204, 190.5, 196, 207);
     house(s, 172, 186, 232, 248, 8, MAUVE, rand);
   });
   // The last houses sink with the ground under them
@@ -213,7 +214,7 @@ export function town(kit) {
 
   // Clay pots beside the lane
   part(16.5, BREAK, (s) => {
-    for (const [x, z] of [[118, 116], [159, 147.3], [220, 183], [205, 174.5], [206.4, 199.5], [203.6, 177.4], [205.4, 204.8]]) lathe(s, x, G, z, potRows(1.3));
+    for (const [x, z] of [[118, 116], [159, 147.3], [220, 183], [205, 174.5], [204.4, 201.5], [203.6, 177.4], [205.4, 204.8]]) lathe(s, x, G, z, potRows(1.3));
   });
   cubes(16, BREAK, CUBES.map(([x, z]) => ({ x, y: G, z, size: 1.65, ry: rand() < 0.7 ? 0 : rand() * 2 })));
     for (const [beat, x, z, colour] of BURSTS) powder(beat, x, 4.5, z, colour, 16);

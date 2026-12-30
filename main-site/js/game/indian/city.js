@@ -1,77 +1,31 @@
-// The city, beats 125.25 to 150, cut in all at once.
+// The city, beats 125.5 to 150, cut in all at once: a traveller arrives as the sun sinks,
+// and from the bus stops on the street turns into a festival. Places are (a, t) as in festival.js.
 
 import {
-  BufferGeometry, CanvasTexture, Float32BufferAttribute, Matrix4, Mesh, Quaternion, SRGBColorSpace, Vector3,
+  BufferGeometry, CanvasTexture, Float32BufferAttribute, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace,
 } from "../../../vendor/three.min.js";
-import { rgb, Sculpt } from "../sculpt.js";
+import { HOUSES, PILLARS, POLES, SHELTERS, STALLS, street } from "../../levels/the-indian-journey-ground.js";
+import { painted, Sculpt } from "../sculpt.js";
+import {
+  blend, block, BRIGHT, clamp01, crowd, ease, elephants, floats, joint, lanterns, P, people, smooth, spring, stand, umbrellas,
+} from "./festival.js";
+import { glow } from "./kit.js";
 
-const R = Math.SQRT1_2;
-const CUT = 125.249, GONE = 158;
+const R = Math.SQRT1_2, TAU = Math.PI * 2;
+const CUT = 125.4995, GONE = 158;
 // Ground is painted over this stretch of the world: x from, z from, width, depth
 const X0 = 420, Z0 = 520, WIDE = 300, LONG = 320, SCALE = 6;
-// The road ends at the stepwell: this side of x, and short of this much up the screen
+// The street ends at the stepwell: this side of x, and short of this much up the screen
 const EDGE_X = 625.6, EDGE_T = 969;
-// A place as the inventory has it: `a` to screen left, `t` up the screen
-const wx = (a, t) => (a + t) * R, wz = (a, t) => (t - a) * R;
-
-/* The layout, traced from the recording. Boxes are [x0, x1, z0, z1]. */
-
-const ROADS = [[480, 546, 628.4, 639.2], [547.6, 556.6, 590, 700], [556, 620, 655, 661.4], [480, 570, 699, 707], [612.5, 625.6, 720, 840]];
-// The long avenue the line runs down, as [a from, a to, t from, t to]
-const AVENUE = [-83.4, -69.2, 876, EDGE_T];
-const GRASS = [[537, 545, 621, 626], [526, 535.5, 641, 646], [549.8, 552, 640, 647], [559, 567, 666, 674], [549, 556, 670, 675],
-  [561, 581, 662.6, 664], [520, 543, 653, 657], [500, 526, 640.6, 643], [560, 590, 649, 653], [533, 544, 668, 694], [486, 570, 716, 719]];
-// Stripes across a road: [x, z, along x?, width of the road]
-const ZEBRAS = [[545, 633.8, true, 10], [552.1, 652.5, false, 9], [561, 658.2, true, 6], [552.1, 624.5, false, 9]];
-// Tower blocks: [x0, x1, z0, z1, height]
-const TOWERS = [
-  [518, 529, 643, 654, 14], [505, 515, 611, 625, 16], [530, 540, 607, 621, 12], [556, 569, 607, 624, 15], [568.5, 579, 665, 675, 17],
-  [550, 564, 680, 691, 14], [527, 540, 662, 678, 13], [506, 522, 664, 684, 22], [573, 590, 627, 645, 18], [490, 505, 600, 622, 24],
-  [500, 516, 682, 696, 26], [528, 546, 718, 736, 26], [604, 618, 632, 650, 26], [592, 610, 753, 772, 44], [584, 606, 780, 802, 36],
-  [596, 611, 812, 834, 46], [556, 580, 756, 782, 40],
-];
-// Towers square to the avenue: [a0, a1, t0, t1, height]
-const AVENUE_TOWERS = [
-  [-66, -55, 877, 889, 15], [-66, -50, 893, 910, 34], [-67, -51, 913, 929, 26], [-66, -50, 932, 946, 32], [-67, -48, 950, 966, 24],
-  [-95, -85.5, 882, 894, 12], [-104, -87, 934, 950, 24], [-103, -86, 953, 966, 20], [-116, -100, 884, 898, 22],
-  [-44, -22, 905, 925, 30], [-42, -24, 938, 958, 26], [-132, -112, 915, 940, 28], [-128, -108, 955, 975, 22],
-];
-// Flat white roofs with their raised rims, as L and U shapes
-const BLOCKS = [[539.2, 542.4, 641.6, 649.4, 6], [534.5, 539.6, 645, 649.4, 6]];
-
-/* Traffic: [kind, from [x, z], to [x, z], beat it is at `from`, units a beat] */
-
-export const TRAFFIC = [];
-const drive = (kind, from, to, first, speed) => TRAFFIC.push({ kind, from, to, first, speed });
-const avenue = (kind, a, t0, t1, first, speed) => drive(kind, [wx(a, t0), wz(a, t0)], [wx(a, t1), wz(a, t1)], first, speed);
-// Down the avenue towards the camera, and away up the other side
-// (they start where the avenue ends: nothing drives over the drop)
-for (const [first, kind] of [[132, "taxi"], [135, "taxi"], [139, "bus"], [143.5, "taxi"], [146, "taxi"], [149.5, "taxi"]]) {
-  avenue(kind, -70.6, 963, 890, first, 4.5);
-}
-for (const [first, kind] of [[132.5, "taxi"], [135.2, "bus"], [137.6, "taxi"], [140, "bus"], [142.3, "taxi"], [144.5, "taxi"], [146.4, "taxi"]]) {
-  avenue(kind, -82.6, 912, 965, first, 9);
-}
-// The road beside the stepwell, both ways
-for (const [first, kind] of [[134, "taxi"], [139, "taxi"], [144, "bus"], [147, "taxi"], [151, "taxi"]]) {
-  drive(kind, [616, 743], [616, 830], first, 7);
-  drive("taxi", [621.8, 830], [621.8, 743], first + 1.5, 7);
-}
-// The cross streets and the roads of the first blocks
-drive("taxi", [537, 628.8], [478, 628.8], 115.5, 4.5);
-drive("taxi", [532, 638.6], [480, 638.6], 114, 4);
-drive("bus", [547, 628], [547, 594], 123.5, 3);
-drive("taxi", [547, 680], [547, 592], 118.5, 5);
-drive("bus", [556.8, 590], [556.8, 628], 109.5, 4);
-drive("taxi", [547, 696], [547, 668], 127.6, 4.5);
-drive("taxi", [565, 655.6], [618, 655.6], 125.5, 4);
-drive("bus", [618, 660.4], [566, 660.4], 128, 3);
-drive("bus", [480, 705], [566, 705], 122, 4);
-drive("taxi", [566, 701], [480, 701], 126, 5);
-drive("bus", [500, 705], [566, 705], 133, 3);
-drive("taxi", [480, 701], [545, 701], 129, 5);
-
-/* Building */
+// Half the road's width, how far out the floats go, and the cross streets
+const HALF = 13.6, OUT = 10.6;
+const LEFT = 1, RIGHT = -1;
+// A place beside the middle of the street: `side` is 1 to screen left, -1 to the right
+const beside = (side, off, t) => street(t) + side * off;
+const LANES = [838, 872, 905, 938];
+// Where the line is level with a place up the street
+const beatAt = (t) => 134 + (t - 870.7) / 6.4;
+const WALLS = ["#e8957a", "#f0c474", "#d9809c", "#6fc0b4", "#f2dcc0", "#b08cc4", "#e0a060"];
 
 // A canvas as a texture
 const texture = (w, h, draw) => {
@@ -85,171 +39,72 @@ const texture = (w, h, draw) => {
   return t;
 };
 
-// One window to a tile; the tile's edge is plain wall.
-function windows() {
-  const t = texture(64, 64, (g) => {
-    g.fillStyle = "#ffffff";
-    g.fillRect(0, 0, 64, 64);
-    g.fillStyle = "#1d2440";
-    g.fillRect(16, 12, 34, 38);
-    const sky = g.createLinearGradient(16, 50, 50, 12);
-    sky.addColorStop(0, "#6a9ac0");
-    sky.addColorStop(0.55, "#2c3a5c");
-    g.fillStyle = sky;
-    g.fillRect(19, 16, 31, 34);
-  });
-  t.wrapS = t.wrapT = 1000;
-  return t;
-}
-
-// The roads, verges, stripes and the long hard shadows, all painted flat
-function ground(cast) {
+// The street, its pavements and cross streets, painted flat
+function ground() {
   return texture(WIDE * SCALE, LONG * SCALE, (g) => {
     const X = (x) => (x - X0) * SCALE, Z = (z) => (z - Z0) * SCALE;
-    const rect = (x0, x1, z0, z1, c) => {
-      g.fillStyle = c;
-      g.fillRect(X(x0), Z(z0), X(x1) - X(x0), Z(z1) - Z(z0));
-    };
-    const shape = (points) => {
-      points.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
-      g.closePath();
-    };
     const slant = (a0, a1, t0, t1, c) => {
       g.beginPath();
-      shape([[a0, t0], [a1, t0], [a1, t1], [a0, t1]].map(([a, t]) => [wx(a, t), wz(a, t)]));
+      [[a0, t0], [a1, t0], [a1, t1], [a0, t1]].forEach(([a, t], i) => {
+        const [x, , z] = P(a, t);
+        if (i) g.lineTo(X(x), Z(z));
+        else g.moveTo(X(x), Z(z));
+      });
       g.fillStyle = c;
       g.fill();
     };
-    const [a0, a1, t0, t1] = AVENUE;
-    rect(X0, X0 + WIDE, Z0, Z0 + LONG, "#d8d4d8");
-    for (const r of GRASS) rect(...r, "#b0a755");
-    // Verges along every road, broken where another crosses
-    for (const [x0, x1, z0, z1] of ROADS) {
-      if (x1 - x0 > z1 - z0) {
-        rect(x0, x1, z0 - 2.2, z0 - 0.8, "#b0a755");
-        rect(x0, x1, z1 + 0.8, z1 + 2.2, "#b0a755");
-      } else {
-        rect(x0 - 2.2, x0 - 0.8, z0, z1, "#b0a755");
-        rect(x1 + 0.8, x1 + 2.2, z0, z1, "#b0a755");
+    g.fillStyle = "#e6bfa4";
+    g.fillRect(0, 0, WIDE * SCALE, LONG * SCALE);
+    // paving squares beyond the houses
+    for (let t = 740; t < EDGE_T; t += 6) {
+      for (let a = -150 + ((t / 6) % 2) * 6; a < 0; a += 12) slant(a, a + 6, t, t + 6, "#dfb59c");
+    }
+    for (const t of LANES) {
+      slant(-160, 0, t - 3, t + 3, "#c79a9c");
+      for (let a = -158; a < -2; a += 5) slant(a, a + 2.4, t - 0.25, t + 0.25, "#fbeede");
+    }
+    // a band that follows the street's bends, between two offsets from its middle
+    const along = (from, to, t0, t1, c) => {
+      g.beginPath();
+      const ts = [];
+      for (let t = t0; t < t1; t += 3) ts.push(t);
+      ts.push(t1);
+      const way = [...ts.map((t) => [street(t) + from, t]), ...ts.reverse().map((t) => [street(t) + to, t])];
+      way.forEach(([a, t], i) => {
+        const [x, , z] = P(a, t);
+        if (i) g.lineTo(X(x), Z(z));
+        else g.moveTo(X(x), Z(z));
+      });
+      g.fillStyle = c;
+      g.fill();
+    };
+    // pavements, then the road with a kerb of marigold and magenta
+    along(-HALF - 4.4, HALF + 4.4, 700, EDGE_T, "#f3dcc4");
+    along(-HALF, HALF, 700, EDGE_T, "#c9969c");
+    for (let t = 700, i = 0; t < EDGE_T - 2; t += 2, i++) {
+      for (const a of [HALF - 0.9, -HALF - 0.1]) along(a, a + 1, t, t + 2, i % 2 ? "#e23c8a" : "#ffae2b");
+    }
+    for (let t = 702; t < EDGE_T - 4; t += 7) {
+      for (const a of [-7, 7]) along(a - 0.22, a + 0.22, t, t + 3.2, "#f6e4d8");
+    }
+    // crossings where the side streets meet the road
+    for (const t of LANES) {
+      for (const at of [t - 5, t + 3.4]) {
+        for (let a = -HALF + 1.5; a < HALF - 2; a += 2.6) along(a, a + 1.3, at, at + 1.8, "#f8ecdf");
       }
     }
-    slant(a0 - 1.8, a0 - 0.4, t0 + 8, t1, "#b0a755");
-    slant(a1 + 0.4, a1 + 1.8, t0 + 8, t1, "#b0a755");
-    for (const r of ROADS) rect(...r, "#6e5961");
-    slant(a0, a1, t0, t1, "#6e5961");
-    // Where the avenue bends off from the old streets
-    g.beginPath();
-    shape([[545, 668], [561, 662], [wx(a0, 892), wz(a0, 892)], [wx(a1, 884), wz(a1, 884)]]);
-    g.fillStyle = "#6e5961";
-    g.fill();
-    // White lines
-    const line = "#f4f2f4";
-    rect(478, 541, 632.7, 633.1, line);
-    rect(478, 541, 636.8, 637.2, line);
-    rect(618.7, 619.4, 724, 840, line);
-    for (let z = 592; z < 690; z += 5) if (z < 622 || z > 668) rect(551.9, 552.3, z, z + 1.8, line);
-    for (let x = 566; x < 620; x += 4) rect(x, x + 1.8, 658, 658.4, line);
-    for (let x = 484; x < 572; x += 5) if (x < 540 || x > 566) rect(x, x + 1.8, 702.8, 703.2, line);
-    for (let t = 898; t < t1 - 4; t += 6) slant(-77.1, -76.4, t, t + 3.2, line);
-    // The stop line at the end
-    slant(a0, a1, t1 - 1.4, t1 - 0.4, line);
-    for (const [x, z, alongX, wide] of ZEBRAS) {
-      for (let k = -wide / 2 + 0.6; k < wide / 2 - 0.3; k += 1.3) {
-        if (alongX) rect(x - 1.3, x + 1.3, z + k - 0.3, z + k + 0.3, line);
-        else rect(x + k - 0.3, x + k + 0.3, z - 1.3, z + 1.3, line);
-      }
-    }
-    // Shadows, as one shape so they never double
-    g.globalCompositeOperation = "multiply";
-    g.fillStyle = "#ada0aa";
-    g.beginPath();
-    for (const s of cast) {
-      // Every outline wound the same way, so overlaps stay filled
-      const turn = s.reduce((n, [x, z], i) => n + x * s[(i + 1) % s.length][1] - s[(i + 1) % s.length][0] * z, 0);
-      shape(turn > 0 ? s : [...s].reverse());
-    }
-    g.fill("nonzero");
+    along(-HALF, HALF, EDGE_T - 1.6, EDGE_T - 0.4, "#f8ecdf");
   });
 }
 
-// The smallest convex outline round some points
-function hull(points) {
-  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const half = (list) => list.reduce((h, c) => {
-    while (h.length > 1) {
-      const [a, b] = h.slice(-2);
-      if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0) break;
-      h.pop();
-    }
-    h.push(c);
-    return h;
-  }, []).slice(0, -1);
-  return [...half(p), ...half([...p].reverse())];
-}
-
-// Triangles with a place on the window texture. Faces are lit by which way they look.
+// Triangles for the flat ground and the drop at its end
 function skin() {
   const pos = [], col = [], uv = [];
   const tri = (p, c, u) => {
     for (let i = 0; i < 3; i++) {
       pos.push(...p[i]);
-      col.push(...rgb(Array.isArray(c) ? c[i] : c));
-      uv.push(...(u ? u[i] : [0.02, 0.02]));
-    }
-  };
-  const quad = (p, c, u) => {
-    const cs = Array.isArray(c) ? c : [c, c, c, c];
-    tri([p[0], p[1], p[2]], [cs[0], cs[1], cs[2]], u && [u[0], u[1], u[2]]);
-    tri([p[0], p[2], p[3]], [cs[0], cs[2], cs[3]], u && [u[0], u[2], u[3]]);
-  };
-  const tone = (nx, nz) => {
-    const n = Math.hypot(nx, nz) || 1, sun = (nx * 0.93 - nz * 0.37) / n;
-    return sun > 0.6 ? "#fbfcfc" : sun > 0.1 ? "#ecedf2" : sun > -0.6 ? "#a69da7" : "#988f99";
-  };
-  // Walls round an outline of [x, z], counted the way that faces out
-  const walls = (ring, y0, y1, glazed) => {
-    const cx = ring.reduce((t, p) => t + p[0], 0) / ring.length, cz = ring.reduce((t, p) => t + p[1], 0) / ring.length;
-    ring.forEach(([x, z], i) => {
-      const [X, Z] = ring[(i + 1) % ring.length];
-      let nx = Z - z, nz = x - X;
-      if (nx * ((x + X) / 2 - cx) + nz * ((z + Z) / 2 - cz) < 0) [nx, nz] = [-nx, -nz];
-      const long = Math.hypot(X - x, Z - z), across = Math.round(long / 2.6), high = Math.round((y1 - y0 - 1) / 2.6);
-      const u = glazed && across > 1 ? [[0, 0], [across, 0], [across, high], [0, high]] : null;
-      if (u) {
-        const top = y0 + (y1 - y0 - 1);
-        quad([[x, y0, z], [X, y0, Z], [X, top, Z], [x, top, z]], tone(nx, nz), u);
-        quad([[x, top, z], [X, top, Z], [X, y1, Z], [x, y1, z]], tone(nx, nz));
-      } else quad([[x, y0, z], [X, y0, Z], [X, y1, Z], [x, y1, z]], tone(nx, nz));
-    });
-  };
-  const flat = (ring, y, c) => {
-    for (let i = 1; i < ring.length - 1; i++) tri([ring[0], ring[i], ring[i + 1]].map(([x, z]) => [x, y, z]), c);
-  };
-  // A block with a flat roof and a raised rim round it
-  const block = (ring, h, glazed = true) => {
-    walls(ring, 0, h, glazed);
-    const cx = ring.reduce((t, p) => t + p[0], 0) / ring.length, cz = ring.reduce((t, p) => t + p[1], 0) / ring.length;
-    const inner = ring.map(([x, z]) => [x - Math.sign(x - cx) * 0.9, z - Math.sign(z - cz) * 0.9]);
-    ring.forEach((p, i) => {
-      const j = (i + 1) % ring.length;
-      quad([p, ring[j], inner[j], inner[i]].map(([x, z]) => [x, h + 0.6, z]), "#fdfdfd");
-    });
-    walls(ring, h, h + 0.6, false);
-    walls(inner, h, h + 0.6, false);
-    flat(inner, h, "#eeecf0");
-  };
-  // A low-poly dome
-  const dome = (x, y, z, r, tall = r) => {
-    const n = 8, rows = 4;
-    const at = (i, j) => {
-      const t = (i / n) * Math.PI * 2, e = (j / rows) * (Math.PI / 2);
-      return [x + Math.cos(t) * r * Math.cos(e), y + tall * Math.sin(e), z + Math.sin(t) * r * Math.cos(e)];
-    };
-    for (let j = 0; j < rows; j++) {
-      for (let i = 0; i < n; i++) {
-        const t = ((i + 0.5) / n) * Math.PI * 2;
-        quad([at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], j > 1 ? "#f4f3f6" : tone(Math.cos(t), Math.sin(t)));
-      }
+      col.push(...c[i]);
+      uv.push(...u[i]);
     }
   };
   const mesh = (mat) => {
@@ -257,70 +112,46 @@ function skin() {
     geo.setAttribute("position", new Float32BufferAttribute(pos, 3));
     geo.setAttribute("color", new Float32BufferAttribute(col, 3));
     geo.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
     return new Mesh(geo, mat);
   };
-  return { tri, quad, walls, flat, block, dome, mesh };
+  return { tri, mesh };
 }
 
-const box = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-const turned = (a0, a1, t0, t1) => [[a0, t0], [a1, t0], [a1, t1], [a0, t1]].map(([a, t]) => [wx(a, t), wz(a, t)]);
-
-// A domed civic building: a tall plinth, dark arched windows, towers and domes
-function civic(s, x0, x1, z0, z1, h) {
-  s.block(box(x0, x1, z0, z1), h, false);
-  const arch = (p, q, y0, wide, tall) => {
-    // p to q is the wall's foot; the arches stand just off it, on the outside
-    const dx = q[0] - p[0], dz = q[1] - p[1], long = Math.hypot(dx, dz), ux = dx / long, uz = dz / long;
-    let nx = uz, nz = -ux;
-    if (nx * (p[0] - (x0 + x1) / 2) + nz * (p[1] - (z0 + z1) / 2) < 0) [nx, nz] = [-nx, -nz];
-    const at = (d, y) => [p[0] + ux * d + nx * 0.15, y, p[1] + uz * d + nz * 0.15];
-    const n = Math.max(1, Math.floor(long / (wide * 1.7)));
-    for (let i = 0; i < n; i++) {
-      const c = (long * (i + 0.5)) / n;
-      const ring = [at(c - wide / 2, y0), at(c + wide / 2, y0)];
-      for (let k = 0; k <= 6; k++) {
-        const t = (k / 6) * Math.PI;
-        ring.push(at(c + (Math.cos(t) * wide) / 2, y0 + tall + (Math.sin(t) * wide) / 2));
-      }
-      for (let k = 1; k < ring.length - 1; k++) s.tri([ring[0], ring[k], ring[k + 1]], "#2c3450");
+// A house with a raised rim, shop doors, a cornice and sometimes a little dome on the roof
+function house(s, [a0, a1, t0, t1, h, side, near], i) {
+  const wall = WALLS[(i * 3) % WALLS.length], trim = i % 2 ? "#fff2dc" : "#ffe0b0";
+  const prism = (x0, x1, z0, z1, y0, y1, cap, side = cap) => s.prism([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([a, t]) => {
+    const [x, , z] = P(a, t);
+    return [x, z];
+  }), y0, y1, { cap, high: side, low: side });
+  prism(a0, a1, t0, t1, 0, h, wall);
+  for (const [x0, x1, z0, z1] of [[a0, a0 + 0.7, t0, t1], [a1 - 0.7, a1, t0, t1], [a0, a1, t0, t0 + 0.7], [a0, a1, t1 - 0.7, t1]]) {
+    prism(x0, x1, z0, z1, h, h + 0.6, trim);
+  }
+  prism(a0 - 0.25, a1 + 0.25, t0 - 0.25, t1 + 0.25, 3.3, 3.65, trim);
+  if (near) {
+    // dark doorways along the road side
+    const face = side > 0 ? a0 : a1, out = -side * 0.14;
+    for (let t = t0 + 0.9; t + 1.9 < t1; t += 2.7) {
+      prism(face + out - 0.05, face + out + 0.05, t, t + 1.9, 0.2, 2.5, "#4a2c48");
+      prism(face + out - 0.05, face + out + 0.05, t + 0.35, t + 1.55, 2.5, 2.95, "#4a2c48");
     }
-  };
-  const ring = box(x0, x1, z0, z1);
-  ring.forEach((p, i) => {
-    arch(p, ring[(i + 1) % 4], 0.6, 3.6, h * 0.35);
-    arch(p, ring[(i + 1) % 4], h * 0.68, 1.3, h * 0.12);
-  });
-  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = Math.min(x1 - x0, z1 - z0);
-  s.block(box(cx - w * 0.28, cx + w * 0.28, cz - w * 0.28, cz + w * 0.28), h + 2, false);
-  s.walls(Array.from({ length: 8 }, (_, i) => [cx + Math.cos(i * 0.785) * w * 0.22, cz + Math.sin(i * 0.785) * w * 0.22]), h + 2, h + 4.5, false);
-  s.dome(cx, h + 4.5, cz, w * 0.23, w * 0.24);
-  for (const [x, z] of ring) {
-    const X = x + Math.sign(cx - x) * 2, Z = z + Math.sign(cz - z) * 2;
-    s.walls(Array.from({ length: 6 }, (_, i) => [X + Math.cos(i * 1.047) * 1.3, Z + Math.sin(i * 1.047) * 1.3]), h, h + 3, false);
-    s.dome(X, h + 3, Z, 1.5, 1.7);
   }
-}
-
-const CIVICS = [[560, 572, 640, 653, 4.5], [-100, -86, 903, 928, 10]];
-
-function vehicle(kind) {
-  const s = new Sculpt();
-  // Long side along x
-  const block = (x, y, w, h, d, c, top = c, side = c) => s.at({ x, y }, () => s.prism(
-    [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], 0, h, { cap: top, high: side, low: side }));
-  block(-0.5, 0, kind === "taxi" ? 5.4 : 9, 0.04, kind === "taxi" ? 3.2 : 3.9, "#4a3a44");
-  if (kind === "taxi") {
-    block(0, 0.3, 4.8, 1, 2.5, "#eab80c", "#ffd618", "#d9a70c");
-    block(-0.3, 1.3, 2.6, 0.8, 2.3, "#37405c", "#ffd618", "#37405c");
-    block(-0.3, 2.1, 0.8, 0.3, 0.9, "#f6f1dc");
-  } else {
-    block(0, 0.4, 8.4, 1.2, 3.3, "#d9cdb4", "#efe5c6", "#cdbf9f");
-    block(0, 1.6, 8.2, 0.9, 3.2, "#3a5478", "#efe5c6", "#34496a");
-    block(0, 2.5, 8.4, 0.5, 3.3, "#e7ddc0", "#f4ecd0", "#d9cfae");
-    block(0.6, 3, 4, 0.35, 2.2, "#b9c4a0", "#cfd8b4");
+  if (i % 3 !== 1) {
+    const [x, , z] = P((a0 + a1) / 2, (t0 + t1) / 2);
+    s.at({ x, y: h, z }, () => {
+      const ring = (r) => Array.from({ length: 8 }, (_, k) => [Math.cos((k / 8) * TAU) * r, Math.sin((k / 8) * TAU) * r]);
+      for (let k = 0; k < 4; k++) {
+        const u = (k / 4) * TAU + Math.PI / 4;
+        s.at({ x: Math.cos(u) * 1.7, z: Math.sin(u) * 1.7 }, () => s.box(0.3, 2, 0.3, trim, trim, trim, true));
+      }
+      s.prism(ring(2.4), 2, 2.4, { cap: trim });
+      s.prism(ring(1.9), 2.4, 3.6, { cap: "#27c4b8", grow: 0.72 });
+      s.prism(ring(1.37), 3.6, 4.6, { cap: "#27c4b8", grow: 0.15 });
+      s.at({ y: 4.6 }, () => s.shard(0.25, 1.2, "#ffd27a"));
+    });
   }
-  for (const x of kind === "taxi" ? [-1.5, 1.5] : [-2.8, 2.8]) block(x, 0.05, 1, 0.55, kind === "taxi" ? 2.8 : 3.6, "#2a222c");
-  return s.geometry().scale(0.55, 0.55, 0.55);
 }
 
 export function city(kit) {
@@ -329,95 +160,471 @@ export function city(kit) {
     meshes.forEach((m) => group.add(m));
     parts.push({ from: CUT, to: GONE, meshes });
   };
+  const put = (m) => add(m);
+  const move = (fn) => kit.move(CUT, GONE, fn);
+  const mat = painted();
+  owned.push(mat);
+  const bright = basic({ vertexColors: true, side: 2 });
+  const white = basic({ color: "#ffffff", side: 2 });
+  const M = new Matrix4(), N = new Matrix4();
 
-  // What throws a shadow: each outline stretched away from the sun
-  const stretch = (ring, h) => hull(ring.flatMap(([x, z]) => [[x, z], [x - h * 0.62, z + h * 0.18]]));
-  const cast = [
-    ...TOWERS.map(([x0, x1, z0, z1, h]) => stretch(box(x0, x1, z0, z1), h * 0.8)),
-    ...AVENUE_TOWERS.map(([a0, a1, t0, t1, h]) => stretch(turned(a0, a1, t0, t1), h * 0.45)),
-    ...BLOCKS.map(([x0, x1, z0, z1, h]) => stretch(box(x0, x1, z0, z1), h)),
-    stretch(box(...CIVICS[0].slice(0, 4)), CIVICS[0][4]),
-  ];
-  const map = ground(cast), glass = windows();
-  owned.push(map, glass);
+  floor();
+  town();
+  windows();
+  awnings();
+  strings();
+  folk();
+  parade();
+  rangoli();
+  sky();
+  wheel();
+  traffic();
+  air();
 
-  // The ground stops short of the stepwell
-  const s = skin();
-  const floor = basic({ map, side: 2 });
-  const corners = [
-    [[X0, Z0], [X0 + WIDE, Z0], [X0 + WIDE, EDGE_T / R - X0 - WIDE], [EDGE_T / R - Z0 - LONG, Z0 + LONG], [X0, Z0 + LONG]],
-    [[EDGE_T / R - Z0 - LONG, Z0 + LONG], [EDGE_X, EDGE_T / R - EDGE_X], [EDGE_X, Z0 + LONG]],
-  ];
-  const land = skin();
-  for (const ring of corners) {
-    for (let i = 1; i < ring.length - 1; i++) {
-      const p = [ring[0], ring[i], ring[i + 1]];
-      land.tri(p.map(([x, z]) => [x, 0.2, z]), "#ffffff", p.map(([x, z]) => [(x - X0) / WIDE, 1 - (z - Z0) / LONG]));
+  function floor() {
+    const map = ground();
+    const flat = new MeshLambertMaterial({ map, vertexColors: true, side: 2 });
+    owned.push(flat);
+    const land = skin(), one = [1, 1, 1];
+    for (const ring of [
+      [[X0, Z0], [X0 + WIDE, Z0], [X0 + WIDE, EDGE_T / R - X0 - WIDE], [EDGE_T / R - Z0 - LONG, Z0 + LONG], [X0, Z0 + LONG]],
+      [[EDGE_T / R - Z0 - LONG, Z0 + LONG], [EDGE_X, EDGE_T / R - EDGE_X], [EDGE_X, Z0 + LONG]],
+    ]) {
+      for (let i = 1; i < ring.length - 1; i++) {
+        const p = [ring[0], ring[i], ring[i + 1]];
+        if (area(p) > 0) p.reverse();
+        land.tri(p.map(([x, z]) => [x, 0.2, z]), [one, one, one], p.map(([x, z]) => [(x - X0) / WIDE, 1 - (z - Z0) / LONG]));
+      }
     }
+    add(Object.assign(land.mesh(flat), { receiveShadow: true }));
+    // the drop at the stepwell's edge, fading to white far down
+    const s = new Sculpt();
+    const drop = ([x, z], [X, Z], c) => {
+      s.quad([x, 0.2, z], [X, 0.2, Z], [X, -7, Z], [x, -7, z], c, "#8c7f8a");
+      s.quad([x, -7, z], [X, -7, Z], [X, -24, Z], [x, -24, z], "#8c7f8a", "#fbfaf8");
+    };
+    drop([EDGE_X, EDGE_T / R - EDGE_X], [EDGE_X, Z0 + LONG], "#b9aeb8");
+    drop([X0 + WIDE, EDGE_T / R - X0 - WIDE], [EDGE_X, EDGE_T / R - EDGE_X], "#a69da7");
+    add(new Mesh(s.geometry(), bright));
   }
-  add(land.mesh(floor));
 
-  // The drop at the stepwell's edge, fading to white far down
-  const drop = ([x, z], [X, Z], c) => {
-    s.quad([[x, 0.2, z], [X, 0.2, Z], [X, -7, Z], [x, -7, z]], [c, c, "#8c7f8a", "#8c7f8a"]);
-    s.quad([[x, -7, z], [X, -7, Z], [X, -24, Z], [x, -24, z]], ["#8c7f8a", "#8c7f8a", "#fbfaf8", "#fbfaf8"]);
-  };
-  drop([EDGE_X, EDGE_T / R - EDGE_X], [EDGE_X, Z0 + LONG], "#b9aeb8");
-  drop([X0 + WIDE, EDGE_T / R - X0 - WIDE], [EDGE_X, EDGE_T / R - EDGE_X], "#a69da7");
-  // A pale kerb along the last road
-  s.block(box(624.3, EDGE_X, 744, 838), 0.4, false);
-
-  for (const [x0, x1, z0, z1, h] of [...TOWERS, ...BLOCKS]) s.block(box(x0, x1, z0, z1), h);
-  for (const [a0, a1, t0, t1, h] of AVENUE_TOWERS) s.block(turned(a0, a1, t0, t1), h);
-  civic(s, ...CIVICS[0]);
-  {
-    // The second domed one stands square to the avenue
-    const [a0, a1, t0, t1, h] = CIVICS[1];
-    s.block(turned(a0, a1, t0, t1), h, false);
-    for (let t = t0 + 4; t < t1 - 2; t += 6) {
-      const p = [t - 1.6, t + 1.6].map((v) => [wx(a1 + 0.15, v), wz(a1 + 0.15, v)]);
-      s.quad([[p[0][0], 1, p[0][1]], [p[1][0], 1, p[1][1]], [p[1][0], 6, p[1][1]], [p[0][0], 6, p[0][1]]], "#2c3450");
-      s.tri([[p[0][0], 6, p[0][1]], [p[1][0], 6, p[1][1]], [wx(a1 + 0.15, t), 8, wz(a1 + 0.15, t)]], "#2c3450");
-    }
-    for (const [a, t, r] of [[(a0 + a1) / 2, (t0 + t1) / 2, 4], [a1 - 3, t0 + 4, 1.8], [a1 - 3, t1 - 4, 1.8]]) {
-      const x = wx(a, t), z = wz(a, t);
-      s.walls(Array.from({ length: 8 }, (_, i) => [x + Math.cos(i * 0.785) * r * 0.9, z + Math.sin(i * 0.785) * r * 0.9]), h, h + r, false);
-      s.dome(x, h + r, z, r, r * 1.1);
-    }
+  // Which way round a triangle goes on the ground
+  function area(p) {
+    return p.reduce((n, [x, z], i) => n + x * p[(i + 1) % 3][1] - p[(i + 1) % 3][0] * z, 0);
   }
-  // Mint shop roofs on thin legs, and the green shelter
-  for (const [x0, x1, z0, z1, y] of [[544, 546.6, 644.4, 648, 2], [549, 553.6, 662, 664.2, 2], [562.8, 565.6, 666.2, 670.4, 2]]) {
-    const ring = box(x0, x1, z0, z1);
-    s.flat(ring, y + 0.3, "#b9f7ca");
-    s.walls(ring, y, y + 0.3, false);
-    for (const [x, z] of ring) s.walls(box(x - 0.12, x + 0.12, z - 0.12, z + 0.12), 0, y, false);
-  }
-  add(s.mesh(basic({ map: glass, vertexColors: true, side: 2 })));
 
-  // Little dark and white blocks by the crossings
-  const spots = [[554.8, 634.3, 1], [553.4, 637.1, 0], [547.8, 629.6, 0], [545.3, 642.9, 0], [546, 644.5, 1], [559.5, 665.5, 0],
-    [560.5, 668, 1], [558.8, 670, 0], [546.5, 652, 1], [545.5, 655, 0], [541, 668, 0], [543, 671, 1], [541.5, 694, 0]];
-  const blocks = kit.cubes(CUT, GONE, spots.map(([x, z, white]) => ({ x, y: 0.2, z, size: 0.8, colour: white ? "#e8e4e8" : "#382a34" })));
-  blocks.castShadow = false;
+  // Houses, bus shelters, market stalls, lamp posts and the two gate pillars
+  function town() {
+    const near = new Sculpt(), far = new Sculpt();
+    HOUSES.forEach((h, i) => house(h[6] ? near : far, h, i));
+    const solid = (s, shadow) => {
+      const m = new Mesh(s.geometry(), mat);
+      m.castShadow = shadow;
+      m.receiveShadow = true;
+      add(m);
+    };
+    solid(near, true);
+    solid(far, true);
 
-  // Taxis and buses
-  const paint = basic({ vertexColors: true, side: 2 });
-  for (const kind of ["taxi", "bus"]) {
-    const list = TRAFFIC.filter((v) => v.kind === kind);
-    const mesh = world.instanced(vehicle(kind), paint, list.length);
-    add(mesh);
-    const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), at = new Vector3(), one = new Vector3(1, 1, 1), none = new Vector3();
-    kit.move(CUT, GONE, (beat) => {
-      list.forEach((v, i) => {
-        const dx = v.to[0] - v.from[0], dz = v.to[1] - v.from[1], long = Math.hypot(dx, dz);
-        const gone = (beat - v.first) * v.speed, on = gone >= 0 && gone <= long;
-        const k = Math.max(0, Math.min(1, gone / long));
-        // They swell in and out at the ends of their run.
-        const size = on ? Math.min(1, gone / 3 + 0.3, (long - gone) / 3 + 0.3) : 0;
-        q.setFromAxisAngle(up, -Math.atan2(dz, dx));
-        mesh.setMatrixAt(i, m.compose(at.set(v.from[0] + dx * k, 0.22, v.from[1] + dz * k), q, size ? one.setScalar(size) : none));
+    const s = new Sculpt();
+    const on = (a, t, fn) => {
+      const [x, , z] = P(a, t);
+      s.at({ x, y: 0.2, z, ry: Math.PI / 4 }, fn);
+    };
+    for (const [a, t] of SHELTERS) {
+      on(a, t, () => {
+        for (const z of [-2.6, 2.6]) block(s, -0.15, 0.15, 0, 3, z - 0.15, z + 0.15, "#f4ecd8");
+        block(s, -1.5, 1.5, 3, 3.25, -3.2, 3.2, "#27c4b8", "#1c9890");
+        block(s, -1.55, 1.55, 3.25, 3.4, -3.3, 3.3, "#ffd27a");
+        block(s, -0.5, 0.3, 0.7, 0.95, -2.2, 2.2, "#a0603c");
+        for (const z of [-1.8, 1.8]) block(s, -0.3, 0.1, 0, 0.7, z - 0.1, z + 0.1, "#5a3a3c");
+        block(s, -0.1, 0.1, 3.4, 4.3, -0.9, 0.9, "#ffae2b");
       });
+    }
+    // flower stalls on the pavement as the traveller arrives
+    STALLS.forEach(([a, t], i) => {
+      on(a, t, () => {
+        block(s, -1.1, 1.1, 0, 1.1, -2, 2, "#c88a58", "#8a5a3c");
+        for (let z = -1.5; z < 2; z += 1) {
+          for (const x of [-0.5, 0.5]) s.at({ x, y: 1.1, z }, () => s.shard(0.55, 0.65, (z + x * 2) % 2 ? "#ffae2b" : "#e23c8a", "#ffd27a", 6));
+        }
+        for (const z of [-2, 2]) block(s, -0.1, 0.1, 0, 3.1, z - 0.1, z + 0.1, "#f4ecd8");
+        for (let k = 0; k < 6; k++) {
+          const z = -2.3 + (k * 4.6) / 6;
+          s.quad([-1.5, 3, z], [1.5, 3, z], [1.5, 3, z + 4.6 / 6], [-1.5, 3, z + 4.6 / 6], BRIGHT[(i + (k % 2) * 3) % BRIGHT.length]);
+        }
+      });
+    });
+    for (const [a, t] of POLES) {
+      on(a, t, () => {
+        block(s, -0.14, 0.14, 0, 7.6, -0.14, 0.14, "#7a3c64");
+        s.at({ y: 7.6 }, () => s.shard(0.35, 0.8, "#ffd27a"));
+      });
+    }
+    for (const [a, t] of PILLARS) {
+      on(a, t, () => {
+        block(s, -0.8, 0.8, 0, 1.2, -0.8, 0.8, "#fff2dc", "#e8c8a0");
+        block(s, -0.55, 0.55, 1.2, 9.5, -0.55, 0.55, "#e23c8a");
+        for (let y = 2.4; y < 9; y += 1.7) block(s, -0.7, 0.7, y, y + 0.45, -0.7, 0.7, "#ffae2b");
+        s.at({ y: 9.5 }, () => s.shard(0.95, 2.2, "#27c4b8", "#ffd27a", 8));
+      });
+    }
+    solid(s, true);
+
+    // the gate's flags unfurl as the parade begins
+    const flags = new Sculpt();
+    for (let k = 0; k < 5; k++) {
+      flags.quad([0, -k * 1.15, 0], [0, -k * 1.15, 1.8 - k * 0.12], [0, -k * 1.15 - 1, 1.8 - k * 0.12], [0, -k * 1.15 - 1, 0], BRIGHT[k % 4]);
+    }
+    const cloth = crowd(kit, put, flags.geometry(), bright, PILLARS.length, { shadow: false });
+    move((beat) => {
+      PILLARS.forEach(([a, t], i) => {
+        const k = Math.max(0, spring(beat, 133 + i * 0.5, 1));
+        stand(M, a, t - 0.7, 9, Math.PI + Math.sin(beat * Math.PI * 0.5 + i) * 0.25, 1, k, k);
+        cloth.setMatrixAt(i, M);
+      });
+      cloth.instanceMatrix.needsUpdate = true;
+    });
+  }
+
+  // Windows light up one by one as dusk falls
+  function windows() {
+    const list = [];
+    HOUSES.forEach(([a0, a1, t0, t1, h, side], i) => {
+      const left = side > 0, face = left ? a0 - 0.08 : a1 + 0.08, turn = left ? -Math.PI / 2 : Math.PI / 2;
+      for (let y = 5, floorN = 0; y < h - 0.8; y += 2.5, floorN++) {
+        const add1 = (a, t, turned, k) => list.push({ a, t, y, turn: turned, lit: Math.min(148, Math.max(130, beatAt(t) - 5)) + ((i * 7 + floorN * 3 + k * 5) % 9) * 0.45 });
+        for (let t = t0 + 1.7, k = 0; t + 1 < t1; t += 2.6, k++) add1(face, t, turn, k);
+        for (let a = a0 + 2, k = 0; a < a1 - 1; a += 3.2, k++) add1(a, t0 - 0.08, Math.PI, k + 2);
+      }
+    });
+    const pane = new Sculpt();
+    const ring = [[-0.62, -0.8], [0.62, -0.8], [0.62, 0.35], [0, 0.95], [-0.62, 0.35]];
+    for (let i = 1; i < ring.length - 1; i++) pane.tri(...[ring[0], ring[i], ring[i + 1]].map(([x, y]) => [x, y, 0]), "#ffffff");
+    const mesh = crowd(kit, put, pane.geometry(), bright, list.length, { shadow: false, colours: () => "#4c3464" });
+    list.forEach((w, i) => mesh.setMatrixAt(i, stand(M, w.a, w.t, w.y, w.turn, 1)));
+    move((beat) => {
+      list.forEach((w, i) => blend(mesh, i, "#4c3464", "#ffd27a", ease(beat, w.lit, w.lit + 0.6)));
+      mesh.instanceColor.needsUpdate = true;
+    });
+  }
+
+  // Striped awnings roll out over the shop doors, on the beat
+  function awnings() {
+    const list = HOUSES.map(([a0, a1, t0, t1, , side, near], i) => {
+      const left = side > 0;
+      return near && {
+        a: left ? a0 : a1, t: (t0 + t1) / 2, turn: left ? -Math.PI / 2 : Math.PI / 2, wide: t1 - t0 - 0.8,
+        on: Math.round(beatAt((t0 + t1) / 2) - 4.5), kind: i % 3,
+      };
+    }).filter(Boolean);
+    const paint = ["#e23c8a", "#27c4b8", "#ff9020"];
+    paint.forEach((c, kind) => {
+      // one unit wide and one deep, sloping down and out, with a scalloped edge
+      const s = new Sculpt(), n = 8;
+      for (let i = 0; i < n; i++) {
+        const x0 = i / n - 0.5, x1 = x0 + 1 / n, col = i % 2 ? "#fff4e0" : c;
+        s.quad([x0, 3.15, 0], [x1, 3.15, 0], [x1, 2.45, 1], [x0, 2.45, 1], col);
+        s.tri([x0, 2.45, 1], [x1, 2.45, 1], [x0 + 0.5 / n, 2, 1.04], col);
+      }
+      const these = list.filter((w) => w.kind === kind);
+      const mesh = crowd(kit, put, s.geometry(), bright, these.length, { shadow: false });
+      move((beat) => {
+        these.forEach((w, i) => {
+          const k = Math.max(0.04, spring(beat, w.on, 0.8)) * (1 + 0.04 * Math.sin(beat * TAU));
+          mesh.setMatrixAt(i, stand(M, w.a, w.t, 0.2, w.turn, w.wide, 1, 2.4 * k));
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+      });
+    });
+  }
+
+  // Lantern strings from post to post, and bunting that drops open above and behind them
+  function strings() {
+    const wire = new Sculpt(), list = [], flags = [];
+    for (const side of [LEFT, RIGHT]) {
+      const row = POLES.filter((p) => p[2] === side);
+      for (let i = 0; i + 1 < row.length; i++) {
+        const [a0, t0] = row[i], [a1, t1] = row[i + 1];
+        const hang = (k, high, sag) => P(a0 + (a1 - a0) * k, t0 + (t1 - t0) * k, high - sag * 4 * k * (1 - k));
+        for (let n = 0; n < 4; n++) {
+          wire.pole(hang(n / 4, 6.6, 1), hang((n + 1) / 4, 6.6, 1), 0.05, "#5a2c4c", 0.05, 3);
+          wire.pole(hang(n / 4, 7.6, 0.5), hang((n + 1) / 4, 7.6, 0.5), 0.05, "#5a2c4c", 0.05, 3);
+        }
+        for (let n = 1; n < 4; n++) {
+          const k = n / 4, t = t0 + (t1 - t0) * k;
+          list.push({ a: a0 + (a1 - a0) * k, t, y: 6.6 - 4 * k * (1 - k) - 0.6, lit: beatAt(t) - 4.5 });
+        }
+        for (let n = 0; n < 8; n++) {
+          const k = (n + 0.5) / 8, t = t0 + (t1 - t0) * k;
+          flags.push({ a: a0 + (a1 - a0) * k, t, y: 7.6 - 2 * k * (1 - k), turn: 0, open: beatAt(t) - 6, i: n });
+        }
+        // and one short run back to the house fronts
+        const out = side * 3.7;
+        wire.pole(P(a0, t0, 7.5), P(a0 + out, t0 + 1, 6.6), 0.05, "#5a2c4c", 0.05, 3);
+        for (let n = 1; n < 4; n++) {
+          flags.push({ a: a0 + (out * n) / 4, t: t0 + n / 4, y: 7.5 - (0.9 * n) / 4, turn: Math.PI / 2, open: beatAt(t0) - 6 + n * 0.2, i: n });
+        }
+      }
+    }
+    add(new Mesh(wire.geometry(), bright));
+    const flag = new Sculpt();
+    flag.tri([0, 0, -0.55], [0, 0, 0.55], [0, -1.15, 0], "#ffffff");
+    const bunting = crowd(kit, put, flag.geometry(), bright, flags.length, { shadow: false, colours: (i) => BRIGHT[i % 4] });
+    move((beat) => {
+      flags.forEach((f, i) => {
+        const k = Math.max(0, spring(beat, f.open, 0.8));
+        const wave = Math.sin(beat * Math.PI - f.i * 0.6) * 0.3;
+        stand(N, f.a, f.t, f.y, f.turn);
+        bunting.setMatrixAt(i, joint(M, N, 0, 0, 0, 0, 0, wave, k > 0 ? 1 : 0, k));
+      });
+      bunting.instanceMatrix.needsUpdate = true;
+    });
+    const map = glow("#ffb45a");
+    const halo = basic({ map, transparent: true, depthWrite: false, blending: 2, opacity: 0.55 });
+    owned.push(map);
+    move(lanterns(kit, put, white, list, halo));
+  }
+
+  // People at the stops, on the balconies and along the parade
+  function folk() {
+    const list = [], shades = [];
+    for (const [a, t, side] of SHELTERS) {
+      for (let k = 0; k < 3; k++) list.push({ a: a - side * 0.3 + (k % 2) * 0.5, t: t - 1.8 + k * 1.8, turn: -side * Math.PI / 2, role: k === 1 ? "wave" : "wait" });
+    }
+    // balconies, on the house fronts
+    const rail = new Sculpt();
+    HOUSES.forEach(([a0, a1, t0, t1, h, side, near], i) => {
+      const left = side > 0;
+      if (!near || i % 3 !== 1 || h < 6) return;
+      const face = left ? a0 : a1, out = left ? -1 : 1, mid = (t0 + t1) / 2, turn = left ? -Math.PI / 2 : Math.PI / 2;
+      const [x, , z] = P(face, mid);
+      rail.at({ x, y: 4.2, z, ry: Math.PI / 4 + turn }, () => {
+        block(rail, -2.4, 2.4, -0.3, 0, 0, 1.5, "#fff2dc", "#e0c0a0");
+        for (let dx = -2.3; dx <= 2.35; dx += 0.66) block(rail, dx - 0.07, dx + 0.07, 0, 0.9, 1.36, 1.46, "#7a3c64");
+        block(rail, -2.4, 2.4, 0.9, 1.08, 1.3, 1.5, "#ffae2b");
+      });
+      for (const dt of [-1.2, 1.2]) list.push({ a: face + out * 0.8, t: mid + dt, y: 4.2, turn, role: (i + dt > 0 ? i : i + 1) % 2 ? "wave" : "wait", size: 1 });
+    });
+    add(Object.assign(new Mesh(rail.geometry(), mat), { receiveShadow: true }));
+    // drummers in rows of three, striking on the beat
+    [[LEFT, 880], [RIGHT, 871], [RIGHT, 899], [RIGHT, 924], [LEFT, 940.5], [LEFT, 960]].forEach(([side, t]) => {
+      for (let k = -1; k <= 1; k++) list.push({ a: beside(side, OUT, t) + k * 1.9, t, turn: Math.PI, role: "drum", beat: beatAt(t) - 5 + k * 0.25, colour: "#e23c8a" });
+    });
+    // rings of dancers under umbrellas that open in turn
+    [[LEFT, 872], [LEFT, 884.5], [RIGHT, 895], [RIGHT, 918.5], [LEFT, 935]].forEach(([side, t], g) => {
+      const a = beside(side, OUT - 0.4, t);
+      [[0, -2.2], [1.9, 0], [-1.9, 0], [0, 2.2]].forEach(([da, dt], k) => {
+        const who = { a: a + da, t: t + dt, turn: Math.PI, role: "dance", beat: beatAt(t) - 5.5 + k * 0.25 };
+        list.push(who);
+        shades.push({ a: who.a, t: who.t, open: Math.round((beatAt(t) - 4) * 2) / 2 + k * 0.25 + (g % 2) * 0.25 });
+      });
+    });
+    move(people(kit, put, mat, list));
+    move(umbrellas(kit, put, mat, shades));
+  }
+
+  // Elephants walk down the street, and the buses at the stops turn into floats
+  function parade() {
+    move(elephants(kit, put, mat, [[RIGHT, 883], [LEFT, 908.5], [RIGHT, 947.5]].map(([side, t]) => {
+      const meet = beatAt(t) - 3;
+      const pose = (beat) => {
+        // A few slow paces towards the line, then it stands and greets.
+        const gone = Math.max(0, Math.min(10, beat - meet + 6)) * 0.6, now = t + 3 - gone;
+        return { a: beside(side, OUT, now), t: now, turn: Math.PI, gone };
+      };
+      return { greet: meet, size: 1.3, pose };
+    })));
+    move(floats(kit, put, mat, [[LEFT, 892, 134.5], [RIGHT, 904, 136.25], [LEFT, 920, 137.75], [RIGHT, 930, 139.75], [LEFT, 947, 141.75], [RIGHT, 961, 143.5]]
+      .map(([side, t, open]) => ({
+        open,
+        pose: (beat) => {
+          // It drives the last little way to its stop, then opens up.
+          const coming = Math.min(5, 965 - t) * (1 - ease(beat, open - 5, open - 0.5));
+          const now = t + coming;
+          return { a: beside(side, OUT, now), t: now, turn: Math.PI, gone: -coming };
+        },
+      }))));
+  }
+
+  // Patterns of petals that draw themselves on the road as the line comes by
+  function rangoli() {
+    const list = [];
+    [822, 830, 862, 878, 888, 900, 915, 928, 942, 955].forEach((t, i) => {
+      // on whichever side the line leaves room
+      const a = [8, -8, 9.5, -9.5].map((off) => street(t) + (i % 2 ? -off : off)).find((c) => {
+        const [x, , z] = P(c, t);
+        return kit.offPath(x, z, 115, 150) > 4.4;
+      });
+      if (a === undefined) return;
+      const from = beatAt(t) - 3;
+      list.push({ a, t, y: 0.24, turn: 0, size: 1.6, from, c: "#ffd27a" });
+      [[1.1, 8, "#e23c8a"], [2.1, 12, "#27c4b8"], [3.1, 18, "#ffae2b"]].forEach(([r, n, c], ring) => {
+        for (let k = 0; k < n; k++) {
+          const u = (k / n) * TAU;
+          list.push({ a: a + Math.sin(u) * r, t: t + Math.cos(u) * r, y: 0.23, turn: u, size: 1, from: from + 0.5 + ring * 0.9 + (k / n) * 0.9, c });
+        }
+      });
+    });
+    const petal = new Sculpt();
+    petal.quad([0, 0, -0.55], [-0.36, 0, 0], [0, 0, 0.55], [0.36, 0, 0], "#ffffff");
+    const mesh = crowd(kit, put, petal.geometry(), bright, list.length, { shadow: false, colours: (i) => list[i].c });
+    move((beat) => {
+      list.forEach((p, i) => mesh.setMatrixAt(i, stand(M, p.a, p.t, p.y, p.turn, p.size * Math.max(0, spring(beat, p.from, 0.7)))));
       mesh.instanceMatrix.needsUpdate = true;
     });
+  }
+
+  // Kites rising over the pavements, paper birds taking off and lanterns floating up
+  function sky() {
+    const kite = new Sculpt();
+    kite.tri([0, 0, 1.3], [-1, 0, 0.2], [0, 0.25, 0.2], "#ffffff");
+    kite.tri([0, 0, 1.3], [0, 0.25, 0.2], [1, 0, 0.2], "#c8c0c8");
+    kite.tri([-1, 0, 0.2], [0, 0, -1.3], [0, 0.25, 0.2], "#c8c0c8");
+    kite.tri([0, 0.25, 0.2], [0, 0, -1.3], [1, 0, 0.2], "#ffffff");
+    const kites = [[858, 15], [876, 17], [897, 18], [910, 15], [920, 16], [934, 19], [944, 17], [958, 16], [966, 21]]
+      .map(([t, y], i) => ({ a: beside(i % 2 ? RIGHT : LEFT, 18 + (i % 3) * 2, t), t, y, up: beatAt(t) - 8 + (i % 3) * 0.5 }));
+    const bow = new Sculpt();
+    bow.tri([-0.35, 0, 0.18], [0, 0, 0], [-0.35, 0, -0.18], "#ffffff");
+    bow.tri([0.35, 0, -0.18], [0, 0, 0], [0.35, 0, 0.18], "#ffffff");
+    const wings = crowd(kit, put, kite.geometry(), bright, kites.length, { shadow: false, colours: (i) => BRIGHT[i % BRIGHT.length] });
+    const tails = crowd(kit, put, bow.geometry(), bright, kites.length * 6, { shadow: false, colours: (i) => BRIGHT[(i + 2) % 4] });
+    move((beat) => {
+      kites.forEach((k, i) => {
+        const rise = ease(beat, k.up, k.up + 3);
+        const a = k.a + Math.sin(beat * 0.9 + i * 2) * 1.4, y = 5 + (k.y - 5) * rise + Math.sin(beat * 1.4 + i) * 0.7;
+        stand(N, a, k.t, y, Math.sin(beat * 0.7 + i) * 0.3, rise > 0 ? 1.15 : 0);
+        wings.setMatrixAt(i, joint(M, N, 0, 0, 0, -0.75, 0, Math.sin(beat * 1.1 + i) * 0.2));
+        for (let n = 0; n < 6; n++) {
+          tails.setMatrixAt(i * 6 + n, joint(M, N, Math.sin(beat * 3 - n * 0.9 + i) * 0.12 * (n + 1), -0.95 - n * 0.55, -0.9 - n * 0.3, -0.75, 0, 0));
+        }
+      });
+      wings.instanceMatrix.needsUpdate = tails.instanceMatrix.needsUpdate = true;
+    });
+
+    const body = new Sculpt(), wing = new Sculpt();
+    body.tri([0, 0, 0.8], [-0.14, 0, -0.6], [0.14, 0, -0.6], "#fff6e8");
+    body.tri([0, 0, 0.8], [0.14, 0, -0.6], [0, -0.22, -0.2], "#e8d8c8");
+    wing.tri([0, 0, 0.35], [1.25, 0, -0.45], [0, 0, -0.35], "#ffffff");
+    const n = 18;
+    const bodies = crowd(kit, put, body.geometry(), bright, n, { shadow: false });
+    const flaps = crowd(kit, put, wing.geometry(), bright, n * 2, { shadow: false });
+    const birds = Array.from({ length: n }, (_, i) => ({
+      left: i % 2 === 0, t: (i < 10 ? 896 : 936) + (i % 5) * 2.2, go: (i < 10 ? 135.5 : 140.5) + (i % 5) * 0.2,
+    }));
+    move((beat) => {
+      birds.forEach((b, i) => {
+        const k = beat - b.go, side = b.left ? 1 : -1;
+        // They leave the roofs, climbing outward and up the street.
+        const a = beside(side, 22, b.t) + side * Math.max(0, k) * 1.7;
+        const y = 11 + Math.max(0, k) * 2.1 + Math.sin(beat * 2 + i) * 0.4 * clamp01(k);
+        stand(N, a, b.t + Math.max(0, k) * 3, y, side * 0.45, k > 0 && k < 12 ? 1.1 * ease(k, 0, 0.6) : 0);
+        bodies.setMatrixAt(i, N);
+        const beatUp = Math.sin(beat * TAU * 1.5 + i) * 0.75;
+        flaps.setMatrixAt(i * 2, joint(M, N, 0, 0, 0, 0, 0, beatUp));
+        flaps.setMatrixAt(i * 2 + 1, joint(M, N, 0, 0, 0, 0, 0, Math.PI - beatUp));
+      });
+      bodies.instanceMatrix.needsUpdate = flaps.instanceMatrix.needsUpdate = true;
+    });
+
+    const lamp = new Sculpt();
+    lamp.prism([[-0.55, -0.55], [0.55, -0.55], [0.55, 0.55], [-0.55, 0.55]], 0, 1.4, { cap: "#fff0b0", high: "#ffb850", low: "#ff7a50", grow: 1.35 });
+    const rising = Array.from({ length: 22 }, (_, i) => ({
+      a: beside(i % 2 ? LEFT : RIGHT, 27 + ((i * 7) % 11), 872 + i * 4.3), t: 872 + i * 4.3, go: 139 + (i % 11) * 0.75,
+    }));
+    const paper = crowd(kit, put, lamp.geometry(), bright, rising.length, { shadow: false });
+    move((beat) => {
+      rising.forEach((l, i) => {
+        const k = beat - l.go;
+        stand(M, l.a + Math.sin(beat * 0.6 + i) * 1.2, l.t, 6 + Math.max(0, k) * 1.5, i, ease(k, 0, 1) * 1.2);
+        paper.setMatrixAt(i, M);
+      });
+      paper.instanceMatrix.needsUpdate = true;
+    });
+  }
+
+  // A great wheel at the end of the street, lit as evening comes
+  function wheel() {
+    const A = beside(LEFT, 27, 965), T = 965, HIGH = 19, BIG = 14, n = 10;
+    const frame = new Sculpt();
+    for (const dt of [-1.6, 1.6]) {
+      for (const da of [-8, 8]) frame.pole(P(A + da, T + dt, 0), P(A, T + dt, HIGH), 0.45, "#7a3c64");
+    }
+    frame.pole(P(A, T - 2, HIGH), P(A, T + 2, HIGH), 0.8, "#ffd27a");
+    add(new Mesh(frame.geometry(), mat));
+    const rim = new Sculpt();
+    for (let i = 0; i < 20; i++) {
+      const p = (k, r, z) => [Math.cos((k / 20) * TAU) * r, Math.sin((k / 20) * TAU) * r, z];
+      for (const z of [-1, 1]) {
+        rim.pole(p(i, BIG, z), p(i + 1, BIG, z), 0.24, "#e23c8a", 0.24, 4);
+        if (i % 2 === 0) rim.pole([0, 0, z], p(i, BIG, z), 0.14, "#27c4b8", 0.14, 3);
+      }
+    }
+    const turning = new Mesh(rim.geometry(), bright);
+    turning.position.set(...P(A, T, HIGH));
+    turning.rotation.set(0, Math.PI / 4, 0, "YXZ");
+    add(turning);
+    const car = new Sculpt();
+    block(car, -1.1, 1.1, -2.4, -0.9, -0.8, 0.8, "#ffffff", "#ffffff", "#c0b0c0");
+    car.prism([[-1.4, -1], [1.4, -1], [1.4, 1], [-1.4, 1]], -0.7, -0.2, { cap: "#ffd27a", grow: 0.5 });
+    block(car, -0.08, 0.08, -0.9, 0, -0.08, 0.08, "#ffd27a");
+    const cars = crowd(kit, put, car.geometry(), bright, n, { shadow: false, colours: (i) => BRIGHT[i % BRIGHT.length] });
+    const bulbs = crowd(kit, put, new PlaneGeometry(0.9, 0.9), white, 20, { shadow: false, colours: () => "#8a5878" });
+    move((beat) => {
+      const angle = beat * 0.12;
+      turning.rotation.z = angle;
+      for (let i = 0; i < n; i++) {
+        const u = angle + (i / n) * TAU;
+        cars.setMatrixAt(i, stand(M, A + Math.cos(u) * BIG, T, HIGH + Math.sin(u) * BIG, 0, 1));
+      }
+      for (let i = 0; i < 20; i++) {
+        const u = angle + (i / 20) * TAU;
+        bulbs.setMatrixAt(i, stand(M, A + Math.cos(u) * BIG, T - 1.4, HIGH + Math.sin(u) * BIG, Math.PI, 1));
+        blend(bulbs, i, "#8a5878", "#fff0b0", ease(beat, 137 + i * 0.25, 137.5 + i * 0.25) * (world.calm ? 1 : 0.75 + 0.25 * Math.cos(beat * TAU + i * Math.PI)));
+      }
+      cars.instanceMatrix.needsUpdate = bulbs.instanceMatrix.needsUpdate = true;
+      bulbs.instanceColor.needsUpdate = true;
+    });
+  }
+
+  // A few yellow taxis while the street is still an everyday one
+  function traffic() {
+    const s = new Sculpt();
+    block(s, -1.35, 1.35, 0.3, 1.25, -2.4, 2.4, "#ffc418", "#e8a80c");
+    block(s, -1.25, 1.25, 1.25, 2.05, -1.5, 1.1, "#ffd840", "#3a3460");
+    block(s, -0.45, 0.45, 2.05, 2.35, -0.6, 0.2, "#fff6dc");
+    for (const x of [-1.45, 1.05]) for (const z of [-1.9, 0.9]) block(s, x, x + 0.4, 0, 0.75, z, z + 1, "#2a1c30");
+    const runs = [[RIGHT, 838, 126], [RIGHT, 884, 128], [LEFT, 902, 129.5], [RIGHT, 872, 131.5]];
+    const cabs = crowd(kit, put, s.geometry(), mat, runs.length);
+    move((beat) => {
+      runs.forEach(([side, t, mid], i) => {
+        const k = beat - mid;
+        // Each one drives by, and is gone before the parade.
+        const size = beat < 133 ? smooth(clamp01((6 - Math.abs(k)) / 1.5)) : 0;
+        cabs.setMatrixAt(i, stand(M, beside(side, OUT, t - k * 6), t - k * 6, 0.2, Math.PI, size));
+      });
+      cabs.instanceMatrix.needsUpdate = true;
+    });
+  }
+
+  // Marigold petals in the air from the bus stops on, and colour thrown up on strong notes
+  function air() {
+    const petal = new Sculpt();
+    petal.quad([0, 0, -0.32], [-0.2, 0, 0], [0, 0, 0.32], [0.2, 0, 0], "#ffffff");
+    const geo = petal.geometry();
+    ["#ffae2b", "#e23c8a"].forEach((c, n) => {
+      kit.cloud(134, 154, geo, basic({ color: c, side: 2 }), n ? 45 : 90, [44, 20, 44], (d, seconds, beat) => ({
+        dx: Math.sin(beat * 0.8 + d.k * 20) * 1.2, dy: -beat * (1.4 + d.k), dz: Math.cos(beat * 0.6 + d.k * 31) * 1.2,
+        rx: beat * 2 + d.i, rz: beat * 1.4 + d.k * 6,
+        sx: ease(beat, 134 + d.k * 2, 135 + d.k * 2), sz: ease(beat, 134 + d.k * 2, 135 + d.k * 2),
+      }));
+    });
+    const throws = [[134.5, -1, 886, "pink"], [136.25, -1, 896, "yellow"], [137.75, 1, 906, "teal"], [139.75, -1, 918, "pink"],
+      [141.75, 1, 928, "orange"], [143.5, -1, 940, "green"], [144.75, 1, 950, "yellow"], [146, -1, 956, "teal"],
+      [147.25, 1, 960, "pink"], [148.75, -1, 964, "orange"]];
+    for (const [beat, side, t, c] of throws) {
+      const [x, , z] = P(beside(side, 13, t), t);
+      kit.powder(beat, x, 3, z, c, 9);
+    }
   }
 }

@@ -61,6 +61,8 @@ export class Game extends Run {
         this.emit("ready", this);
         break;
       case "move":
+        // a step up or down starts a new bar of trail
+        if (p.grounded && world.live && Math.abs(world.live.y - p.y) > 0.01) world.trailBreak();
         if (p.grounded || world.skin.floats) world.trailTo(p.x, p.y, p.z, dist, p.up);
         break;
       case "turn":
