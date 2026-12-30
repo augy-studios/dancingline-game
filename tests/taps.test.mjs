@@ -177,6 +177,8 @@ async function call(handler, method, body, { key, query = {}, admin } = {}) {
     status(code) { out.status = code; return this; },
     json(data) { out.body = data; this.headersSent = true; },
     send(data) { out.body = data; this.headersSent = true; },
+    write(data) { out.body = Buffer.concat([out.body ?? Buffer.alloc(0), data]); this.headersSent = true; return true; },
+    end() {},
   };
   const token = admin ? ADMIN : key;
   const headers = { "x-forwarded-for": "192.0.2.1", ...(token && { authorization: `Bearer ${token}` }) };

@@ -1,7 +1,7 @@
 // Gets a player's own song ready for the editor: checks it, makes it an MP3 and finds its beats.
 
 export const MAX_FILE = 10 * 1024 * 1024;
-export const MAX_MP3 = 4_000_000;
+export const MAX_MP3 = 5 * 1024 * 1024; // the most a player may upload
 export const MIN_SECONDS = 15;
 export const MAX_SECONDS = 600;
 const RATE = 44100;

@@ -46,7 +46,7 @@ export async function checkSong(req, songId, user) {
   const found = await readFile(BUCKET, songFile(songId));
   if (!found) throw noSong();
   if (found.data.length > MAX_MP3 || sniffType(found.data) !== "mp3") {
-    throw new HttpError(400, "bad_song", "The song has to be an MP3 of up to 4 MB.");
+    throw new HttpError(400, "bad_song", "The song has to be an MP3 of up to 5 MB.");
   }
   await rest(`dancingline_songs?id=eq.${songId}`, { method: "PATCH", body: { ready: true } });
 }

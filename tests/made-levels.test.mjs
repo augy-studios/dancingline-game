@@ -127,6 +127,8 @@ async function call(handler, method, body, { key, query = {}, ip = "192.0.2.1", 
     status(code) { out.status = code; return this; },
     json(data) { out.body = data; this.headersSent = true; },
     send(data) { out.body = data; this.headersSent = true; },
+    write(data) { out.pieces = [...(out.pieces ?? []), Buffer.from(data)]; this.headersSent = true; return true; },
+    end() { out.body = Buffer.concat(out.pieces ?? []); },
   };
   const token = admin ? ADMIN : key;
   const headers = { "x-forwarded-for": ip, ...(token && { authorization: `Bearer ${token}` }), ...(oldKey && { "x-maker-key": oldKey }) };
@@ -151,14 +153,14 @@ async function shared(changes, options) {
 }
 
 test("a song gets an upload address once the box is ticked, within the size and the daily limits", async () => {
-  const made = await post({ action: "song", bytes: 4_000_000, agreed: true });
+  const made = await post({ action: "song", bytes: 5 * 1024 * 1024, agreed: true });
   assert.equal(made.status, 200);
   assert.match(made.body.id, /^[a-z0-9]{10}$/);
   assert.equal(made.body.upload_url, `http://db.invalid/storage/v1/object/upload/sign/dancingline-audio/made-${made.body.id}.mp3?token=t`);
   assert.equal(db.songs[0].owner_id, "u1");
   assert.ok(db.songs[0].agreed_at);
   assert.equal((await post({ action: "song", bytes: 100 })).body.error, "not_agreed");
-  assert.equal((await post({ action: "song", bytes: 4_000_001, agreed: true })).body.error, "too_big");
+  assert.equal((await post({ action: "song", bytes: 5 * 1024 * 1024 + 1, agreed: true })).body.error, "too_big");
   assert.equal((await post({ action: "song", bytes: 0, agreed: true })).body.error, "bad_song");
   assert.equal((await post({ action: "song", bytes: 9, agreed: true }, { key: "x".repeat(40) })).body.error, "signed_out");
   for (let i = 1; i < 6; i++) await addSong();
@@ -237,7 +239,7 @@ test("the song has to be there, be a small MP3, and be the maker's or already sh
   assert.equal((await save(level(song))).body.error, "song_missing");
   files.set(`made-${song}.mp3`, Buffer.from("RIFF1234WAVEfmt "));
   assert.equal((await save(level(song))).body.error, "bad_song");
-  files.set(`made-${song}.mp3`, Buffer.concat([MP3, Buffer.alloc(4_000_000)]));
+  files.set(`made-${song}.mp3`, Buffer.concat([MP3, Buffer.alloc(5 * 1024 * 1024)]));
   assert.equal((await save(level(song))).body.error, "bad_song");
   files.set(`made-${song}.mp3`, MP3);
   assert.equal((await save(level(song), { key: OTHER })).body.error, "song_missing", "not theirs and not shared");
@@ -251,6 +253,11 @@ test("the song has to be there, be a small MP3, and be the maker's or already sh
   assert.equal((await save(level(song), { key: OTHER })).status, 200, "a copy keeps its song");
   const heard = await get({ song });
   assert.deepEqual(heard.body, MP3);
+  const big = Buffer.concat([MP3, Buffer.alloc(4_900_000, 7)]);
+  files.set(`made-${song}.mp3`, big);
+  const long = await get({ song });
+  assert.ok(long.body.equals(big), "a big song arrives whole");
+  assert.ok(long.pieces.length > 10, "and in pieces");
   assert.equal(heard.headers["Content-Type"], "audio/mpeg");
   assert.match(heard.headers["Cache-Control"], /max-age=31536000/);
   assert.equal((await get({ song: "../x" })).status, 404);

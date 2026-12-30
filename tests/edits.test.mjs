@@ -95,6 +95,8 @@ async function call(handler, method, body, { as, query = {}, secret } = {}) {
     status(code) { out.status = code; return this; },
     json(data) { out.body = data; this.headersSent = true; },
     send(data) { out.body = data; this.headersSent = true; },
+    write(data) { out.body = Buffer.concat([out.body ?? Buffer.alloc(0), data]); this.headersSent = true; return true; },
+    end() {},
   };
   const headers = { "x-forwarded-for": "192.0.2.1", ...(as && { authorization: `Bearer ${as}` }), ...(secret && { "x-edit-secret": secret }) };
   await handler({ method, body, query, headers }, res);

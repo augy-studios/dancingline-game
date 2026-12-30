@@ -3,18 +3,25 @@
 import { ApiError } from "./api.js";
 import { initTheme } from "./theme.js";
 import { ask, button, el, explain, signedIn, signInForm, signOut, whoAmI } from "./session.js";
-import { EFFECT_FILES, SOUND_FILES } from "./sound-files.js";
+import { EFFECT_FILES, SOUND_FILES, soundUrl } from "./sound-files.js";
 import { REASONS } from "./made/shared.js";
 import { hydrateIcons } from "./ui.js";
+import { put } from "./made/cloud.js";
 import { askToTap, loadSongs, tapFor } from "./admin-songs.js";
 
-const MAX_BYTES = 4 * 1024 * 1024;
+const MAX_BYTES = 10 * 1024 * 1024;
 const LABELS = {
   crash: "Crash", splash: "Splash",
   "crown-1": "Finished with 1 crown", "crown-2": "Finished with 2 crowns", "crown-3": "Finished with 3 crowns",
 };
 const songsTab = (box) => loadSongs(box, { during, say, asksTwice, listen });
 const TABS = [["sounds", "Sounds", loadSounds], ["levels", "Levels", loadLevels], ["songs", "Songs", songsTab], ["paths", "Paths", loadPaths], ["accounts", "Accounts", loadUsers]];
+const isEffect = (s) => EFFECT_FILES.includes(s.name);
+const SOUND_LISTS = [
+  ["songs", "Level songs", (s) => known(s.name) && !isEffect(s)],
+  ["effects", "Effects", isEffect],
+  ["unused", "Unused songs", (s) => !known(s.name)],
+];
 const LEVEL_LISTS = [["reported", "Reported", "No level has an open report."], ["official", "Official", "No level is official yet."], ["new", "New", "Nobody has shared a level yet."]];
 
 const $ = (id) => document.getElementById(id);
@@ -25,6 +32,7 @@ const trackName = (file) => file.replace(/\.[^.]*$/, "").normalize("NFKD").toLow
 
 let playing = null;
 let levelList = LEVEL_LISTS[0][0];
+let soundList = SOUND_LISTS[0][0];
 
 const say = (text = "") => { $("adminMsg").textContent = text; };
 const signedOut = () => draw(null);
@@ -55,17 +63,38 @@ function asksTwice(text, act) {
 
 const looksLikeMp3 = (b) => (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0);
 
-async function upload(name, file) {
-  if (file.size > MAX_BYTES) throw new ApiError(0, "size", `${file.name} is over 4 MB.`);
+// A bar under the message, with how much has been sent.
+function uploadBar() {
+  const fill = el("i"), text = el("span");
+  const bar = el("div", { className: "upload-bar" }, fill);
+  bar.setAttribute("role", "progressbar");
+  bar.setAttribute("aria-label", "Upload");
+  const card = el("div", { className: "upload" }, text, bar);
+  $("adminMsg").after(card);
+  const stay = (e) => e.preventDefault();
+  addEventListener("beforeunload", stay);
+  const mb = (n) => (n / 1048576).toFixed(1);
+  return {
+    show(heading, part, bytes) {
+      const percent = Math.round(part * 100);
+      fill.style.width = `${percent}%`;
+      bar.setAttribute("aria-valuenow", percent);
+      text.textContent = part < 1 ? `${heading}: ${percent}%, ${mb(bytes * part)} of ${mb(bytes)} MB` : `${heading}: finishing`;
+    },
+    remove() {
+      removeEventListener("beforeunload", stay);
+      card.remove();
+    },
+  };
+}
+
+async function upload(name, file, onProgress) {
+  if (file.size > MAX_BYTES) throw new ApiError(0, "size", `${file.name} is over 10 MB.`);
   if (!looksLikeMp3(new Uint8Array(await file.slice(0, 3).arrayBuffer()))) throw new ApiError(0, "type", `${file.name} isn't an MP3.`);
   const { upload_url } = await ask("POST", "/api/admin/sounds", { name });
-  let res;
-  try {
-    res = await fetch(upload_url, { method: "PUT", headers: { "Content-Type": "audio/mpeg" }, body: file });
-  } catch {
-    throw new ApiError(0, "offline");
-  }
-  if (!res.ok) throw new ApiError(res.status, "storage", `${file.name} didn't upload. Try again.`);
+  await put(upload_url, file, onProgress).catch((err) => {
+    throw err.code === "offline" ? err : new ApiError(0, "storage", `${file.name} didn't upload. Try again.`);
+  });
   // This device must not keep playing the old one.
   await forget(name);
 }
@@ -110,7 +139,7 @@ function hush() {
   playing = null;
 }
 
-function drawSounds(box, sounds, tapped = []) {
+function drawSounds(box, sounds, tapped, players) {
   hush();
   const tap = (btn, name) => during(btn, async () => {
     hush();
@@ -120,10 +149,19 @@ function drawSounds(box, sounds, tapped = []) {
     }
   });
   const send = (btn, jobs, left = "") => during(btn, async () => {
-    for (const [i, [name, file]] of jobs.entries()) {
-      say(`Uploading ${title(name)}, ${i + 1} of ${jobs.length}`);
-      await upload(name, file);
+    const bar = uploadBar();
+    box.inert = true;
+    try {
+      for (const [i, [name, file]] of jobs.entries()) {
+        const heading = `Uploading ${title(name)}${jobs.length > 1 ? `, ${i + 1} of ${jobs.length}` : ""}`;
+        bar.show(heading, 0, file.size);
+        await upload(name, file, (part) => bar.show(heading, part, file.size));
+      }
+    } finally {
+      bar.remove();
+      box.inert = false;
     }
+    soundList = SOUND_LISTS.find(([, , want]) => want({ name: jobs[0][0] }))[0];
     await loadSounds(box);
     say(`${jobs.length} uploaded.${left}`);
     askToTap(box, jobs.map(([name]) => name).filter((name) => !EFFECT_FILES.includes(name)), title, tap);
@@ -140,10 +178,13 @@ function drawSounds(box, sounds, tapped = []) {
     const about = s.updated_at
       ? `${(s.bytes / 1048576).toFixed(s.bytes < 104858 ? 2 : 1)} MB, added ${new Date(s.updated_at).toLocaleDateString()}`
       : `Not uploaded. File name: ${s.name}.mp3`;
-    const put = button(s.updated_at ? "Replace" : "Upload", () => pick(false, ([file]) => send(put, [[s.name, file]])));
+    const swap = button(s.updated_at ? "Replace" : "Upload", () => pick(false, ([file]) => send(swap, [[s.name, file]])));
     const play = button("Play", () => listen(s.name, play));
     play.hidden = !s.updated_at;
-    const item = el("li", {}, el("span", {}, title(s.name), el("small", { textContent: tapped.includes(s.name) ? `${about}, has a tap map` : about })), play, put);
+    const levels = players.get(s.name);
+    const item = el("li", {}, el("span", {}, title(s.name),
+      ...(levels ? [el("small", { textContent: `Played in ${levels.join(" and ")}` })] : []),
+      el("small", { textContent: tapped.includes(s.name) ? `${about}, has a tap map` : about })), play, swap);
     if (s.updated_at && !EFFECT_FILES.includes(s.name)) {
       const taps = button("Tap map", () => tap(taps, s.name));
       item.append(taps);
@@ -155,21 +196,39 @@ function drawSounds(box, sounds, tapped = []) {
     })));
     return item;
   };
-  const list = (label, want) => {
-    const some = sounds.filter(want);
-    return some.length ? [el("h2", { textContent: label }), el("ul", { className: "account-list" }, ...some.map(row))] : [];
+  const list = el("div");
+  const draw = (show) => {
+    soundList = show;
+    hush();
+    const some = sounds.filter(SOUND_LISTS.find(([id]) => id === show)[2]);
+    for (const b of picks.children) {
+      b.classList.toggle("active", b.dataset.list === show);
+      b.setAttribute("aria-pressed", String(b.dataset.list === show));
+    }
+    list.replaceChildren(some.length
+      ? el("ul", { className: "account-list" }, ...some.map(row))
+      : el("p", { className: "note left", textContent: "Every uploaded song is used by a level." }));
   };
+  const picks = el("div", { className: "mode-toggle" }, ...SOUND_LISTS.map(([id, text, want]) => {
+    const b = el("button", { type: "button", className: "mode-btn", textContent: `${text} (${sounds.filter(want).length})`, onclick: () => draw(id) });
+    b.dataset.list = id;
+    return b;
+  }));
   box.replaceChildren(
-    el("p", { className: "note left", textContent: "Upload any MP3, up to 4 MB each. The file's name becomes the track's name, and a file with the same name replaces the old one. A new file reaches players within a few hours." }), all,
-    ...list("Songs the levels use", (s) => known(s.name) && !EFFECT_FILES.includes(s.name)),
-    ...list("Effects", (s) => EFFECT_FILES.includes(s.name)),
-    ...list("Other tracks", (s) => !known(s.name))
+    el("p", { className: "note left", textContent: "Upload any MP3, up to 10 MB each. The file's name becomes the track's name, and a file with the same name replaces the old one. A new file reaches players within a few hours." }), all, picks, list
   );
+  draw(soundList);
 }
 
 async function loadSounds(box) {
-  const { sounds, tapped } = await ask("GET", "/api/admin/sounds");
-  drawSounds(box, sounds, tapped);
+  const [{ sounds, tapped = [] }, { LEVELS }] = await Promise.all([ask("GET", "/api/admin/sounds"), import("./levels/index.js")]);
+  // The levels that play each song
+  const players = new Map();
+  for (const { name, song } of LEVELS) {
+    const track = SOUND_FILES.find((f) => song.src === soundUrl(f));
+    if (track) players.set(track, [...(players.get(track) ?? []), name]);
+  }
+  drawSounds(box, sounds, tapped, players);
 }
 
 /* Shared levels */
