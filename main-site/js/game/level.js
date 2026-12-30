@@ -139,7 +139,7 @@ export function compileLevel(def) {
       // The corner, then the ground under the pyramid. Missing the turn runs off the edge.
       const near = h + PYRAMID_GAP;
       out.tiles.push({ x0: x - h, x1: x + near, z0: z - h, z1: z + near, top: y, beat });
-      out.tiles.push({ x0: x + near - 1, x1: x + near + PYRAMID, z0: z + near - 1, z1: z + near + PYRAMID, top: y, beat });
+      if (def.apron !== false) out.tiles.push({ x0: x + near - 1, x1: x + near + PYRAMID, z0: z + near - 1, z1: z + near + PYRAMID, top: y, beat });
       out.pyramid = { x: x + near, y, z: z + near, size: PYRAMID, tall: peak, slit: h + 0.3, beat };
     } else addTile(from, to);
 

@@ -23,6 +23,7 @@ The Dancing Line Fan-made PWA.
 | `js/game/indian.js`, `js/game/indian/` | Scenery for The Indian Journey, one file for each section. They build with The Journey's `kit.js` and their own |
 | `js/game/skyline.js`, `js/game/skyline/` | Scenery for Skyline: its sections, `show.js` for what bursts and flies all the way through, `kit.js`, which they build with, `live.js`, which moves buildings in the vertex shader, and `models.js`, which loads its models |
 | `js/levels/skyline-ground.js` | The flat tops of Skyline's scenery that hold the line up beside the path |
+| `js/levels/the-indian-journey-ground.js` | The same for The Indian Journey, with the sides that stop the line |
 | `models/skyline/kit.bin` | Boats, trains and a plane for Skyline, see "Models" below |
 | `js/game/dazzling.js` | Scenery for Dazzling |
 | `js/game/first.js` | Scenery for First Steps: a meadow at dawn and the duckling that walks with the line |

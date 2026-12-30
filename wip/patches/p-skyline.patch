@@ -1,0 +1,1332 @@
+diff --git a/main-site/js/game/ground.js b/main-site/js/game/ground.js
+index 03e26ed..6bcd4f0 100644
+--- a/main-site/js/game/ground.js
++++ b/main-site/js/game/ground.js
+@@ -44,8 +44,12 @@ export function shrink(poly, by) {
+ }
+ 
+ // Places beside the path. `first` is the beat of the first corner.
+-export function around(level, first) {
+-  const spot = (beat) => pointAt(level, Math.max(0, beat + first));
++// `low` is the first beat it goes back to. Before the level's start it carries on straight back.
++export function around(level, first, low = 0) {
++  const spot = (beat) => {
++    const b = Math.max(low, beat + first), p = pointAt(level, Math.max(level.start, b)), back = Math.max(0, level.start - b) * level.upb * 0.5;
++    return back ? { ...p, x: p.x - back, z: p.z - back } : p;
++  };
+   // The middle of the zigzag, so things keep clear of all of it.
+   const centre = (beat) => {
+     const p = [-2, -1, 0, 1, 2].map((o) => spot(beat + o));
+diff --git a/main-site/js/game/level.js b/main-site/js/game/level.js
+index eae7b75..dedb1bc 100644
+--- a/main-site/js/game/level.js
++++ b/main-site/js/game/level.js
+@@ -46,6 +46,12 @@ export function compileLevel(def) {
+ 
+   let x = 0, y = 0, z = 0, beat = def.start ?? 0, dir = def.dir ?? 0;
+   let up = 1; // -1 while the line hangs under the path
++  // Whatever its opening, beat 0 is at the middle of the world.
++  for (let i = 0, b = beat, d = dir; b < 0 && i < raw.length; b += raw[i++].b, d ^= 1) {
++    const len = Math.min(raw[i].b, -b) * upb;
++    x -= DIRS[d][0] * len;
++    z -= DIRS[d][1] * len;
++  }
+ 
+   raw.forEach((s, i) => {
+     const len = s.b * upb;
+diff --git a/main-site/js/game/looks.js b/main-site/js/game/looks.js
+index a45e172..dc8cc0b 100644
+--- a/main-site/js/game/looks.js
++++ b/main-site/js/game/looks.js
+@@ -138,6 +138,10 @@ Object.assign(LOOKS, {
+ 
+ Object.assign(LOOKS, {
+   // Skyline, from dawn at the harbour to the evening above the clouds
++  preDawn: {
++    sky: "#1b2450", ground: "#1c2348", path: "#c3cbee", line: "#141a40", ink: "#232c5c", fog: [16, 76], air: "#8290cc",
++    a: "#2f6f8a", b: "#ffcf6e", c: "#3a3560", sun: "#aebcf0", light: 1.3, sky2: 1.35, deep: "#081432", shallow: "#1c3a68",
++  },
+   harbourDawn: {
+     sky: "#ffc7ae", ground: "#8d7390", path: "#fff5e4", line: "#1d3b66", ink: "#6a3d4e", fog: [14, 80],
+     a: "#2f8f8a", b: "#ffcf6e", c: "#9a5b57", sun: "#ffd2a6", light: 2.3, sky2: 1.45, deep: "#1f4f6e", shallow: "#73b4b8",
+@@ -174,6 +178,18 @@ Object.assign(LOOKS, {
+     sky: "#ff9f7e", ground: "#c9718c", path: "#fffaee", line: "#4d1658", ink: "#5e2348", air: "#e4bcd0", fog: [44, 170],
+     a: "#a8507a", b: "#ffd062", c: "#66356a", sun: "#ffd29c", light: 2.5, sky2: 1.55,
+   },
++  sunsetFleet: {
++    sky: "#e5708a", ground: "#8d4f7e", path: "#fff2e6", line: "#38104c", ink: "#4a184a", air: "#d8a6c6", fog: [34, 135],
++    a: "#8a3f74", b: "#ffc85a", c: "#4c2860", sun: "#ffb286", light: 2.2, sky2: 1.55,
++  },
++  duskTurn: {
++    sky: "#3b3478", ground: "#40427e", path: "#e8e4ff", line: "#2a0c46", ink: "#2c1c5a", air: "#a6a4e4", fog: [26, 100],
++    a: "#59508e", b: "#ffcf6a", c: "#2c2860", sun: "#c4b4ff", light: 1.6, sky2: 1.7,
++  },
++  starNight: {
++    sky: "#0d1236", ground: "#1d2552", path: "#cfd8ff", line: "#22084a", ink: "#20185a", air: "#8494d8", fog: [24, 92],
++    a: "#37408a", b: "#ffd47a", c: "#1c2050", sun: "#c2d0ff", light: 1.5, sky2: 1.6,
++  },
+ 
+   // Dazzling: from the last of the sun to the fireworks
+   fairsun: {
+diff --git a/main-site/js/game/run.js b/main-site/js/game/run.js
+index f34ee4e..6340470 100644
+--- a/main-site/js/game/run.js
++++ b/main-site/js/game/run.js
+@@ -48,10 +48,10 @@ export class Run {
+   }
+ 
+   place(from) {
+-    const l = this.level.lanterns[from];
++    const l = this.level.lanterns[from], first = this.level.segments[0];
+     const at = l
+       ? { x: l.x, y: l.y, z: l.z, up: l.up, dir: l.dir, turn: l.segment }
+-      : { x: 0, y: 0, z: 0, up: 1, dir: this.level.segments[0].dir, turn: 0 };
++      : { x: first.x, y: first.y, z: first.z, up: 1, dir: first.dir, turn: 0 };
+     this.player = { ...at, vy: 0, grounded: true, crashed: false };
+     this.startTime = l ? l.beat * this.level.spb : this.level.begin;
+     this.time = this.startTime;
+diff --git a/main-site/js/game/skyline.js b/main-site/js/game/skyline.js
+index ad7c597..0fb57a8 100644
+--- a/main-site/js/game/skyline.js
++++ b/main-site/js/game/skyline.js
+@@ -7,6 +7,8 @@ import { bridge, crane, towers } from "./skyline/high.js";
+ import { harbour } from "./skyline/harbour.js";
+ import { makeKit, setCalm } from "./skyline/kit.js";
+ import { liveMaterial } from "./skyline/live.js";
++import { night } from "./skyline/night.js";
++import { sea } from "./skyline/sea.js";
+ import { show } from "./skyline/show.js";
+ import { roofs } from "./skyline/roofs.js";
+ import { street } from "./skyline/street.js";
+@@ -17,7 +19,7 @@ export function buildSkyline(world) {
+   const live = liveMaterial(world.haze);
+   const stage = { group: new Group(), solid, flat, live, owned: [solid, flat, live.mat, live.depth], parts: [], movers: [], tops: [], gone: false };
+   setCalm(world.calm);
+-  [harbour, street, roofs, crane, towers, bridge, above, show].forEach((build, i) => build(makeKit(world, stage, i * 101)));
++  [harbour, street, roofs, crane, towers, bridge, above, show, sea, night].forEach((build, i) => build(makeKit(world, stage, i * 101)));
+ 
+   // Flat tops as built, from which js/levels/skyline-ground.js is taken
+   stage.group.userData.tops = stage.tops;
+diff --git a/main-site/js/game/skyline/above.js b/main-site/js/game/skyline/above.js
+index 38b824a..22d214f 100644
+--- a/main-site/js/game/skyline/above.js
++++ b/main-site/js/game/skyline/above.js
+@@ -1,12 +1,15 @@
+ // Into the cloud and out over it: tower tops in a sea of cloud, airships, kites and planes.
+ 
+ import { Color } from "../../../vendor/three.min.js";
++import { mulberry32 } from "../level.js";
+ import { painted, shade } from "../sculpt.js";
+ import { puff } from "./blocks.js";
+ import { back, clamp01, ease, heading, R, set, swing } from "./kit.js";
+ import { DROP } from "./live.js";
+ 
+ const SEA = 14;
++// Where the level once ended. What was built to it stays as it was; the night is in night.js.
++const OLD = 358;
+ const STONE = ["#c98d9c", "#b87f9a", "#d29a98"];
+ const GOLD = "#ffc648", DOME = ["#d96c6c", "#4f9a9c", "#8a5c9c", "#e89a4f"];
+ const KITES = ["#e2453c", "#ffd23a", "#2f9ca8", "#8a4fb0", "#ff8a5c"];
+@@ -16,6 +19,13 @@ export function above(kit) {
+   const END = level.beats + 30;
+   const soft = kit.world.haze.add(painted({ emissive: "#4c3452" }));
+   kit.owned.push(soft);
++  // The cloud turns blue as night falls
++  const blue = new Color("#8894e6"), glowDay = new Color("#4c3452"), glowNight = new Color("#161c4a");
++  move(-99, END, (b) => {
++    const night = ease(b, 396, 448);
++    soft.color.setRGB(1, 1, 1).lerp(blue, night);
++    soft.emissive.copy(glowDay).lerp(glowNight, night);
++  });
+   const tints = new Map();
+   const tint = (c) => tints.get(c) ?? tints.set(c, new Color(c)).get(c);
+ 
+@@ -32,7 +42,10 @@ export function above(kit) {
+   };
+   part(228, 296, (s) => { for (const t of tiles(256, 288)) column(s, t, -34, "#e8e4f2", "#ffffff"); });
+   part(254, 340, (s) => { for (const t of tiles(288, 320)) column(s, t, 4, "#9a5f8a", GOLD); });
+-  part(286, END, (s) => { for (const t of tiles(320, END)) column(s, t, 4, "#8a5084", GOLD); });
++  part(286, 402, (s) => { for (const t of tiles(320, 368)) column(s, t, 4, "#8a5084", GOLD); });
++  for (let from = 368; from < level.pyramid.beat; from += 32) {
++    part(from - 40, from + 62, (s) => { for (const t of tiles(from, from + 32)) column(s, t, 4, from < 416 ? "#77488a" : "#4a3f7a", GOLD); });
++  }
+ 
+   // Cloud all round the way up
+   const rising = [];
+@@ -62,14 +75,24 @@ export function above(kit) {
+ 
+   // The sea of cloud, rolling slowly
+   const sea = [];
+-  const a = spot(276), z = spot(level.beats);
+-  for (let d = (a.x + a.z) * R - 30; d < (z.x + z.z) * R + 190; d += 10) {
++  // (the old end lay six beats past its last corner, on the slant: x + z ran further there)
++  const a = spot(276), z = spot(OLD - 6), past = 6 * level.upb;
++  for (let d = (a.x + a.z) * R - 30; d < (z.x + z.z) * R + past + 190; d += 10) {
+     for (let c = -110; c <= 110; c += 10) {
+       // Placed along the whole zigzag, ahead and across
+       const u = d + pick(-3, 3), v = c + pick(-3, 3);
+       sea.push({ x: (u + v) * R, z: (u - v) * R, u, v, s: pick(5, 7.6), k: rand() * 6.28, y: SEA + pick(-1.6, 0.6) + (Math.abs(v) > 40 ? pick(-0.5, 2.5) : 0) });
+     }
+   }
++  // And on under the evening and the night
++  const more = mulberry32(level.def.seed + 977), span = (lo, hi) => lo + more() * (hi - lo);
++  const far = spot(level.beats);
++  for (let d = sea.at(-1).u + 10; d < (far.x + far.z) * R + 200; d += 10) {
++    for (let c = -110; c <= 110; c += 10) {
++      const u = d + span(-3, 3), v = c + span(-3, 3);
++      sea.push({ x: (u + v) * R, z: (u - v) * R, u, v, s: span(5, 7.6), k: more() * 6.28, y: SEA + span(-1.6, 0.6) + (Math.abs(v) > 40 ? span(-0.5, 2.5) : 0) });
++    }
++  }
+   const NEAR = 220;
+   const waves = many(262, END, (s) => {
+     s.rock(() => 0.4, 2.15, 1.35, 2.15, "#ffd9d4", { low: "#b97aa6", rough: 0.08 });
+@@ -140,12 +163,12 @@ export function above(kit) {
+     }
+   });
+   crowns(280, 320, [250, 340]);
+-  crowns(320, level.beats + 22, [288, END]);
+-  const banners = many(250, END, (s) => {
++  crowns(320, OLD + 22, [288, 402]);
++  const banners = many(250, 402, (s) => {
+     s.tri([0, 0, 0], [1.9, -0.35, 0], [0, -0.8, 0], "#ffffff").tri([1.9, -0.35, 0], [0, 0, 0], [0, -0.8, 0], "#eeeeee");
+   }, flags.length, { mat: flat });
+   flags.forEach((f, i) => banners.setColorAt(i, tint(f.colour)));
+-  move(250, END, (b, t) => {
++  move(250, 402, (b, t) => {
+     flags.forEach((f, i) => set(banners, i, f.x, f.y, f.z, -0.4 + Math.sin(t * 2.2 + f.k * 6) * 0.3, world.calm || b > f.b + 2 ? 1 : 0, 1, 1));
+     banners.instanceMatrix.needsUpdate = true;
+   });
+@@ -173,11 +196,11 @@ export function above(kit) {
+   for (const [b, across, up, colour, band, size, turn, show] of [
+     [297, 23, 1, "#fff2dc", "#e2453c", 1.15, 0.35, [258, 330]],
+     [316, -22, 3.5, "#ffd8a8", "#2f9ca8", 1, 1.25, [280, 344]],
+-    [338, 24, -0.5, "#f4c0c8", "#8a4fb0", 1.25, 0.6, [300, END]],
+-    [362, -27, 6, "#fff2dc", "#ffb020", 1.3, 1.1, [320, END]],
+-    [330, -48, 9, "#e8d4f0", "#e2453c", 1.4, 0.4, [270, END]],
++    [338, 24, -0.5, "#f4c0c8", "#8a4fb0", 1.25, 0.6, [300, 396]],
++    [362, -27, 6, "#fff2dc", "#ffb020", 1.3, 1.1, [320, 396]],
++    [330, -48, 9, "#e8d4f0", "#e2453c", 1.4, 0.4, [270, 396]],
+   ]) {
+-    const p = beside(b, across, 3), y = height(Math.min(b, level.beats)) + up;
++    const p = beside(b, across, 3), y = height(Math.min(b, OLD)) + up;
+     const ship = loose(show[0], show[1], p.x, y, p.z, (s) => envelope(s, colour, band));
+     ship.scale.setScalar(size);
+     ship.rotation.y = -Math.PI / 4 + turn * Math.sign(across);
+@@ -191,7 +214,7 @@ export function above(kit) {
+     });
+     ships.push({ ship, screws, y, x: p.x, z: p.z, k: ships.length, show });
+   }
+-  move(250, END, (b, t) => {
++  move(250, 396, (b, t) => {
+     for (const s of ships) {
+       if (b < s.show[0] || b > s.show[1]) continue;
+       // A barrel roll as each phrase turns, one ship after another
+@@ -205,28 +228,28 @@ export function above(kit) {
+ 
+   // Kites on long strings, dipping on the beat
+   const kites = [];
+-  for (let b = 294, n = 0; b < level.beats + 8; b += 5.2, n++) {
++  for (let b = 294, n = 0; b < OLD + 8; b += 5.2, n++) {
+     const side = n % 2 ? 1 : -1;
+     const p = beside(b, side * pick(8.5, 14), pick(-2, 2));
+-    const y = height(Math.min(b, level.beats)) + pick(1.5, 4.5);
++    const y = height(Math.min(b, OLD)) + pick(1.5, 4.5);
+     if (hides(p.x, p.z, 1.6, y + 1.8, b - 6, b + 5) || !free(p.x, p.z, 2)) continue;
+     kites.push({ x: p.x, y, z: p.z, colour: KITES[n % KITES.length], side, k: rand() * 6, size: pick(1, 1.5) });
+   }
+-  const sails = many(262, END, (s) => {
++  const sails = many(262, 402, (s) => {
+     const p = [[0, 1.5, 0], [1, 0.2, 0], [0, -1.3, 0], [-1, 0.2, 0]];
+     s.tri(p[0], p[3], p[1], "#ffffff").tri(p[1], p[3], p[2], "#d8d8d8").tri(p[0], p[1], p[3], "#ffffff").tri(p[1], p[2], p[3], "#d8d8d8");
+     s.pole([0, 1.5, 0], [0, -1.3, 0], 0.04, "#8a6a58", 0.04, 3).pole([-1, 0.2, 0], [1, 0.2, 0], 0.04, "#8a6a58", 0.04, 3);
+   }, kites.length, { mat: flat });
+-  const tails = many(262, END, (s) => {
++  const tails = many(262, 402, (s) => {
+     s.tri([-0.3, 0.14, 0], [0, 0, 0], [-0.3, -0.14, 0], "#ffffff").tri([0.3, -0.14, 0], [0, 0, 0], [0.3, 0.14, 0], "#ffffff");
+     s.tri([-0.3, -0.14, 0], [0, 0, 0], [-0.3, 0.14, 0], "#ffffff").tri([0.3, 0.14, 0], [0, 0, 0], [0.3, -0.14, 0], "#ffffff");
+   }, kites.length * 7, { mat: flat });
+-  const strings = many(262, END, (s) => s.pole([0, 0, 0], [0, -1, 0], 0.025, "#7a4a68", 0.025, 3), kites.length);
++  const strings = many(262, 402, (s) => s.pole([0, 0, 0], [0, -1, 0], 0.025, "#7a4a68", 0.025, 3), kites.length);
+   kites.forEach((k, i) => {
+     sails.setColorAt(i, tint(k.colour));
+     for (let j = 0; j < 7; j++) tails.setColorAt(i * 7 + j, tint(j % 2 ? "#ffffff" : k.colour));
+   });
+-  move(262, END, (b, t) => {
++  move(262, 402, (b, t) => {
+     kites.forEach((k, i) => {
+       const dip = 0.5 + swing(b, 4, i * 0.3) * 0.5;
+       const x = k.x + Math.sin(t * 0.9 + k.k) * 0.9, y = k.y + Math.sin(t * 1.3 + k.k) * 0.4 + dip * 0.7, z = k.z + Math.cos(t * 0.8 + k.k) * 0.6;
+@@ -246,8 +269,8 @@ export function above(kit) {
+   // Hot air balloons far off
+   const balloons = [];
+   for (const [b, across, up, colour, band] of [[300, -34, 6, "#e2453c", "#ffd23a"], [322, 40, 9, "#2f9ca8", "#fff2dc"], [344, -44, 3, "#8a4fb0", "#ff8a5c"], [368, 30, 9, "#ffb020", "#e2453c"], [372, -16, 14, "#e2453c", "#fff2dc"]]) {
+-    const p = beside(b, across, 10), y = height(Math.min(b, level.beats)) + up;
+-    const mesh = loose(262, END, p.x, y, p.z, (s) => {
++    const p = beside(b, across, 10), y = height(Math.min(b, OLD)) + up;
++    const mesh = loose(262, 402, p.x, y, p.z, (s) => {
+       const RING = [[0.25, -1], [0.75, -0.55], [1, 0.05], [0.85, 0.6], [0.45, 0.92], [0.02, 1]];
+       for (let i = 0; i < RING.length - 1; i++) {
+         for (let j = 0; j < 10; j++) {
+@@ -260,7 +283,7 @@ export function above(kit) {
+     }, { shadow: false });
+     balloons.push({ mesh, y, k: balloons.length });
+   }
+-  move(262, END, (b) => {
++  move(262, 402, (b) => {
+     for (const q of balloons) {
+       q.mesh.position.y = q.y + swing(b, 16, q.k * 0.27) * 1.2;
+     }
+@@ -271,8 +294,8 @@ export function above(kit) {
+     const mid = beside(b + 8, 0, 10);
+     return { b, side, mid, y: height(b) + up, plane: model(b - 12, b + 14, "plane", 0, -99, 0, 0, 1.5, false) };
+   });
+-  const smoke = many(262, END, (s) => s.rock(() => 0.3, 1, 1, 1, "#ffffff", { detail: 0 }), planes.length * 20, { mat: kit.basic({ color: "#fff6ea", transparent: true, opacity: 0.7, depthWrite: false }) });
+-  move(262, END, (b) => {
++  const smoke = many(262, 372, (s) => s.rock(() => 0.3, 1, 1, 1, "#ffffff", { detail: 0 }), planes.length * 20, { mat: kit.basic({ color: "#fff6ea", transparent: true, opacity: 0.7, depthWrite: false }) });
++  move(262, 372, (b) => {
+     planes.forEach((p, i) => {
+       // Across the view (to the left is +x, -z), weaving a little ahead and back
+       const at = (u) => {
+@@ -296,7 +319,7 @@ export function above(kit) {
+ 
+   // Flocks passing under the line
+   const BIRDS = 24;
+-  const gulls = many(262, END, (s) => {
++  const gulls = many(262, 384, (s) => {
+     const p = [[-0.1, 0, 0], [0.2, 0, 0], [-0.15, 0, 0.8]];
+     s.tri(...p, "#ffffff").tri(...[...p].reverse(), "#f0d8e0");
+   }, BIRDS * 2, { mat: flat });
+@@ -304,7 +327,7 @@ export function above(kit) {
+     const g = Math.floor(i / 8), lead = beside(302 + g * 17, (g % 2 ? -1 : 1) * 11, 4), k = i % 8;
+     return { x: lead.x - Math.ceil(k / 2) * 0.9 - (k % 2 ? 0 : 0.3), z: lead.z - Math.ceil(k / 2) * 0.9 - (k % 2) * 0.9 + (k % 2 ? 0 : 0.9), y: height(302 + g * 17) - 3 + g, b: 302 + g * 17, k: i * 0.7 };
+   });
+-  move(262, END, (b, t) => {
++  move(262, 384, (b, t) => {
+     birds.forEach((d, i) => {
+       const u = (b - d.b) * 0.8, x = d.x + u * R, z = d.z + u * R, flap = Math.sin(t * 8 + d.k) * 0.5;
+       set(gulls, i * 2, x, d.y, z, -Math.PI / 4, 1, 1, 1, -flap);
+@@ -342,7 +365,7 @@ export function above(kit) {
+       whale.rotation.set((u - 0.5) * 0.9 * w.side, Math.PI / 4, Math.cos(u * Math.PI) * 0.95);
+     });
+   }
+-  shower(286, END, {
++  shower(286, 348, {
+     events: breaches.flatMap((w) => [{ ...w, at: w.at - 0.6, off: -5.5 }, { ...w, at: w.at + 5.6, off: 5.5 }]), n: 22, life: 3.4, live: 4, mat: soft,
+     draw: (s) => s.rock(() => 0.3, 1, 1, 1, "#ffe4e0", { low: "#d8a8c4", detail: 0 }),
+     put(ev, j, t, o) {
+@@ -355,21 +378,21 @@ export function above(kit) {
+   });
+ 
+   // The sun going down behind it all
+-  const sun = loose(286, END, 0, 0, 0, (s) => {
++  const sun = loose(286, 396, 0, 0, 0, (s) => {
+     for (let i = 0; i < 40; i++) {
+       const a = (i / 40) * 6.283, c = ((i + 1) / 40) * 6.283;
+       s.tri([0, 0, 0], [Math.cos(c) * 13, Math.sin(c) * 13, 0], [Math.cos(a) * 13, Math.sin(a) * 13, 0], "#ffffff");
+     }
+   }, { shadow: false, mat: kit.basic({ color: "#fff0b8", fog: false }) });
+-  move(286, END, () => {
++  move(286, 396, (b) => {
+     const f = kit.world.focus;
+-    sun.position.set(f.x + 150 * R - 26 * R, f.y - 24, f.z + 150 * R + 26 * R);
++    sun.position.set(f.x + 150 * R - 26 * R, f.y - 24 - 30 * ease(b, 356, 392), f.z + 150 * R + 26 * R);
+     sun.rotation.y = -Math.PI * 0.75;
+   });
+ 
+   // The highest roof, under the pyramid
+   const { x: px, y: py, z: pz } = level.pyramid;
+-  part(304, END, (s) => {
++  part(430, END, (s) => {
+     const square = (from, to, y, h, colour, side) => {
+       const poly = [[px - from, pz - from], [px + to, pz - from], [px + to, pz + to], [px - from, pz + to]];
+       s.prism(poly, y - h, y, { cap: colour, high: side, low: shade(side, 0.7) });
+diff --git a/main-site/js/game/skyline/night.js b/main-site/js/game/skyline/night.js
+new file mode 100644
+index 0000000..2e433d7
+--- /dev/null
++++ b/main-site/js/game/skyline/night.js
+@@ -0,0 +1,387 @@
++// After the drop: last light with everyone heading home, a fleet of balloons at sunset, lanterns
++// at dusk, then the starry night that leads into the pyramid.
++
++import { Color, Mesh } from "../../../vendor/three.min.js";
++import { Sculpt, shade } from "../sculpt.js";
++import { back, clamp01, ease, heading, R, set } from "./kit.js";
++import { glow, skyLayer } from "./sea.js";
++
++const SEA = 14, FAR = 55;
++const BAGS = ["#e2453c", "#ffd23a", "#2f9ca8", "#8a4fb0", "#ff8a5c", "#f4c0c8"];
++
++export function night(kit) {
++  const { world, level, rand, pick, any, beside, part, loose, move, many, model, free, hides, height, basic, flat } = kit;
++  const END = level.beats + 40;
++  const light = (o) => basic({ vertexColors: true, transparent: true, blending: 2, depthWrite: false, fog: false, ...o });
++  const tint = new Color();
++  const still = (b) => (world.calm ? 0 : b);
++  const dirty = (...meshes) => meshes.forEach((m) => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
++  // A place beside the way that is off the path and never in front of the line
++  const room = (b, side, near, wide, top, span = 7) => {
++    for (let far = near; far < near + 16; far += 2) {
++      const p = beside(b, side * far, 0);
++      if (free(p.x, p.z, wide + 1) && !hides(p.x, p.z, wide, top, b - span, b + span)) return p;
++    }
++    return null;
++  };
++  const ball = (s, w, h, colour = "#ffffff") => s.rock(() => 0, w, h, w, colour, { detail: 1 });
++
++  // Airships with their windows lit, flying on ahead of the line, slowly
++  const bag = (s, colour, band) => {
++    const N = 10, M = 10;
++    const at = (i, j) => {
++      const u = -1 + (2 * i) / N, r = Math.sqrt(Math.max(0, 1 - u * u)) * 2.3, t = (j / M) * 6.283;
++      return [u * 6.4, Math.cos(t) * r, Math.sin(t) * r];
++    };
++    for (let i = 0; i < N; i++) {
++      for (let j = 0; j < M; j++) s.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), i === 2 || i === 7 ? band : j % 2 ? colour : shade(colour, 0.9));
++    }
++    for (const [y, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
++      const tip = [-7, y * 3, z * 3];
++      s.tri([-3.8, y * 1.6, z * 1.6], tip, [-6, y * 0.4, z * 0.4], band).tri([-3.8, y * 1.6, z * 1.6], [-6, y * 0.4, z * 0.4], tip, band);
++    }
++    s.at({ x: 0.3, y: -2.9 }, () => s.box(4, 1.1, 1.4, "#e8d4c8", "#b08070", "#80506a"));
++  };
++  const windows = (s) => {
++    for (let x = -1.4; x < 1.8; x += 0.8) {
++      for (const z of [-0.72, 0.72]) s.quad([x + 0.45, -3.05, z], [x, -3.05, z], [x, -2.6, z], [x + 0.45, -2.6, z], "#ffe39a").quad([x, -3.05, z], [x + 0.45, -3.05, z], [x + 0.45, -2.6, z], [x, -2.6, z], "#ffe39a");
++    }
++  };
++  const lit = basic({ vertexColors: true });
++  const airship = (b, side, far, up, colour, band, size, show) => {
++    const p = beside(b, side * far, 4), y = height(b) + up;
++    const ship = loose(show[0], show[1], p.x, y, p.z, (s) => bag(s, colour, band), { shadow: false });
++    ship.add(new Mesh(sculpted(windows), lit));
++    ship.scale.setScalar(size);
++    move(show[0], show[1], (at) => {
++      // Nose along +x, turned to head up the way
++      const on = (still(at) && at - b) * 0.45;
++      ship.position.set(p.x + on * R, y + Math.sin(still(at) * 0.39 + b) * 0.6, p.z + on * R);
++      ship.rotation.y = -Math.PI / 4;
++    });
++  };
++  const sculpted = (draw) => {
++    const s = new Sculpt();
++    draw(s);
++    const geo = s.geometry();
++    kit.owned.push(geo);
++    return geo;
++  };
++  airship(356, 1, 17, 0, "#fff2dc", "#e2453c", 1.1, [332, 390]);
++  airship(368, -1, 19, 2, "#ffd8a8", "#2f9ca8", 1, [342, 402]);
++  airship(380, 1, 24, -2, "#f4c0c8", "#8a4fb0", 1.3, [352, 412]);
++  airship(424, -1, 16, -1, "#5a5aa0", "#ffc648", 1.1, [396, 456]);
++  airship(437, 1, 18, 1, "#4a6a9a", "#ffc648", 1, [410, 468]);
++  airship(452, -1, 22, -3, "#6a4a8a", "#ffc648", 1.2, [426, 484]);
++
++  // Planes overtaking, on their way home, a trail of puffs behind each
++  const planes = [[352, 1, 13, 4], [360, -1, 11, 2], [368, 1, 9, 6], [378, -1, 15, 3]].map(([b, side, far, up]) => (
++    { b, p: beside(b, side * far, 0), y: height(b) + up, plane: model(b - 16, b + 18, "plane", 0, -99, 0, 0, 1.25, false) }
++  ));
++  const trail = many(336, 398, (s) => s.rock(() => 0.3, 1, 1, 1, "#ffffff", { detail: 0 }), planes.length * 14, { mat: basic({ color: "#ffe6d2", transparent: true, opacity: 0.6, depthWrite: false }) });
++  move(336, 398, (b) => {
++    planes.forEach((q, i) => {
++      const on = (world.calm ? 0 : b - q.b) * 2.4;
++      const x = q.p.x + on * R, z = q.p.z + on * R;
++      q.plane.position.set(x, q.y, z);
++      // Its nose is at -x, so it faces back the way it came from
++      q.plane.rotation.set(0, heading(-R, -R), 0);
++      for (let j = 0; j < 14; j++) {
++        const u = (3 + j * 1.4) * R, seen = b > q.b - 16 && b < q.b + 18;
++        set(trail, i * 14 + j, x - u, q.y - 0.3, z - u, j, seen ? 0.7 * (1 - j / 14) : 0);
++      }
++    });
++    dirty(trail);
++  });
++
++  // The last towers, fewer and lower until there is only cloud
++  part(340, 420, (s) => {
++    [[372, 1, 14], [375.5, -1, 17], [380, -1, 12], [384, 1, 20], [391, -1, 19], [398, 1, 16]].forEach(([b, side, far], i) => {
++      const w = 4.4 - i * 0.4, top = SEA + 10 - i * 1.3;
++      const p = room(b, side, far, w / 2 + 0.5, top + 3);
++      if (!p) return;
++      const stone = "#b06a90";
++      s.at({ x: p.x, z: p.z, y: 4 }, () => s.box(w, top - 4, w, stone, stone, shade(stone, 0.7), true));
++      s.at({ x: p.x, z: p.z, y: top }, () => s.box(w + 0.6, 0.4, w + 0.6, "#ffc648", "#ffc648", "#ffc648", true));
++      s.pole([p.x, top + 0.4, p.z], [p.x, top + 0.4 + w * 0.8, p.z], w * 0.6, any(["#d96c6c", "#4f9a9c", "#8a5c9c"]), 0.05, 6);
++    });
++  });
++
++  // A fleet of balloons, their burners lighting one after another on the beat
++  const fleet = [];
++  for (let i = 0; i < 16; i++) {
++    const b = 387 + i * 2.2, side = i % 2 ? 1 : -1, size = pick(0.62, 0.92);
++    const up = pick(-3, 2.5), p = room(b, side, pick(8, 14), 3 * size, height(b) + up + 6, 6);
++    if (p) fleet.push({ x: p.x, z: p.z, y: height(b) + up, b, size, at: i * 0.5, colour: BAGS[i % BAGS.length], k: rand() * 6 });
++  }
++  const RING = [[0.25, -1], [0.75, -0.55], [1, 0.05], [0.85, 0.6], [0.45, 0.92], [0.02, 1]];
++  const bags = many(364, 434, (s) => {
++    for (let i = 0; i < RING.length - 1; i++) {
++      for (let j = 0; j < 10; j++) {
++        const at = (k, a) => [Math.cos((a / 10) * 6.283) * RING[k][0] * 3.2, RING[k][1] * 3.6, Math.sin((a / 10) * 6.283) * RING[k][0] * 3.2];
++        s.quad(at(i, j + 1), at(i, j), at(i + 1, j), at(i + 1, j + 1), j % 2 ? "#ffffff" : "#c8b8c0");
++      }
++    }
++  }, fleet.length);
++  const baskets = many(364, 434, (s) => {
++    for (const x of [-0.45, 0.45]) for (const z of [-0.45, 0.45]) s.pole([x, -5.2, z], [x * 1.8, -3.3, z * 1.8], 0.04, "#6a4a56", 0.04, 3);
++    s.at({ y: -5.5 }, () => s.box(1.2, 0.8, 1.2, "#c98a62", "#a86c52", "#8a5a48"));
++  }, fleet.length);
++  const flames = many(364, 434, (s) => s.pole([0, 0, 0], [0, 1.5, 0], 0.34, "#ffffff", 0.02, 6), fleet.length, { mat: basic({ color: "#ffe08a" }) });
++  const shine = many(364, 434, (s) => ball(s, 7.4, 7.6), fleet.length, { mat: basic({ color: "#ffffff", transparent: true, opacity: 0.5, blending: 2, depthWrite: false }) });
++  fleet.forEach((f, i) => bags.setColorAt(i, tint.set(f.colour)));
++  move(364, 434, (b) => {
++    fleet.forEach((f, i) => {
++      // Once a bar each, half a beat after the one before; up fast, down gently
++      const u = (((b - 388 - f.at) % 4) + 4) % 4;
++      const on = b < 388 + f.at ? 0 : world.calm ? 0.45 : ease(u, 0, 0.5) * (1 - ease(u, 0.8, 3));
++      const y = f.y + (world.calm ? 0 : (b - f.b) * 0.07 + Math.sin(b * 0.2 + f.k) * 0.3);
++      set(bags, i, f.x, y, f.z, f.k, f.size);
++      set(baskets, i, f.x, y, f.z, f.k, f.size);
++      set(flames, i, f.x, y - 4.9 * f.size, f.z, 0, f.size, f.size * (0.25 + on), f.size);
++      set(shine, i, f.x, y - 0.6 * f.size, f.z, 0, f.size);
++      shine.setColorAt(i, tint.set("#ff9a40").multiplyScalar(on * 0.8));
++    });
++    dirty(bags, baskets, flames, shine);
++  });
++
++  // Birds in arrowheads, going home
++  const flocks = [[390, 1, 9], [400, -1, 8], [411, 1, 11]].map(([b, side, far]) => ({ b, p: beside(b, side * far, 0), y: height(b) + 1.5 }));
++  const BIRDS = 9;
++  const wings = many(370, 430, (s) => {
++    const p = [[-0.15, 0, 0], [0.25, 0, 0], [-0.2, 0, 1]];
++    s.tri(...p, "#4a2448").tri(...[...p].reverse(), "#6a3458");
++  }, flocks.length * BIRDS * 2, { mat: flat });
++  move(370, 430, (b) => {
++    flocks.forEach((f, n) => {
++      const on = world.calm ? 0 : (b - f.b) * 1.1;
++      for (let i = 0; i < BIRDS; i++) {
++        const k = Math.ceil(i / 2), left = i % 2 ? 1 : -1;
++        const x = f.p.x + (on - k * 0.9 + left * k * 0.6) * R, z = f.p.z + (on - k * 0.9 - left * k * 0.6) * R;
++        const flap = Math.sin(still(b) * 3.14159 + i * 0.5) * 0.55, j = (n * BIRDS + i) * 2;
++        set(wings, j, x, f.y - k * 0.1, z, -Math.PI / 4, 1, 1, 1, -flap);
++        set(wings, j + 1, x, f.y - k * 0.1, z, -Math.PI / 4, 1, 1, -1, flap);
++      }
++    });
++    dirty(wings);
++  });
++
++  // Paper lanterns coming up out of the cloud as it gets dark
++  const lanterns = [];
++  for (let i = 0; i < 120; i++) {
++    const b = 410 + (i / 120) * 62 + pick(-1, 1), side = i % 2 ? 1 : -1;
++    const p = beside(b, side * pick(5.5, 18), pick(-2, 2));
++    const top = height(b) + pick(-4, 6);
++    if (free(p.x, p.z, 1.5) && !hides(p.x, p.z, 0.6, top, b - 5, b + 5)) lanterns.push({ x: p.x, z: p.z, b, top, size: pick(0.7, 1.15), k: rand() * 6 });
++  }
++  const paper = many(396, 486, (s) => s.pole([0, -0.5, 0], [0, 0.5, 0], 0.34, "#ffffff", 0.46, 6), lanterns.length, { mat: basic({ color: "#ffb45a" }) });
++  const auras = many(396, 486, (s) => ball(s, 2.4, 2.4), lanterns.length, { mat: basic({ color: "#5a3410", transparent: true, opacity: 0.55, blending: 2, depthWrite: false }) });
++  move(396, 486, (b) => {
++    lanterns.forEach((l, i) => {
++      // Up from the cloud to its own height, then drifting there
++      const up = world.calm ? 1 : ease(b, l.b - 16, l.b + 2), seen = b > l.b - 16 && b < l.b + 14;
++      const x = l.x + Math.sin(still(b) * 0.2 + l.k) * 0.5, z = l.z + Math.cos(still(b) * 0.17 + l.k) * 0.5;
++      const y = SEA - 1 + (l.top - SEA + 1) * up + Math.sin(still(b) * 0.4 + l.k) * 0.25;
++      set(paper, i, x, y, z, l.k, seen ? l.size : 0);
++      set(auras, i, x, y, z, 0, seen ? l.size : 0);
++    });
++    dirty(paper, auras);
++  });
++
++  // Towers far out in the night, their windows coming on as the line draws near
++  const panes = [];
++  const stands = [];
++  for (let b = 420, n = 0; b < 472; b += 4, n++) {
++    const side = n % 2 ? 1 : -1, w = pick(2.8, 4.4), top = SEA + pick(5, 11);
++    const p = room(b, side, pick(11, 20), w / 2 + 0.5, top + 3);
++    if (p) stands.push({ ...p, w, top, b });
++  }
++  for (const [from, to] of [[420, 448], [448, 472]]) {
++    part(from - 40, to + 20, (s) => {
++      for (const q of stands.filter((t) => t.b >= from && t.b < to)) {
++        const stone = "#3c3a70", roof = any(["#5a4a8a", "#2f6a7c", "#6a3f70"]);
++        s.at({ x: q.x, z: q.z, y: 4 }, () => s.box(q.w, q.top - 4, q.w, stone, stone, shade(stone, 0.75), true));
++        s.at({ x: q.x, z: q.z, y: q.top }, () => s.box(q.w + 0.5, 0.35, q.w + 0.5, "#b89060", "#b89060", "#b89060", true));
++        s.pole([q.x, q.top + 0.3, q.z], [q.x, q.top + 0.3 + q.w * 0.8, q.z], q.w * 0.58, roof, 0.05, 4);
++      }
++    });
++  }
++  for (const q of stands) {
++    for (let y = q.top - 1.7, f = 0; y > SEA; y -= 1.8, f++) {
++      for (const u of [-q.w / 4, q.w / 4]) {
++        if (rand() < 0.75) panes.push({ x: q.x + u, z: q.z - q.w / 2 - 0.03, y, ry: 0, at: q.b - 14 + f + rand() * 3 });
++        if (rand() < 0.75) panes.push({ x: q.x - q.w / 2 - 0.03, z: q.z + u, y, ry: Math.PI / 2, at: q.b - 14 + f + rand() * 3 });
++      }
++    }
++  }
++  const glass = many(380, 492, (s) => s.quad([0.32, 0, 0], [-0.32, 0, 0], [-0.32, 0.8, 0], [0.32, 0.8, 0], "#ffffff"), panes.length, { mat: basic({ color: "#ffd98a", side: 2 }) });
++  move(380, 492, (b) => {
++    panes.forEach((q, i) => {
++      const on = world.calm ? (b > q.at ? 1 : 0) : clamp01(b - q.at);
++      set(glass, i, q.x, q.y, q.z, q.ry, on ? back(on) : 0);
++    });
++    dirty(glass);
++  });
++
++  // The sky: everything here rides with the camera
++  const { layer, place, camera } = skyLayer(kit, 336, END);
++  const at = camera.position.clone();
++  const flatMat = (o) => basic({ fog: false, ...o });
++  const disc = (s, r, inner, rim, sides = 32) => {
++    for (let i = 0; i < sides; i++) {
++      const a = (i / sides) * 6.283, c = ((i + 1) / sides) * 6.283;
++      s.tri([0, 0, 0], [Math.cos(a) * r, Math.sin(a) * r, 0], [Math.cos(c) * r, Math.sin(c) * r, 0], inner, rim, rim);
++    }
++  };
++  const inSky = (from, to, draw, mat) => {
++    const mesh = loose(from, to, 0, 0, 0, draw, { shadow: false, mat });
++    mesh.frustumCulled = false;
++    layer.add(mesh);
++    return mesh;
++  };
++  const skyMany = (from, to, draw, n, mat) => {
++    const mesh = many(from, to, draw, n, { mat });
++    layer.add(mesh);
++    return mesh;
++  };
++
++  // The sun sinking into the cloud
++  const sunMat = flatMat({ vertexColors: true });
++  const sun = inSky(336, 424, (s) => disc(s, 2.9, "#fff0b8", "#ffb45a"), sunMat);
++  const sunGlow = inSky(336, 424, (s) => glow(s, 8, "#a0502c", false, 24), light({ opacity: 0.6 }));
++  move(336, 424, (b) => {
++    const down = ease(b, 352, 416);
++    place(0.66, 0.72 - down * 0.6, FAR, at);
++    sun.position.copy(at);
++    sunGlow.position.copy(place(0.66, 0.72 - down * 0.6, FAR + 0.5, at));
++    sunMat.color.setRGB(1, 1 - down * 0.45, 1 - down * 0.6);
++    const seen = ease(b, 340, 350) * (1 - ease(b, 408, 420));
++    sun.scale.setScalar(seen);
++    sunGlow.material.opacity = 0.6 * seen;
++  });
++
++  // First stars, then a sky full of them
++  const STARS = 110;
++  const specks = Array.from({ length: STARS }, (_, i) => ({ u: pick(-1, 1), v: pick(0.3, 0.99), s: pick(0.08, 0.2) * (i % 11 ? 1 : 1.9), k: rand() * 6.28, on: 414 + (i < 14 ? i * 0.8 : 12 + rand() * 30) }));
++  const stars = skyMany(408, END, (s) => glow(s, 1, "#ffffff", false, 4), STARS, flatMat({ color: "#eef2ff", transparent: true, depthWrite: false }));
++  move(408, END, (b) => {
++    specks.forEach((q, i) => {
++      place(q.u, q.v, FAR + 2, at);
++      const twinkle = world.calm ? 1 : 1 + Math.sin(b * 0.8 + q.k * 3) * 0.3;
++      set(stars, i, at.x, at.y, at.z, 0, q.s * twinkle * ease(b, q.on, q.on + 3));
++    });
++    dirty(stars);
++  });
++
++  // A big moon
++  const moonMat = flatMat({ vertexColors: true });
++  const moon = inSky(430, END, (s) => {
++    disc(s, 2.5, "#fffbe8", "#e8e4d8");
++    for (const [x, y, r] of [[-0.8, 0.6, 0.55], [0.6, -0.3, 0.75], [0.2, 1.3, 0.3], [-0.5, -1.2, 0.4], [1.3, 0.8, 0.28]]) {
++      s.at({ x, y, z: 0.03 }, () => disc(s, r, "#d8d4d0", "#e4e0d8", 14));
++    }
++  }, moonMat);
++  const moonGlow = inSky(430, END, (s) => glow(s, 6.5, "#4a5a98", false, 28), light({ opacity: 0.8 }));
++  move(430, END, (b) => {
++    const up = ease(b, 436, 470), in_ = ease(b, 436, 450);
++    moon.position.copy(place(0.6, 0.52 + up * 0.22, FAR, at));
++    moonGlow.position.copy(place(0.6, 0.52 + up * 0.22, FAR + 0.4, at));
++    moon.scale.setScalar(in_);
++    moonGlow.material.opacity = 0.8 * in_;
++  });
++
++  // Northern lights, two ribbons that move slowly
++  const STEPS = 40;
++  const ribbons = [[0.72, "#2f9a78", 0], [0.86, "#6a48a8", 2.3]].map(([v, colour, k], n) => {
++    const mesh = inSky(440, END, (s) => {
++      for (let i = 0; i < STEPS; i++) {
++        s.quad([0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], colour, "#000000");
++        s.quad([0, -1, 0], [1, -1, 0], [1, 0, 0], [0, 0, 0], "#000000", colour);
++      }
++    }, light({ opacity: 0, side: 2 }));
++    return { mesh, v, k, n };
++  });
++  move(440, END, (b) => {
++    const t = still(b) / 16;
++    for (const q of ribbons) {
++      const pos = q.mesh.geometry.attributes.position;
++      const edge = (i) => {
++        const u = -1.15 + (i / STEPS) * 2.3;
++        const foot = q.v + Math.sin(u * 2.6 + t * 1.3 + q.k) * 0.07 + Math.sin(u * 6 - t * 2 + q.k) * 0.02;
++        const tall = 0.2 + 0.07 * Math.sin(u * 4.5 + t * 2.4 + q.k * 2);
++        const d = FAR + 4 + q.n;
++        return [place(u, foot, d, at).toArray(), place(u, foot + tall, d, at).toArray(), place(u, foot - 0.05, d, at).toArray()];
++      };
++      let a = edge(0), n = 0;
++      for (let i = 0; i < STEPS; i++) {
++        const c = edge(i + 1);
++        for (const p of [a[0], c[0], c[1], a[0], c[1], a[1], a[2], c[2], c[0], a[2], c[0], a[0]]) pos.setXYZ(n++, ...p);
++        a = c;
++      }
++      pos.needsUpdate = true;
++      q.mesh.material.opacity = 0.75 * ease(b, 446 + q.n * 6, 460 + q.n * 6);
++    }
++  });
++
++  // Constellations drawing themselves, looking back at the story: a boat, a plane, a bird
++  const FIGURES = [
++    { from: 448, u: -0.56, v: 0.56, pts: [[-1, 0], [-0.6, -0.45], [0.6, -0.45], [1, 0], [0, 0], [0, 1.2], [0.75, 0.25]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [4, 5], [5, 6], [6, 4]] },
++    { from: 456, u: 0.52, v: 0.46, pts: [[1.2, 0.25], [0.2, 0.05], [-1.1, -0.2], [-1.35, 0.4], [-0.35, -0.85], [-0.2, 0.9]], lines: [[0, 1], [1, 2], [2, 3], [1, 4], [4, 0], [1, 5], [5, 0]] },
++    { from: 464, u: -0.54, v: 0.82, pts: [[-1.4, 0.5], [-0.7, 0.6], [0, 0], [0.7, 0.6], [1.4, 0.5], [0, -0.35]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [2, 5]] },
++  ];
++  const WIDE = 2.5;
++  const dots = skyMany(444, END, (s) => {
++    glow(s, 1, "#ffffff", false, 4);
++  }, FIGURES.reduce((n, f) => n + f.pts.length, 0), flatMat({ color: "#fff6c8", transparent: true, depthWrite: false }));
++  const strokes = skyMany(444, END, (s) => s.quad([0, -0.5, 0], [1, -0.5, 0], [1, 0.5, 0], [0, 0.5, 0], "#ffffff"), FIGURES.reduce((n, f) => n + f.lines.length, 0), flatMat({ color: "#a8c4ff", transparent: true, opacity: 0.8, depthWrite: false, side: 2 }));
++  move(444, END, (b) => {
++    let d = 0, l = 0;
++    for (const f of FIGURES) {
++      place(f.u, f.v, FAR - 1, at);
++      const cx = at.x, cy = at.y, z = at.z;
++      f.pts.forEach(([x, y], i) => set(dots, d++, cx + x * WIDE, cy + y * WIDE, z, 0, 0.36 * ease(b, f.from + i * 0.4, f.from + i * 0.4 + 1)));
++      f.lines.forEach(([p, q], i) => {
++        const [x0, y0] = f.pts[p], [x1, y1] = f.pts[q];
++        // One line after another, a bar and a half for each figure
++        const grown = world.calm ? (b > f.from + 2 ? 1 : 0) : clamp01((b - f.from - 2 - i * 0.6) / 0.6);
++        const long = Math.hypot(x1 - x0, y1 - y0) * WIDE * grown;
++        set(strokes, l++, cx + x0 * WIDE, cy + y0 * WIDE, z, 0, long, long ? 0.09 : 0, 1, 0, Math.atan2(y1 - y0, x1 - x0));
++      });
++    }
++    dirty(dots, strokes);
++  });
++
++  // A shooting star at the start of each bar
++  const falls = Array.from({ length: 9 }, (_, i) => ({ at: 448 + i * 4, u: (i % 2 ? 1 : -1) * pick(0.15, 0.9), v: pick(0.76, 0.96), way: i % 2 ? -1 : 1 }));
++  const streak = skyMany(440, END, (s) => s.tri([0.2, 0, 0], [-5, 0, 0], [0, 0.16, 0], "#ffffff", "#000000", "#ffffff").tri([0.2, 0, 0], [0, -0.16, 0], [-5, 0, 0], "#ffffff", "#ffffff", "#000000"), 1, light({ side: 2 }));
++  move(440, END, (b) => {
++    const f = falls.findLast((q) => b >= q.at && b < q.at + 1.8);
++    if (!f || world.calm) set(streak, 0, 0, 0, -FAR, 0, 0);
++    else {
++      const t = (b - f.at) / 1.8;
++      place(f.u + f.way * t * 0.55, f.v - t * 0.2, FAR - 2, at);
++      set(streak, 0, at.x, at.y, at.z, 0, Math.sin(t * Math.PI), Math.sin(t * Math.PI), 1, 0, f.way > 0 ? -0.35 : Math.PI + 0.35);
++    }
++    dirty(streak);
++  });
++
++  // The pyramid's own light, growing as the line comes home, with lanterns rising round it
++  const { x, y, z } = level.pyramid;
++  const aura = light({ opacity: 0 });
++  const halo = loose(440, END, x + 30, y + 12, z + 30, (s) => glow(s, 34, "#8a6a30", false, 36), { shadow: false, mat: aura });
++  halo.rotation.y = -Math.PI * 0.75;
++  const RISING = 70;
++  const home = Array.from({ length: RISING }, (_, i) => {
++    const a = i * 2.39996, r = pick(21, 33);
++    return { x: x + 15 + Math.cos(a) * r, z: z + 15 + Math.sin(a) * r, y: y + pick(-9, 3), s: pick(0.6, 1.1), at: 462 + rand() * 24, k: rand() * 6 };
++  }).filter((q) => free(q.x, q.z, 2.5));
++  const sky = many(456, END, (s) => s.pole([0, -0.5, 0], [0, 0.5, 0], 0.34, "#ffffff", 0.46, 6), home.length, { mat: basic({ color: "#ffd27a" }) });
++  move(440, END, (b) => { aura.opacity = 0.35 * ease(b, 452, 470) + 0.55 * ease(b, 478, 490); });
++  move(456, END, (b) => {
++    home.forEach((q, i) => {
++      const t = world.calm ? 8 : Math.max(0, b - q.at);
++      set(sky, i, q.x + Math.sin(still(b) * 0.2 + q.k), q.y + t * 0.3, q.z, q.k, q.s * ease(b, q.at, q.at + 3));
++    });
++    dirty(sky);
++  });
++}
+diff --git a/main-site/js/game/skyline/sea.js b/main-site/js/game/skyline/sea.js
+new file mode 100644
+index 0000000..7948d3a
+--- /dev/null
++++ b/main-site/js/game/skyline/sea.js
+@@ -0,0 +1,286 @@
++// The quiet opening: out on the dark sea before dawn, boats with lit lamps coming home,
++// a lighthouse, sleeping gulls, and the sun coming up as the drums come in.
++
++import { Group } from "../../../vendor/three.min.js";
++import { shade } from "../sculpt.js";
++import { around } from "../ground.js";
++import { clamp01, ease, R, set } from "./kit.js";
++
++const WATER = -1.5, FIRST = -32;
++const STONE = ["#9c7a80", "#a6828a", "#927078"];
++
++// A group that rides with the camera, for things in the sky
++export function skyLayer(kit, from, to) {
++  const layer = new Group(), camera = kit.world.camera;
++  layer.updateMatrixWorld = function () {
++    this.position.copy(camera.position);
++    this.quaternion.copy(camera.quaternion);
++    Group.prototype.updateMatrixWorld.call(this, true);
++  };
++  kit.add(from, to, layer);
++  // Puts something at a spot on the screen (-1 to 1 each way), `d` away
++  const place = (u, v, d, out) => {
++    const tall = Math.tan((camera.fov * Math.PI) / 360);
++    return out.set(u * tall * camera.aspect * d, v * tall * d, -d);
++  };
++  return { layer, place, camera };
++}
++
++// A soft glow, flat on the ground or facing +z. Black at the rim, so it fades when added.
++export function glow(s, r, colour, flat = true, sides = 12) {
++  const at = (i, k) => {
++    const a = (i / sides) * 6.283, x = Math.cos(a) * r * k, y = Math.sin(a) * r * k;
++    return flat ? [x, 0, -y] : [x, y, 0];
++  };
++  for (let i = 0; i < sides; i++) s.tri([0, 0, 0], at(i, 1), at(i + 1, 1), colour, "#000000", "#000000");
++}
++
++export function sea(kit) {
++  const { world, level, rand, pick, part, loose, move, many, model, shower, twin, tiles, flat } = kit;
++  const { spot, beside } = around(level, 0, -Infinity);
++  const light = (o) => kit.basic({ vertexColors: true, transparent: true, blending: 2, depthWrite: false, ...o });
++  const UNTIL = 14;
++  // Time that stands still for reduced motion
++  const gone = (b) => (world.calm ? 0 : Math.max(0, b - FIRST));
++
++  // Whether something would stand between the camera and the line, or on the path
++  const clear = (x, z, r) => level.tiles.every((t) => t.beat > 16 || x < t.x0 - r || x > t.x1 + r || z < t.z0 - r || z > t.z1 + r);
++  const hides = (x, z, wide, top, from, to) => {
++    for (let b = Math.max(level.start, from); b < to; b += 0.5) {
++      const p = spot(b), r = world.rig(b), tall = top - p.y;
++      if (tall < 0.2) continue;
++      const yaw = (r.yaw * Math.PI) / 180, pitch = (r.pitch * Math.PI) / 180;
++      const cx = -Math.sin(yaw) * Math.cos(pitch) * r.dist, cz = -Math.cos(yaw) * Math.cos(pitch) * r.dist;
++      for (let k = 0.04; k < 1.05; k += 0.06) {
++        if (Math.sin(pitch) * r.dist * k < tall && Math.hypot(p.x + cx * k - x, p.z + cz * k - z) < wide + 1) return true;
++      }
++    }
++    return false;
++  };
++
++  // The same piers as the harbour's, further out
++  part(-99, UNTIL, (s) => {
++    for (const t of tiles(-40, -9)) {
++      const w = t.x1 - t.x0, d = t.z1 - t.z0, x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2;
++      s.live(twin(t), () => {
++        const stone = STONE[Math.floor(rand() * 3)];
++        s.at({ x, z, y: WATER - 1.6 }, () => s.box(w - 0.08, t.top - 0.5 - WATER + 1.6, d - 0.08, stone, stone, "#4c5f6e", true));
++        s.at({ x, z, y: t.top - 0.78 }, () => s.box(w + 0.12, 0.26, d + 0.12, "#e8cbb4", "#d9b5a0", "#d9b5a0", true));
++        for (const [a, b] of [[t.x0, t.z0], [t.x1, t.z0], [t.x0, t.z1], [t.x1, t.z1]]) s.pole([a, WATER - 1, b], [a, t.top - 0.62, b], 0.17, "#6a4a48", 0.17, 5);
++      });
++    }
++  });
++
++  // Water thrown up as they surface
++  const surfacing = tiles(-24, -1).map((t) => {
++    const r = level.def.rise?.find((q) => t.beat >= q.from && t.beat < q.to);
++    return r && { at: t.beat - r.ahead + r.over * 0.3, x: (t.x0 + t.x1) / 2, z: (t.z0 + t.z1) / 2, w: t.x1 - t.x0, d: t.z1 - t.z0 };
++  }).filter(Boolean);
++  shower(-99, UNTIL, {
++    events: surfacing, n: 12, life: 2.4, live: 5, mat: kit.basic({ color: "#9fbede" }),
++    draw: (s) => s.rock(() => 0.25, 1, 1, 1, "#ffffff", { detail: 0 }),
++    put(ev, j, t, o) {
++      const side = j % 4, u = ((j * 0.618) % 1) - 0.5;
++      const edge = side < 2 ? [u * ev.w, (side ? 1 : -1) * ev.d / 2] : [(side === 2 ? 1 : -1) * ev.w / 2, u * ev.d];
++      const out = 1 + t * 0.35, up = 3 + (j % 5) * 0.6;
++      o.x = ev.x + edge[0] * out;
++      o.z = ev.z + edge[1] * out;
++      o.y = WATER + up * t * 0.6 - t * t * 0.9;
++      o.sx = o.sz = 0.24 * clamp01(1 - t / 2.4);
++      o.sy = o.sx * 2.2;
++    },
++  });
++
++  // Fishing boats coming home, a lamp at each masthead and its light on the water
++  const fleet = [];
++  [[-28, 1, 6.6, "fisher"], [-26, -1, 8, "row"], [-22.5, 1, 9, "sail"], [-19.5, -1, 6.8, "fisher"], [-16, 1, 6.4, "row"],
++    [-14, -1, 9.5, "tug"], [-10.5, 1, 8.4, "fisher"], [-9.5, -1, 7.4, "sail"], [-30, -1, 11, "tug"], [-21, 1, 14, "fisher"]].forEach(([b, side, far, name], i) => {
++    let across = far, p = beside(b, side * across);
++    const open = (x) => [0, 2.5, 5].every((a) => { const q = beside(b, side * x, a); return clear(q.x, q.z, 1.8); });
++    while (!open(across) && across < 20) across += 0.8;
++    p = beside(b, side * across);
++    const tall = name === "sail" ? 4.6 : 2.6;
++    if (hides(p.x, p.z, 1.4, tall, b - 8, b + 8)) return;
++    const boat = model(-99, UNTIL, name, p.x, WATER - 0.25, p.z, Math.PI / 4 + pick(-0.15, 0.15), name === "row" ? 1.05 : 1.3);
++    fleet.push({ boat, x: p.x, z: p.z, lamp: name === "row" ? 1.3 : tall, speed: 0.1 + (i % 3) * 0.04, k: rand() * 6 });
++  });
++  const lamps = many(-99, UNTIL, (s) => s.rock(() => 0, 0.42, 0.52, 0.42, "#ffffff", { detail: 0 }), fleet.length, { mat: kit.basic({ color: "#ffd27a" }) });
++  const posts = many(-99, UNTIL, (s) => s.pole([0, -1.6, 0], [0, -0.2, 0], 0.05, "#4a3a4e", 0.04, 4), fleet.length);
++  const pools = many(-99, UNTIL, (s) => glow(s, 1, "#ffc466"), fleet.length * 2, { mat: light({ opacity: 0.75 }) });
++  const wakes = many(-99, UNTIL, (s) => s.quad([-0.5, 0, -0.5], [-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 0, -0.5], "#ffffff"), fleet.length * 8, { mat: kit.basic({ color: "#8fb0d8", transparent: true, opacity: 0.35, depthWrite: false }) });
++  move(-99, UNTIL, (b, t) => {
++    // The lamps are put out, smoothly, once the day is here
++    const lit = 1 - ease(b, 4, 12);
++    fleet.forEach((f, i) => {
++      const run = gone(b) * f.speed * R, x = f.x + run, z = f.z + run, bob = Math.sin(t * 1.3 + f.k) * 0.07;
++      f.boat.position.set(x, WATER - 0.25 + bob, z);
++      f.boat.rotation.z = Math.sin(t * 1.1 + f.k) * 0.04;
++      set(lamps, i, x, WATER + f.lamp + bob, z, 0, lit);
++      set(posts, i, x, WATER + f.lamp + bob, z);
++      set(pools, i * 2, x, WATER + 0.14, z, 0, 2.2 * lit);
++      // The lamp's long reflection, towards the camera
++      set(pools, i * 2 + 1, x - 2.4, WATER + 0.13, z - 2.4, -Math.PI / 4, 0.55 * lit * (1 + Math.sin(t * 2 + f.k) * 0.1), 1, 2.6 * lit);
++      for (let j = 0; j < 8; j++) {
++        const back = 1.6 + Math.floor(j / 2) * 0.8, out = (j % 2 ? 1 : -1) * (0.35 + Math.floor(j / 2) * 0.22);
++        set(wakes, i * 8 + j, x - back * R + out * R, WATER + 0.1, z - back * R - out * R, Math.PI / 4, 0.16, 1, 0.9 - Math.floor(j / 2) * 0.18);
++      }
++    });
++    for (const m of [lamps, posts, pools, wakes]) m.instanceMatrix.needsUpdate = true;
++  });
++
++  // Buoys with little lights, some with a gull asleep on top
++  const buoys = [];
++  [[-29, 1], [-25, -1], [-20.5, 1], [-17.5, -1], [-13, 1], [-7.5, -1], [-4, 1]].forEach(([b, side], i) => {
++    let far = 4.6, p = beside(b, side * far);
++    while (!clear(p.x, p.z, 0.8) && far < 12) p = beside(b, side * (far += 0.6));
++    buoys.push({ x: p.x, z: p.z, b, side, gull: i % 3 !== 2, wake: -8 + i * 0.9, k: i * 1.7 });
++  });
++  part(-99, UNTIL, (s) => {
++    for (const q of buoys) {
++      s.pole([q.x, WATER - 0.6, q.z], [q.x, WATER + 0.6, q.z], 0.62, "#c9504a", 0.46, 9);
++      s.pole([q.x, WATER + 0.6, q.z], [q.x, WATER + 0.76, q.z], 0.5, "#f2e2d0", 0.5, 9);
++      s.pole([q.x + 0.36, WATER + 0.7, q.z - 0.36], [q.x + 0.36, WATER + 1.45, q.z - 0.36], 0.05, "#4a3a4e", 0.05, 4);
++    }
++  }, { shadow: false });
++  const buoyLamps = many(-99, UNTIL, (s) => s.rock(() => 0, 0.28, 0.3, 0.28, "#ffffff", { detail: 0 }), buoys.length, { mat: kit.basic({ color: "#9dffd8" }) });
++  const buoyPools = many(-99, UNTIL, (s) => glow(s, 1, "#4fd9b4"), buoys.length, { mat: light({ opacity: 0.6 }) });
++  const sleepers = buoys.filter((q) => q.gull);
++  const bodies = many(-99, UNTIL, (s) => {
++    s.rock(() => 0.1, 0.8, 0.42, 0.46, "#f4f4fa", { low: "#c8ccdc", detail: 0 });
++    s.tri([-0.3, 0.06, 0.1], [-0.68, 0.1, 0], [-0.3, 0.06, -0.1], "#6a6a80").tri([-0.3, 0.06, -0.1], [-0.68, 0.1, 0], [-0.3, 0.06, 0.1], "#6a6a80");
++  }, sleepers.length, { mat: flat });
++  const heads = many(-99, UNTIL, (s) => {
++    s.rock(() => 0, 0.28, 0.28, 0.28, "#ffffff", { detail: 0 });
++    s.pole([0.1, -0.02, 0], [0.34, -0.06, 0], 0.05, "#f2a93a", 0.01, 4);
++  }, sleepers.length, { mat: flat });
++  const wings = many(-99, UNTIL, (s) => {
++    s.tri([-0.24, 0, 0], [0.22, 0, 0], [-0.1, 0, 0.9], "#e8e8f2").tri([-0.1, 0, 0.9], [0.22, 0, 0], [-0.24, 0, 0], "#c4c8da");
++  }, sleepers.length * 2, { mat: flat });
++  move(-99, UNTIL, (b, t) => {
++    buoys.forEach((q, i) => {
++      const bob = Math.sin(t * 1.5 + q.k) * 0.05;
++      // A slow glow, once a bar
++      const k = 0.85 + (world.calm ? 0 : Math.sin((b / 4 + i * 0.3) * 6.283) * 0.15);
++      set(buoyLamps, i, q.x + 0.36, WATER + 1.55 + bob, q.z - 0.36, 0, k * (1 - ease(b, 4, 12)));
++      set(buoyPools, i, q.x, WATER + 0.12, q.z, 0, 2 * k * (1 - ease(b, -2, 8)));
++    });
++    sleepers.forEach((q, i) => {
++      const u = world.calm ? 0 : b - q.wake;
++      // Head up, a stretch, then away over two beats and on
++      const up = ease(u, 0, 1), open = ease(u, 0.6, 1.6), fly = Math.max(0, u - 1.8);
++      const way = 0.6 + (i % 2) * 0.5;
++      const x = q.x + fly * way * R + fly * fly * 0.05, z = q.z + fly * way * R - (q.side * fly * 0.3);
++      const y = WATER + 0.98 + Math.min(7, fly * fly * 0.35 + fly * 0.2) + (fly ? 0 : Math.sin(t * 1.1 + q.k) * 0.015);
++      const ry = -Math.PI / 4 + (1 - ease(fly, 0, 1)) * q.side * 0.9;
++      const hx = Math.cos(ry), hz = -Math.sin(ry);
++      set(bodies, i, x, y + 0.08, z, ry, u > 16 ? 0 : 1.75);
++      set(heads, i, x + hx * (0.15 + up * 0.45), y + 0.26 + up * 0.34, z + hz * (0.15 + up * 0.45), ry + (1 - up) * 2.6, u > 16 ? 0 : 1.65);
++      const flap = fly ? Math.sin(fly * 4.2) * 0.65 : -open * 0.9;
++      const span = u > 16 ? 0 : 0.35 + open * 1.25;
++      set(wings, i * 2, x, y + 0.1, z, ry, 1, 1, span, -flap);
++      set(wings, i * 2 + 1, x, y + 0.1, z, ry, 1, 1, -span, flap);
++    });
++    for (const m of [buoyLamps, buoyPools, bodies, heads, wings]) m.instanceMatrix.needsUpdate = true;
++  });
++
++  // A lighthouse on its rock, its beam going round once in sixteen beats
++  {
++    let far = 9, p = beside(-17, far);
++    for (const [b, a] of [[-17, 9], [-17, -9], [-13, 10], [-13, -10], [-19, 12], [-19, -12], [-15, 15]]) {
++      p = beside(b, a);
++      far = a;
++      if (clear(p.x, p.z, 4) && !hides(p.x, p.z, 2.4, 8, b - 10, b + 8)) break;
++    }
++    part(-99, UNTIL, (s) => {
++      s.at({ x: p.x, z: p.z, y: WATER }, () => s.rock(rand, 5.6, 1.8, 5, "#6d5a7c", { low: "#38415c" }));
++      for (let i = 0; i < 4; i++) s.pole([p.x, WATER + 0.4 + i * 1.4, p.z], [p.x, WATER + 1.8 + i * 1.4, p.z], 0.95 - i * 0.11, i % 2 ? "#c2484a" : "#f0e2e0", 0.84 - i * 0.11, 10);
++      s.pole([p.x, 4.5, p.z], [p.x, 4.7, p.z], 0.82, "#3d3a52", 0.82, 10);
++      s.pole([p.x, 5.6, p.z], [p.x, 6.5, p.z], 0.78, "#8a3f4c", 0.05, 10);
++    });
++    loose(-99, UNTIL, p.x, 5.15, p.z, (s) => s.pole([0, -0.45, 0], [0, 0.45, 0], 0.46, "#ffffff", 0.46, 8), { shadow: false, mat: kit.basic({ color: "#ffe6a0" }) });
++    const beam = loose(-99, UNTIL, p.x, 5.15, p.z, (s) => {
++      for (const [a, c] of [[0.9, 0], [0, 0.9]]) s.quad([0, c / 4, a / 4], [13, c, a], [13, -c, -a], [0, -c / 4, -a / 4], "#8a7a50", "#000000");
++    }, { shadow: false, mat: light({ opacity: 0.8, side: 2 }) });
++    const around8 = loose(-99, UNTIL, p.x, WATER + 0.2, p.z, (s) => glow(s, 5, "#6a5a38"), { shadow: false, mat: light({}) });
++    move(-99, UNTIL, (b) => {
++      beam.rotation.y = world.calm ? 2.4 : (b / 16) * Math.PI * 2;
++      beam.material.opacity = 0.8 * (1 - ease(b, -4, 6));
++      around8.material.opacity = 1 - ease(b, -6, 4);
++    });
++  }
++
++  // Mist lying on the water, drifting, gone by the time the sun is up
++  const wisps = Array.from({ length: 34 }, () => {
++    const b = pick(-32, 4), side = rand() < 0.5 ? -1 : 1, p = beside(b, side * pick(3, 15), pick(-3, 3));
++    return { x: p.x, z: p.z, r: pick(2, 4.5), k: rand() * 6.28 };
++  });
++  const mistMat = light({ opacity: 0.16 });
++  const mist = many(-99, UNTIL, (s) => glow(s, 1, "#aebfe8", true, 9), wisps.length, { mat: mistMat });
++  move(-99, UNTIL, (b, t) => {
++    wisps.forEach((w, i) => {
++      const slide = Math.sin(t * 0.12 + w.k) * 1.6;
++      set(mist, i, w.x + slide, WATER + 0.25 + (i % 5) * 0.03, w.z - slide, -Math.PI / 4, w.r * 2, 1, w.r * 0.32);
++    });
++    mistMat.opacity = 0.1 * (1 - ease(b, -6, 6));
++    mist.instanceMatrix.needsUpdate = true;
++  });
++
++  // Stars fading out of the sky, high on either side
++  {
++    const { layer, place, camera } = skyLayer(kit, -99, 0);
++    const starMat = kit.basic({ color: "#e8eeff", transparent: true, fog: false, depthWrite: false });
++    const stars = many(-99, 0, (s) => glow(s, 1, "#ffffff", false, 4), 46, { mat: starMat });
++    layer.add(stars);
++    const at = Array.from({ length: 46 }, (_, i) => ({ u: (i % 2 ? 1 : -1) * pick(0.25, 1), v: pick(0.35, 0.98), s: pick(0.07, 0.16), k: rand() * 6.28 }));
++    const v = camera.position.clone();
++    move(-99, 0, (b, t) => {
++      at.forEach((q, i) => {
++        place(q.u, q.v, 20, v);
++        const k = q.s * (1 + Math.sin(t * 1.4 + q.k) * 0.25) * (1 - ease(b, -20 + (i % 7), -9 + (i % 5)));
++        set(stars, i, v.x, v.y, v.z, 0, k);
++      });
++      stars.instanceMatrix.needsUpdate = true;
++    });
++  }
++
++  // The sun coming up into the morning sky, and its road of light on the water
++  const sky = skyLayer(kit, -99, 12);
++  // Far off in the sky, so it is drawn over whatever the haze has all but hidden
++  const over = (o) => kit.basic({ vertexColors: true, fog: false, transparent: true, opacity: 0, depthTest: false, depthWrite: false, ...o });
++  const sunMat = over(), haloMat = over({ blending: 2 });
++  const halo = loose(-99, 12, 0, 0, 0, (s) => glow(s, 2.1, "#a0481c", false, 24), { shadow: false, mat: haloMat });
++  const sun = loose(-99, 12, 0, 0, 0, (s) => {
++    for (let i = 0; i < 36; i++) {
++      const a = (i / 36) * 6.283, c = ((i + 1) / 36) * 6.283;
++      s.tri([0, 0, 0], [Math.cos(a) * 0.72, Math.sin(a) * 0.72, 0], [Math.cos(c) * 0.72, Math.sin(c) * 0.72, 0], "#fff0b0", "#ff9050", "#ff9050");
++    }
++  }, { shadow: false, mat: sunMat });
++  for (const m of [halo, sun]) {
++    m.frustumCulled = false;
++    sky.layer.add(m);
++  }
++  halo.renderOrder = 1;
++  sun.renderOrder = 2;
++  const ROAD = 44;
++  const roadMat = kit.basic({ color: "#ffd089", transparent: true, opacity: 0.7, blending: 2, depthWrite: false });
++  const road = many(-99, 12, (s) => s.quad([-0.5, 0, -0.5], [-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 0, -0.5], "#ffffff"), ROAD, { mat: roadMat });
++  const dash = Array.from({ length: ROAD }, (_, i) => ({ d: 6 + (i / ROAD) * 22, o: pick(-1, 1), w: pick(0.5, 1.6), k: rand() * 6.28 }));
++  move(-99, 12, (b, t) => {
++    const f = world.focus, up = ease(b, -10, 0.5);
++    sky.place(0.56, 0.68 + up * 0.18, 20, sun.position);
++    halo.position.copy(sun.position);
++    const seen = ease(b, -10, -4) * (1 - ease(b, 3, 8));
++    sunMat.opacity = seen;
++    haloMat.opacity = seen * 0.8;
++    sun.visible = halo.visible = seen > 0.01;
++    // The road runs out towards it, a little to the right of the way ahead
++    const x = f.x + 14, z = f.z + 24;
++    roadMat.opacity = 0.65 * ease(b, -10, -1) * (1 - ease(b, 3, 10));
++    dash.forEach((q, i) => {
++      const reach = ease(b, -11 + (1 - q.d / 28) * 7, -8 + (1 - q.d / 28) * 7);
++      const sway = q.o * (0.5 + q.d * 0.09) + Math.sin(t * 1.3 + q.k) * 0.25;
++      set(road, i, x - q.d * R + sway * R, WATER + 0.16, z - q.d * R - sway * R, Math.PI / 4, q.w * reach, 1, 0.12 * reach);
++    });
++    road.instanceMatrix.needsUpdate = true;
++  });
++}
+diff --git a/main-site/js/game/skyline/show.js b/main-site/js/game/skyline/show.js
+index 89ff95d..431c0d2 100644
+--- a/main-site/js/game/skyline/show.js
++++ b/main-site/js/game/skyline/show.js
+@@ -53,7 +53,7 @@ export function show(kit) {
+   });
+ 
+   // Puffs where the path comes up out of the cloud
+-  shower(270, END, {
++  shower(270, 362, {
+     events: arrivals(289, 350, 0.45), n: 12, life: 3.5, live: 5, draw: lump, mat: basic({ color: "#ffeae4" }),
+     put(ev, j, t, o) {
+       const u = t / 3.5, a = (j / 12) * 6.283 + ev.at, out = 1.8 + u * 4;
+@@ -90,8 +90,9 @@ export function show(kit) {
+ 
+   // Fireworks over the cloud: one every other beat, three at once as each phrase turns
+   const rockets = [];
+-  for (let at = 288, n = 0; at < level.beats + 24; at += 2, n++) {
+-    const big = at % 16 === 0 || at >= level.beats - 2;
++  // They die away as the drop goes by; nothing here looks like an end
++  for (let at = 288, n = 0; at < 346; at += 2, n++) {
++    const big = at % 16 === 0;
+     for (let k = 0; k < (big ? 3 : 1); k++) {
+       const side = (n + k) % 2 ? 1 : -1, ahead = pick(30, 52);
+       const b = Math.min(level.beats, at + 6);
+@@ -101,7 +102,7 @@ export function show(kit) {
+   }
+   const spark = (s) => s.rock(() => 0, 0.5, 0.5, 1.5, "#ffffff", { detail: 0 });
+   const glow = basic({ color: "#ffffff", fog: false });
+-  shower(283, END, {
++  shower(283, 356, {
+     events: rockets, n: 48, life: 6, live: 8, draw: spark, mat: glow,
+     colour: (ev, j) => (j % 6 ? ev.colour : "#fff6d8"),
+     put(ev, j, t, o) {
+@@ -129,39 +130,40 @@ export function show(kit) {
+     },
+   });
+ 
+-  // The end: beams up round the pyramid and rings of sparks going out from it
++  // The end: the pyramid glows, with slow rings of light going out from it
+   const { x, y, z } = level.pyramid;
+   const last = level.beats;
+-  shower(last - 8, END, {
+-    events: [last - 6, last - 4, last - 2, last - 1, last, last + 1, last + 2, last + 4, last + 6, last + 8].map((at, i) => ({ at, i })),
+-    n: 64, life: 7, live: 8, draw: spark, mat: glow,
+-    colour: (ev, j) => PARTY[(ev.i + (j >> 3)) % PARTY.length],
++  const CALM = ["#fff0b8", "#cfe0ff", "#ffd47a", "#ffffff"];
++  shower(last - 12, END, {
++    events: [last - 6, last - 2, last + 2, last + 6].map((at, i) => ({ at, i })),
++    n: 64, life: 12, live: 4, draw: spark, mat: glow,
++    colour: (ev, j) => CALM[(ev.i + (j >> 4)) % CALM.length],
+     put(ev, j, t, o) {
+-      const a = (j / 64) * 6.283 + ev.i * 0.3, out = 4 + (1 - Math.exp(-t * 0.5)) * 17;
++      const a = (j / 64) * 6.283 + ev.i * 0.3 + t * 0.03, out = 4 + (1 - Math.exp(-t * 0.25)) * 18;
+       o.x = x + 13 + Math.cos(a) * out;
+       o.z = z + 13 + Math.sin(a) * out;
+-      o.y = y + 6 + (ev.i % 3) * 3 + Math.sin((t / 7) * 3.14) * 6;
++      o.y = y + 5 + (ev.i % 3) * 3 + t * 0.35;
+       o.ry = -a;
+-      o.sx = o.sy = o.sz = clamp01((7 - t) / 3) * 0.9;
++      o.sx = o.sy = o.sz = clamp01((12 - t) / 5) * clamp01(t) * 0.55;
+     },
+   });
+   const beam = (s) => {
+     for (let i = 0; i < 6; i++) {
+       const p = (k, r, h) => [Math.cos((k / 6) * 6.283) * r, h, Math.sin((k / 6) * 6.283) * r];
+-      s.quad(p(i + 1, 0.25, 0), p(i, 0.25, 0), p(i, 1.3, 48), p(i + 1, 1.3, 48), "#fff2b8", "#3a2a18");
++      s.quad(p(i + 1, 0.25, 0), p(i, 0.25, 0), p(i, 1.3, 48), p(i + 1, 1.3, 48), "#8a80a8", "#100a20");
+     }
+   };
+-  const light = basic({ vertexColors: true, transparent: true, opacity: 0.4, depthWrite: false, blending: 2, fog: false });
+-  shower(last - 16, END, {
+-    events: [[30, -2], [-2, 30], [31, 13], [13, 31], [31, 31]].map(([a, c], i) => ({ at: last - 12 + i * 1.5, x: x + a, z: z + c, i, life: 99 })),
++  const light = basic({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, blending: 2, fog: false });
++  shower(last - 20, END, {
++    events: [[30, -2], [-2, 30], [31, 13], [13, 31], [31, 31]].map(([a, c], i) => ({ at: last - 9 + i * 1.5, x: x + a, z: z + c, i, life: 99 })),
+     n: 1, life: 99, live: 5, draw: beam, mat: light,
+     put(ev, j, t, o) {
+       o.x = ev.x;
+       o.z = ev.z;
+       o.y = y - 1;
+-      o.sy = clamp01(t / 3);
+-      o.rx = Math.sin(t * 0.5 + ev.i) * 0.22;
+-      o.rz = Math.sin(t * 0.37 + ev.i * 2) * 0.22;
++      o.sy = clamp01(t / 6);
++      o.rx = Math.sin(t * 0.2 + ev.i) * 0.14;
++      o.rz = Math.sin(t * 0.15 + ev.i * 2) * 0.14;
+     },
+   });
+ }
+diff --git a/main-site/js/levels/dazzling.js b/main-site/js/levels/dazzling.js
+index 64c158a..a2326a5 100644
+--- a/main-site/js/levels/dazzling.js
++++ b/main-site/js/levels/dazzling.js
+@@ -1,14 +1,16 @@
+ // Dazzling: a funfair from the last of the sun into the night, set to the song by Kei Morimoto.
+-// The recording is cut from its fifth bar on, so beat 0 is there. The line turns on the notes of its
++// It opens with the song's own first note, and beat 0 is the fifth bar. The line turns on the notes of its
+ // lead synth, and on its drums only where the lead rests, is too soft or runs too fast to tap.
+ 
+ import { soundUrl } from "../sound-files.js";
+ 
+ const BPM = 138;
+-const END = 280;
++const START = -16, END = 302;
+ 
+ // The eighths of each bar of four beats that the line turns on, one for each note of the lead.
+ const SCORE = [
++  // the road to the fair
++  "24567", "13457", "0134567", "13457",
+   // the gates
+   "125", "013457", "2347", "1247",
+   // the midway
+@@ -27,10 +29,11 @@ const SCORE = [
+   "0567", "123457", "0134", "0123457", "15", "0123457", "023457", "12467",
+   // the show again
+   "02356", "01345", "123567", "3457", "0156", "0347", "1347", "123567",
+-  // into the pyramid
+-  "0", "",
++  // after the fireworks, and into the pyramid
++  "024567", "13457", "0134567", "13457",
++  "1236", "014", "", "",
+ ];
+-const CORNERS = SCORE.flatMap((bar, i) => [...bar].map((n) => i * 4 + n / 2)).filter((b) => b > 0);
++const CORNERS = SCORE.flatMap((bar, i) => [...bar].map((n) => START + i * 4 + n / 2));
+ 
+ // Jumps, each from one beat: beats in the air, height gained and how high.
+ const JUMPS = [
+@@ -83,9 +86,10 @@ export default {
+   bpm: BPM,
+   speed: 11.5,
+   width: 2.9,
++  start: START,
+   dir: 1,
+ 
+-  track: [0, ...CORNERS].map((from, i, all) => {
++  track: [START, ...CORNERS].map((from, i, all) => {
+     const to = all[i + 1] ?? END;
+     const jump = JUMPS.find(([b]) => b > from && b < to);
+     return {
+@@ -118,7 +122,7 @@ export default {
+   shade: 0.6,
+ 
+   scenes: [
+-    { ...at(0), look: "fairsun" },
++    { ...at(START), look: "fairsun" },
+     { ...at(14), look: "fairrose", over: 12 },
+     { ...at(48), look: "fairlake", over: 1 },
+     { ...at(78), look: "fairtwilight", over: 4 },
+@@ -145,5 +149,5 @@ export default {
+     [272, 45, 34, 26, 6], [278, 45, 28, 30, 6], [284, 45, 22, 33, 6], [300, 45, 20, 34, 6],
+   ],
+ 
+-  song: { src: soundUrl("kei-morimoto-dazzling"), from: 6.977, fade: 4 },
++  song: { src: soundUrl("kei-morimoto-dazzling"), from: 6.977, fade: 6 },
+ };
+diff --git a/main-site/js/levels/skyline.js b/main-site/js/levels/skyline.js
+index d34b6b8..2eb9691 100644
+--- a/main-site/js/levels/skyline.js
++++ b/main-site/js/levels/skyline.js
+@@ -1,12 +1,14 @@
+ // Skyline: from a fishing harbour at dawn, up through the city to above the clouds.
+-// Beats count from the first beat of the level, 32 beats into the song.
++// It opens with the song's own first note. Beat 0 is where the drums come in, 32 beats into the song.
+ 
+ import { soundUrl } from "../sound-files.js";
+ import grounds from "./skyline-ground.js";
+ 
+ // On the notes of the lead synth, and on the beat where it rests or runs too fast to tap, sixteen beats to a row
+ const CORNERS = [
+-  0.5, 1, 2, 2.5, 4.5, 5, 5.5, 6.5, 7, 7.5, 8.5, 9.5, 10, 11, 11.5, 12.5, 13, 13.5, 14.5, 15,
++  -30, -29, -28.5, -27, -26.5, -26, -25, -24.5, -23.5, -22.5, -22, -21.5, -21, -20.5, -19.5, -19, -18.5, -17.5, -17, -16.5,
++  -15.5, -15, -14, -13, -12.5, -11.5, -11, -10.5, -9.5, -9, -8.5, -7.5, -6.5, -6, -5.5, -4.5, -3.5, -3, -2.5, -1,
++  0, 0.5, 1, 2, 2.5, 4.5, 5, 5.5, 6.5, 7, 7.5, 8.5, 9.5, 10, 11, 11.5, 12.5, 13, 13.5, 14.5, 15,
+   16.5, 17.5, 18, 18.5, 19.5, 20.5, 21, 21.5, 22.5, 23.5, 24.5, 25, 27.5, 28.5, 29, 29.5, 31,
+   32.5, 33, 33.5, 34, 35, 35.5, 36, 37, 39, 39.5, 40, 41.5, 42.25, 43, 44, 44.5, 45.5, 46.5, 47, 47.5,
+   49.5, 50.25, 51, 51.5, 52, 53, 55, 55.5, 56, 57, 57.5, 58, 59, 60.5, 61.5, 63, 63.5,
+@@ -28,9 +30,17 @@ const CORNERS = [
+   305, 305.5, 306.25, 307, 308, 309, 309.5, 310.5, 311, 311.5, 313, 313.5, 314, 315, 316, 318.5, 319,
+   320, 321, 322, 323, 324, 324.5, 325.5, 327, 328, 329, 329.5, 330, 331, 332, 334.5,
+   336, 337, 337.5, 338, 339, 340, 340.5, 341, 341.5, 343, 343.5, 345.5, 346, 346.5, 347.5, 349, 349.5, 350.5, 351,
+-  352,
++  352, 353, 353.5, 354.25, 355, 356, 357, 357.5, 359, 359.5, 360, 361.5, 362.25, 363, 364, 366.5, 367, 367.5,
++  369, 369.5, 370.25, 371, 372, 373, 373.5, 374.5, 375, 375.5, 377, 377.5, 378, 380, 382, 383,
++  384, 384.5, 385, 386, 387, 388, 388.5, 389.5, 390.5, 391.5, 393, 393.5, 394, 396, 398.5,
++  400, 401, 401.5, 402, 403, 404, 404.5, 405, 405.75, 406.5, 407, 407.5, 408.5, 409.5, 410, 410.5, 411.5, 412.5, 413, 413.5, 415.5,
++  418, 419, 420, 421, 421.5, 422.5, 423, 423.5, 424.5, 425, 425.5, 426, 427, 428, 428.5, 429, 429.5, 430.5, 431, 431.5,
++  433, 435.5, 437, 437.5, 438.5, 439.5, 441, 442, 442.5, 443.5, 444, 444.5, 445, 445.5, 446.5, 447, 447.5,
++  448.5, 449, 450, 452, 453, 453.5, 454.5, 455, 455.5, 456.5, 457, 457.5, 458, 458.5, 459.5, 460, 460.5, 461, 461.5, 462.5, 463, 463.5,
++  464.5, 466.5, 467.5, 468, 469, 469.5, 470.5, 471.5, 472.5, 473, 473.5, 474, 474.5, 476, 477, 477.5, 478.5,
++  480,
+ ];
+-const END = 358;
++const START = -32, END = 487;
+ 
+ // Each jump, from one note of the lead to another: where it starts, then beats in the air, how far up, how high
+ const JUMPS = {
+@@ -38,10 +48,11 @@ const JUMPS = {
+   108.5: [1, 0, 1.7], 124.5: [1, 1, 1.7], 140.5: [1, 0, 1.7], 157: [1, 1.5, 1.7], 165.5: [1.5, 0.8, 2], 173: [1.75, 0.8, 2],
+   185: [1.75, 1, 2.2], 195.5: [2, 1.5, 3], 212: [1.5, 1.5, 3], 261.5: [1, 1.5, 1.7], 269.5: [1, 1.5, 1.7], 281.5: [4.75, 5, 7.5],
+   300.5: [1, 0, 1.7], 316.5: [1, 1, 1.7], 332.5: [1, 0, 1.7],
++  364.5: [1, 1, 1.7], 380.5: [1, 0, 1.7], 396.5: [1, 1, 1.7], 416: [1.5, 1.2, 2.4], 433.5: [1.5, 0, 2.4], 450.5: [1, 1, 1.7], 465: [1, 0, 1.7],
+ };
+ 
+-const GEMS = [6, 26, 45, 93.5, 109, 141, 174, 212, 283.8, 333];
+-const CROWNS = [100.75, 191, 287.3];
++const GEMS = [-18, 31.75, 80.875, 130.5, 180.75, 232.75, 289.25, 338.5, 399.25, 454];
++const CROWNS = [97, 227.5, 356.5];
+ 
+ const within = (list, a, b) => list.filter((v) => v >= a && v < b).map((v) => v - a);
+ 
+@@ -54,9 +65,10 @@ export default {
+   bpm: 167,
+   speed: 11,
+   width: 3,
+-  dir: 1,
++  start: START,
++  dir: 0,
+ 
+-  track: [0, ...CORNERS].map((b, i) => {
++  track: [START, ...CORNERS].map((b, i) => {
+     const to = CORNERS[i] ?? END;
+     const at = Object.keys(JUMPS).map(Number).find((v) => v >= b && v < to);
+     const seg = { b: to - b, gem: within(GEMS, b, to), lantern: within(CROWNS, b, to)[0] };
+@@ -66,12 +78,17 @@ export default {
+ 
+   // The path arrives just ahead of the line: out of the water, from the sky, rolling over, out of the cloud
+   rise: [
++    { from: -24, to: -1, ahead: 5, over: 2, depth: 4 },
+     { from: 8, to: 31, ahead: 5, over: 2, depth: 5 },
+     { from: 40, to: 88, ahead: 5, over: 2, depth: -9 },
+     { from: 97, to: 158, ahead: 5, over: 2, depth: 4, roll: true },
+     { from: 160, to: 191, ahead: 5.2, over: 2.2, depth: -11 },
+     { from: 225, to: 255, ahead: 5.2, over: 2.2, depth: 14 },
+     { from: 289, to: 350, ahead: 5.5, over: 2.4, depth: 10 },
++    { from: 355, to: 383, ahead: 5.2, over: 2.2, depth: -10 },
++    { from: 386, to: 415, ahead: 5, over: 2.2, depth: 12 },
++    { from: 420, to: 447, ahead: 5.2, over: 2.2, depth: -8 },
++    { from: 450, to: 478, ahead: 5.5, over: 2.4, depth: 9 },
+   ],
+ 
+   stage: "skyline",
+@@ -89,7 +106,8 @@ export default {
+   gem: "#ffe93a",
+ 
+   scenes: [
+-    { beat: 0, look: "harbourDawn" },
++    { beat: START, look: "preDawn" },
++    { beat: -12, look: "harbourDawn", over: 12 },
+     { beat: 31, look: "oldStreet", over: 2 },
+     { beat: 92, look: "rooftops", over: 4 },
+     { beat: 158, look: "craneNoon", over: 4 },
+@@ -98,17 +116,22 @@ export default {
+     { beat: 262, look: "cloudMist", over: 8 },
+     { beat: 283, look: "aboveClouds", over: 5 },
+     { beat: 336, look: "lastLight", over: 8 },
++    { beat: 382, look: "sunsetFleet", over: 12 },
++    { beat: 412, look: "duskTurn", over: 16 },
++    { beat: 440, look: "starNight", over: 16 },
+   ],
+   // beat, yaw, pitch, distance, lead
+   flight: [
+-    [-8, 45, 46, 17, 3], [8, 45, 46, 17, 3], [16, 36, 42, 17, 3], [26, 52, 44, 18, 3], [32, 45, 52, 16, 2.5],
++    [-32, 45, 44, 17, 3], [-24, 38, 45, 17, 3], [-16, 50, 43, 17.5, 3], [-7, 45, 34, 18, 4], [0, 45, 46, 17, 3], [8, 45, 46, 17, 3], [16, 36, 42, 17, 3], [26, 52, 44, 18, 3], [32, 45, 52, 16, 2.5],
+     [48, 34, 50, 16, 2.5], [64, 52, 48, 16.5, 3], [78, 40, 46, 17, 3], [88, 30, 40, 18, 3.5], [92, 32, 34, 20, 4], [97, 45, 42, 18, 3],
+     [112, 58, 40, 18, 3], [128, 34, 42, 18, 3], [144, 56, 40, 18.5, 3], [156, 50, 36, 19, 3], [162, 64, 30, 21, 4], [176, 40, 34, 22, 4],
+     [188, 45, 44, 19, 3], [200, 54, 46, 18, 3], [216, 36, 46, 18, 3], [226, 45, 54, 17, 2.5], [240, 28, 52, 17, 2.5], [254, 45, 44, 18, 3],
+     [266, 56, 34, 19, 3], [278, 45, 30, 19, 3], [284, 45, 20, 22, 5], [290, 45, 28, 22, 5], [304, 62, 32, 22, 4], [320, 30, 30, 23, 4],
+-    [334, 52, 32, 22, 4], [344, 45, 28, 22, 5], [350, 45, 22, 24, 5], [358, 45, 17, 27, 5], [370, 45, 12, 30, 5],
++    [334, 52, 32, 22, 4], [344, 45, 28, 22, 5], [350, 45, 30, 22, 5],
++    [364, 56, 32, 21, 4], [380, 36, 30, 22, 5], [396, 55, 30, 23, 5], [412, 34, 32, 22, 4], [428, 54, 32, 22, 4],
++    [444, 40, 30, 22, 5], [462, 50, 29, 23, 5], [474, 45, 30, 23, 5], [481, 45, 24, 25, 5], [489, 45, 17, 29, 5], [500, 45, 13, 31, 5],
+   ],
+ 
+   // `from` is where in the recording the level starts.
+-  song: { src: soundUrl("kei-morimoto-skyline"), from: 11.53, fade: 5 },
++  song: { src: soundUrl("kei-morimoto-skyline"), from: 11.53, fade: 14 },
+ };
+diff --git a/main-site/js/made/picture.js b/main-site/js/made/picture.js
+index be9cef3..4fc071f 100644
+--- a/main-site/js/made/picture.js
++++ b/main-site/js/made/picture.js
+@@ -34,7 +34,8 @@ export function plan(level) {
+   const line = lineTo(level, 30);
+   const head = line.at(-1);
+   // The start sits low in the picture, so the path leads up and away.
+-  const from = flat(0, 0, 0), to = flat(...head);
++  const { x, y, z } = level.segments[0];
++  const from = flat(x, y, z), to = flat(...head);
+   const cx = WIDTH / 2 - (from[0] + to[0]) / 2;
+   const cy = HEIGHT * 0.66 - (from[1] + to[1]) / 2;
+   const at = (x, y, z) => {
+diff --git a/tests/levels.test.mjs b/tests/levels.test.mjs
+index d4d4037..712eabd 100644
+--- a/tests/levels.test.mjs
++++ b/tests/levels.test.mjs
+@@ -56,7 +56,7 @@ function playByEye(game, slack, rand, until = () => false) {
+   return game;
+ }
+ 
+-const perfect = (level, from = -1) => level.turns.filter((t) => t.beat > from).map((t) => t.beat * level.spb);
++const perfect = (level, from = -Infinity) => level.turns.filter((t) => t.beat > from).map((t) => t.beat * level.spb);
+ 
+ for (const def of LEVELS) {
+   test(`${def.id}: autoplay finishes with everything`, () => {

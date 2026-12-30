@@ -803,7 +803,8 @@ export class World {
   }
 
   drawGuide(b, i) {
-    const bold = this.level.waterAt(b.beat) || this.look(b.beat).path.getHSL({}).l > 0.62 ? 2.2 : 1;
+    const sea = this.level.waterAt(b.beat);
+    const bold = (sea && !sea.plain) || this.look(b.beat).path.getHSL({}).l > 0.62 ? 2.2 : 1;
     place(this.guides, i, b.x, b.y + 0.045 * b.up, b.z, b.w, 1, b.d * bold, b.turn);
   }
 
@@ -1154,7 +1155,8 @@ export class World {
     this.mat.pyramid.color.copy(c[this.level.def.pyramid || "path"]);
     // Light ground and water need stronger markings.
     const light = c.path.getHSL({}).l > 0.62;
-    this.pale = light || Boolean(this.level.waterAt(beat));
+    const wet = this.level.waterAt(beat);
+    this.pale = light || Boolean(wet && !wet.plain);
     this.ink.set(c.ink ?? this.level.def.ink ?? (light ? "#33291d" : "#ffffff"));
     this.mat.guide.color.copy(c.guide ?? this.ink);
     this.mat.b.emissive.copy(c.b).multiplyScalar(0.25);

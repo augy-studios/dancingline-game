@@ -1,0 +1,2232 @@
+diff --git a/main-site/README.md b/main-site/README.md
+index 17a005e..5f1eed1 100644
+--- a/main-site/README.md
++++ b/main-site/README.md
+@@ -43,6 +43,7 @@ The Dancing Line Fan-made PWA.
+ | `js/made/report.js` | The window for reporting a made level |
+ | `api/levels.js`, `api/_lib/made.js` | Shared levels and their songs, see "Shared levels" below |
+ | `js/made/moves.js` | How things in a player-made level move: the pose at any beat, and ready-made moves |
++| `js/game/pieces.js` | A built-in level's scenery split into pieces, so a player's copy can move, turn, size, colour and remove them |
+ | `js/game/made.js`, `things.js` | Scenery for player-made levels, and the library of things a player can put in one |
+ | `js/game/sculpt.js` | Low-poly modelling: blocks, rocks and crystals |
+ | `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |
+@@ -177,7 +178,7 @@ The rest of the file:
+ - `rise` entries with `squares: true` bring the path in one square at a time.
+ - `rise` entries with `how(u, i)` give the path their own way in: `[dx, dy, dz, rx, ry, rz, size]` for how far off piece `i` still is, with `u` going from 1 to 0.
+ - `rise` entries with `roll: true` turn each piece over about its length as it comes up.
+-- `unshown`: `{ from, until }` keeps the path from beat `from` on out of sight until beat `until`, to bring it in under a `veil`
++- `start`: the beat the level opens on, 0 or before, for a level whose song has an opening. `song.from` is still where beat 0 is.
+ - `crumble`: parts of the path that break away once the line has passed, as `{ from, to, when }`
+ - `tint`: `[from beat, colour]`, another path colour from that beat on
+ - `shade`: how dark the shadows are, from 0 to 1
+@@ -194,7 +195,7 @@ The rest of the file:
+ - `railGap`: how far the `rails` stand from the path
+ - `bed`: solid ground under the path, `{ y, from, to }`. Falling onto it crashes the line.
+ - `veil`: `[beat, colour, 0 to 1]` over the whole screen, for lightning or a fade
+-- `water`: `{ y, from, to }`, the height of the water, or a function of the level that returns it. Falling in ends the run with a splash.
++- `water`: `{ y, from, to }`, the height of the water, or a function of the level that returns it. Falling in ends the run with a splash. With `ebb` it sinks away over that many beats before `to`.
+ - `fog`: where the haze starts and ends, counted from the camera's distance
+ - `stage`: scenery with its own file, `first`, `piano`, `chaos`, `journey`, `racing`, `dazzling`, `skyline` or `made`. Leave out `scenery` then.
+ - `teaches`: `true` turns Guidance on until the player chooses otherwise
+diff --git a/main-site/js/editor/edit.js b/main-site/js/editor/edit.js
+index 6cf0017..7281ab6 100644
+--- a/main-site/js/editor/edit.js
++++ b/main-site/js/editor/edit.js
+@@ -40,7 +40,7 @@ export class Editor {
+     this.entry = entry;
+     this.info = song.info;
+     this.data = clean(entry.data);
+-    this.score = toScore(this.data.track, this.data.dir);
++    this.score = toScore(this.data.track, this.data.dir, this.data.start);
+     this.past = [JSON.stringify(this.data)];
+     this.now = 0;
+     this.item = null;
+@@ -49,12 +49,12 @@ export class Editor {
+     this.playing.on = false;
+     await this.view.setSong(song.mp3);
+     this.view.show();
+-    this.view.beat = 0;
++    this.view.beat = this.data.start;
+     this.view.free = false;
+     this.view.world.eye = null;
+     this.rebuild();
+-    this.time.scroll = -1;
+-    this.time.setBeat(0);
++    this.time.scroll = this.data.start - 1;
++    this.time.setBeat(this.data.start);
+     this.setTab("path");
+     this.setTool("move");
+     this.drawPlay();
+@@ -115,9 +115,9 @@ export class Editor {
+ 
+   restore(text) {
+     this.data = JSON.parse(text);
+-    this.score = toScore(this.data.track, this.data.dir);
++    this.score = toScore(this.data.track, this.data.dir, this.data.start);
+     this.item = null;
+-    this.ids = this.ids.filter((id) => this.data.things.some((t) => t.id === id));
++    this.ids = this.ids.filter((id) => (typeof id === "string" ? this.data.pieces : this.data.things.some((t) => t.id === id)));
+   }
+ 
+   step_(by) {
+@@ -214,10 +214,46 @@ export class Editor {
+     return this.item;
+   }
+ 
++  // What is picked: things the player added, and scenery pieces in the same shape
+   get things() {
++    return this.ids.map((id) => this.view.find(id)).filter(Boolean);
++  }
++
++  // Only the things the player added
++  get added() {
+     return this.data.things.filter((t) => this.ids.includes(t.id));
+   }
+ 
++  // Writes a scenery piece's new shape into the list of changes.
++  keep(piece, list = this.data.pieces) {
++    const change = {
++      key: piece.id, at: piece.at.map((n, i) => round(n - piece.home[i], 0)), turn: piece.turn, size: piece.size,
++      colour: piece.colour, ...(piece.gone && { gone: true }),
++    };
++    const i = list.findIndex((c) => c.key === piece.id);
++    if (i < 0) list.push(change);
++    else list[i] = change;
++  }
++
++  // Runs `work` on everything picked.
++  edit(work, tag = null) {
++    const pieces = this.things.filter((t) => t.piece);
++    return this.change("things", (d) => {
++      for (const t of d.things) if (this.ids.includes(t.id)) work(t);
++      for (const t of pieces) {
++        work(t);
++        this.keep(t, d.pieces);
++      }
++    }, tag);
++  }
++
++  // Back to how the level had them: the picked pieces, or all of them
++  putBack(all = false) {
++    if (all) this.select(this.ids.filter((id) => typeof id !== "string"));
++    this.change("things", (d) => { d.pieces = all ? [] : d.pieces.filter((c) => !this.ids.includes(c.key)); });
++    this.drawPanel();
++  }
++
+   get beat() {
+     return snapped(this.view.beat, this.step);
+   }
+@@ -233,9 +269,12 @@ export class Editor {
+   // Everything that is selected
+   drop() {
+     if (this.ids.length) {
+-      const gone = this.ids;
++      const gone = this.ids, pieces = this.things.filter((t) => t.piece);
+       this.ids = [];
+-      this.change("things", (d) => { d.things = d.things.filter((t) => !gone.includes(t.id)); });
++      this.change("things", (d) => {
++        d.things = d.things.filter((t) => !gone.includes(t.id));
++        for (const t of pieces) this.keep({ ...t, gone: true }, d.pieces);
++      });
+     } else if (this.item) {
+       const it = this.item;
+       this.item = null;
+@@ -268,8 +307,8 @@ export class Editor {
+   }
+ 
+   copy() {
+-    if (!this.ids.length) return;
+-    this.clip = copyOf(this.things);
++    if (!this.added.length) return void (this.ids.length && this.toast("Scenery pieces can't be copied"));
++    this.clip = copyOf(this.added);
+     this.toast(this.clip.length > 1 ? `Copied ${this.clip.length} things` : "Copied");
+   }
+ 
+@@ -298,9 +337,9 @@ export class Editor {
+     this.score = toScore(path.track, 0);
+     this.item = null;
+     this.change("path", (d) => {
+-      Object.assign(d, { speed: path.speed, width: path.width, seed: path.seed, difficulty: path.difficulty });
++      Object.assign(d, { start: 0, speed: path.speed, width: path.width, seed: path.seed, difficulty: path.difficulty });
+       d.song.bpm = path.bpm;
+-      d.song.from = path.start;
++      d.song.from = path.from;
+       d.song.length = this.info.duration;
+     });
+     this.drawPanel();
+@@ -373,7 +412,7 @@ export class Editor {
+     }
+     if (name === "pick") {
+       const { kind, item, b } = a;
+-      this.view.setBeat(Math.max(0, b));
++      this.view.setBeat(b);
+       this.time.setBeat(this.view.beat, false);
+       this.select(kind === "move" ? item.who : [], item);
+       this.setTab(kind === "look" ? "look" : kind === "camera" ? "camera" : kind === "move" ? "moves" : "path");
+@@ -491,7 +530,7 @@ export class Editor {
+       b("notes", "Listen from here (Space)", () => (busy ? this.view.stop() : this.view.listen())),
+       b("zoomout", "Show more of the song", () => this.time.setZoom(this.time.zoom / 1.5)),
+       b("zoomin", "Show less of the song", () => this.time.setZoom(this.time.zoom * 1.5)),
+-      b("restart", "Play from the start", () => this.play(0)),
++      b("restart", "Play from the start", () => this.play(this.data.start)),
+     );
+   }
+ 
+@@ -654,6 +693,7 @@ export class Editor {
+     hold.axis = axis;
+     hold.at = at;
+     hold.was = copyOf(this.things);
++    if (!at) return;
+     hold.scale = v.gizmo.group.scale.x;
+     hold.from = this.tool === "turn" ? around(v.ray.ray, at, axis) : axis < 0 ? 0 : along(v.ray.ray, at, axis);
+     hold.y0 = e.clientY;
+@@ -666,7 +706,7 @@ export class Editor {
+     v.aim(e.clientX, e.clientY);
+     const lone = was.length === 1;
+     for (const w of was) {
+-      const t = this.data.things.find((o) => o.id === w.id);
++      const t = w.piece ? copyOf(w) : this.data.things.find((o) => o.id === w.id);
+       if (this.tool === "move") {
+         let d = along(v.ray.ray, at, axis) - hold.from;
+         if (this.snap) d = lone ? round(w.at[axis] + d, 0.5) - w.at[axis] : round(d, 0.5);
+@@ -686,8 +726,10 @@ export class Editor {
+         const k = axis < 0 ? Math.exp((hold.y0 - e.clientY) / 130) : Math.max(0.05, 1 + (along(v.ray.ray, at, axis) - hold.from) / hold.scale);
+         for (const i of axis < 0 ? [0, 1, 2] : [axis]) t.size[i] = Math.max(0.05, Math.min(40, round(w.size[i] * k, this.snap ? 0.1 : 0)));
+       }
+-      v.world.made?.place?.(t.id, t);
++      if (w.piece) this.keep(t);
++      else v.world.made?.place?.(t.id, t);
+     }
++    if (was.some((w) => w.piece)) v.world.dressing?.set(this.data.pieces);
+     hold.moved = true;
+     v.dirty = true;
+     this.panelThings?.();
+@@ -719,7 +761,7 @@ export class Editor {
+     const go = {
+       z: held && (() => (e.shiftKey ? this.redo() : this.undo())), y: held && (() => this.redo()),
+       c: held && (() => this.copy()), v: held ? () => this.paste() : () => { v.setFree(!v.free); this.drawTools(); },
+-      d: held && (() => this.paste(this.things)), a: held && (() => { this.select(this.data.things.map((t) => t.id)); this.setTab("things"); }),
++      d: held && (() => this.paste(this.added)), a: held && (() => { this.select(this.data.things.map((t) => t.id)); this.setTab("things"); }),
+       w: () => this.setTool("move"), e: () => this.setTool("turn"), r: !held && (() => this.setTool("size")), x: () => this.setTool("delete"),
+       n: () => { this.snap = !this.snap; this.drawTools(); }, f: !held && (() => this.focus()),
+       delete: () => this.drop(), backspace: () => this.drop(), home: () => this.onTime("scrub", 0),
+@@ -735,6 +777,7 @@ export class Editor {
+ 
+   // Foot of a thing down on the ground, or level with the path
+   settle() {
++    // Only things the player added
+     const flat = this.data.ground ?? this.data.water ?? 0;
+     this.change("things", (d) => {
+       for (const t of d.things) if (this.ids.includes(t.id)) t.at[1] = flat - (sizeOf(t.kind)?.min[1] ?? 0) * t.size[1];
+diff --git a/main-site/js/editor/main.js b/main-site/js/editor/main.js
+index 767bde5..78a26d1 100644
+--- a/main-site/js/editor/main.js
++++ b/main-site/js/editor/main.js
+@@ -202,7 +202,7 @@ function settle(song, name) {
+       const { mp3, ...info } = song;
+       const data = clean({
+         v: 1, name: plan.name, maker, difficulty: path.difficulty, seed: path.seed,
+-        song: { id: null, bpm: path.bpm, from: path.start, length: song.duration },
++        song: { id: null, bpm: path.bpm, from: path.from, length: song.duration },
+         speed: path.speed, width: path.width, dir: 0, thick: 1.2, track: path.track, ground: -7, water: null,
+         rise: [], looks: [], cameras: [{ beat: 0, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 42, lead: 7 }], things: [], moves: [],
+       });
+diff --git a/main-site/js/editor/panels.js b/main-site/js/editor/panels.js
+index 666694c..1de4fd2 100644
+--- a/main-site/js/editor/panels.js
++++ b/main-site/js/editor/panels.js
+@@ -29,7 +29,7 @@ function chosen(ed) {
+   const change = (key, v) => { it[key] = v; ed.change("path", null, `${kind}-${key}`); };
+   return set(NAMES[kind],
+     two(
+-      num("Beat", it.b, (v) => { shift(ed.score, it, v); ed.view.at = it.b; ed.change("path", null, "beat"); }, { low: 0, step: ed.step || 0.05 }),
++      num("Beat", it.b, (v) => { shift(ed.score, it, v); ed.view.at = it.b; ed.change("path", null, "beat"); }, { low: ed.data.start, step: ed.step || 0.05 }),
+       turn && num("Path width after it", it.wide ?? ed.data.width, (v) => change("wide", v === ed.data.width ? null : v), { low: 1.2, high: 9, step: 0.1 }),
+       (kind === "jump" || kind === "flip") && num("Beats in the air", it.air, (v) => change("air", v), { low: 0.2, high: 8, step: 0.25 }),
+       kind === "jump" && num("Lands higher or lower", it.dy ?? 0, (v) => change("dy", v), { low: -12, high: 12, step: 0.5 }),
+@@ -84,7 +84,7 @@ function comingIn(ed) {
+   const rows = ed.data.rise.map((r, i) => {
+     const change = (key, v) => ed.change("path", (d) => { d.rise[i][key] = v; }, `rise-${i}-${key}`);
+     return el("div", { className: "stack" }, three(
+-      num("From beat", r.from, (v) => change("from", v), { low: 0 }), num("To beat", r.to, (v) => change("to", v), { low: 0 }),
++      num("From beat", r.from, (v) => change("from", v), { low: ed.data.start }), num("To beat", r.to, (v) => change("to", v), { low: ed.data.start }),
+       pick("It", r.way, [["up", "rises"], ["down", "drops in"]], (v) => change("way", v)),
+     ), btn("Remove", () => { ed.change("path", (d) => d.rise.splice(i, 1)); ed.drawPanel(); }, { ico: "trash" }));
+   });
+@@ -98,9 +98,10 @@ function comingIn(ed) {
+ 
+ function things(ed) {
+   const all = ed.things, one = all[0];
++  const scenery = all.filter((t) => t.piece);
+   const tile = (kind) => {
+     const box = el("button", { type: "button", className: "kind", onclick: () => {
+-      if (all.length && ed.swapping) {
++      if (all.length && ed.swapping && !scenery.length) {
+         ed.swapping = false;
+         ed.change("things", (d) => { for (const t of d.things) if (ed.ids.includes(t.id)) t.kind = kind; });
+       } else {
+@@ -120,7 +121,7 @@ function things(ed) {
+   const kinds = Object.keys(THINGS).filter((k) => THINGS[k].group === group);
+   const picked = one && (() => {
+     const same = (key) => all.every((t) => t[key] === one[key]);
+-    const put = (what, tag, work) => ed.change("things", (d) => { for (const t of d.things) if (ed.ids.includes(t.id)) work(t); }, `${what}-${tag}`);
++    const put = (what, tag, work) => ed.edit(work, `${what}-${tag}`);
+     // With several picked, the boxes show the first, and the rest move along with it.
+     const by = (key, i, v) => {
+       const d = v - ed.things[0][key][i];
+@@ -129,16 +130,26 @@ function things(ed) {
+     const place = xyz(one.at, (i, v) => by("at", i, v), { step: 0.5 }), turn = xyz(one.turn, (i, v) => by("turn", i, v), { step: 15 });
+     const size = xyz(one.size, (i, v) => put("size", i, (t) => { t.size[i] = v; }), { low: 0.05, high: 40, step: 0.1 });
+     ed.panelThings = () => { const t = ed.things[0]; if (t) { place.show(t.at); turn.show(t.turn); size.show(t.size); } };
+-    return set(all.length > 1 ? `${all.length} things` : THINGS[one.kind]?.name ?? one.kind,
++    const title = all.length > 1 ? `${all.length} things` : one.piece ? "Scenery piece" : THINGS[one.kind]?.name ?? one.kind;
++    const shape = [
+       note("Place"), place, note("Turned (degrees)"), turn, note("Size"), size,
+-      two(colour("Colour", one.colour ?? THINGS[one.kind]?.colour ?? "#ffffff", (v) => put("colour", 0, (t) => { t.colour = v; })),
++      two(colour("Colour", one.colour ?? one.shade ?? THINGS[one.kind]?.colour ?? "#ffffff", (v) => put("colour", 0, (t) => { t.colour = v; })),
+         btn("Own colour", () => { put("plain", 0, (t) => { t.colour = null; }); ed.drawPanel(); }, { off: same("colour") && one.colour === null })),
++    ];
++    if (scenery.length) {
++      const def = builtIn(ed.data.base);
++      return set(title, ...shape,
++        (def?.solids || def?.grounds) && note("Where the line stands or bumps stays put, even if you move what you see there."),
++        row(btn("Put it back as it was", () => ed.putBack()), btn("Delete", () => ed.drop(), { ico: "trash" })));
++    }
++    return set(title, ...shape,
+       row(btn("Double", () => ed.paste(ed.things), { ico: "copy" }), btn("Copy", () => ed.copy()), btn("Paste", () => ed.paste(), { off: !ed.clip.length })),
+       row(btn("Onto the ground", () => ed.settle()), btn("Swap for another", () => { ed.swapping = true; ed.toast("Pick what it should become"); })),
+       row(btn("Animate", () => ed.setTab("moves"), { ico: "play", kind: "btn-primary" }), btn("Delete", () => ed.drop(), { ico: "trash" })));
+   })();
+   return [
+     picked,
++    !one && ed.data.pieces ? sceneryNote(ed) : null,
+     ed.brush && set(`Placing: ${THINGS[ed.brush].name}`,
+       two(num("Height", ed.brushHeight ?? ed.data.ground ?? ed.data.water ?? 0, (v) => { ed.brushHeight = v; }, { step: 0.5 }),
+         num("Turned", ed.brushTurn ?? 0, (v) => { ed.brushTurn = v; }, { step: 15 })),
+@@ -150,6 +161,14 @@ function things(ed) {
+   ];
+ }
+ 
++// What has been done to the scenery, with a way back
++function sceneryNote(ed) {
++  const n = ed.data.pieces.length;
++  return set("Scenery",
++    note(n ? `${n} ${n === 1 ? "piece" : "pieces"} changed. Tap the scenery to change more.` : "Tap anything in the scenery to move, turn, size, colour or delete it."),
++    n ? btn("Put all scenery back", () => ed.putBack(true)) : null);
++}
++
+ const queue = [];
+ function pictureSoon(img, kind) {
+   queue.push([img, kind]);
+@@ -169,7 +188,9 @@ function next() {
+ 
+ function moves(ed) {
+   const { data } = ed;
+-  const mine = data.moves.filter((m) => m.who.some((id) => ed.ids.includes(id)));
++  // Scenery pieces can't be animated.
++  const ids = ed.ids.filter((id) => typeof id === "number");
++  const mine = data.moves.filter((m) => m.who.some((id) => ids.includes(id)));
+   const move = data.moves.includes(ed.item) ? ed.item : null;
+   const say = (m) => {
+     const parts = [m.at.some(Boolean) && "moves", m.turn.some(Boolean) && "turns", m.size !== 1 && (m.size > 1 ? "grows" : "shrinks")].filter(Boolean);
+@@ -177,7 +198,7 @@ function moves(ed) {
+   };
+   const list = (rows) => el("div", { className: "listed" }, ...rows.map((m) => {
+     const b = el("button", { type: "button", onclick: () => {
+-      ed.view.setBeat(Math.max(0, m.beat));
++      ed.view.setBeat(m.beat);
+       ed.time.setBeat(ed.view.beat);
+       ed.select(m.who, m);
+       ed.drawPanel();
+@@ -190,11 +211,11 @@ function moves(ed) {
+   show();
+   ed.panelBeat = show;
+   const add = (preset) => {
+-    const rows = preset.make({ things: ed.things, beat: ed.beat, over: presetLong || undefined, level: { bpm: data.song.bpm } });
++    const rows = preset.make({ things: ed.added, beat: ed.beat, over: presetLong || undefined, level: { bpm: data.song.bpm } });
+     if (ed.change("things", (d) => d.moves.push(...rows))) {
+-      ed.select(ed.ids);
++      ed.select(ids);
+       ed.drawPanel();
+-      ed.view.setBeat(Math.max(0, ed.beat - 1));
++      ed.view.setBeat(ed.beat - 1);
+       ed.view.listen();
+     }
+   };
+@@ -207,11 +228,11 @@ function moves(ed) {
+       two(num("Grows to (1: stays)", move.size, (v) => change("size", v), { low: 0.01, high: 100, step: 0.1 }), pick("Pace", move.ease, EASE_NAMES, (v) => change("ease", v)),
+         num("Again every (0: once)", move.every, (v) => change("every", v), { low: 0, high: 256 })),
+       tick("There and back", move.back, (on) => change("back", on)),
+-      row(btn("Watch it", () => { ed.view.setBeat(Math.max(0, move.beat - 1)); ed.view.listen(); }, { ico: "play" }), btn("Delete", () => ed.drop(), { ico: "trash" })));
++      row(btn("Watch it", () => { ed.view.setBeat(move.beat - 1); ed.view.listen(); }, { ico: "play" }), btn("Delete", () => ed.drop(), { ico: "trash" })));
+   })();
+-  if (!ed.ids.length) {
++  if (!ids.length) {
+     return [
+-      note("Tap a thing in the level to animate it. To pick several, turn on Pick several or hold Shift."),
++      note(ed.ids.length ? "Scenery pieces can't be animated. Pick a thing you added." : "Tap a thing in the level to animate it. To pick several, turn on Pick several or hold Shift."),
+       data.moves.length ? set("All moves", list(data.moves)) : null,
+     ];
+   }
+@@ -222,14 +243,14 @@ function moves(ed) {
+       two(...PRESETS.filter((p) => p.group === presetGroup).map((p) => btn(p.name, () => add(p)))),
+       num("Lasts (beats, 0: its own)", presetLong, (v) => { presetLong = v; }, { low: 0, high: 256, step: 0.5 }),
+       btn("A move of my own", () => {
+-        const m = { who: [...ed.ids], beat: ed.beat, over: 2, at: [0, 3, 0], turn: [0, 0, 0], size: 1, ease: "smooth", every: 0, back: true };
++        const m = { who: [...ids], beat: ed.beat, over: 2, at: [0, 3, 0], turn: [0, 0, 0], size: 1, ease: "smooth", every: 0, back: true };
+         if (!ed.change("things", (d) => d.moves.push(m))) return;
+         const text = JSON.stringify(m);
+-        ed.select(ed.ids, ed.data.moves.findLast((o) => JSON.stringify(o) === text) ?? null);
++        ed.select(ids, ed.data.moves.findLast((o) => JSON.stringify(o) === text) ?? null);
+         ed.drawPanel();
+       }, { ico: "plus" })),
+-    mine.length ? set(ed.ids.length > 1 ? "Their moves" : "Its moves", list(mine), btn("Delete all of these", () => {
+-      const gone = new Set(ed.ids);
++    mine.length ? set(ids.length > 1 ? "Their moves" : "Its moves", list(mine), btn("Delete all of these", () => {
++      const gone = new Set(ids);
+       ed.item = null;
+       ed.change("things", (d) => { for (const m of d.moves) m.who = m.who.filter((id) => !gone.has(id)); });
+       ed.drawPanel();
+@@ -276,7 +297,7 @@ function look(ed) {
+     }))),
+     set(now === data.looks[0] ? "Colours from the start" : `Colours from ${at(now.beat)}`,
+       three(paint("sky", "Sky"), paint("ground", "Ground"), paint("path", "Path"), paint("line", "Line"), paint("pads", "Jump pads"), paint("sun", "Sunlight"), now === data.looks[0] && paint("gem", "Gems")),
+-      now !== data.looks[0] && two(num("Starts at beat", now.beat, (v) => change("beat", v), { low: 0.1 }), num("Fades in over", now.over, (v) => change("over", v), { low: 0, high: 64 })),
++      now !== data.looks[0] && two(num("Starts at beat", now.beat, (v) => change("beat", v), { low: data.start + 0.1 }), num("Fades in over", now.over, (v) => change("over", v), { low: 0, high: 64 })),
+       row(btn("Change colours here", add, { ico: "plus" }), now !== data.looks[0] && btn("Delete", () => ed.drop(), { ico: "trash" }))),
+     start ? btn(`Back to the colours of ${start.name}`, () => { ed.item = null; ed.change("path", (d) => { d.looks = []; }); ed.drawPanel(); }) : set("Below the path", row1, row2),
+   ];
+@@ -314,7 +335,7 @@ function camera(ed) {
+       now.kind !== "3d" && slide("Around", now.yaw, -180, 180, 45, (v) => change("yaw", v), (v) => `${v}°`),
+       slide("Distance", now.dist, 8, 90, 1, (v) => change("dist", v)),
+       slide("Looks ahead", now.lead, -10, 30, 0.5, (v) => change("lead", v)),
+-      !first && two(num("Starts at beat", now.beat, (v) => change("beat", v), { low: 0.1 }), num("Glides over (beats)", now.over, (v) => change("over", v), { low: 0, high: 64 })),
++      !first && two(num("Starts at beat", now.beat, (v) => change("beat", v), { low: data.start + 0.1 }), num("Glides over (beats)", now.over, (v) => change("over", v), { low: 0, high: 64 })),
+       row(btn("New camera here", () => add(), { ico: "plus" }), !first && btn("Delete", () => ed.drop(), { ico: "trash" })),
+       ed.view.free && now.kind === "3d" && btn("Use the angle I see now", () => {
+         const { yaw, pitch, dist } = ed.view.eye;
+@@ -331,27 +352,41 @@ function camera(ed) {
+ 
+ /* Level */
+ 
++const SCENERY = [
++  ["keep", "Keep it as it is", "The level's own scenery, unchanged."],
++  ["pieces", "Edit its pieces", "Tap anything in it to move, turn, size, colour or delete it."],
++  ["out", "Leave it out", "Only the path, the colours and the camera stay, for a world of your own."],
++];
++
++function scenery(ed, from, way) {
++  ed.select();
++  ed.change("path", (d) => {
++    d.base = way === "out" ? null : from.id;
++    if (way === "pieces") d.pieces ??= [];
++    else delete d.pieces;
++    if (way !== "out") return;
++    if (!d.looks.length) d.looks = looksOf(from);
++    if (!d.cameras.length) d.cameras = camerasOf(from);
++    d.thick ??= 1.2;
++    d.ground ??= -7;
++  });
++  ed.drawPanel();
++}
++
+ function whole(ed) {
+   const { data, info } = ed;
+   const change = (what, key, v, tag = key) => ed.change(what, (d) => { d[key] = v; }, tag);
+   const start = builtIn(data.base), from = builtIn(data.song.base);
+   const song = (key, v) => ed.change("path", (d) => { d.song[key] = v; }, key);
++  const now = !start ? "out" : data.pieces ? "pieces" : "keep";
+   return [
+     set("Name", words("Level name", data.name, 40, (v) => { if (v.trim()) change("none", "name", v); }), words("Made by", data.maker, 20, (v) => { ed.keepMaker?.(v); change("none", "maker", v); }, "Your name, if you like"),
+       slide("Difficulty shown", data.difficulty, 1, 5, 1, (v) => change("none", "difficulty", v))),
+     from && set(`Made from ${from.name}`,
+-      tick("Keep its scenery", Boolean(start), (on) => {
+-        ed.select();
+-        ed.change("path", (d) => {
+-          d.base = on ? from.id : null;
+-          if (on) return;
+-          if (!d.looks.length) d.looks = looksOf(from);
+-          if (!d.cameras.length) d.cameras = camerasOf(from);
+-          d.thick ??= 1.2;
+-          d.ground ??= -7;
+-        });
+-        ed.drawPanel();
+-      }, "Off: only the path, the colours and the camera stay, for a world of your own"),
++      el("div", { className: "stack" }, ...SCENERY.map(([way, text]) => btn(text, () => scenery(ed, from, way), { press: way === now }))),
++      note(SCENERY.find(([way]) => way === now)[2]),
++      data.pieces?.length ? note("Choosing another way drops your changes to the scenery. Undo brings them back.") : null,
++      data.pieces?.length ? btn("Put all scenery back", () => ed.putBack(true)) : null,
+       start && note("The scenery was made for the original path. Where you change the path a lot, it may no longer fit.")),
+     set("The line and its path",
+       two(num("Speed", data.speed, (v) => change("path", "speed", v), { low: 5, high: 22, step: 0.5 }), num("Path width", data.width, (v) => change("path", "width", v), { low: 1.2, high: 9, step: 0.1 })),
+@@ -364,7 +399,7 @@ function whole(ed) {
+       row(btn("Half as many", () => { song("bpm", data.song.bpm / 2); ed.drawPanel(); }, { off: data.song.bpm < 60 }), btn("Twice as many", () => { song("bpm", data.song.bpm * 2); ed.drawPanel(); }, { off: data.song.bpm > 160 })),
+       note(`Found ${Math.round(info.bpm * 10) / 10} beats a minute. Listen with the note button: the lines on the timeline should fall on the beat.`)),
+     set("How it holds up", ed.problem ? el("p", { className: "wrong", textContent: ed.problem }) : note("The line can get through from start to pyramid."),
+-      note(`${ed.score.turns.length} turns, ${ed.score.marks.filter((m) => m.kind === "gem").length} gems, ${ed.score.marks.filter((m) => m.kind === "crown").length} crowns, ${Math.round((ed.score.end * 60) / data.song.bpm)} seconds.`)),
++      note(`${ed.score.turns.length} turns, ${ed.score.marks.filter((m) => m.kind === "gem").length} gems, ${ed.score.marks.filter((m) => m.kind === "crown").length} crowns, ${Math.round(((ed.score.end - ed.score.start) * 60) / data.song.bpm)} seconds.`)),
+     keys(),
+   ];
+ }
+diff --git a/main-site/js/editor/path.js b/main-site/js/editor/path.js
+index dd81993..00c1558 100644
+--- a/main-site/js/editor/path.js
++++ b/main-site/js/editor/path.js
+@@ -1,6 +1,6 @@
+ // The path as the editor changes it: turns and marks by beat, rather than straights.
+ //
+-// { dir, wide, end, turns: [{ b, wide?, wall? }], marks: [{ kind, b, ... }] }
++// { dir, wide, start, end, turns: [{ b, wide?, wall? }], marks: [{ kind, b, ... }] }
+ //   wide   path width from the start, or from that turn on, null for the level's own
+ //   marks  gem, crown, jump { air, dy, high }, flip { air }, drop { down } and glide { air, down }
+ // `over`, on some built-in levels, makes a straight longer than the line needs.
+@@ -10,9 +10,9 @@ const LEAST = 0.1; // beats between two turns
+ const byBeat = (a, b) => a.b - b.b;
+ const rows = (v) => (!v ? [] : Array.isArray(v[0]) ? v : [v]);
+ 
+-export function toScore(track, dir = 0) {
+-  const score = { dir, wide: null, end: 0, turns: [], marks: [] };
+-  let beat = 0;
++export function toScore(track, dir = 0, start = 0) {
++  const score = { dir, wide: null, start, end: 0, turns: [], marks: [] };
++  let beat = start;
+   track.forEach((straight, i) => {
+     const s = typeof straight === "number" ? { b: straight } : straight;
+     const wide = s.w ?? null;
+@@ -34,10 +34,10 @@ export function toScore(track, dir = 0) {
+ }
+ 
+ export function toTrack(score) {
+-  const turns = score.turns.filter((t) => t.b >= LEAST && t.b <= score.end - LEAST).sort(byBeat)
++  const turns = score.turns.filter((t) => t.b >= score.start + LEAST && t.b <= score.end - LEAST).sort(byBeat)
+     .filter((t, i, all) => !i || t.b - all[i - 1].b >= LEAST - 1e-6);
+   const track = [];
+-  let from = 0;
++  let from = score.start;
+   for (let i = 0; i <= turns.length; i++) {
+     const last = i === turns.length;
+     // Rounded against the sum so far, so a long level never drifts off its song.
+@@ -66,7 +66,7 @@ export function toTrack(score) {
+ }
+ 
+ export function addTurn(score, b) {
+-  if (b < LEAST || b > score.end - LEAST || score.turns.some((t) => Math.abs(t.b - b) < LEAST)) return null;
++  if (b < score.start + LEAST || b > score.end - LEAST || score.turns.some((t) => Math.abs(t.b - b) < LEAST)) return null;
+   const wide = score.turns.findLast((t) => t.b < b)?.wide ?? score.wide;
+   const turn = { b: tidy(b), wide, wall: false };
+   score.turns.push(turn);
+@@ -78,10 +78,10 @@ export function addTurn(score, b) {
+ export function shift(score, item, b) {
+   if (score.turns.includes(item)) {
+     const i = score.turns.indexOf(item);
+-    const low = (score.turns[i - 1]?.b ?? 0) + LEAST, high = (score.turns[i + 1]?.b ?? score.end) - LEAST;
++    const low = (score.turns[i - 1]?.b ?? score.start) + LEAST, high = (score.turns[i + 1]?.b ?? score.end) - LEAST;
+     item.b = tidy(Math.max(low, Math.min(high, b)));
+   } else {
+-    item.b = tidy(Math.max(0, Math.min(score.end - LEAST, b)));
++    item.b = tidy(Math.max(score.start, Math.min(score.end - LEAST, b)));
+     score.marks.sort(byBeat);
+   }
+ }
+@@ -93,7 +93,7 @@ export function remove(score, item) {
+ 
+ export function addMark(score, mark) {
+   const m = { ...mark, b: tidy(mark.b) };
+-  if (m.b < 0 || m.b > score.end - LEAST || score.marks.some((o) => o.kind === m.kind && Math.abs(o.b - m.b) < 0.05)) return null;
++  if (m.b < score.start || m.b > score.end - LEAST || score.marks.some((o) => o.kind === m.kind && Math.abs(o.b - m.b) < 0.05)) return null;
+   score.marks.push(m);
+   score.marks.sort(byBeat);
+   return m;
+diff --git a/main-site/js/editor/remake.js b/main-site/js/editor/remake.js
+index 0b8dc20..505d5f1 100644
+--- a/main-site/js/editor/remake.js
++++ b/main-site/js/editor/remake.js
+@@ -12,7 +12,7 @@ export function remake(def, { maker = "", length = 0 } = {}) {
+   return clean({
+     v: 1, name: `My ${def.name}`.slice(0, 40), maker, difficulty: def.difficulty, seed: def.seed, base: def.id,
+     song: { id: null, base: def.id, bpm: def.bpm, from: def.song.from ?? 0, length },
+-    speed: def.speed, width: def.width, dir: def.dir ?? 0, thick: null, track: def.track,
++    speed: def.speed, width: def.width, start: def.start ?? 0, dir: def.dir ?? 0, thick: null, track: def.track,
+     rise: [], ground: null, water: null, looks: [], cameras: [], things: [], moves: [],
+   });
+ }
+@@ -30,14 +30,15 @@ const WIDE = Math.tan((40 * Math.PI) / 180) / Math.tan((18 * Math.PI) / 180); //
+ 
+ // The built-in camera's way as camera points
+ export function camerasOf(def) {
++  const start = def.start ?? 0;
+   const rows = def.flight
+     ? def.flight.map(([beat, yaw, pitch, dist, lead = 0]) => ({ beat, yaw, pitch, dist: dist * WIDE, lead }))
+-    : (def.camera ?? [{ beat: 0 }]).map((c) => ({ ...c, dist: (c.dist ?? 34) * (Math.tan(((c.fov ?? 36) * Math.PI) / 360) / Math.tan((18 * Math.PI) / 180)) }));
++    : (def.camera ?? [{ beat: start }]).map((c) => ({ ...c, dist: (c.dist ?? 34) * (Math.tan(((c.fov ?? 36) * Math.PI) / 360) / Math.tan((18 * Math.PI) / 180)) }));
+   const every = Math.ceil(rows.length / MOST.cameras);
+   return rows.filter((r, i) => i % every === 0).map((r, i, all) => {
+     // A flight reaches each point at its beat, a camera point sets off at its own.
+-    const before = def.flight && i ? Math.max(0, all[i - 1].beat) : r.beat;
+-    const point = { beat: Math.max(0, before), over: def.flight && i ? Math.min(64, Math.max(0, r.beat - before)) : r.over ?? 0, kind: r.kind ?? "3d" };
++    const before = def.flight && i ? Math.max(start, all[i - 1].beat) : r.beat;
++    const point = { beat: Math.max(start, before), over: def.flight && i ? Math.min(64, Math.max(0, r.beat - before)) : r.over ?? 0, kind: r.kind ?? "3d" };
+     for (const [key, low, high] of [["yaw", -720, 720], ["pitch", 5, 90], ["dist", 8, 90], ["lead", -10, 30]]) if (r[key] != null) point[key] = Math.max(low, Math.min(high, r[key]));
+     return point;
+   }).filter((p, i, all) => !i || p.beat !== all[i - 1].beat);
+diff --git a/main-site/js/editor/suggest.js b/main-site/js/editor/suggest.js
+index 3a8177f..1e808d1 100644
+--- a/main-site/js/editor/suggest.js
++++ b/main-site/js/editor/suggest.js
+@@ -108,8 +108,8 @@ function chooseTurns(song, found, level, first, last, timeOf) {
+  * difficulty  1 to 5
+  * from, to    seconds of the song the level covers
+  *
+- * Gives { bpm, speed, width, seed, difficulty, start, track }, the level file fields.
+- * Beat 0 of the track is `start` seconds into the song.
++ * Gives { bpm, speed, width, seed, difficulty, from, track }, the level file fields.
++ * Beat 0 of the track is `from` seconds into the song.
+  */
+ export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration, seed = 1 } = {}) {
+   const level = Math.max(0, Math.min(4, Math.round(difficulty) - 1));
+@@ -181,7 +181,7 @@ export function suggestPath(song, { difficulty = 3, from = 0, to = song.duration
+   }
+ 
+   return {
+-    bpm: song.bpm, speed, width, seed, difficulty: level + 1, start,
++    bpm: song.bpm, speed, width, seed, difficulty: level + 1, from: start,
+     track: track.map((s) => (s.gem == null && s.jump == null && s.lantern == null ? s.b : s)),
+   };
+ }
+diff --git a/main-site/js/editor/timeline.js b/main-site/js/editor/timeline.js
+index c1b1284..b671d2c 100644
+--- a/main-site/js/editor/timeline.js
++++ b/main-site/js/editor/timeline.js
+@@ -41,7 +41,7 @@ export class Timeline {
+   at(x) { return x / this.zoom + this.scroll; }
+ 
+   scrollBy(px) {
+-    this.scroll = Math.max(-2, Math.min(this.score.end + 2 - Math.min(this.score.end, (this.wide * 0.5) / this.zoom), this.scroll + px / this.zoom));
++    this.scroll = Math.max(this.score.start - 2, Math.min(this.score.end + 2 - Math.min(this.score.end, (this.wide * 0.5) / this.zoom), this.scroll + px / this.zoom));
+     this.draw();
+   }
+ 
+@@ -136,7 +136,7 @@ export class Timeline {
+     }
+ 
+     // Beats, bars and numbers
+-    const first = Math.max(0, Math.floor(this.scroll)), last = Math.min(score.end, this.at(w));
++    const first = Math.max(score.start, Math.floor(this.scroll)), last = Math.min(score.end, this.at(w));
+     const every = [1, 4, 16, 64].find((n) => n * this.zoom >= 34) ?? 256;
+     g.font = "10px Quicksand, sans-serif";
+     g.textAlign = "left";
+@@ -153,7 +153,7 @@ export class Timeline {
+     }
+     g.globalAlpha = 0.12;
+     g.fillRect(this.x(score.end), 0, w, h);
+-    if (this.scroll < 0) g.fillRect(0, 0, this.x(0), h);
++    if (this.scroll < score.start) g.fillRect(0, 0, this.x(score.start), h);
+ 
+     // What is placed on it
+     g.textAlign = "center";
+diff --git a/main-site/js/editor/view.js b/main-site/js/editor/view.js
+index 88a1b6b..ada0320 100644
+--- a/main-site/js/editor/view.js
++++ b/main-site/js/editor/view.js
+@@ -71,12 +71,14 @@ export class View {
+     const level = compileLevel(toDef(data));
+     this.data = data;
+     this.level = level;
+-    this.audio.from = data.song.from;
++    this.audio.from = data.song.from + level.begin;
+     this.world.build(level, this.line);
+     this.game.level = level;
+     this.game.song = this.audio.song;
+     this.snap();
+     this.dirty = true;
++    // Scenery pieces are only known once a frame has been drawn.
++    if (this.world.dressing && this.on) this.draw(0);
+   }
+ 
+   // Things and moves only, which is much quicker
+@@ -84,6 +86,7 @@ export class View {
+     this.data = data;
+     this.world.made?.sync?.(data);
+     this.level.def.made = data;
++    this.world.dressing?.set(data.pieces);
+     this.dirty = true;
+   }
+ 
+@@ -118,7 +121,7 @@ export class View {
+   }
+ 
+   setBeat(beat) {
+-    this.beat = Math.max(0, Math.min(this.level.beats, beat));
++    this.beat = Math.max(this.level.start, Math.min(this.level.beats, beat));
+     this.snap();
+     this.dirty = true;
+   }
+@@ -168,7 +171,7 @@ export class View {
+     if (this.mode === "play") return; // the game draws itself
+     let player = null;
+     if (this.mode === "listen" || this.mode === "record") {
+-      const heard = this.audio.time();
++      const played = this.audio.time(), heard = played === null ? null : played + this.level.begin;
+       this.clock += wall;
+       if (heard !== null && heard > this.since) this.clock += Math.abs(heard - this.clock) > 0.12 ? heard - this.clock : (heard - this.clock) * 0.1;
+       this.beat = this.clock / this.level.spb;
+@@ -203,13 +206,18 @@ export class View {
+     this.dirty = true;
+   }
+ 
++  // A picked thing, or a scenery piece in the same shape
++  find(id) {
++    return typeof id === "string" ? this.world.dressing?.thing(id) ?? null : this.data.things.find((t) => t.id === id) ?? null;
++  }
++
+   middle() {
+-    const all = this.data.things.filter((t) => this.picked.includes(t.id));
++    const all = this.picked.map((id) => this.find(id)).filter((t) => t && !t.gone);
+     return all.length ? [0, 1, 2].map((i) => all.reduce((sum, t) => sum + t.at[i], 0) / all.length) : null;
+   }
+ 
+   mark(moving) {
+-    const boxes = moving ? [] : this.picked.map((id) => this.world.made?.box?.(id)).filter(Boolean);
++    const boxes = moving ? [] : this.picked.map((id) => (typeof id === "string" ? this.world.dressing?.box(id) : this.world.made?.box?.(id))).filter(Boolean);
+     this.outline.visible = boxes.length > 0;
+     if (boxes.length) {
+       this.outline.geometry.dispose();
+@@ -235,13 +243,24 @@ export class View {
+     return this.ray;
+   }
+ 
+-  // The nearest thing under the pointer, or null
++  // The nearest thing or scenery piece under the pointer, or null. A thing wins a tie.
+   thingAt(x, y) {
+-    return this.world.made?.pick?.(this.aim(x, y)) ?? null;
++    const ray = this.aim(x, y);
++    const thing = this.world.made?.pick?.(ray) ?? null;
++    const piece = this.world.dressing?.pick(ray) ?? null;
++    if (!piece) return thing;
++    if (thing && thing.point.distanceTo(ray.ray.origin) <= piece.distance + 0.05) return thing;
++    // The path in front of the scenery is still picked as path.
++    const path = this.pathAt(x, y);
++    return path && path.t < piece.distance - 0.05 ? thing : piece;
+   }
+ 
+   // The beat of the path under the pointer, or null
+   beatAt(x, y) {
++    return this.pathAt(x, y)?.beat ?? null;
++  }
++
++  pathAt(x, y) {
+     const { origin: o, direction: d } = this.aim(x, y).ray;
+     let best = null;
+     for (const s of this.level.segments.slice(0, -1)) {
+@@ -253,7 +272,7 @@ export class View {
+         if (a >= -s.h && a <= s.len && Math.abs(across) <= s.h + 0.3) best = { t, beat: s.beat + Math.max(0, a) / this.level.upb };
+       }
+     }
+-    return best?.beat ?? null;
++    return best;
+   }
+ 
+   // Where the pointer meets a flat height
+@@ -297,12 +316,12 @@ export class View {
+   begin(mode) {
+     this.stop();
+     this.audio.unlock();
+-    if (this.beat >= this.level.beats - 1) this.setBeat(0);
++    if (this.beat >= this.level.beats - 1) this.setBeat(this.level.start);
+     this.mode = mode;
+     this.clock = this.since = this.beat * this.level.spb;
+     if (!this.free) this.snap();
+     this.world.clearTrail();
+-    this.audio.play(this.audio.song, this.clock);
++    this.audio.play(this.audio.song, this.clock - this.level.begin);
+     this.emit("mode", mode);
+   }
+ 
+@@ -316,7 +335,7 @@ export class View {
+   }
+ 
+   // Tries the level out from a beat, with the real rules.
+-  play(beat = 0) {
++  play(beat = this.level.start) {
+     this.stop();
+     const { game } = this;
+     this.audio.unlock();
+@@ -328,7 +347,7 @@ export class View {
+     this.gizmo.put(null);
+     game.graphics ??= "ultra";
+     game.toStart();
+-    if (beat > 0) {
++    if (beat > this.level.start) {
+       // On a straight, never halfway through a jump
+       const seg = this.level.segments.slice(0, -1).findLast((s) => s.beat <= beat) ?? this.level.segments[0];
+       const a = (beat - seg.beat) * this.level.upb;
+diff --git a/main-site/js/game/audio.js b/main-site/js/game/audio.js
+index c646c33..c410a51 100644
+--- a/main-site/js/game/audio.js
++++ b/main-site/js/game/audio.js
+@@ -57,13 +57,13 @@ export class AudioEngine {
+     return this.songs.get(id);
+   }
+ 
+-  // A level may start `from` seconds into its recording and `fade` out as it ends.
++  // A level's beat 0 is `from` seconds into its recording, which may `fade` out as it ends.
+   cut(buffer, level) {
+     const { from = 0, fade = 0 } = level.def.song;
+     if (!from && !fade) return buffer;
+     const rate = buffer.sampleRate;
+-    const start = Math.round(from * rate);
+-    const length = Math.min(buffer.length - start, Math.ceil((level.duration + Math.max(TAIL, fade - 1)) * rate));
++    const start = Math.max(0, Math.round((from + level.begin) * rate));
++    const length = Math.min(buffer.length - start, Math.ceil((level.length + Math.max(TAIL, fade - 1)) * rate));
+     const out = this.ctx.createBuffer(buffer.numberOfChannels, length, rate);
+     const tail = Math.min(length, Math.round(fade * rate)), rise = start ? Math.round(0.01 * rate) : 0;
+     for (let c = 0; c < buffer.numberOfChannels; c++) {
+@@ -89,7 +89,8 @@ export class AudioEngine {
+         worker.terminate();
+         reject(new Error(e.message || "song worker failed"));
+       };
+-      worker.postMessage(def);
++      // Functions can't be sent to a worker, and the song needs none of them.
++      worker.postMessage(Object.fromEntries(Object.entries(def).filter(([, v]) => typeof v !== "function")));
+     });
+   }
+ 
+diff --git a/main-site/js/game/dazzling/balloon.js b/main-site/js/game/dazzling/balloon.js
+index 35195cf..7561c59 100644
+--- a/main-site/js/game/dazzling/balloon.js
++++ b/main-site/js/game/dazzling/balloon.js
+@@ -1,5 +1,5 @@
+ // The story of the night: a red balloon slips off its post as the gates open and leads the line
+-// through the fair. Its glow is all that shows when the power goes, and at the end it joins the others.
++// through the fair. At the end it joins the others.
+ 
+ import {
+   CylinderGeometry, IcosahedronGeometry, Matrix4, Mesh, OctahedronGeometry, PlaneGeometry, Quaternion, Vector3,
+@@ -111,14 +111,12 @@ export function balloon(kit) {
+       top.copy(end);
+     }
+     cord.instanceMatrix.needsUpdate = true;
+-    // Brightest in the dark of the power cut
+-    const dark = ease(beat, 140, 3) * (1 - ease(beat, 150, 8));
+     const night = ease(beat, 40, 80);
+     // just in front of the balloon, so its middle glows too
+     glow.position.copy(here).lerp(world.camera.position, 1.1 / here.distanceTo(world.camera.position));
+     glow.quaternion.copy(world.camera.quaternion);
+-    glow.scale.setScalar(2 + night * 0.8 + dark * 1.2);
+-    glowMat.color.set("#ff3a4a").multiplyScalar(0.16 + night * 0.22 + dark * 0.5);
++    glow.scale.setScalar(2 + night * 0.8);
++    glowMat.color.set("#ff3a4a").multiplyScalar(0.16 + night * 0.22);
+   });
+ 
+   others(kit);
+diff --git a/main-site/js/game/dazzling/fair.js b/main-site/js/game/dazzling/fair.js
+index db662af..db9dd6f 100644
+--- a/main-site/js/game/dazzling/fair.js
++++ b/main-site/js/game/dazzling/fair.js
+@@ -255,7 +255,7 @@ export function fair(kit) {
+   strongmen(kit, [[154, 9], [162, -9]]);
+   teacups(kit, 19, -12, 2, 44);
+   teacups(kit, 37, 13, 18, 56);
+-  teacups(kit, 158, 16, 140, 184);
++  teacups(kit, 158, 16, 122, 184);
+   runaway(kit);
+   cannon(kit, 49, -12, 36, 62);
+   cannon(kit, 208, 13, 196, 226);
+diff --git a/main-site/js/game/dazzling/tunnel.js b/main-site/js/game/dazzling/tunnel.js
+index a40f630..55892b0 100644
+--- a/main-site/js/game/dazzling/tunnel.js
++++ b/main-site/js/game/dazzling/tunnel.js
+@@ -7,11 +7,11 @@ import { Sculpt } from "../sculpt.js";
+ import { floating } from "./lake.js";
+ import { ease, ramp } from "./anim.js";
+ 
+-const FROM = 110, TO = 146;
++const FROM = 110, TO = 146, LAST = TO + 9;
+ const TONES = ["#ffb45e", "#ff6f9e", "#63e0ff", "#b98cff"];
+ 
+-// The power goes out down the tunnel, one pair of lanterns after another.
+-const gone = (beat) => 139.5 + Math.max(0, beat - 134) * 0.25;
++// Each pair of lanterns fades once the line is well past it.
++const gone = (beat) => beat + 7;
+ 
+ export function tunnel(kit) {
+   const { world, centre, part, move, cloth, bulbMat } = kit;
+@@ -38,9 +38,9 @@ export function tunnel(kit) {
+     }
+   }
+   const frames = world.instanced(shape.geometry(), cloth, ribs.length);
+-  part(FROM - 4, TO + 2, [frames]);
++  part(FROM - 4, LAST, [frames]);
+   // Curls up as the line comes, then sways, slowly.
+-  move(FROM - 4, TO + 2, (b) => {
++  move(FROM - 4, LAST, (b) => {
+     ribs.forEach((r, i) => {
+       const k = world.calm ? 1 : ease(b, r.beat - 11, 3.5);
+       r.rz = -(1 - k) * 1.5 - (world.calm ? 0 : Math.sin((Math.PI * (b + r.beat / 2)) / 4) * 0.012);
+@@ -74,9 +74,9 @@ export function tunnel(kit) {
+     }
+   }
+   const golds = world.instanced(gilt.geometry(), cloth, panes.length);
+-  part(FROM - 4, TO + 2, [golds]);
++  part(FROM - 4, LAST, [golds]);
+   // Each rises from the water, and a wave of them flips over every two bars.
+-  move(FROM - 4, TO + 2, (b) => {
++  move(FROM - 4, LAST, (b) => {
+     panes.forEach((m, i) => {
+       const up = world.calm ? 1 : ease(b, m.beat - 11, 2.5);
+       const wave = 120 + (m.beat - 115) / 8;
+@@ -96,8 +96,8 @@ export function tunnel(kit) {
+   panes.forEach((m, i) => glass.setColorAt(i, c.set("#1a1c48")));
+   const glints = world.instanced(new BoxGeometry(0.08, 5.6, 0.22), glass.material, panes.length * 2);
+   for (let i = 0; i < glints.count; i++) glints.setColorAt(i, c.set("#4a5cc8"));
+-  part(FROM - 4, TO + 2, [glass, glints]);
+-  move(FROM - 4, TO + 2, (b) => {
++  part(FROM - 4, LAST, [glass, glints]);
++  move(FROM - 4, LAST, (b) => {
+     panes.forEach((m, i) => {
+       put(glass, i, m.x, m.y, m.z, 1, 1, 1, m.turn);
+       for (let k = 0; k < 2; k++) {
+@@ -115,13 +115,13 @@ export function tunnel(kit) {
+     caps.setColorAt(i, c.set("#ffe0a0"));
+     bodies.setColorAt(i, c.set(h.colour));
+   });
+-  part(FROM - 4, TO + 2, [bodies, caps]);
+-  move(FROM - 4, TO + 2, (b) => {
++  part(FROM - 4, LAST, [bodies, caps]);
++  move(FROM - 4, LAST, (b) => {
+     hang(b);
+     hung.forEach((h, i) => {
+       put(bodies, i, h.x, h.y, h.z, 1);
+       put(caps, i, h.x, h.y - 0.45, h.z, 1);
+-      // A soft wave of light down the tunnel, until the power goes
++      // A soft wave of light down the tunnel
+       const on = world.calm ? Number(b >= h.beat - 7) : ease(b, h.beat - 8, 2);
+       const wave = world.calm ? 0 : Math.max(0, Math.cos((Math.PI * (h.beat / 2 - b)) / 2)) ** 2;
+       const off = world.calm ? 0 : ease(b, gone(h.beat), 1);
+@@ -132,7 +132,7 @@ export function tunnel(kit) {
+     bodies.instanceMatrix.needsUpdate = caps.instanceMatrix.needsUpdate = true;
+     bodies.instanceColor.needsUpdate = caps.instanceColor.needsUpdate = true;
+   });
+-  kit.halos(FROM - 4, TO + 2, hung.map((h) => Object.assign(h, { size: 1.5, strength: 0.42, wake: h.beat - 5, off: gone(h.beat), slow: true })));
+-  kit.shine(FROM - 4, TO + 2, under);
++  kit.halos(FROM - 4, LAST, hung.map((h) => Object.assign(h, { size: 1.5, strength: 0.42, wake: h.beat - 5, off: gone(h.beat), slow: true })));
++  kit.shine(FROM - 4, LAST, under);
+   floating(kit, FROM, TO, 26, 13, 24);
+ }
+diff --git a/main-site/js/game/dazzling/wheels.js b/main-site/js/game/dazzling/wheels.js
+index 032fdb0..25834c6 100644
+--- a/main-site/js/game/dazzling/wheels.js
++++ b/main-site/js/game/dazzling/wheels.js
+@@ -177,7 +177,7 @@ export function wheels(kit) {
+   wheel(kit, first, 13, 13, 44, 84, true);
+   // The great wheel itself, which the climb goes up beside
+   const great = kit.beside(194, 26, 10);
+-  wheel(kit, great, 17, 17, 140, 208.3, false, 196, 152);
++  wheel(kit, great, 17, 17, 122, 208.3, false, 196, 152);
+   spray(kit, Array.from({ length: 12 }, (_, i) => {
+     const gone = i < 2 ? i * i * 1.4 : (i - 2) * 5.6 + 5.6;
+     return { beat: 196 + i, x: great.x + gone * 0.79, y: -0.4, z: great.z + gone * 0.61, colour: ["#ffd27a", "#ffffff", "#b98cff"], speed: 7, up: 7, fall: 14, size: 0.36 };
+@@ -185,8 +185,8 @@ export function wheels(kit) {
+   hoops(kit, [182, 190, 198, 206]);
+   const { draw, cloth, pick, rand } = kit;
+   const near = [], stand = [], flags = [];
+-  draw(143.55, 208.3, (s) => trestle(kit, s, 176, 207, -0.7), cloth, false);
+-  draw(140, 208.3, (s) => {
++  draw(122, 208.3, (s) => trestle(kit, s, 176, 207, -0.7), cloth, false);
++  draw(122, 208.3, (s) => {
+     for (const [beat, across, r, style] of [
+       [150, 11, 3.2, 0], [153, -12, 3, 1], [160, 14, 4, 2], [164, -10, 2.8, 3], [172, -14, 3.8, 0], [176, 13, 3, 1],
+       [184, -12, 3, 2], [194, -15, 4, 3], [202, -11, 3, 0], [206, 15, 3.6, 2],
+@@ -223,13 +223,13 @@ export function wheels(kit) {
+       }
+     }
+   }, cloth, false);
+-  pitch(kit, stand, 140, 208.3);
+-  unroll(kit, flags, 140, 180);
+-  kit.light(140, 208.3);
+-  kit.bulbs(140, 208.3, near);
++  pitch(kit, stand, 122, 208.3);
++  unroll(kit, flags, 122, 180);
++  kit.light(122, 208.3);
++  kit.bulbs(122, 208.3, near);
+   beams(kit, [[176, 26], [184, -20], [196, -24], [204, 30], [212, -22]].map(([b, across], i) => ({ ...kit.beside(b, across, 10), colour: COLOURS[i % 4] })), 168, 208.3);
+ 
+-  carousel(kit, 166, -12, 144, 192, 160);
++  carousel(kit, 166, -12, 122, 192, 160);
+   carousel(kit, 199, -13, 172, 208.3, 193);
+ 
+   const last = kit.beside(248, 26, 20);
+diff --git a/main-site/js/game/decals.js b/main-site/js/game/decals.js
+index d1b20ca..ff1834e 100644
+--- a/main-site/js/game/decals.js
++++ b/main-site/js/game/decals.js
+@@ -2,7 +2,7 @@
+ 
+ import { CanvasTexture, SRGBColorSpace } from "../../vendor/three.min.js";
+ 
+-const FONT = '300 150px "Quicksand", "Segoe UI Light", "Helvetica Neue", sans-serif';
++const FONT = '500 156px "Quicksand", "Segoe UI Light", "Helvetica Neue", sans-serif';
+ 
+ function drawn(w, h, draw) {
+   const canvas = document.createElement("canvas");
+diff --git a/main-site/js/game/game.js b/main-site/js/game/game.js
+index 0a75c56..1987104 100644
+--- a/main-site/js/game/game.js
++++ b/main-site/js/game/game.js
+@@ -115,7 +115,7 @@ export class Game extends Run {
+     this.state = "playing";
+     this.last = performance.now();
+     this.audio.unlock();
+-    this.audio.play(this.song, this.time);
++    this.sing(this.time);
+     this.emit("start", this);
+   }
+ 
+@@ -140,7 +140,7 @@ export class Game extends Run {
+     this.state = "playing";
+     this.last = performance.now();
+     this.audio.unlock();
+-    this.audio.play(this.song, this.time);
++    this.sing(this.time);
+   }
+ 
+   // Leaves the line to run on with no more taps, so the log still replays.
+@@ -157,6 +157,11 @@ export class Game extends Run {
+     return { run: this.tries, t: this.time, x, y, z, d: dir, s: this.state, air: !grounded, best: this.score.best };
+   }
+ 
++  // Plays the song from a time in the level. The song's first sound is the level's first beat.
++  sing(time) {
++    this.audio.play(this.song, time - this.level.begin);
++  }
++
+   /* Time */
+ 
+   advance(now) {
+@@ -167,11 +172,12 @@ export class Game extends Run {
+     this.leg.ms += dt * 1000;
+ 
+     // Follow the song clock gently; jump the song if a stall broke the link.
+-    const heard = this.audio.time();
+-    if (heard !== null && heard > 0.05) {
++    const played = this.audio.time();
++    if (played !== null && played > 0.05) {
++      const heard = played + this.level.begin;
+       const shown = this.time + this.carry + dt;
+       const drift = heard + this.options.offset - shown;
+-      if (Math.abs(drift) > 0.2) this.audio.play(this.song, shown);
++      if (Math.abs(drift) > 0.2) this.sing(shown);
+       else dt = Math.max(dt * 0.5, dt + Math.max(-0.004, Math.min(0.004, drift * 0.1)));
+     }
+ 
+@@ -184,7 +190,7 @@ export class Game extends Run {
+ 
+   get progress() {
+     if (this.state === "done") return 1;
+-    return Math.max(0, Math.min(0.99, this.time / this.level.duration));
++    return Math.max(0, Math.min(0.99, (this.time - this.level.begin) / this.level.length));
+   }
+ 
+   frame(now) {
+@@ -214,7 +220,7 @@ export class Game extends Run {
+     const ghosts = this.company?.ghosts(this.level.def.speed) ?? [];
+     // Once out of a race, watch whoever is furthest ahead.
+     const lead = this.race && this.out ? ghosts.filter((g) => g.on).sort((a, b) => b.time - a.time)[0] : null;
+-    if (lead && !this.watching) this.audio.play(this.song, lead.time);
++    if (lead && !this.watching) this.sing(lead.time);
+     if (!lead && this.watching) this.audio.stop(0.8);
+     this.watching = Boolean(lead);
+     const p = this.player;
+diff --git a/main-site/js/game/level.js b/main-site/js/game/level.js
+index a378c92..eae7b75 100644
+--- a/main-site/js/game/level.js
++++ b/main-site/js/game/level.js
+@@ -44,7 +44,7 @@ export function compileLevel(def) {
+     segments: [], tiles: [], walls: [], pads: [], gems: [], lanterns: [], turns: [], keys: [],
+   };
+ 
+-  let x = 0, y = 0, z = 0, beat = 0, dir = def.dir ?? 0;
++  let x = 0, y = 0, z = 0, beat = def.start ?? 0, dir = def.dir ?? 0;
+   let up = 1; // -1 while the line hangs under the path
+ 
+   raw.forEach((s, i) => {
+@@ -246,8 +246,14 @@ export function compileLevel(def) {
+   }
+   // Solid ground below the path, which ends a fall with a crash.
+   out.bedAt = (b) => (def.bed ?? []).find((w) => b >= w.from && b < w.to);
++  // A level may start before its beat 0: `start` is that beat, `begin` its time and `length` how long it all takes.
++  out.start = def.start ?? 0;
++  out.begin = out.start * spb;
+   out.beats = beat;
+   out.duration = beat * spb;
++  out.length = out.duration - out.begin;
++  // The beat at a fraction of the way through
++  out.part = (k) => out.start + (beat - out.start) * k;
+   out.finish = { x, y, z, dir: EXIT, h: half(raw.length - 1) };
+   return out;
+ }
+diff --git a/main-site/js/game/looks.js b/main-site/js/game/looks.js
+index 2c517e0..a45e172 100644
+--- a/main-site/js/game/looks.js
++++ b/main-site/js/game/looks.js
+@@ -177,11 +177,11 @@ Object.assign(LOOKS, {
+ 
+   // Dazzling: from the last of the sun to the fireworks
+   fairsun: {
+-    sky: "#ff8f86", ground: "#9a5f86", path: "#fff2dc", line: "#e01f5f", ink: "#fff2dc", fog: [22, 95],
++    sky: "#ff8f86", ground: "#9a5f86", path: "#fff2dc", line: "#e01f5f", ink: "#fff2dc", guide: "#8a2f5c", fog: [22, 95],
+     a: "#ff5d73", b: "#ffd27a", c: "#5a3566", sun: "#ffc79a", light: 2.3, sky2: 1.5, air: "#ffd9d0",
+   },
+   fairrose: {
+-    sky: "#b8558f", ground: "#6c4078", path: "#ffeedd", line: "#e01f5f", ink: "#ffeedd", fog: [20, 85],
++    sky: "#b8558f", ground: "#6c4078", path: "#ffeedd", line: "#e01f5f", ink: "#ffeedd", guide: "#7a2a5c", fog: [20, 85],
+     a: "#ff5d73", b: "#ffd27a", c: "#47295c", sun: "#ffb6a0", light: 2.0, sky2: 1.5, air: "#ecc4e4",
+   },
+   fairlake: {
+diff --git a/main-site/js/game/pieces.js b/main-site/js/game/pieces.js
+new file mode 100644
+index 0000000..41c4bfa
+--- /dev/null
++++ b/main-site/js/game/pieces.js
+@@ -0,0 +1,699 @@
++// A built-in level's scenery as separate pieces a player can change.
++// The stage still draws and animates everything; a change is laid on top of what it did.
++
++import { Color, Euler, Float32BufferAttribute, Group, Matrix4, Quaternion, Vector3 } from "../../vendor/three.min.js";
++
++const DEG = Math.PI / 180;
++const CLUMP = 9; // widest thing put together from touching parts
++const WHOLE = 30; // widest thing that moves as one
++const WIDEST = 60; // wider than this is sky, sea or ground, and can't be picked
++const REACH = 24; // wider than this takes nothing along with it
++const NEAR = 0.08; // parts this close count as touching
++const GIVE = 16; // extra room round the shapes that move in the shader
++
++const m4 = new Matrix4(), edit = new Matrix4(), local = new Matrix4(), back = new Matrix4(), now = new Matrix4();
++const v = new Vector3(), a = new Vector3(), p = new Vector3(), s = new Vector3(), q = new Quaternion(), e = new Euler(0, 0, 0, "YXZ");
++const paint = new Color();
++
++const hash = (text) => {
++  let h = 2166136261;
++  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
++  return (h >>> 0).toString(36);
++};
++const light = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
++const emptyBox = () => [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
++function grow(box, x, y, z) {
++  if (x < box[0]) box[0] = x;
++  if (y < box[1]) box[1] = y;
++  if (z < box[2]) box[2] = z;
++  if (x > box[3]) box[3] = x;
++  if (y > box[4]) box[4] = y;
++  if (z > box[5]) box[5] = z;
++}
++const corner = (box, i) => [box[i & 1 ? 3 : 0], box[i & 2 ? 4 : 1], box[i & 4 ? 5 : 2]];
++function growBy(box, by, matrix) {
++  if (by[0] > by[3]) return;
++  for (let i = 0; i < 8; i++) {
++    v.fromArray(corner(by, i)).applyMatrix4(matrix);
++    grow(box, v.x, v.y, v.z);
++  }
++}
++const wide = (b) => Math.max(b[3] - b[0], b[5] - b[2]);
++const size = (b) => Math.max(wide(b), b[4] - b[1]);
++const middle = (b) => [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2];
++const flat = (b) => wide(b) > 6 && b[4] - b[1] < 0.2 * wide(b);
++
++// The box of a geometry's own points
++const shapes = new WeakMap();
++function shapeOf(geo) {
++  let box = shapes.get(geo);
++  if (box) return box;
++  box = emptyBox();
++  const at = geo.attributes.position;
++  for (let i = 0; i < at.count; i++) grow(box, at.getX(i), at.getY(i), at.getZ(i));
++  shapes.set(geo, box);
++  return box;
++}
++
++// What a shape is, wherever it is put
++function markOf(geo) {
++  const at = geo.attributes.position, n = at.count;
++  let text = String(n);
++  for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 12))) text += `,${Math.round(at.getX(i) * 100)},${Math.round(at.getY(i) * 100)},${Math.round(at.getZ(i) * 100)}`;
++  return hash(text);
++}
++
++// Glows, shadows drawn as pictures and other things with no body
++const soft = (m) => Boolean(m && (m.blending === 2 || !m.depthWrite || !m.depthTest || m.isShaderMaterial));
++const shown = (node, top) => {
++  for (let n = node; n && n !== top; n = n.parent) if (!n.visible) return false;
++  return true;
++};
++
++// The triangles of a mesh in groups that share corners, then touching groups put together
++function partsOf(geo) {
++  const at = geo.attributes.position, index = geo.index;
++  const corners = index ? index.count : at.count, tris = corners / 3;
++  const vertex = index ? (i) => index.getX(i) : (i) => i;
++  const up = new Int32Array(tris).map((_, i) => i);
++  const root = (i) => {
++    while (up[i] !== i) i = up[i] = up[up[i]];
++    return i;
++  };
++  const seen = new Map();
++  for (let i = 0; i < corners; i++) {
++    const n = vertex(i), x = Math.round(at.getX(n) * 500), y = Math.round(at.getY(n) * 500), z = Math.round(at.getZ(n) * 500);
++    let row = seen.get(x);
++    if (!row) seen.set(x, (row = new Map()));
++    const key = y * 67108864 + z, t = (i / 3) | 0, other = row.get(key);
++    if (other === undefined) row.set(key, t);
++    else up[root(t)] = root(other);
++  }
++  const found = new Map();
++  for (let t = 0; t < tris; t++) {
++    const r = root(t);
++    let part = found.get(r);
++    if (!part) found.set(r, (part = { tris: [], box: emptyBox() }));
++    part.tris.push(t);
++    for (let k = 0; k < 3; k++) {
++      const n = vertex(t * 3 + k);
++      grow(part.box, at.getX(n), at.getY(n), at.getZ(n));
++    }
++  }
++  return clump([...found.values()]);
++}
++
++function clump(parts) {
++  const volume = (b) => (b[3] - b[0] + 0.1) * (b[4] - b[1] + 0.1) * (b[5] - b[2] + 0.1);
++  parts.sort((x, y) => volume(y.box) - volume(x.box));
++  // Groups already made, found by the squares of the ground they cover
++  const cells = new Map(), done = [];
++  const cover = (b, fn) => {
++    for (let x = Math.floor((b[0] - NEAR) / 4); x <= Math.floor((b[3] + NEAR) / 4); x++) {
++      for (let z = Math.floor((b[2] - NEAR) / 4); z <= Math.floor((b[5] + NEAR) / 4); z++) fn(x * 100003 + z);
++    }
++  };
++  const put = (g) => wide(g.box) <= WIDEST && cover(g.box, (key) => {
++    const list = cells.get(key) ?? cells.set(key, new Set()).get(key);
++    list.add(g);
++  });
++  const touches = (x, y) => [0, 1, 2].every((i) => x[i] - NEAR <= y[i + 3] && y[i] - NEAR <= x[i + 3]);
++  for (const part of parts) {
++    let home = null;
++    if (wide(part.box) <= CLUMP && !flat(part.box)) {
++      cover(part.box, (key) => {
++        if (home) return;
++        for (const g of cells.get(key) ?? []) {
++          if (flat(g.box) || !touches(g.box, part.box)) continue;
++          const c = middle(part.box), inside = [0, 1, 2].every((i) => c[i] >= g.box[i] - NEAR && c[i] <= g.box[i + 3] + NEAR);
++          const both = [...g.box];
++          grow(both, part.box[0], part.box[1], part.box[2]);
++          grow(both, part.box[3], part.box[4], part.box[5]);
++          if ((inside && size(part.box) < 0.5 * size(g.box)) || (wide(both) <= CLUMP && both[4] - both[1] <= 2.5 * CLUMP)) {
++            home = g;
++            g.box = both;
++            return;
++          }
++        }
++      });
++    }
++    if (home) {
++      for (const t of part.tris) home.tris.push(t);
++      put(home);
++    } else {
++      done.push(part);
++      put(part);
++    }
++  }
++  return done;
++}
++
++export function makePieces(world, stage) {
++  const top = stage.group;
++  const all = new Map(); // key -> piece
++  const nodes = new Map(); // mesh or group -> what was found out about it
++  const targets = []; // meshes a tap can hit
++  const taken = new Map(); // how often each mark has come up
++  const changed = new Map(); // key -> its change
++  const holders = new Map(); // node -> the group put round it
++  const geos = new Map(), mats = new Map(); // mesh -> what it had before
++  let live = []; // [{ key, main, list }] for every change that fits a piece
++  let owner = new Map(); // piece -> the key that moves it
++  let count = -1;
++  const times = { split: 0 };
++
++  const named = (mark) => {
++    const n = taken.get(mark) ?? 0;
++    taken.set(mark, n + 1);
++    return n ? `${mark}${n.toString(36)}x` : mark;
++  };
++  const add = (piece) => all.set(piece.key, piece);
++
++  /* Splitting */
++
++  // Runs the stage through the level, to see where everything rests and what moves.
++  function watch(fresh, view, colours) {
++    const { level, calm } = world;
++    world.calm = false;
++    const step = Math.max(3, (level.beats - level.start) / 56);
++    for (let beat = level.start; beat <= level.beats + 1; beat += step) {
++      stage.update(beat, colours, 0, { ...view, beat });
++      top.updateMatrixWorld(true);
++      for (const node of fresh) {
++        const info = nodes.get(node);
++        if (!shown(node, top)) continue;
++        info.seen++;
++        const world_ = node.matrixWorld.elements;
++        if (!info.rest) info.rest = node.matrixWorld.clone();
++        else if (!info.moving) info.moving = info.rest.elements.some((n, i) => Math.abs(n - world_[i]) > 1e-4);
++        const version = node.geometry?.attributes.position.version;
++        if (info.version === undefined) info.version = version;
++        else if (info.version !== version) info.morphs = true;
++        if (!node.isInstancedMesh) continue;
++        const list = node.instanceMatrix.array;
++        for (let i = 0; i < node.instanceMatrix.count; i++) {
++          const o = i * 16;
++          // The three scales, squared and multiplied
++          const x = list[o] * list[o] + list[o + 1] * list[o + 1] + list[o + 2] * list[o + 2];
++          if (x === 0) continue;
++          const big = x * (list[o + 4] * list[o + 4] + list[o + 5] * list[o + 5] + list[o + 6] * list[o + 6])
++            * (list[o + 8] * list[o + 8] + list[o + 9] * list[o + 9] + list[o + 10] * list[o + 10]);
++          if (big < 1e-12) continue;
++          info.on[i]++;
++          if (big <= info.big[i] * 1.002) continue;
++          info.big[i] = big;
++          now.fromArray(list, o).premultiply(node.matrixWorld).toArray(info.at, o);
++        }
++      }
++    }
++    world.calm = calm;
++  }
++
++  // The box round a node and all in it, as it rests
++  function boxOf(node) {
++    const box = emptyBox();
++    node.traverse((o) => {
++      const info = nodes.get(o);
++      if (!info?.rest || !o.geometry) return;
++      if (!o.isInstancedMesh) return growBy(box, shapeOf(o.geometry), info.rest);
++      for (let i = 0; i < o.instanceMatrix.count; i++) if (info.big[i]) growBy(box, shapeOf(o.geometry), now.fromArray(info.at, i * 16));
++    });
++    return box;
++  }
++
++  function take(node) {
++    const info = nodes.get(node);
++    if (node !== top && info) {
++      if (info.moving || info.morphs) {
++        const box = boxOf(node);
++        if (box[0] <= box[3] && size(box) <= WHOLE) return whole(node, box);
++        if (info.morphs) return;
++      }
++      if (node.isInstancedMesh) return instances(node, info);
++      if (node.isMesh) return merged(node, info);
++    }
++    for (const child of [...node.children]) take(child);
++  }
++
++  function whole(node, box) {
++    const meshes = [];
++    node.traverse((o) => { if (o.geometry && nodes.has(o)) meshes.push(o); });
++    if (!meshes.length || nodes.get(node).taken) return;
++    for (const o of [node, ...meshes]) if (nodes.has(o)) nodes.get(o).taken = true;
++    const solid = meshes.filter((m) => !soft(m.material));
++    const piece = {
++      key: `${named(hash(meshes.map((m) => markOf(m.geometry)).join()))}.w`,
++      node, meshes, box, at: middle(box), soft: !solid.length, pick: solid.length > 0 && wide(box) <= WIDEST,
++    };
++    // Its own middle, to follow it about
++    v.fromArray(piece.at).applyMatrix4(m4.copy(nodes.get(node).rest).invert());
++    piece.own = v.toArray();
++    add(piece);
++    for (const mesh of solid) {
++      mesh.userData.piece = piece;
++      targets.push(mesh);
++    }
++  }
++
++  function instances(mesh, info) {
++    if (info.taken || !info.rest) return;
++    info.taken = true;
++    const mark = named(markOf(mesh.geometry)), shape = shapeOf(mesh.geometry), ghost = soft(mesh.material), list = [];
++    for (let i = 0; i < mesh.instanceMatrix.count; i++) {
++      // Sparks and confetti are only there for a moment.
++      if (!info.big[i] || info.on[i] < info.seen * 0.2) continue;
++      const box = emptyBox();
++      growBy(box, shape, now.fromArray(info.at, i * 16));
++      v.fromArray(middle(shape)).applyMatrix4(now);
++      const piece = { key: `${mark}.i${i.toString(36)}`, mesh, i, box, at: v.toArray(), own: middle(shape), soft: ghost, pick: !ghost && wide(box) <= WIDEST };
++      add(piece);
++      list[i] = piece;
++    }
++    if (!ghost) {
++      mesh.userData.pieces = list;
++      targets.push(mesh);
++    }
++  }
++
++  function merged(mesh, info) {
++    if (info.taken || !info.rest) return;
++    info.taken = true;
++    const geo = mesh.geometry, ghost = soft(mesh.material), owners = [];
++    const parts = geo.attributes.position.count > 3 ? partsOf(geo) : [];
++    for (const part of parts) {
++      const box = emptyBox();
++      growBy(box, part.box, info.rest);
++      const c = middle(part.box).map((n) => Math.round(n * 20));
++      const piece = {
++        key: `${named(hash(`${c},${part.tris.length}`))}.c`, mesh, tris: part.tris, box, at: middle(box),
++        soft: ghost, pick: !ghost && wide(box) <= WIDEST, rest: info.rest, alone: parts.length === 1,
++      };
++      add(piece);
++      for (const t of part.tris) owners[t] = piece;
++    }
++    if (!ghost) {
++      mesh.userData.owners = owners;
++      targets.push(mesh);
++    }
++  }
++
++  // Splits whatever the stage has that isn't split yet. Borrowed models turn up later.
++  function split(view, colours) {
++    const fresh = [];
++    top.traverse((o) => {
++      if (o === top || nodes.has(o) || o.userData.holder) return;
++      const n = o.isInstancedMesh ? o.instanceMatrix.count : 0;
++      nodes.set(o, { seen: 0, on: n ? new Uint16Array(n) : null, big: n ? new Float64Array(n) : null, at: n ? new Float32Array(n * 16) : null });
++      fresh.push(o);
++    });
++    if (!fresh.length) return;
++    const started = performance.now();
++    restore();
++    watch(fresh, view, colours);
++    times.watch = (times.watch ?? 0) + performance.now() - started;
++    for (const node of fresh) {
++      // Inside something already taken as one
++      for (let n = node.parent; n && n !== top; n = n.parent) if (holders.has(n) || nodes.get(n)?.taken) nodes.get(node).taken = nodes.get(node).done = true;
++    }
++    take(top);
++    link();
++    times.split += performance.now() - started;
++  }
++
++  /* Changes */
++
++  // Small things on or in a piece go along with it.
++  function followers(main) {
++    const box = main.box, list = [];
++    if (wide(box) > REACH || flat(box) || main.soft) return list;
++    const give = Math.max(0.35, size(box) * 0.08), most = size(box) * 0.6;
++    for (const it of all.values()) {
++      if (it === main || changed.has(it.key) || owner.has(it) || (!it.soft && size(it.box) > most)) continue;
++      if (it.at.every((n, i) => n >= box[i] - give && n <= box[i + 3] + give)) list.push(it);
++    }
++    return list;
++  }
++
++  function link() {
++    live = [];
++    owner = new Map();
++    for (const [key, change] of changed) {
++      const main = all.get(key);
++      if (main) live.push({ key, main, change });
++    }
++    for (const it of live) {
++      it.list = [it.main, ...followers(it.main)];
++      for (const piece of it.list) owner.set(piece, it.key);
++    }
++  }
++
++  // How far a piece's own animation has carried it from where it rests
++  function drift(main, out) {
++    out.set(0, 0, 0);
++    if (main.node) {
++      const holder = holders.get(main.node);
++      const outer = holder ? holder.parent : main.node.parent;
++      outer.updateWorldMatrix(true, false);
++      main.node.updateMatrix();
++      v.fromArray(main.own).applyMatrix4(m4.multiplyMatrices(outer.matrixWorld, main.node.matrix));
++      out.copy(v).sub(s.fromArray(main.at));
++    } else if (main.i !== undefined) {
++      const state = main.state;
++      const list = state && equal(main.mesh.instanceMatrix.array, main.i * 16, state.wrote) ? state.base : main.mesh.instanceMatrix.array;
++      const o = list === state?.base ? 0 : main.i * 16;
++      now.fromArray(list, o);
++      const el = now.elements;
++      if (Math.hypot(el[0], el[1], el[2]) < 1e-4) return out;
++      main.mesh.updateWorldMatrix(true, false);
++      v.fromArray(main.own).applyMatrix4(now).applyMatrix4(main.mesh.matrixWorld);
++      out.copy(v).sub(s.fromArray(main.at));
++    }
++    return out;
++  }
++
++  // The change as one matrix, about where the piece is now
++  function matrixOf(main, change, out) {
++    drift(main, a).add(p.fromArray(main.at));
++    q.setFromEuler(e.set(change.turn[0] * DEG, change.turn[1] * DEG, change.turn[2] * DEG));
++    s.fromArray(change.size);
++    if (change.gone) s.set(0, 0, 0);
++    out.compose(p.fromArray(change.at).add(a), q, s);
++    return out.multiply(m4.makeTranslation(-a.x, -a.y, -a.z));
++  }
++
++  const equal = (list, from, wrote) => {
++    for (let i = 0; i < wrote.length; i++) if (list[from + i] !== wrote[i]) return false;
++    return true;
++  };
++
++  // A colour keeps the light and dark the piece had.
++  const tinted = (to, l, usual) => {
++    const k = Math.max(0.35, Math.min(1.8, l / Math.max(usual, 0.02)));
++    return [to.r * k, to.g * k, to.b * k];
++  };
++
++  function ownColour(mesh) {
++    if (geos.has(mesh)) return;
++    geos.set(mesh, mesh.geometry);
++    const geo = mesh.geometry.clone();
++    mesh.geometry = geo;
++  }
++
++  // Moves the points of one part of a merged shape.
++  function reshape(piece, change, matrix) {
++    const { mesh } = piece;
++    ownColour(mesh);
++    const geo = mesh.geometry, { position, normal, color, anim, hub } = geo.attributes;
++    if (!piece.points) {
++      const set = new Set();
++      for (const t of piece.tris) for (let k = 0; k < 3; k++) set.add(geo.index ? geo.index.getX(t * 3 + k) : t * 3 + k);
++      piece.points = [...set];
++    }
++    const was = geos.get(mesh).attributes;
++    local.copy(piece.rest).invert().multiply(matrix).multiply(piece.rest);
++    const to = change.colour && paint.set(change.colour);
++    let usual = 0;
++    if (to && color) {
++      for (const n of piece.points) usual += light(was.color.getX(n), was.color.getY(n), was.color.getZ(n));
++      usual /= piece.points.length;
++    }
++    for (const n of piece.points) {
++      v.fromBufferAttribute(was.position, n).applyMatrix4(local);
++      position.setXYZ(n, v.x, v.y, v.z);
++      if (normal && !change.gone) {
++        v.fromBufferAttribute(was.normal, n).divide(s.fromArray(change.size));
++        v.applyQuaternion(q.setFromEuler(e.set(change.turn[0] * DEG, change.turn[1] * DEG, change.turn[2] * DEG))).normalize();
++        normal.setXYZ(n, v.x, v.y, v.z);
++      }
++      // Where a shape in the shader grows or twists from goes with it.
++      const kind = anim ? anim.getZ(n) : 0;
++      if (hub && ((kind > 0.5 && kind < 2.5) || (kind > 4.5 && kind < 5.5))) {
++        v.fromBufferAttribute(was.hub, n).applyMatrix4(local);
++        hub.setXYZ(n, v.x, v.y, v.z);
++      }
++      if (to && color) color.setXYZ(n, ...tinted(to, light(was.color.getX(n), was.color.getY(n), was.color.getZ(n)), usual));
++    }
++    for (const it of [position, normal, color, hub]) if (it) it.needsUpdate = true;
++    if (to && !color && piece.alone) recolour(mesh, change.colour);
++    shapes.delete(geo);
++    geo.computeBoundingSphere();
++    if (anim) geo.boundingSphere.radius += GIVE;
++  }
++
++  // For shapes with one plain colour
++  function recolour(mesh, colour) {
++    if (!mats.has(mesh)) {
++      const mat = mesh.material, mine = mat.clone();
++      mine.onBeforeCompile = mat.onBeforeCompile;
++      mine.customProgramCacheKey = mat.customProgramCacheKey;
++      mats.set(mesh, mat);
++      mesh.material = mine;
++    }
++    mesh.material.color.set(colour);
++  }
++
++  function writeInstance(piece, change, matrix) {
++    const { mesh, i } = piece;
++    const list = mesh.instanceMatrix.array, o = i * 16;
++    const state = (piece.state ??= { base: new Float32Array(16), wrote: new Float32Array(16), fresh: true });
++    // Only take the stage's matrix if it isn't the one written here last.
++    if (state.fresh || !equal(list, o, state.wrote)) state.base.set(list.subarray(o, o + 16));
++    mesh.updateWorldMatrix(true, false);
++    now.fromArray(state.base).premultiply(mesh.matrixWorld);
++    if (piece.soft) {
++      // A glow keeps facing the camera: only its place and size change.
++      now.decompose(p, q, s);
++      p.applyMatrix4(matrix);
++      s.multiply(a.fromArray(change.gone ? [0, 0, 0] : change.size));
++      now.compose(p, q, s);
++    } else now.premultiply(matrix);
++    now.premultiply(back.copy(mesh.matrixWorld).invert());
++    const el = now.elements;
++    state.fresh = false;
++    if (!equal(list, o, state.wrote) || el.some((n, k) => Math.fround(n) !== state.wrote[k])) {
++      now.toArray(list, o);
++      state.wrote.set(list.subarray(o, o + 16));
++      mesh.instanceMatrix.needsUpdate = true;
++    }
++    if (change.colour) tintInstance(piece, change.colour);
++  }
++
++  function tintInstance(piece, colour) {
++    const { mesh, i } = piece;
++    if (!mesh.instanceColor) {
++      for (let n = 0; n < mesh.instanceMatrix.count; n++) mesh.setColorAt(n, paint.setRGB(1, 1, 1));
++      mesh.userData.plain = true;
++    }
++    const list = mesh.instanceColor.array, o = i * 3;
++    const state = (piece.tint ??= { base: new Float32Array(3), wrote: new Float32Array(3), fresh: true });
++    if (state.fresh || !equal(list, o, state.wrote)) state.base.set(list.subarray(o, o + 3));
++    if (state.fresh) state.usual = light(...state.base);
++    state.fresh = false;
++    const to = paint.set(colour);
++    // Its own painted colours are multiplied in, so they are divided out here.
++    const own = usualColour(mesh);
++    const k = Math.max(0, Math.min(1.8, light(...state.base) / Math.max(state.usual, 0.02)));
++    list[o] = Math.min(8, to.r / Math.max(own[0], 0.04)) * k;
++    list[o + 1] = Math.min(8, to.g / Math.max(own[1], 0.04)) * k;
++    list[o + 2] = Math.min(8, to.b / Math.max(own[2], 0.04)) * k;
++    state.wrote.set(list.subarray(o, o + 3));
++    mesh.instanceColor.needsUpdate = true;
++  }
++
++  // The colour a whole shape has on the whole
++  function usualColour(mesh, only = null) {
++    const color = mesh.material.vertexColors && (geos.get(mesh) ?? mesh.geometry).attributes.color;
++    if (!color) return mesh.material.color ? (mats.get(mesh) ?? mesh.material).color.toArray() : [1, 1, 1];
++    const sum = [0, 0, 0], index = mesh.geometry.index;
++    const n = only ? only.length * 3 : color.count;
++    for (let i = 0; i < n; i++) {
++      let at = only ? only[(i / 3) | 0] * 3 + (i % 3) : i;
++      if (only && index) at = index.getX(at);
++      sum[0] += color.getX(at);
++      sum[1] += color.getY(at);
++      sum[2] += color.getZ(at);
++    }
++    return sum.map((x) => x / Math.max(1, n));
++  }
++
++  function hold(node) {
++    let holder = holders.get(node);
++    if (holder) return holder;
++    holder = new Group();
++    holder.userData.holder = true;
++    holder.matrixAutoUpdate = false;
++    node.parent.add(holder);
++    holder.add(node);
++    holders.set(node, holder);
++    return holder;
++  }
++
++  function moveWhole(piece, change, matrix) {
++    const holder = hold(piece.node);
++    holder.visible = !change.gone;
++    holder.parent.updateWorldMatrix(true, false);
++    if (!change.gone) {
++      holder.matrix.copy(holder.parent.matrixWorld).invert().multiply(matrix).multiply(holder.parent.matrixWorld);
++      holder.matrixWorldNeedsUpdate = true;
++    }
++    if (!change.colour || piece.painted === change.colour) return;
++    piece.painted = change.colour;
++    for (const mesh of piece.meshes) {
++      if (soft(mesh.material)) continue;
++      const color = mesh.material.vertexColors && mesh.geometry.attributes.color;
++      if (!color) {
++        recolour(mesh, change.colour);
++        continue;
++      }
++      ownColour(mesh);
++      const to = paint.set(change.colour), was = geos.get(mesh).attributes.color, mine = mesh.geometry.attributes.color;
++      const usual = light(...usualColour(mesh));
++      for (let n = 0; n < mine.count; n++) mine.setXYZ(n, ...tinted(to, light(was.getX(n), was.getY(n), was.getZ(n)), usual));
++      mine.needsUpdate = true;
++    }
++  }
++
++  // Everything moved by vertices, or once
++  function lay() {
++    for (const it of live) {
++      for (const piece of it.list) {
++        if (piece.tris) reshape(piece, it.change, matrixOf(it.main, it.change, edit));
++      }
++    }
++  }
++
++  // Everything that has to keep up with the stage
++  function keepUp() {
++    for (const it of live) {
++      matrixOf(it.main, it.change, edit);
++      // The main one last, as the rest go by where it is.
++      for (let n = it.list.length - 1; n >= 0; n--) {
++        const piece = it.list[n];
++        if (piece.node) moveWhole(piece, it.change, edit);
++        else if (piece.i !== undefined) writeInstance(piece, it.change, edit);
++      }
++    }
++  }
++
++  // Puts everything back as the stage made it.
++  function restore() {
++    for (const piece of all.values()) {
++      const { state, tint, mesh, i } = piece;
++      if (state && !state.fresh && equal(mesh.instanceMatrix.array, i * 16, state.wrote)) {
++        mesh.instanceMatrix.array.set(state.base, i * 16);
++        mesh.instanceMatrix.needsUpdate = true;
++      }
++      if (tint && !tint.fresh && mesh.instanceColor && equal(mesh.instanceColor.array, i * 3, tint.wrote)) {
++        mesh.instanceColor.array.set(tint.base, i * 3);
++        mesh.instanceColor.needsUpdate = true;
++      }
++      if (state) state.fresh = true;
++      if (tint) tint.fresh = true;
++      piece.painted = null;
++    }
++    for (const holder of holders.values()) {
++      holder.matrix.identity();
++      holder.matrixWorldNeedsUpdate = true;
++      holder.visible = true;
++    }
++    for (const [mesh, geo] of geos) {
++      mesh.geometry.dispose();
++      mesh.geometry = geo;
++    }
++    geos.clear();
++    for (const [mesh, mat] of mats) {
++      mesh.material.dispose();
++      mesh.material = mat;
++    }
++    mats.clear();
++  }
++
++  function set(list) {
++    restore();
++    changed.clear();
++    for (const change of list ?? []) changed.set(change.key, change);
++    link();
++    lay();
++    keepUp();
++  }
++
++  /* What the editor asks */
++
++  return {
++    times,
++    get size() {
++      let n = 0;
++      for (const it of all.values()) if (it.pick) n++;
++      return n;
++    },
++    keys: () => [...all.keys()],
++    info: (key) => all.get(key),
++
++    // After the stage has drawn each frame
++    update(beat, colours, view) {
++      let n = 0;
++      top.traverse(() => n++);
++      n -= holders.size;
++      if (n !== count) {
++        count = n;
++        split(view, colours);
++        // Back to the beat being shown
++        stage.update(beat, colours, 0, view);
++        lay();
++      }
++      keepUp();
++    },
++
++    set,
++
++    pick(raycaster) {
++      let best = null;
++      for (const mesh of targets) {
++        if (!shown(mesh, top)) continue;
++        mesh.updateWorldMatrix(true, false);
++        if (mesh.isInstancedMesh) mesh.boundingSphere = null;
++        for (const hit of raycaster.intersectObject(mesh, false)) {
++          if (best && hit.distance >= best.distance) break;
++          const piece = mesh.userData.piece ?? (mesh.isInstancedMesh ? mesh.userData.pieces?.[hit.instanceId] : mesh.userData.owners?.[hit.faceIndex]);
++          if (!piece?.pick) continue;
++          best = { id: owner.get(piece) ?? piece.key, point: hit.point, distance: hit.distance };
++          break;
++        }
++      }
++      return best;
++    },
++
++    // A piece in the same shape as a thing the player added
++    thing(key) {
++      const main = all.get(key);
++      if (!main) return null;
++      const change = changed.get(key) ?? { at: [0, 0, 0], turn: [0, 0, 0], size: [1, 1, 1], colour: null };
++      drift(main, a).add(p.fromArray(main.at));
++      const at = [0, 1, 2].map((i) => Math.round((a.getComponent(i) + change.at[i]) * 1000) / 1000);
++      let usual = [1, 1, 1];
++      const mesh = main.mesh ?? main.meshes[0];
++      usual = usualColour(mesh, main.tris ?? null);
++      return {
++        id: key, piece: true, at, home: at.map((n, i) => n - change.at[i]), turn: [...change.turn], size: [...change.size],
++        colour: change.colour, gone: Boolean(change.gone), shade: `#${paint.setRGB(...usual.map((n) => Math.min(1, n))).getHexString()}`,
++      };
++    },
++
++    // The corners of its box as it stands: bit 1 is x, bit 2 is y, bit 4 is z.
++    box(key) {
++      const main = all.get(key), change = changed.get(key);
++      if (!main || change?.gone) return null;
++      drift(main, a);
++      const moved = a.clone();
++      if (change) matrixOf(main, change, edit);
++      return Array.from({ length: 8 }, (_, i) => {
++        v.fromArray(corner(main.box, i)).add(moved);
++        if (change) v.applyMatrix4(edit);
++        return v.toArray();
++      });
++    },
++
++    // Before the level frees what its meshes hold
++    dispose: restore,
++  };
++}
+diff --git a/main-site/js/game/run.js b/main-site/js/game/run.js
+index 3dc6e8c..f34ee4e 100644
+--- a/main-site/js/game/run.js
++++ b/main-site/js/game/run.js
+@@ -53,7 +53,7 @@ export class Run {
+       ? { x: l.x, y: l.y, z: l.z, up: l.up, dir: l.dir, turn: l.segment }
+       : { x: 0, y: 0, z: 0, up: 1, dir: this.level.segments[0].dir, turn: 0 };
+     this.player = { ...at, vy: 0, grounded: true, crashed: false };
+-    this.startTime = l ? l.beat * this.level.spb : 0;
++    this.startTime = l ? l.beat * this.level.spb : this.level.begin;
+     this.time = this.startTime;
+     this.tick = 0;
+     this.leg = { from, taps: [], ms: 0 };
+@@ -79,7 +79,7 @@ export class Run {
+   get score() {
+     const done = this.state === "done";
+     return {
+-      best: done ? 100 : Math.floor(Math.min(0.99, this.time / this.level.duration) * 100),
++      best: done ? 100 : Math.floor(Math.min(0.99, Math.max(0, this.time - this.level.begin) / this.level.length) * 100),
+       gems: this.gemsTaken.size,
+       lanterns: [...this.lit].filter((i) => !this.used.has(i)).length,
+     };
+diff --git a/main-site/js/game/world.js b/main-site/js/game/world.js
+index 0f18eef..6628867 100644
+--- a/main-site/js/game/world.js
++++ b/main-site/js/game/world.js
+@@ -17,11 +17,15 @@ import { buildFirst } from "./first.js";
+ import { Haze } from "./haze.js";
+ import { buildJourney } from "./journey.js";
+ import { buildMade } from "./made.js";
++import { makePieces } from "./pieces.js";
+ import { buildRacing } from "./racing.js";
+ import { buildSkyline } from "./skyline.js";
+ import { buildPiano } from "./piano.js";
+ import { Water } from "./water.js";
+ 
++// Contrast a mark needs, and how bright a colour looks
++const READABLE = 9, WHITE = new Color("#ffffff");
++const bright = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+ const NO_VEIL = { much: 0 }, GUIDE_INK = new Color();
+ const FLOOR = -4.5;
+ const DEEP_FLOOR = -46;
+@@ -144,8 +148,8 @@ function fly(points, beat) {
+ const EACH = 0.25, WIDTH = 5;
+ function middle(level, cuts) {
+   const out = [];
+-  for (let b = 0; b <= level.beats; b += EACH) {
+-    const from = cuts.findLast((c) => c <= b) ?? 0, to = cuts.find((c) => c > b) ?? level.beats;
++  for (let b = level.start; b <= level.beats; b += EACH) {
++    const from = cuts.findLast((c) => c <= b) ?? level.start, to = cuts.find((c) => c > b) ?? level.beats;
+     // A straight line through the beats around it, the nearest counting most
+     let n = 0, t = 0, tt = 0, x = 0, z = 0, tx = 0, tz = 0;
+     for (let q = Math.max(from, b - 12); q <= Math.min(to, b + 12); q += EACH) {
+@@ -156,8 +160,8 @@ function middle(level, cuts) {
+     out.push({ x: (x * tt - tx * t) / k, z: (z * tt - tz * t) / k });
+   }
+   return (beat) => {
+-    const i = Math.max(0, Math.min(out.length - 1.001, beat / EACH)), a = Math.floor(i);
+-    const cut = cuts.some((c) => c > a * EACH && c <= (a + 1) * EACH);
++    const i = Math.max(0, Math.min(out.length - 1.001, (beat - level.start) / EACH)), a = Math.floor(i);
++    const cut = cuts.some((c) => c > level.start + a * EACH && c <= level.start + (a + 1) * EACH);
+     const p = out[a], q = cut ? p : out[a + 1], f = i - a;
+     return { x: p.x + (q.x - p.x) * f, z: p.z + (q.z - p.z) * f };
+   };
+@@ -308,6 +312,8 @@ export class World {
+ 
+   disposeRoot() {
+     this.scene.remove(this.root);
++    this.dressing?.dispose();
++    this.dressing = null;
+     this.root.traverse((o) => {
+       o.geometry?.dispose();
+       if (o.isInstancedMesh) o.dispose();
+@@ -500,6 +506,12 @@ export class World {
+       try {
+         this.stage = STAGES[def.stage](this);
+         this.root.add(this.stage.group);
++        // A player's own changes to the scenery. The editor also needs it to pick pieces.
++        const changes = def.made?.pieces;
++        if (changes && (this.showAll || changes.length)) {
++          this.dressing = makePieces(this, this.stage);
++          this.dressing.set(changes);
++        }
+       } catch (err) {
+         // A player may have changed the path past what the scenery can follow.
+         if (!def.made) throw err;
+@@ -516,10 +528,10 @@ export class World {
+       this.signs.every((t) => x < t.x0 - r || x > t.x1 + r || z < t.z0 - r || z > t.z1 + r) &&
+       this.props.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + r - 0.4);
+ 
+-    for (let beat = -1; beat < level.beats + 7; beat += 0.5) {
++    for (let beat = level.start - 1; beat < level.beats + 7; beat += 0.5) {
+       let set = def.scenery[0].set;
+       for (const s of def.scenery) if (s.beat <= beat) set = s.set;
+-      const p = pointAt(level, Math.min(Math.max(beat, 0), level.beats + 7));
++      const p = pointAt(level, Math.min(Math.max(beat, level.start), level.beats + 7));
+       for (const side of [-1, 1]) {
+         for (let n = 0; n < 2; n++) {
+           const kind = SETS[set][Math.floor(rand() * SETS[set].length)];
+@@ -643,7 +655,7 @@ export class World {
+     const { level } = this;
+     this.signs = [];
+     this.crownSpots = level.lanterns.map((l, i) => this.placed(level.def.crownMarks?.[i]) ?? this.roomFor(l.beat + 2.4 / level.upb, 2.1, 2.1));
+-    this.markSpots = Array.from({ length: 9 }, (_, i) => this.placed(level.def.marks?.[i + 1]) ?? this.roomFor(((i + 1) / 10) * level.beats, 2.7, 1.35));
++    this.markSpots = Array.from({ length: 9 }, (_, i) => this.placed(level.def.marks?.[i + 1]) ?? this.roomFor(level.part((i + 1) / 10), 2.7, 1.35));
+   }
+ 
+   // A mark put beside the road by hand, read from the other side of it.
+@@ -701,7 +713,7 @@ export class World {
+     this.crowns.forEach((c, i) => {
+       const got = lit.has(i);
+       if (!got) c.at = null;
+-      c.group.visible = !got && !this.unshown(this.level.lanterns[i].beat, beat);
++      c.group.visible = !got;
+       c.group.rotation.y = spin * 0.8;
+       if (!c.spot) return;
+       c.sign.position.y = this.signHeight(c.spot, beat);
+@@ -709,11 +721,20 @@ export class World {
+       c.fill.visible = fill > 0;
+       c.fill.material.opacity = fill;
+       c.fill.material.color.set("#fff65a").lerp(new Color("#f3cd45"), settle);
+-      const ink = c.outline.material.color.copy(this.ink);
++      const ink = this.inkOn(c.spot, c.outline.material.color);
+       if (settle < 1) ink.lerp(new Color("#fffbd0"), wash * (1 - settle));
+     });
+   }
+ 
++  // The ink for a mark, made darker on something light (or lighter on something dark) until it can be read.
++  inkOn(spot, into) {
++    const { path, ground } = this.colours;
++    const under = bright(spot.bare ? ground : path), ink = bright(into.copy(this.ink));
++    if (under > 0.3 && (under + 0.05) / (ink + 0.05) < READABLE) into.multiplyScalar(((under + 0.05) / READABLE - 0.05) / Math.max(ink, 0.001));
++    else if (!spot.bare && under < 0.12 && (ink + 0.05) / (under + 0.05) < READABLE) into.lerp(WHITE, 0.8);
++    return into;
++  }
++
+   // How far along the level you are, every tenth.
+   buildMarks() {
+     this.marks = this.markSpots.flatMap((spot, i) => {
+@@ -841,15 +862,8 @@ export class World {
+     return this.level.def.rise?.find((q) => at >= q.from && at < q.to);
+   }
+ 
+-  // Path from `from` on that isn't there at all before the beat `until`.
+-  unshown(at, beat) {
+-    const u = this.level.def.unshown;
+-    return Boolean(u) && at >= u.from && beat < u.until;
+-  }
+-
+   // How far below its place a piece of path still is, or above it when it falls.
+   sunk(at, beat) {
+-    if (this.unshown(at, beat)) return 99;
+     const r = this.riseAt(at);
+     if (!r || this.calm) return 0;
+     const k = clamp01((beat + r.ahead - at) / (r.over ?? 1));
+@@ -881,11 +895,6 @@ export class World {
+       if (down === (p.down ?? 0) && fell === (p.fell ?? 0)) return;
+       p.down = down;
+       p.fell = fell;
+-      if (this.unshown(p.beat, beat)) {
+-        p.mesh.setMatrixAt(p.i, HIDDEN);
+-        touched.add(p.mesh);
+-        return;
+-      }
+       // A level can give a piece its own way in: [dx, dy, dz, rx, ry, rz, size] for how far off it still is.
+       const how = down > 0 && this.riseAt(p.beat)?.how;
+       if (how) {
+@@ -1228,15 +1237,15 @@ export class World {
+     this.moveGuides(beat, Boolean(showGuides));
+     this.drawCrowns(view.lit, view.used, spin, beat);
+     for (const { mesh, sign, spot } of this.marks) {
+-      mesh.material.color.copy(this.ink);
+-      mesh.material.opacity = 0.75;
++      this.inkOn(spot, mesh.material.color);
++      mesh.material.opacity = 0.9;
+       sign.position.y = this.signHeight(spot, beat);
+     }
+     this.stage?.update(beat, this.colours, dt, view);
++    this.dressing?.update(beat, this.colours, view);
+     this.made?.update(beat, this.colours, dt);
+     this.movePyramid(beat);
+     this.raise(beat);
+-    if (this.level.def.unshown) this.pads.count = this.level.pads.filter((p) => !this.unshown(p.beat, beat)).length;
+     this.growStamps(dt);
+     this.moveGhosts(view.ghosts);
+     this.moveBits(dt);
+@@ -1308,8 +1317,10 @@ export class World {
+     const sea = this.level.waterAt(beat);
+     this.water.show(Boolean(sea));
+     if (sea) {
++      // Sinks away over its last beats, if the level asks.
++      const ebb = sea.ebb ? smooth(clamp01((beat - sea.to) / sea.ebb + 1)) : 0;
+       this.water.update(dt, {
+-        y: sea.y, focus: this.focus, colours: this.colours, fog: this.scene.fog, calm: this.calm, swell: sea.swell, glint: sea.glint,
++        y: sea.y - ebb * 0.6, focus: this.focus, colours: this.colours, fog: this.scene.fog, calm: this.calm, swell: sea.swell, glint: sea.glint,
+         sun: this.sun.position.clone().sub(this.sun.target.position),
+       });
+     }
+diff --git a/main-site/js/levels/dazzling.js b/main-site/js/levels/dazzling.js
+index 176cca4..64c158a 100644
+--- a/main-site/js/levels/dazzling.js
++++ b/main-site/js/levels/dazzling.js
+@@ -99,12 +99,9 @@ export default {
+   // The path arrives just ahead of the line, a different way in each part of the fair.
+   rise: [
+     rises(12, 48, plate), rises(52, 80, surface), rises(84, 112, swing), rises(114, 142, fold),
+-    rises(148, 176, plate), rises(178, 208, swing), rises(214, 270, surface),
++    rises(142, 176, plate), rises(178, 208, swing), rises(214, 270, surface),
+   ],
+ 
+-  // The fair past the tunnel is not there at all until the dark of the power cut.
+-  unshown: { from: 144, until: 143.55 },
+-
+   stage: "dazzling",
+   ground: -0.65,
+   pyramid: "b",
+@@ -112,7 +109,7 @@ export default {
+   faces: { first: "#ffcf5a", second: "#ff5fa8", foot: "#fff4cf" },
+   slabs: [[0, 0.65], [48, 0.4], [144, 0.65], [208, 0.4]],
+   water: [
+-    { y: -0.55, from: 48, to: 144, swell: 0.8, glint: 0.35 },
++    { y: -0.55, from: 48, to: 144, ebb: 4, swell: 0.8, glint: 0.35 },
+     { y: -0.55, from: 208, swell: 0.8, glint: 0.35 },
+   ],
+   // The paving of the two dry stretches, which ends a fall with a crash.
+@@ -129,10 +126,9 @@ export default {
+     { ...at(143), look: "fairwheel", over: 3 },
+     { ...at(208), look: "fairshow", over: 1.5 },
+   ],
+-  // [beat, colour, how much]: a flash on each drop, and the dip between tunnel and wheel
++  // [beat, colour, how much]: a flash on each drop
+   veil: [
+     [0, "#ffffff", 0], [49.25, "#e8d8ff", 0], [50, "#e8d8ff", 0.35], [50.25, "#e8d8ff", 0.35], [51.25, "#e8d8ff", 0],
+-    [141.5, "#05030f", 0], [143.5, "#05030f", 1], [144.4, "#05030f", 1], [146.5, "#05030f", 0],
+     [207.25, "#ffe9c8", 0], [208, "#ffe9c8", 0.35], [208.5, "#ffe9c8", 0.35], [209.25, "#ffe9c8", 0],
+   ],
+   // beat, yaw, pitch, distance, lead
+diff --git a/main-site/js/levels/first-steps-ground.js b/main-site/js/levels/first-steps-ground.js
+index 4eabda7..f2719f6 100644
+--- a/main-site/js/levels/first-steps-ground.js
++++ b/main-site/js/levels/first-steps-ground.js
+@@ -64,7 +64,7 @@ function build(level) {
+   const marks = [...level.gems, ...level.lanterns, ...level.pads];
+   // Where the percentage and crown marks are likely to lie
+   const signs = [
+-    ...Array.from({ length: 9 }, (_, i) => pointAt(level, ((i + 1) / 10) * level.beats)),
++    ...Array.from({ length: 9 }, (_, i) => pointAt(level, level.part((i + 1) / 10))),
+     ...level.lanterns.map((l) => pointAt(level, l.beat + 2.4 / level.upb)),
+   ];
+   const fits = (px, pz) =>
+diff --git a/main-site/js/made/format.js b/main-site/js/made/format.js
+index 665cc97..da9cf86 100644
+--- a/main-site/js/made/format.js
++++ b/main-site/js/made/format.js
+@@ -2,7 +2,7 @@
+ // Has no browser code, so the server runs exactly the same check.
+ //
+ // {
+-//   v: 1, name, maker, difficulty: 1-5, seed,
++//   v: 1, name, maker, difficulty: 1-5, seed, start: the beat it begins on, 0 or before,
+ //   song: { id, base, bpm, from, length },  id of the shared song, or null while it is only on the device;
+ //                                        base: id of the built-in level whose song it is, or null
+ //   speed, width, dir, thick,            thick: how deep the path is, or null for down to the floor
+@@ -10,6 +10,8 @@
+ //   rise: [{ from, to, way }],           parts of the path that come in ahead of the line, "up" or "down"
+ //   ground: y or null, water: y or null,
+ //   base: id of a built-in level whose scenery stays, or null
++//   pieces: left out to keep that scenery as it is, or a list of the pieces changed:
++//           [{ key, at: [x, y, z], turn: [x, y, z], size: [x, y, z], colour, gone }], from each one's own place
+ //   looks: [{ beat, over, sky, ground, path, line, pads, sun, gem }],
+ //   cameras: [{ beat, over, kind, yaw, pitch, dist, lead }],
+ //   things: [{ id, kind, at: [x, y, z], turn: [x, y, z], size: [x, y, z], colour }],  turn in degrees
+@@ -20,7 +22,7 @@ import { compileLevel } from "../game/level.js";
+ import { Run } from "../game/run.js";
+ import { LEVELS } from "../levels/index.js";
+ 
+-export const MOST = { bytes: 200_000, track: 900, things: 500, moves: 400, looks: 40, cameras: 80, rise: 40, seconds: 600 };
++export const MOST = { bytes: 200_000, track: 900, things: 500, moves: 400, looks: 40, cameras: 80, rise: 40, seconds: 600, pieces: 400 };
+ export const VIEWS = ["3d", "2d", "iso"];
+ export const EASES = ["smooth", "straight", "bounce", "spring"];
+ 
+@@ -79,6 +81,20 @@ export const PLAIN_LOOK = {
+   sky: "#c4e8f4", ground: "#86cdb4", path: "#fffdf2", line: "#d8503f", pads: "#ffd166", sun: "#fff4d8", gem: "#f7f02a",
+ };
+ 
++// Changed scenery pieces. One that is as it was isn't kept.
++function changed(v) {
++  const keys = new Set();
++  return list(v, MOST.pieces, "changed scenery pieces").map((c) => {
++    const key = c?.key;
++    if (typeof key !== "string" || !/^[a-z0-9]{1,16}(\.[a-z0-9]{1,16}){1,2}$/.test(key) || keys.has(key)) bad("A part of this level is broken.");
++    keys.add(key);
++    return {
++      key, at: point(c.at, -500, 500, 0), turn: point(c.turn, -3600, 3600, 0), size: point(c.size, 0.05, 40, 1), colour: colour(c.colour, null),
++      ...(c.gone && { gone: true }),
++    };
++  }).filter((c) => c.gone || c.colour || c.at.some(Boolean) || c.turn.some(Boolean) || c.size.some((n) => n !== 1));
++}
++
+ const builtIn = (id) => LEVELS.find((l) => l.id === id) ?? null;
+ 
+ // Keeps only what a level may hold, with every number in range. Throws a LevelError.
+@@ -96,26 +112,27 @@ export function clean(data) {
+       id, kind: t.kind, at: point(t.at, -5000, 5000, 0), turn: point(t.turn, -3600, 3600, 0), size: point(t.size, 0.05, 40, 1), colour: colour(t.colour, null),
+     };
+   });
++  const start = number(data.start, -64, 0, 0);
+   const looks = inOrder(list(data.looks, MOST.looks, "looks").map((l) => ({
+-    beat: number(l?.beat, 0, 5000, 0), over: number(l?.over, 0, 64, 0),
++    beat: number(l?.beat, start, 5000, start), over: number(l?.over, 0, 64, 0),
+     ...Object.fromEntries(Object.entries(PLAIN_LOOK).map(([k, plain]) => [k, colour(l?.[k], plain)])),
+   })));
+   // Without its own, a level made from a built-in one keeps that one's colours and camera.
+   const base = builtIn(data.base)?.id ?? null, songBase = builtIn(data.song?.base)?.id ?? null;
+-  if (!looks.length && !base) looks.push({ beat: 0, over: 0, ...PLAIN_LOOK });
++  if (!looks.length && !base) looks.push({ beat: start, over: 0, ...PLAIN_LOOK });
+   const cameras = inOrder(list(data.cameras, MOST.cameras, "camera points").map((c) => ({
+-    beat: number(c?.beat, 0, 5000, 0), over: number(c?.over, 0, 64, 0), kind: oneOf(c?.kind, VIEWS),
++    beat: number(c?.beat, start, 5000, start), over: number(c?.over, 0, 64, 0), kind: oneOf(c?.kind, VIEWS),
+     yaw: number(c?.yaw, -720, 720, 45), pitch: number(c?.pitch, 5, 90, 48), dist: number(c?.dist, 8, 90, 34), lead: number(c?.lead, -10, 30, 5.5),
+   })));
+-  if (!cameras.length && !base) cameras.push({ beat: 0, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 34, lead: 5.5 });
+-  if (looks.length) looks[0].beat = 0;
+-  if (cameras.length) cameras[0].beat = 0;
++  if (!cameras.length && !base) cameras.push({ beat: start, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 34, lead: 5.5 });
++  if (looks.length) looks[0].beat = start;
++  if (cameras.length) cameras[0].beat = start;
+   const out = {
+     v: 1,
+     name: text(data.name, 40) || "My level",
+     maker: text(data.maker, 20),
+     difficulty: Math.round(number(data.difficulty, 1, 5, 3)),
+-    seed: Math.round(number(data.seed, 0, 2 ** 31, 1)),
++    seed: Math.round(number(data.seed, 0, 2 ** 31, 1)), start,
+     song: {
+       id: !songBase && typeof data.song?.id === "string" && /^[a-z0-9]{6,20}$/.test(data.song.id) ? data.song.id : null,
+       base: songBase,
+@@ -123,9 +140,9 @@ export function clean(data) {
+     },
+     speed: number(data.speed, 5, 22, 12), width: number(data.width, 1.2, 9, 2.7), dir: data.dir ? 1 : 0, thick: maybe(data.thick, 0.3, 30),
+     track,
+-    rise: list(data.rise, MOST.rise, "parts that come in").map((r) => ({ from: number(r?.from, 0, 5000), to: number(r?.to, 0, 5000), way: oneOf(r?.way, ["up", "down"]) })).filter((r) => r.to > r.from),
++    rise: list(data.rise, MOST.rise, "parts that come in").map((r) => ({ from: number(r?.from, start, 5000), to: number(r?.to, start, 5000), way: oneOf(r?.way, ["up", "down"]) })).filter((r) => r.to > r.from),
+     ground: maybe(data.ground, -60, -0.6), water: maybe(data.water, -60, -0.6),
+-    base, looks, cameras, things,
++    base, ...(base && data.pieces != null && { pieces: changed(data.pieces) }), looks, cameras, things,
+     moves: inOrder(list(data.moves, MOST.moves, "moves").map((m) => ({
+       who: [...new Set(list(m?.who, MOST.things, "things in a move"))].filter((id) => ids.has(id)),
+       beat: number(m?.beat, -16, 5000, 0), over: number(m?.over, 0, 256, 1),
+@@ -148,7 +165,7 @@ export function toDef(data, { id = "made", src = null } = {}) {
+   const said = {
+     id, name: data.name, maker: data.maker, difficulty: data.difficulty,
+     blurb: data.maker ? `by ${data.maker}` : "A level made by a player.",
+-    bpm: song.bpm, speed: data.speed, width: data.width, seed: data.seed, dir: data.dir, made: data, hints: [],
++    bpm: song.bpm, speed: data.speed, width: data.width, seed: data.seed, start: data.start ?? 0, dir: data.dir, made: data, hints: [],
+     song: tune ? { ...tune, from: song.from, fade: tune.fade ?? 3 } : { src, from: song.from, fade: 3 },
+     track: data.track,
+   };
+@@ -188,12 +205,12 @@ export function tryOut(data) {
+   } catch {
+     bad("The path has a part the game can't build.");
+   }
+-  if (level.duration < 5) bad("Make the path at least 5 seconds long.");
++  if (level.length < 5) bad("Make the path at least 5 seconds long.");
+   if (level.segments.at(-1).up < 0) bad("The line is under the path at the end. Add another reverse gravity before the pyramid.", tidy(level.beats));
+   const run = new Run(level);
+   run.setAutoplay(true);
+   run.state = "playing";
+-  const most = (level.duration + 5) * 240;
++  const most = (level.length + 5) * 240;
+   while (run.state === "playing" && run.tick < most) run.step();
+   if (run.state !== "done") bad("The line can't get past this part of the path.", tidy(run.beat));
+   return { ok: true, level };
+diff --git a/main-site/js/race/bot.js b/main-site/js/race/bot.js
+index 43d96a4..d401fe9 100644
+--- a/main-site/js/race/bot.js
++++ b/main-site/js/race/bot.js
+@@ -31,5 +31,5 @@ export function botRun(level, random = Math.random) {
+     run.step();
+   }
+   const end = at();
+-  return { score: run.score, seconds: run.time, at: (t) => (t >= run.time ? end : path[Math.max(0, Math.floor(t / (STEP * TICK)))]) };
++  return { score: run.score, seconds: run.time, at: (t) => (t >= run.time ? end : path[Math.max(0, Math.floor((t - level.begin) / (STEP * TICK)))]) };
+ }
+diff --git a/main-site/js/race/race.js b/main-site/js/race/race.js
+index cc089cf..0e412d8 100644
+--- a/main-site/js/race/race.js
++++ b/main-site/js/race/race.js
+@@ -95,7 +95,7 @@ export function cleanState(m, levels) {
+ 
+ // Best first. Equal points go to whoever lasted longer.
+ export function ranked(players) {
+-  const time = (p) => p.pos?.t ?? 0;
++  const time = (p) => p.pos?.t ?? -999;
+   return players
+     .filter((p) => p.racing)
+     .sort((a, b) => (b.result?.points ?? 0) - (a.result?.points ?? 0) || time(b) - time(a) || a.seat - b.seat);
+@@ -243,10 +243,10 @@ export class Match {
+       if (now < this.until) return;
+       this.phase = "playing";
+       this.began = now;
+-      this.until = now + this.compiled.duration * 1000 + 15000;
++      this.until = now + this.compiled.length * 1000 + 15000;
+     } else if (this.phase === "playing") {
+       for (const p of racers.filter((r) => r.bot && !r.result)) {
+-        const t = (now - this.began) / 1000;
++        const t = (now - this.began) / 1000 + this.compiled.begin;
+         p.pos = p.run.at(t);
+         if (t >= p.run.seconds) this.score(p, p.run.score, "");
+       }
+diff --git a/main-site/sw.js b/main-site/sw.js
+index 70bf2dc..2b2944d 100644
+--- a/main-site/sw.js
++++ b/main-site/sw.js
+@@ -1,5 +1,5 @@
+ // Bump VERSION on every deploy that changes a file below.
+-const VERSION = "dancingline-v41";
++const VERSION = "dancingline-v42";
+ const FONTS = "dancingline-fonts";
+ const SOUNDS = "dancingline-sounds";
+ 
+@@ -93,6 +93,7 @@ const ASSETS = [
+   "/js/made/shared.js",
+   "/js/made/moves.js",
+   "/js/game/made.js",
++  "/js/game/pieces.js",
+   "/js/game/things.js",
+   "/js/made/shelf.js",
+   "/js/made/picture.js",
+diff --git a/tests/music.test.mjs b/tests/music.test.mjs
+index 046eb1b..3d5834c 100644
+--- a/tests/music.test.mjs
++++ b/tests/music.test.mjs
+@@ -158,7 +158,7 @@ test("suggested paths compile and finish at every difficulty", () => {
+ test("a suggested path can cover part of a song, and the seed fixes it", () => {
+   const options = { difficulty: 3, from: 10, to: 40, seed: 2 };
+   const { def, level } = checkPath(SONG, options, 0.35);
+-  assert.equal(def.start, 10);
++  assert.equal(def.from, 10);
+   near(level.duration, 30, 0.01, "duration");
+   assert.deepEqual(suggestPath({ duration: 80, ...SONG }, options), def);
+   assert.throws(() => suggestPath({ duration: 80, ...SONG }, { from: 10, to: 15 }), { code: "too-short" });

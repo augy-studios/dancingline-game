@@ -152,6 +152,7 @@ const ASSETS = [
   "/models/skyline/kit.bin",
   "/images/levels/skyline.webp",
   "/js/levels/the-indian-journey.js",
+  "/js/levels/the-indian-journey-ground.js",
   "/images/levels/first-steps.webp",
   "/images/levels/dazzling.webp",
   "/images/levels/the-piano.webp",

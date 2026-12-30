@@ -2,6 +2,7 @@
 // The first corner is at 2.11 seconds, so every beat below is counted from there.
 
 import { soundUrl } from "../sound-files.js";
+import grounds from "./the-indian-journey-ground.js";
 
 const START = 2.813;
 const at = (beat) => beat + START;
@@ -78,9 +79,15 @@ export default {
   crownMarks: { 1: { at: [541.6, 7.1, 643], turn: 3.14, size: 0.9, beat: at(127.5) } }, // a roof in the city
   slabs: [[at(149.8), 1.6], [at(188), null]], // thin over the stepwell
 
+  // The harbour's sea, on past its last deck, and the channel in the garden. The stages draw both.
   water: [
     { y: -2.6, from: at(51), to: at(77.6), swell: 0.2, glint: 0.1, hidden: true },
+    { y: -2.6, from: at(77.6), to: at(82), hidden: true, plain: true },
+    { y: -0.1, from: at(186), hidden: true, plain: true },
   ],
+  grounds,
+  // the garden draws the way into the palace itself, so there is no apron under it
+  apron: false,
 
   scenes: [
     { beat: 0, look: "farm" },

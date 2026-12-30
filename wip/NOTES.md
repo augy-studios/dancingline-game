@@ -16,9 +16,15 @@ Audio and video never go into the repo. The songs are in the private Supabase bu
 
 Brief: `INDIAN.md`. What the recording shows, beat by beat: `inventory.md`. Video beats start 2.813 beats after the level's own.
 
-All sections are joined here. Left: solid ground (`grounds`, being made in `patches/p-ground.patch`), last checks, a real preview picture, then it can go to `main`.
+Everything is joined in `main-site`: all sections, the solid ground and the preview picture. Left: the last checks, then it goes to `main` as the last level.
 
-Fixes from the phone round are in `patches/p-*.patch`, on top of `main` (`p-ground` is on top of this branch). Their brief is `PHONE.md`.
+## Longer Dazzling and Skyline
+
+Both play from the song's own opening to its soft ending. `def.start` is the beat a level opens on (0 or before). Dazzling is live. Skyline's new path (`START = -32, END = 487`, 186.5 seconds) and new scenery (the sea before dawn, and new chapters from beat 350 to 487) are in `patches/p-skyline.patch`, made on `main` before the longer Dazzling. Its song needs `fade: 14`. After any change to its path or scenery, `skyline-ground.js` has to be made again.
+
+## Editing a built-in level's scenery
+
+In `patches/p-scenery.patch`: when remaking a level, the player picks "Keep it as it is", "Edit its pieces" or "Leave it out". Changed pieces are saved in the level as `pieces`.
 
 ## Feedback from playing on a phone
 
@@ -40,6 +46,12 @@ Fixes from the phone round are in `patches/p-*.patch`, on top of `main` (`p-grou
 - [x] Dazzling: the runaway horse gallops with moving legs (and the First Steps duckling runs, not hops)
 - [x] New wording for the intro, First Steps, Dazzling, The Chaos, the hints and a perfect run
 - [x] No score and no message after a run that can't count
+
+- [x] Dazzling: no fade to black, and the running lights strobe on the beat
+- [x] Percentage markers readable on light ground
+- [x] Dazzling opens and ends with the song
+- [ ] Skyline opens and ends with the song
+- [ ] The editor can start from the original scenery, piece by piece
 
 ## Tools
 
