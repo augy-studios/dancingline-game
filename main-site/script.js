@@ -21,7 +21,7 @@ import { drawOrder, initLobby, openRace } from "./js/race/lobby.js";
 import { difficultyOf, pointsFor } from "./js/game/points.js";
 import { clearRun, initLeaderboard, resetNameForm, runFinished } from "./js/leaderboard.js";
 import { officialLevels, openLevel as fetchLevel, savedOfficialLevels } from "./js/made/cloud.js";
-import { cached, pictureOf } from "./js/made/picture.js";
+import { cached, pictureFile, pictureOf } from "./js/made/picture.js";
 import { initReport, openReport } from "./js/made/report.js";
 import { createShelf, onBoard } from "./js/made/shelf.js";
 
@@ -82,11 +82,13 @@ function buildThemeModal() {
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
+const fileOf = (def) => pictureFile(def) && `/images/levels/${pictureFile(def)}.webp`;
+
 function card(i) {
   const def = all[i], l = compiled[i];
   const r = recordFor(def.id);
   // A made level's picture is drawn after the page is up, over its sky colour.
-  const src = def.made ? cached(def) : `/images/levels/${def.id}.webp`;
+  const src = fileOf(def) ?? cached(def);
   return `<button class="level-card glass" type="button" data-level="${i}">
       <img ${src ? `src="${src}"` : `data-picture="${i}" style="background:${def.made.looks[0].sky}"`} alt="" width="640" height="480">
       <span class="level-body">
@@ -106,7 +108,7 @@ function card(i) {
 // A level's own picture, for behind its loading screen
 function pictureFor(i) {
   const def = all[i];
-  if (!def.made) return `/images/levels/${def.id}.webp`;
+  if (fileOf(def)) return fileOf(def);
   try {
     return cached(def) ?? pictureOf(compiled[i]);
   } catch {
@@ -185,14 +187,16 @@ function loadOfficial() {
   officialLevels().then(showOfficial, () => {});
 }
 
-/* A level opened by its link, /?made=<id> */
+/* A level opened by its link, /p/<id>, or /?made=<id> before that */
 
 let asked = 0; // moves on when the player goes somewhere else
 
-const linkedId = () => new URLSearchParams(location.search).get("made");
+const linkedId = () => location.pathname.match(/^\/p\/([^/]+)\/?$/)?.[1] ?? new URLSearchParams(location.search).get("made");
 function cleanAddress() {
-  if (linkedId() !== null) history.replaceState(null, "", location.pathname);
+  if (linkedId() !== null) history.replaceState(null, "", "/");
 }
+// A link's page arrives with the title of its preview.
+if (location.pathname !== "/") document.title = "UwU Line | UwU Apps";
 
 function madeNote(text) {
   $("madeNote").textContent = text;
@@ -200,6 +204,10 @@ function madeNote(text) {
 }
 
 async function openLinked(id) {
+  // What a shared run reached is only for the link's preview.
+  if (location.pathname.startsWith("/p/") && location.search) history.replaceState(null, "", location.pathname);
+  const own = all.findIndex((def) => !def.made && def.id === id);
+  if (own >= 0) return openLevel(own);
   const ticket = ++asked;
   enterGame();
   showLoading({ name: "Shared level" }, null, "fetch");
@@ -384,10 +392,10 @@ function drawResult(id, g, percent, kept, gems) {
   $(id).querySelector(".modal").scrollTop = 0;
 }
 
-let shareText = "";
+let shareText = "", shareGot = 0;
 async function share() {
   const def = all[current];
-  const url = `https://dlf.uwuapps.org/${def?.made ? `?made=${def.id}` : ""}`;
+  const url = `https://dlf.uwuapps.org/${def ? `p/${def.id}?reached=${shareGot}` : ""}`;
   if (navigator.share) {
     try {
       return await navigator.share({ text: shareText, url });
@@ -433,6 +441,7 @@ function celebrate(crowns, gems) {
 }
 
 function setShare(g, percent) {
+  shareGot = percent;
   shareText = `I reached ${percent}% on ${g.level.def.name} in UwU Line`;
 }
 

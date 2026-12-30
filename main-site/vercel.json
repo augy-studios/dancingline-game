@@ -7,14 +7,23 @@
         "source": "/patch-notes.json",
         "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     }],
+    "functions": {
+        "api/page.js": { "includeFiles": "{index,editor}.html" }
+    },
     "rewrites": [{
         "source": "/",
         "destination": "/"
     }, {
         "source": "/join",
-        "destination": "/"
+        "destination": "/api/page?link=join"
     }, {
-        "source": "/l/:id",
-        "destination": "/editor"
+        "source": "/p/:level",
+        "destination": "/api/page?link=play&level=:level"
+    }, {
+        "source": "/l/:level",
+        "destination": "/api/page?link=level&level=:level"
+    }, {
+        "source": "/edit/:level",
+        "destination": "/api/page?link=edit&level=:level"
     }]
 }

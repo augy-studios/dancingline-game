@@ -3,6 +3,10 @@ Everything that's changed in UwU Line, newest first.
 
 ## 30 December 2026
 
+### v81
+- **Links you share** now show a preview of their own in chats: the level's name, its maker, its difficulty and length, a picture, and the level's own colour. This works for level links, edit links, race links and shared runs.
+- Sharing a run sends a link that opens that level straight away, and its preview says how far you got.
+
 ### v80
 - **Skyline:** buildings no longer run into each other. Every house, tower, crane, chimney and quay has its own space, with streets between them.
 - **Skyline:** billboards stand clear of the buildings, and one of them now shows **67** in pixel art.

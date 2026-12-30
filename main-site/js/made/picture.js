@@ -28,22 +28,27 @@ function lineTo(level, far) {
   return points;
 }
 
+// The colours a level starts with. One that keeps a built-in level's scenery and colours has none.
+export const firstLook = (def) => def.made?.looks[0] ?? null;
+// The picture file for a built-in level, or for one that still looks like it. Null when it has to be drawn.
+export const pictureFile = (def) => (firstLook(def) ? null : def.made?.base ?? def.id);
+
 // Everything to draw, in picture pixels. No canvas needed, so it can be tested.
-export function plan(level) {
+export function plan(level, wide = WIDTH) {
   const { made } = level.def;
   const line = lineTo(level, 30);
   const head = line.at(-1);
   // The start sits low in the picture, so the path leads up and away.
   const { x, y, z } = level.segments[0];
   const from = flat(x, y, z), to = flat(...head);
-  const cx = WIDTH / 2 - (from[0] + to[0]) / 2;
+  const cx = wide / 2 - (from[0] + to[0]) / 2;
   const cy = HEIGHT * 0.66 - (from[1] + to[1]) / 2;
   const at = (x, y, z) => {
     const [u, v] = flat(x, y, z);
     return [u + cx, v + cy];
   };
   const lookAt = (beat) => made.looks.findLast((l) => l.beat <= beat) ?? made.looks[0];
-  const seen = (corners) => corners.some(([u]) => u > -60 && u < WIDTH + 60) &&
+  const seen = (corners) => corners.some(([u]) => u > -60 && u < wide + 60) &&
     corners.some(([, v]) => v < HEIGHT + 60) && corners.some(([, v]) => v > -60);
 
   const tiles = level.tiles
@@ -84,21 +89,21 @@ function stroke(g, points, colour, width) {
   g.stroke();
 }
 
-export function paint(g, level) {
-  const p = plan(level);
+export function paint(g, level, wide = WIDTH) {
+  const p = plan(level, wide);
   const sky = g.createLinearGradient(0, 0, 0, HEIGHT);
   sky.addColorStop(0, p.look.sky);
   sky.addColorStop(0.45, p.look.sky);
   sky.addColorStop(1, p.look.ground);
   g.fillStyle = sky;
-  g.fillRect(0, 0, WIDTH, HEIGHT);
+  g.fillRect(0, 0, wide, HEIGHT);
 
   // Soft light from the sun
-  const glow = g.createRadialGradient(WIDTH * 0.78, HEIGHT * 0.1, 0, WIDTH * 0.78, HEIGHT * 0.1, WIDTH * 0.6);
+  const glow = g.createRadialGradient(wide * 0.78, HEIGHT * 0.1, 0, wide * 0.78, HEIGHT * 0.1, wide * 0.6);
   glow.addColorStop(0, p.look.sun + "cc");
   glow.addColorStop(1, p.look.sun + "00");
   g.fillStyle = glow;
-  g.fillRect(0, 0, WIDTH, HEIGHT);
+  g.fillRect(0, 0, wide, HEIGHT);
 
   const down = DEEP * LIFT * SCALE;
   const drop = ([x, y]) => [x, y + down];

@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v80";
+const VERSION = "dancingline-v81";
 const FONTS = "dancingline-fonts";
 const SOUNDS = "dancingline-sounds";
 const PATCH_NOTES_FILE = "/patch-notes.json";
@@ -277,10 +277,10 @@ self.addEventListener("fetch", (event) => {
   // Ads, analytics and the API always go to the network.
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
-  // A race link opens the same page as the home screen, and a level link opens the editor.
+  // Links to a race or to play a level open the same page as the home screen, the others open the editor.
   let page = request;
-  if (request.mode === "navigate" && url.pathname === "/join") page = new Request("/");
-  if (request.mode === "navigate" && url.pathname.startsWith("/l/")) page = new Request("/editor");
+  if (request.mode === "navigate" && (url.pathname === "/join" || url.pathname.startsWith("/p/"))) page = new Request("/");
+  if (request.mode === "navigate" && /^\/(l|edit)\//.test(url.pathname)) page = new Request("/editor");
   event.respondWith(cacheFirst(page, VERSION));
 });
 
