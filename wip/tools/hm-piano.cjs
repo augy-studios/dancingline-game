@@ -13,7 +13,7 @@ const root=process.env.ROOT||__dirname+'/wt/main/main-site';const T={'.js':'text
  await p.goto('http://localhost:'+srv.address().port+'/');
  const got=await p.evaluate(async([lvl,at,gfx])=>{
   const {LEVELS}=await import('/js/levels/index.js');const {compileLevel}=await import('/js/game/level.js');const {World}=await import('/js/game/world.js');const {Run}=await import('/js/game/run.js');
-  const level=compileLevel(LEVELS[lvl]);const world=new World(document.getElementById('c'));world.setGraphics(gfx);world.build(level,'cube');world.resize(innerWidth,innerHeight);
+  const level=compileLevel(LEVELS[lvl]);const world=new World(document.getElementById('c'));world.setGraphics(gfx,gfx==='ultra');world.build(level,'cube');world.resize(innerWidth,innerHeight);
   const run=new Run(level);run.setAutoplay(true);run.fx=()=>{};run.state='playing';world.snapCamera(run.player);
   const R=world.renderer,real=R.render.bind(R),gl=R.getContext(),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight;
   let t=level.begin||0;performance.now=()=>t*1000;R.render=()=>{};

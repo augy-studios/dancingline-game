@@ -1,6 +1,6 @@
 // drives the editor: node ed.cjs [w] [h] [dark]
 const {chromium}=require('playwright');const [w,h,mode]=[+(process.argv[2]||1280),+(process.argv[3]||800),process.argv[4]];
-const S='/tmp/claude-0/s/758853651028/scratchpad/';const ok=(c,m)=>console.log(c?'ok  ':'FAIL',m);
+const S='/tmp/claude-0/s/189119938073/scratchpad/';const ok=(c,m)=>console.log(c?'ok  ':'FAIL',m);
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
 const c=await b.newContext({serviceWorkers:'block',viewport:{width:w,height:h},hasTouch:w<700,colorScheme:mode==='dark'?'dark':'light'});const p=await c.newPage();
 p.on('pageerror',e=>console.log('PAGEERR',e.stack.slice(0,900)));p.on('console',m=>{if(m.type()==='error'&&!/ERR_FAILED|404/.test(m.text()))console.log('CONSOLE',m.text().slice(0,600))});

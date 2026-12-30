@@ -1,0 +1,3 @@
+const r=process.argv[2];const [l,x,f]=await Promise.all([import(r+'/js/game/level.js'),import(r+'/js/levels/index.js'),import(r+'/js/game/indian/festival-plan.js')]);const v=l.compileLevel(x.LEVELS[7]);
+const near=(n,X,Z)=>{let best=[9e9];for(let b=2;b<20;b+=.01){const p=l.pointAt(v,b),d=Math.max(Math.abs(p.x-X),Math.abs(p.z-Z));if(d<best[0])best=[d,b,p]}console.log(n,X.toFixed(2),Z.toFixed(2),'closest',best[0].toFixed(2),'at level beat',best[1].toFixed(2),'scenery beat',(best[1]-2.813).toFixed(2),best[2])};
+const [rx,rz]=f.slide(46.6,58.6);console.log('rake',rx,rz);for(const o of [0,-1,-2,-2.6])for(const dz of [-1.15,0,1.15])near(`tine ${o} ${dz}`,rx+o,rz+dz);near('pot',...f.slide(57.6,58.6));

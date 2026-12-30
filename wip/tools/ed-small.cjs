@@ -1,4 +1,4 @@
-const {chromium}=require('playwright');const S='/tmp/claude-0/s/758853651028/scratchpad/';const fs=require('fs');
+const {chromium}=require('playwright');const S='/tmp/claude-0/s/189119938073/scratchpad/';const fs=require('fs');
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
 for(const [w,h,dark] of process.argv[2]?[JSON.parse(process.argv[2])]:[[390,844,0],[640,360,1],[320,568,0]]){const c=await b.newContext({serviceWorkers:'block',viewport:{width:w,height:h},hasTouch:true,isMobile:true,colorScheme:dark?'dark':'light'});const p=await c.newPage();p.on('pageerror',e=>console.log('PAGEERR',e.stack.slice(0,900)));
 await c.route(u=>!u.href.includes('localhost'),r=>r.abort());await c.route('**/api/**',r=>r.fulfill({status:404,json:{error:'x'}}));

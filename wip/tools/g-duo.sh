@@ -1,6 +1,6 @@
 #!/bin/bash
 # duo3.sh "<beats>" out cols: The Indian Journey, ours above the video
-cd /tmp/claude-0/s/758853651028/scratchpad
+cd /tmp/claude-0/s/189119938073/scratchpad
 I=${LV:-7};S=2.813;V=indian/indian.mov;T=9.2;P=.75
 B=$(python3 -c "print(','.join('%g'%round(float(x)+$S,3) for x in '$1'.split(',')))")
 ROOT=${WT:-/home/user/dancingline-game}/main-site timeout 115 node g-look.cjs $I cube 640 360 $B $2 0 | grep -v "^[0-9.]* playing"

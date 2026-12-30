@@ -9,7 +9,7 @@ const root=process.env.ROOT;const T={'.js':'text/javascript','.html':'text/html'
  await p.goto('http://localhost:'+srv.address().port+'/');
  console.log(lvl,process.env.GFX||'ultra',JSON.stringify(await p.evaluate(async([lvl,gfx,to,to2])=>{
   const {LEVELS}=await import('/js/levels/index.js');const {compileLevel}=await import('/js/game/level.js');const {World}=await import('/js/game/world.js');const {Run}=await import('/js/game/run.js');
-  const level=compileLevel(LEVELS[lvl]);const world=new World(document.getElementById('c'));world.frees=true;world.setGraphics(gfx);world.build(level,'cube');world.resize(innerWidth,innerHeight);
+  const level=compileLevel(LEVELS[lvl]);const world=new World(document.getElementById('c'));world.frees=true;world.setGraphics(gfx,gfx==='ultra');world.build(level,'cube');world.resize(innerWidth,innerHeight);
   const run=new Run(level);run.setAutoplay(true);run.fx=()=>{};run.state='playing';world.snapCamera(run.player);
   const go=(state,dt)=>world.update(dt,{player:run.player,beat:run.time/level.spb,state,gemsTaken:run.gemsTaken,gemsSpent:new Set(),used:new Set(),lit:run.lit,showGuides:true,showBoxes:true,ghosts:[],others:[],company:[]});
   const I=world.renderer.info,gl=world.renderer.getContext(),w0=performance.now();let n=0;const px=new Uint8Array(4);

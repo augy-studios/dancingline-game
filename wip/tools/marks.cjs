@@ -7,7 +7,7 @@ const root=process.env.ROOT||'/home/user/dancingline-game/main-site';const T={'.
   const f=path.join(root,p);if(!fs.existsSync(f)){r.writeHead(404);return r.end();}r.writeHead(200,{'content-type':T[path.extname(f)]||'x/y'});r.end(fs.readFileSync(f));}).listen(0);
  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const p=await b.newPage({viewport:{width:+w,height:+h}});
- if(process.env.AUDIT)await p.addInitScript({path:'/tmp/claude-0/s/758853651028/scratchpad/audit.js'});
+ if(process.env.AUDIT)await p.addInitScript({path:'/tmp/claude-0/s/189119938073/scratchpad/audit.js'});
  if(process.env.FX)await p.addInitScript({content:'window.FX='+process.env.FX});
  p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall|404/.test(m.text()))console.log(m.type(),m.text())});p.on('pageerror',e=>console.log('PAGEERR',e.stack));
  await p.goto('http://localhost:'+srv.address().port+'/');
@@ -15,7 +15,7 @@ const root=process.env.ROOT||'/home/user/dancingline-game/main-site';const T={'.
   const {LEVELS}=await import('/js/levels/index.js');const {compileLevel}=await import('/js/game/level.js');const {Game}=await import('/js/game/game.js');
   const a=new Proxy({},{get:()=>()=>null});
   window.G=null;const {World}=await import('/js/game/world.js');const {Run}=await import('/js/game/run.js');
-  const D={...LEVELS[lvl],...JSON.parse(extra)};const level=compileLevel(D);const world=new World(document.getElementById('c'));world.setGraphics(gfx);
+  const D={...LEVELS[lvl],...JSON.parse(extra)};const level=compileLevel(D);const world=new World(document.getElementById('c'));world.setGraphics(gfx,gfx==='ultra');
   const g=Object.create(Game.prototype);Object.assign(g,{world,level,audio:a,options:{guides:guides==='1'},emit(){},events:{}});
   world.build(level,line);world.resize?.(innerWidth,innerHeight);
   const run=new Run(level);run.setAutoplay(true);run.fx=(n,p,d)=>{try{g.fx.call(Object.assign(g,{player:run.player}),n,p,d)}catch(e){console.error(n+' '+e.stack)}};run.state='playing';

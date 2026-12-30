@@ -13,7 +13,7 @@ const root=process.env.ROOT||'/home/user/dancingline-game/main-site';const T={'.
   const {LEVELS}=await import('/js/levels/index.js');const {compileLevel}=await import('/js/game/level.js');const {Game}=await import('/js/game/game.js');
   const a=new Proxy({},{get:()=>()=>null});
   window.G=null;const {World}=await import('/js/game/world.js');const {Run}=await import('/js/game/run.js');
-  const D={...LEVELS[lvl],...JSON.parse(extra)};const level=compileLevel(D);const world=new World(document.getElementById('c'));world.setGraphics(gfx);world.renderer.shadowMap.enabled=false;world.sun.castShadow=false;
+  const D={...LEVELS[lvl],...JSON.parse(extra)};const level=compileLevel(D);const world=new World(document.getElementById('c'));world.setGraphics(gfx,gfx==='ultra');world.renderer.shadowMap.enabled=false;world.sun.castShadow=false;
   const g=Object.create(Game.prototype);Object.assign(g,{world,level,audio:a,options:{guides:guides==='1'},emit(){},events:{}});
   world.build(level,line);world.resize?.(innerWidth,innerHeight);
   const run=new Run(level);run.setAutoplay(true);run.fx=(n,p,d)=>{try{g.fx.call(Object.assign(g,{player:run.player}),n,p,d)}catch(e){console.error(n+' '+e.stack)}};run.state='playing';

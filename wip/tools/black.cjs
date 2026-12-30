@@ -11,7 +11,7 @@ const root=process.env.ROOT;const T={'.js':'text/javascript'};
   // The clock the finish judges speed by
   let clock=0;const real=performance.now.bind(performance);if(fps)performance.now=()=>clock;
   const {LEVELS}=await import('/js/levels/index.js');const {compileLevel}=await import('/js/game/level.js');const {World}=await import('/js/game/world.js');const {Run}=await import('/js/game/run.js');
-  const level=compileLevel(LEVELS[lvl]);const world=new World(document.getElementById('c'));world.frees=true;world.setGraphics(gfx);world.build(level,'stalagmite');world.resize(innerWidth,innerHeight);
+  const level=compileLevel(LEVELS[lvl]);const world=new World(document.getElementById('c'));world.frees=true;world.setGraphics(gfx,gfx==='ultra');world.build(level,'stalagmite');world.resize(innerWidth,innerHeight);
   const run=new Run(level);run.setAutoplay(true);run.fx=()=>{};run.state='playing';while(run.time/level.spb<from)run.step();world.snapCamera(run.player);
   const go=(state,dt)=>world.update(dt,{player:run.player,beat:run.time/level.spb,state,gemsTaken:run.gemsTaken,gemsSpent:new Set(),used:new Set(),lit:run.lit,showGuides:true,ghosts:[]});
   const gl=world.renderer.getContext();const W=gl.drawingBufferWidth,H=gl.drawingBufferHeight,px=new Uint8Array(W*H*4);

@@ -1,6 +1,6 @@
 #!/bin/bash
 # duo2.sh <chaos|journey|racing> "<beats>" out cols: ours above the video
-cd /tmp/claude-0/s/758853651028/scratchpad
+cd /tmp/claude-0/s/189119938073/scratchpad
 case $1 in chaos) I=5;S=1.625;V=chaos/chaos.mov;T=7.258;P=.588235;L=stalagmite;; journey) I=3;S=11.6325;V=journey/journey.mov;T=9.772;P=.444444;L=stalagmite;; racing) I=6;S=2;V=racing/racing.mov;T=8.30;P=.545455;L=cube;; esac
 B=$(python3 -c "print(','.join('%g'%round(float(x)+$S,3) for x in '$2'.split(',')))")
 ROOT=${WT:-/home/user/dancingline-game}/main-site timeout 100 node look.cjs $I $L 768 432 $B $3 0 | grep -v "^[0-9.]* playing"
