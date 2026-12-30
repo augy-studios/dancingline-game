@@ -1,0 +1,798 @@
+diff --git a/PATCHNOTES.md b/PATCHNOTES.md
+index 8e3aa4b..e5cb9a5 100644
+--- a/PATCHNOTES.md
++++ b/PATCHNOTES.md
+@@ -3,6 +3,12 @@ Everything that's changed in Dancing Line Fan-made, newest first.
+ 
+ ## 30 December 2026
+ 
++### v72
++- **Community levels** have a tab of their own on the home page, next to the ones by UwU Apps.
++- You can now **publish** a level you made. Press Share in the editor, then Publish. An admin looks at it first, and you can take it back while it waits.
++- Until you publish it, a level stays private. Only people you give the link to can play it and add a copy to their device.
++- Admin: levels waiting for approval are under To review on the Levels tab. Approve one, or decline it with a reason its maker sees.
++
+ ### v71
+ - **Search** the levels on the home page by name or maker. The list now shows 10 levels a page.
+ - Making a **tap map** now looks like the real thing: you see your path grow in 3D as you tap, and follow it when you listen.
+diff --git a/main-site/README.md b/main-site/README.md
+index a6e7503..e160348 100644
+--- a/main-site/README.md
++++ b/main-site/README.md
+@@ -51,7 +51,7 @@ The Dancing Line Fan-made PWA.
+ | `js/game/dazzling/models.js`, `models/dazzling/funfair.json` | Borrowed models, see "Models" below |
+ | `js/made/format.js` | The saved form of a player-made level: checks it, tries it out and turns it into a level file. The server uses it too. |
+ | `js/made/cloud.js`, `shared.js` | Sharing levels from the pages: open, save, take down and report. `shared.js` has what the server needs too. |
+-| `js/made/shelf.js` | The home page's levels: built-in ones, then official made ones, and one opened by link |
++| `js/made/shelf.js` | The home page's levels: built-in ones, then published ones in a tab of their own, and one opened by link |
+ | `js/made/picture.js` | Draws the card picture of a made level |
+ | `js/made/report.js` | The window for reporting a made level |
+ | `api/levels.js`, `api/_lib/made.js` | Shared levels and their songs, see "Shared levels" below |
+@@ -148,24 +148,25 @@ The maker can make an edit link, `/editor?edit=<id>#<secret>`. The server stores
+ | `GET /api/levels?changes=<id>` and `?change=<n>&level=<id>` | The waiting changes, and one whole, for the maker |
+ | `POST /api/levels` `{ action: "accept", id, change, version, at }` | `{ version, data, previous }` |
+ | `POST /api/levels` `{ action: "decline", id, change }` | `{ ok }` |
++| `POST /api/levels` `{ action: "publish", id, on }` | `{ review }`: `waiting`, or `null` when taken back, for the maker |
+ | `POST /api/levels` `{ action: "report", id, reason, note }` | `{ ok }` |
+ | `DELETE /api/levels?id=` | `{ ok }` |
+-| `GET /api/admin/levels?show=reported`, `official` or `new` | `{ levels }` with their open reports |
+-| `POST /api/admin/levels` `{ id, action }` | `{ ok }`; `action` is `official`, `unofficial`, `keep` or `delete` |
++| `GET /api/admin/levels?show=review`, `reported`, `official` or `new` | `{ levels }` with their open reports |
++| `POST /api/admin/levels` `{ id, action }` | `{ ok }`; `action` is `approve` (with `version`), `decline` (with `note`), `unofficial`, `keep` or `delete` |
+ | `GET /api/admin/levels?paths=1` | `{ paths }`, newest first |
+ | `POST /api/admin/levels?paths=1` `{ level, from_beat, to_beat, turns, taps, note }` | `{ ok }` |
+ | `PATCH /api/admin/levels?paths=1` `{ id, status }` | `{ ok }`; `status` is `new`, `done` or `dropped` |
+ 
+ - Songs are MP3s of up to 5 MB (admins can upload tracks of up to 10 MB on the admin page), in the `dancingline-audio` bucket as `made-<song id>.mp3`. The uploader has to say they may share the song.
+-- Limits: 6 songs a day for each account and 12 for each address, 30 saves an hour for each account, 20 sent changes an hour for each account, 8 new accounts a day for each address, 10 reports an hour for each address and one report a day on the same level.
++- Limits: 6 songs a day for each account and 12 for each address, 30 saves an hour for each account, 20 sent changes an hour for each account, 20 publishings a day for each account, 8 new accounts a day for each address, 10 reports an hour for each address and one report a day on the same level.
+ - A level nobody opens for 90 days is deleted, and so is a song over a day old that no level uses and nobody shared. About one save in ten does this.
+ - While playing, the Settings window and the finish screen offer "Make my own version": `/editor?from=<level id>` for built-in levels, `/l/<id>` for shared ones.
+ - `/?made=<id>` plays a shared level. Only official ones have a leaderboard, and races use built-in levels.
+-- An admin can make a level official. It is then listed for everyone, credited to its maker, can't be changed or taken down by them, is never cleared out, and its runs count on the leaderboard.
++- A shared level is private: only people with its link find it. Its maker can publish it, which puts it in the review queue ("To review" on the admin page's Levels tab). An admin approves the version they looked at, or declines it with a reason the maker sees. An approved (`official`) level is listed for everyone in the home page's community tab, credited to its maker, can't be changed or taken down by them, is never cleared out, and its runs count on the leaderboard.
+ 
+ - A level remade from a built-in one plays that level's song, so it has no song of its own and needs no upload.
+ 
+-Sharing needs `migrations/003_dancingline_accounts.sql` to `008_dancingline_bigger_songs.sql`.
++Sharing needs `migrations/003_dancingline_accounts.sql` to `009_dancingline_publishing.sql`.
+ 
+ ## Tap maps
+ 
+diff --git a/main-site/api/_lib/edits.js b/main-site/api/_lib/edits.js
+index 56f3909..c00202b 100644
+--- a/main-site/api/_lib/edits.js
++++ b/main-site/api/_lib/edits.js
+@@ -17,7 +17,7 @@ const MOST_WAITING = 30; // for one level
+ const SECRET_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+ 
+ export const gone = () => new HttpError(404, "gone", "This level is gone. It may have been taken down, or nobody opened it for 90 days.");
+-export const officialNow = () => new HttpError(403, "official", "This level is official now, so it can't be changed or taken down.");
++export const officialNow = () => new HttpError(403, "official", "This level is published now, so it can't be changed or taken down.");
+ export const notYours = () => new HttpError(403, "not_yours", "Only the account that shared this level can do that.");
+ const linkOff = () => new HttpError(403, "edit_off", "This edit link doesn't work. The maker may have turned it off or replaced it.");
+ const notWaiting = () => new HttpError(409, "not_waiting", "That change isn't waiting any more.");
+@@ -53,7 +53,7 @@ export async function myLevels(req) {
+   const whose = [`owner_id=eq.${user.id}`, ...(key ? [`owner_id=is.null&key_hash=eq.${key}`] : [])];
+   const levels = [], songs = new Set();
+   for (const who of whose) {
+-    levels.push(...(await rest(`dancingline_levels?${who}&select=id,name,version,official,edit_hash,song_id,updated_at&order=updated_at.desc&limit=100`)));
++    levels.push(...(await rest(`dancingline_levels?${who}&select=id,name,version,official,review,review_note,edit_hash,song_id,updated_at&order=updated_at.desc&limit=100`)));
+     for (const { id } of await rest(`dancingline_songs?${who}&select=id&limit=500`)) songs.add(id);
+   }
+   const waiting = new Map();
+@@ -76,6 +76,25 @@ export async function myLevels(req) {
+   };
+ }
+ 
++/* Publishing */
++
++// Sends a level in for an admin to check, or takes it back out of the queue.
++export async function publish(req, body) {
++  const user = await requireUser(req);
++  await limit(req, "publish", 86400, 20, user.id, "That's a lot of publishing for one day. Try again tomorrow.");
++  await claim(req, user);
++  const row = await ownLevel(body.id, user, "official,review");
++  if (row.official) throw officialNow();
++  const on = body.on === true;
++  if (on ? row.review === "waiting" : row.review !== "waiting") return { review: row.review ?? null };
++  const review = on ? "waiting" : null;
++  const rows = await rest(`dancingline_levels?id=eq.${body.id}&owner_id=eq.${user.id}&official=is.false`, {
++    method: "PATCH", prefer: "return=representation", body: { review, review_at: on ? now() : null, review_note: "" },
++  });
++  if (!rows?.length) throw officialNow();
++  return { review };
++}
++
+ /* The edit link */
+ 
+ // `on` makes a new secret, in place of any before; without it the link is turned off.
+diff --git a/main-site/api/admin/levels.js b/main-site/api/admin/levels.js
+index 034742b..94ec376 100644
+--- a/main-site/api/admin/levels.js
++++ b/main-site/api/admin/levels.js
+@@ -1,7 +1,9 @@
+-// Admins only. Shared levels: the reported ones, the official ones and the newest.
+-// GET  ?show=reported|official|new -> { levels: [{ id, name, maker, opens, version, official,
+-//        official_at, created_at, updated_at, opened_at, reports: [{ reason, note, created_at }] }] }
+-// POST { id, action: "official" | "unofficial" | "keep" | "delete" } -> { ok }
++// Admins only. Shared levels: the ones waiting to be published, the reported, the published (official) and the newest.
++// GET  ?show=review|reported|official|new -> { levels: [{ id, name, maker, opens, version, official, official_at,
++//        review, review_at, created_at, updated_at, opened_at, reports: [{ reason, note, created_at }] }] }
++// POST { id, action: "approve", version } -> { ok }, for the version that was looked at
++// POST { id, action: "decline", note }    -> { ok }
++// POST { id, action: "unofficial" | "keep" | "delete" } -> { ok }
+ //
+ // With ?paths=1, new paths for parts of official levels (see _lib/paths.js):
+ // GET   -> { paths: [{ id, level, from_beat, to_beat, turns, taps, note, status, by_user, created_at }] }
+@@ -13,23 +15,35 @@ import { requireAdmin } from "../_lib/auth.js";
+ import { dropSong, songInUse } from "../_lib/made.js";
+ import { addPath, listPaths, setStatus } from "../_lib/paths.js";
+ import { rest } from "../_lib/supabase.js";
+-import { isLevelId } from "../../js/made/shared.js";
++import { isLevelId, MOST_NOTE } from "../../js/made/shared.js";
+ 
+ const LISTS = {
++  review: "review=eq.waiting&order=review_at.asc,id.asc",
+   reported: "reports=gt.0&order=reports.desc,created_at.desc",
+   official: "official=is.true&order=official_at.asc,id.asc",
+   new: "order=created_at.desc",
+ };
+-const COLUMNS = "id,name,maker,opens,version,official,official_at,created_at,updated_at,opened_at," +
++const COLUMNS = "id,name,maker,opens,version,official,official_at,review,review_at,created_at,updated_at,opened_at," +
+   "open_reports:dancingline_reports(reason,note,created_at)";
+ 
+ async function closeReports(id) {
+   await rest(`dancingline_reports?level_id=eq.${id}&closed_at=is.null`, { method: "PATCH", body: { closed_at: new Date().toISOString() } });
+ }
+ 
++// Only a level that is still waiting, and hasn't changed since the admin looked at it.
++async function decide(path, change) {
++  const rows = await rest(`${path}&review=eq.waiting`, { method: "PATCH", prefer: "return=representation", body: change });
++  if (!rows?.length) throw new HttpError(409, "changed", "This level was changed or taken back meanwhile. Look at it again.");
++}
++
+ const ACTIONS = {
+-  async official(path, row) {
+-    if (!row.official) await rest(path, { method: "PATCH", body: { official: true, official_at: new Date().toISOString() } });
++  async approve(path, row, id, { version }) {
++    if (!Number.isInteger(version)) throw new HttpError(400, "bad_version");
++    await decide(`${path}&version=eq.${version}`, { official: true, official_at: new Date().toISOString(), review: null, review_at: null, review_note: "" });
++  },
++  decline(path, row, id, { note }) {
++    const why = Array.from(String(note ?? "").slice(0, 2000).replace(/[\u0000-\u001f\u007f-\u009f\p{Cs}]+/gu, " ").trim()).slice(0, MOST_NOTE).join("");
++    return decide(path, { review: "declined", review_at: new Date().toISOString(), review_note: why });
+   },
+   async unofficial(path) {
+     // The 90 days start again, so it isn't cleared out at once.
+@@ -47,7 +61,7 @@ export default endpoint({
+     await requireAdmin(req);
+     res.setHeader("Cache-Control", "no-store");
+     if (req.query?.paths) return listPaths();
+-    const show = req.query?.show ?? "reported";
++    const show = req.query?.show ?? "review";
+     if (!Object.hasOwn(LISTS, show)) throw new HttpError(400, "bad_list");
+     const rows = await rest(`dancingline_levels?select=${COLUMNS}&open_reports.closed_at=is.null&${LISTS[show]}&limit=200`);
+     return { levels: rows.map(({ open_reports, ...level }) => ({ ...level, reports: open_reports ?? [] })) };
+@@ -61,7 +75,7 @@ export default endpoint({
+     const path = `dancingline_levels?id=eq.${id}`;
+     const rows = await rest(`${path}&select=official,song_id&limit=1`);
+     if (!rows?.[0]) throw new HttpError(404, "gone", "That level is already gone.");
+-    await ACTIONS[action](path, rows[0], id);
++    await ACTIONS[action](path, rows[0], id, body);
+     return { ok: true };
+   },
+   async PATCH({ req, body }) {
+diff --git a/main-site/api/levels.js b/main-site/api/levels.js
+index 8461e0d..331f7f9 100644
+--- a/main-site/api/levels.js
++++ b/main-site/api/levels.js
+@@ -4,7 +4,7 @@
+ // signed-in save takes them over.
+ //
+ // GET    ?id=          -> { id, data, maker, official, version, song_url }
+-// GET    ?official=1   -> { levels: [{ id, data, maker, version }] }, oldest official first
++// GET    ?official=1   -> { levels: [{ id, data, maker, version }] }, oldest first: the published ones
+ // GET    ?song=<id>    -> the MP3, when a level uses it, it is listed or it is yours
+ // GET    ?songs=1      -> { songs: [{ id, title, artist, seconds, bpm, taps }], tracks: [name] with a tap map }
+ // GET    ?taps=<id>    -> { taps, source } for a listed song, or one of yours
+@@ -15,6 +15,7 @@
+ // GET    ?change=<n>&level=<id> -> { data, at, song_url }, for the maker
+ // POST   { action: "song", bytes, agreed: true } -> { id, upload_url }, where the page then PUTs the MP3
+ // POST   { action: "save", id?, data, version? } -> { id, version, data }
++// POST   { action: "publish", id, on }           -> { review: "waiting" | null }, for the maker: an admin checks it
+ // POST   { action: "report", id, reason, note }  -> { ok }
+ // POST   { action: "taps", song, taps, source: "player" | "auto", name } -> { ok }, for the uploader
+ // POST   { action: "open", song, open, agreed, title, artist, seconds, bpm } -> { open, approved }
+@@ -34,7 +35,7 @@ import { requireUser } from "./_lib/auth.js";
+ import { claim, isAdmin, ownSong } from "./_lib/owner.js";
+ import { checkedLevel, checkSong, noSong } from "./_lib/checked.js";
+ import {
+-  acceptChange, declineChange, getChange, gone, levelRow, listChanges, myLevels, officialNow, openForEdit, ownLevel, sendChange, setEditLink,
++  acceptChange, declineChange, getChange, gone, levelRow, listChanges, myLevels, officialNow, openForEdit, ownLevel, publish, sendChange, setEditLink,
+ } from "./_lib/edits.js";
+ import { readFile, rest, rpc, sendFile, uploadAddress } from "./_lib/supabase.js";
+ import { MAX_MP3 } from "../js/editor/music.js";
+@@ -276,7 +277,7 @@ async function takeDown(req) {
+ }
+ 
+ const POSTS = {
+-  song: addSong, save, report, taps: saveTaps, open: setOpen,
++  song: addSong, save, publish, report, taps: saveTaps, open: setOpen,
+   link: setEditLink, send: sendChange, accept: acceptChange, decline: declineChange,
+ };
+ 
+diff --git a/main-site/css/editor.css b/main-site/css/editor.css
+index 3291076..33b76f4 100644
+--- a/main-site/css/editor.css
++++ b/main-site/css/editor.css
+@@ -102,7 +102,7 @@
+ .mine-row small.editing { display: block; }
+ .modal .warn { color: var(--ink); margin-top: 0; }
+ .edit-link { display: grid; gap: 8px; padding: 10px; border-radius: 14px; background: var(--surface); }
+-.edit-link h3, .change strong { font-weight: 400; font-size: 1.05rem; color: var(--brand-ink); }
++.edit-link h3, .publish h3, .change strong { font-weight: 400; font-size: 1.05rem; color: var(--brand-ink); }
+ .change { display: grid; gap: 6px; padding: 10px; border-radius: 14px; background: var(--surface); }
+ .change small { color: var(--muted-strong); }
+ .change ul, .change-list { padding-left: 20px; overflow-wrap: anywhere; }
+diff --git a/main-site/index.html b/main-site/index.html
+index 39442c4..5f74d7b 100644
+--- a/main-site/index.html
++++ b/main-site/index.html
+@@ -105,6 +105,10 @@
+ 
+             <section aria-labelledby="levelsTitle">
+                 <h2 id="levelsTitle">Levels</h2>
++                <div class="mode-toggle level-tabs" id="levelTabs" role="group" aria-label="Whose levels">
++                    <button class="mode-btn active" type="button" data-tab="site" aria-pressed="true">Fan-made by UwU Apps</button>
++                    <button class="mode-btn" type="button" data-tab="community" aria-pressed="false">Fan-made by the community</button>
++                </div>
+                 <input class="field level-search" id="levelSearch" type="search" placeholder="Search levels" aria-label="Search levels" maxlength="60" autocomplete="off" enterkeyhint="search">
+                 <p class="level-none" id="levelNone" role="status"></p>
+                 <div class="level-list" id="levelList"></div>
+diff --git a/main-site/js/admin.js b/main-site/js/admin.js
+index 0da403d..0c4baff 100644
+--- a/main-site/js/admin.js
++++ b/main-site/js/admin.js
+@@ -22,7 +22,7 @@ const SOUND_LISTS = [
+   ["effects", "Effects", isEffect],
+   ["unused", "Unused songs", (s) => !known(s.name)],
+ ];
+-const LEVEL_LISTS = [["reported", "Reported", "No level has an open report."], ["official", "Official", "No level is official yet."], ["new", "New", "Nobody has shared a level yet."]];
++const LEVEL_LISTS = [["review", "To review", "No level is waiting."], ["reported", "Reported", "No level has an open report."], ["official", "Community", "No level is published yet."], ["new", "New", "Nobody has shared a level yet."]];
+ 
+ const $ = (id) => document.getElementById(id);
+ const title = (name) => LABELS[name] ?? name.replace(/(^|-)(\w)/g, (_, dash, c) => (dash ? " " : "") + c.toUpperCase());
+@@ -247,22 +247,32 @@ async function loadLevels(box, show = levelList) {
+     return b;
+   }));
+   const row = (level) => {
+-    const send = (btn, action) => during(btn, async () => {
+-      await ask("POST", "/api/admin/levels", { id: level.id, action });
++    const send = (btn, action, more) => during(btn, async () => {
++      await ask("POST", "/api/admin/levels", { id: level.id, action, ...more });
+       await loadLevels(box);
++      if (action === "approve") say("Published. It shows on the site within about 5 minutes.");
+     });
+     const about = [
+       `${level.maker ? `by ${level.maker}` : "No maker name"}, ${level.id}, opened ${level.opens} ${level.opens === 1 ? "time" : "times"}`,
+-      `Shared ${day(level.created_at)}, changed ${day(level.updated_at)}, last opened ${day(level.opened_at)}${level.official ? `, official since ${day(level.official_at)}` : ""}`,
++      `Shared ${day(level.created_at)}, changed ${day(level.updated_at)}, last opened ${day(level.opened_at)}${level.official ? `, published ${day(level.official_at)}` : ""}`,
+       ...level.reports.map((r) => `Report, ${day(r.created_at)}: ${reasonText(r.reason)}${r.note ? `. "${r.note}"` : ""}`),
+     ];
+-    const tryIt = el("a", { className: "btn btn-small", href: `/l/${level.id}`, target: "_blank", rel: "noopener", textContent: "Try" });
+-    const official = level.official
+-      ? button("Make unofficial", () => send(official, "unofficial"))
+-      : asksTwice("Make official", (b) => send(b, "official"));
++    const tryIt = el("a", { className: "btn btn-small", href: `/l/${level.id}`, target: "_blank", rel: "noopener", textContent: "Open in editor" });
++    const play = el("a", { className: "btn btn-small", href: `/?made=${level.id}`, target: "_blank", rel: "noopener", textContent: "Play" });
++    const waits = level.review === "waiting";
++    if (waits) about.push(`Sent in ${day(level.review_at)}, version ${level.version}`);
++    // Declining asks for a reason, which the maker sees.
++    const why = el("input", { className: "field", maxLength: 300, placeholder: "Why? The maker sees this", ariaLabel: "Why it is declined" });
++    const no = button("Decline", () => {
++      if (why.isConnected) return send(no, "decline", { note: why.value });
++      no.before(why);
++      why.focus();
++    });
++    const off = level.official && asksTwice("Take off the site", (b) => send(b, "unofficial"));
+     const keep = button("Keep", () => send(keep, "keep"));
+     return el("li", {}, el("span", {}, level.name, ...about.map((textContent) => el("small", { textContent }))),
+-      tryIt, ...(level.reports.length ? [keep] : []), official, asksTwice("Delete", (b) => send(b, "delete")));
++      play, tryIt, ...(level.reports.length ? [keep] : []),
++      ...(waits ? [asksTwice("Approve", (b) => send(b, "approve", { version: level.version })), no] : []), ...(off ? [off] : []), asksTwice("Delete", (b) => send(b, "delete")));
+   };
+   box.replaceChildren(picks, levels.length
+     ? el("ul", { className: "account-list level-list" }, ...levels.map(row))
+diff --git a/main-site/js/editor/changes.js b/main-site/js/editor/changes.js
+index 96bd745..3183ec9 100644
+--- a/main-site/js/editor/changes.js
++++ b/main-site/js/editor/changes.js
+@@ -97,7 +97,7 @@ export async function changesSheet(id, name) {
+     ].filter(Boolean));
+   });
+   sheet(title,
+-    found.official && note("This level is official now, so it can't be changed."),
++    found.official && note("This level is published now, so it can't be changed."),
+     ...(cards.length ? cards : [note("Nothing is waiting.")]));
+ }
+ 
+diff --git a/main-site/js/editor/main.js b/main-site/js/editor/main.js
+index b4f7f1d..92c0993 100644
+--- a/main-site/js/editor/main.js
++++ b/main-site/js/editor/main.js
+@@ -3,7 +3,7 @@
+ import { hydrateIcons, closeModal, openModal, topModal } from "../ui.js";
+ import { settings } from "../store.js";
+ import { clean, tryOut } from "../made/format.js";
+-import { isMine, openLevel, openSongs, report, REASONS, sendTaps, setOpen, shareLevel, songBlob, songTaps, takeDown, trackTaps } from "../made/cloud.js";
++import { isMine, openLevel, openSongs, publish, report, REASONS, sendTaps, setOpen, shareLevel, songBlob, songTaps, takeDown, trackTaps } from "../made/cloud.js";
+ import { autoTaps } from "../made/taps.js";
+ import { hasRudeWord } from "../word-filter.js";
+ import { openTapper } from "./tapper.js";
+@@ -478,7 +478,7 @@ async function share(ed, problem = "") {
+   const wrong = el("p", { className: "wrong", role: "alert", textContent: problem });
+   const meter = el("span", { className: "meter", hidden: true }, el("span", {}));
+   const level = entry.shared ? mineRow(entry.shared) : null;
+-  const go = btn(level ? "Update my link" : "Make a link", async () => {
++  const send = async (publishing) => {
+     wrong.textContent = "";
+     try {
+       tryOut(clean(ed.data));
+@@ -489,7 +489,8 @@ async function share(ed, problem = "") {
+     if (!agreed) { wrong.textContent = "Tick the box about the song first."; return; }
+     if (open.on && !open.title.trim()) { wrong.textContent = "Give the song a title, so others can find it."; return; }
+     if (open.on && (hasRudeWord(open.title) || hasRudeWord(open.artist))) { wrong.textContent = "Pick a different title or artist."; return; }
+-    go.disabled = true;
++    go.disabled = out.disabled = true;
++    if (publishing) publishing.disabled = true;
+     meter.hidden = false;
+     try {
+       await ed.save();
+@@ -504,17 +505,20 @@ async function share(ed, problem = "") {
+       ed.past = ed.past.map((text) => { const d = JSON.parse(text); d.song.id = saved.data.song.id; return JSON.stringify(d); });
+       await ed.save();
+       const missed = uploader ? await sendExtras(song, saved.data, open) : "";
++      if (publishing) await publish(saved.id, true);
+       await share(ed, missed);
+-      toast(level ? "Your link shows the new version" : "Your level is shared");
++      toast(publishing ? "Sent in. An admin looks at it next" : level ? "Your link shows the new version" : "Your level is shared");
+     } catch (err) {
+       if (!err.code) console.error(err);
+       // Signed out meanwhile: the form again.
+       if (err.status === 401) { explain(err); return share(ed); }
+       wrong.textContent = err.message || "Sharing didn't work. Try again.";
+-      go.disabled = false;
++      go.disabled = out.disabled = false;
++      if (publishing) publishing.disabled = false;
+       meter.hidden = true;
+     }
+-  }, { ico: "share", kind: "btn-primary" });
++  };
++  const go = btn(level ? "Update my link" : "Make a private link", () => send(null), { ico: "share", kind: "btn-primary" });
+   let sure = false;
+   const down = level && !level.official && btn("Take the link down", async () => {
+     if (!sure) { sure = true; down.replaceChildren("Really take it down?"); return; }
+@@ -538,7 +542,7 @@ async function share(ed, problem = "") {
+     level && el("p", { className: "link", textContent: linkTo(level.id) }),
+     level && row(btn("Copy the link", () => copyText(linkTo(level.id)), { ico: "copy" }), btn("Play it", () => window.open(`/?made=${level.id}`, "_blank", "noopener"), { ico: "play" })),
+     level?.waiting > 0 && btn(`${waiting(level.waiting)}: see them`, () => changesSheet(level.id, level.name), { kind: "btn-primary" }),
+-    level?.official && note("This level is official now, so it can't be changed or taken down."),
++    level?.official && note("Published. It's in the community tab on the home page, so it can't be changed or taken down."),
+     entry.shared && !level && note("The earlier link isn't one of your account's shared levels, so this makes a new one."),
+     behind && el("p", { className: "note left warn", textContent: "The shared level has changed since this copy was made. Updating replaces it with this one." }),
+     behind && btn("Get the newer version", () => openMine(level, (text) => { wrong.textContent = text; })),
+@@ -548,12 +552,36 @@ async function share(ed, problem = "") {
+       wrong, meter, go,
+     ]),
+     down,
++    !level?.official && !behind && publishSection(level, send, () => share(ed), wrong),
+     level && !level.official && linkSection(level, () => share(ed), copyText),
+-    note("Anyone with the link can play it and make their own copy. Only your account can change it. Links nobody opens for 90 days are deleted."),
++    note("A link is private: only people you give it to can find the level, play it and add a copy to their device. Only your account can change it. Links nobody opens for 90 days are deleted."),
+     el("div", { className: "account-who" }, el("p", { textContent: `Signed in as ${account.user}` }), out),
+   );
+ }
+ 
++// Putting the level on the home page for everyone, once an admin approves it
++function publishSection(level, send, again, wrong) {
++  const box = (...parts) => el("div", { className: "stack publish" }, el("h3", { textContent: "Publish it" }), ...parts.filter(Boolean));
++  if (level?.review === "waiting") {
++    const back = btn("Take it back", async () => {
++      back.disabled = true;
++      try {
++        await publish(level.id, false);
++        await again();
++        toast("Taken back. Your link still works");
++      } catch (err) {
++        wrong.textContent = err.message;
++        back.disabled = false;
++      }
++    });
++    return box(note("Waiting for an admin to look at it. You can still update it until it's approved."), back);
++  }
++  const go = btn(level?.review === "declined" ? "Publish again" : "Publish", () => send(go), { ico: "users" });
++  return box(
++    level?.review === "declined" && el("p", { className: "note left warn", textContent: `An admin didn't approve this level${level.review_note ? `: "${level.review_note}"` : ""}. You can change it and publish it again.` }),
++    note("Puts your level in the community tab on the home page, for everyone. An admin looks at it first. Once it's approved, it can't be changed or taken down."), go);
++}
++
+ // The tap map and the box that lets others use the song
+ function songChoices(ed, kept, open) {
+   const taps = kept.taps && note(`Your tap map (${kept.taps.length} taps) goes up with the song.`);
+diff --git a/main-site/js/editor/online.js b/main-site/js/editor/online.js
+index b933f55..a78a667 100644
+--- a/main-site/js/editor/online.js
++++ b/main-site/js/editor/online.js
+@@ -30,6 +30,9 @@ export async function refresh() {
+   }
+ }
+ 
++// Where a level is on its way to the site, or ""
++export const standing = (level) => (level.official ? "published" : { waiting: "waiting for an admin", declined: "not published" }[level.review] ?? "");
++
+ /* Copies. `builtInSong` comes from the page, which keeps those songs. */
+ 
+ let page = null;
+@@ -129,7 +132,7 @@ export async function drawShared(box) {
+   }
+   const rows = mine.levels.map((level) => {
+     const says = el("small", { role: "status" });
+-    const about = [`version ${level.version}`, level.official && "official", level.waiting && waiting(level.waiting)].filter(Boolean).join(", ");
++    const about = [`version ${level.version}`, standing(level), level.waiting && waiting(level.waiting)].filter(Boolean).join(", ");
+     return el("div", { className: "glass mine-row" },
+       el("div", {}, el("strong", { textContent: level.name }), el("small", { textContent: about }), says),
+       el("div", { className: "row" }, ...[
+diff --git a/main-site/js/made/cloud.js b/main-site/js/made/cloud.js
+index b87af24..d3aae9b 100644
+--- a/main-site/js/made/cloud.js
++++ b/main-site/js/made/cloud.js
+@@ -187,6 +187,9 @@ export async function takeDown(id) {
+   forget(id);
+ }
+ 
++// Sends a level in for an admin to check, or takes it back.
++export const publish = (id, on) => send("POST", "/api/levels", { action: "publish", id, on });
++
+ export async function report(id, reason, note = "") {
+   await send("POST", "/api/levels", { action: "report", id, reason, note });
+ }
+diff --git a/main-site/js/made/shelf.js b/main-site/js/made/shelf.js
+index a9566f5..160797e 100644
+--- a/main-site/js/made/shelf.js
++++ b/main-site/js/made/shelf.js
+@@ -1,4 +1,4 @@
+-// The levels the home page can open: the built-in ones, then ones players made.
++// The levels the home page can open: the built-in ones, then ones players made. They have a tab each.
+ // Built-in levels keep their index. Made ones are added after them and never move.
+ 
+ import { compileLevel } from "../game/level.js";
+@@ -46,17 +46,18 @@ export function createShelf(builtIn) {
+   }
+ 
+   const mark = () => official.map((id) => `${id}:${all[find(id)].version}`).join();
+-  // Easiest first
+-  const order = () => [...builtIn.keys(), ...official.map(find)].sort((a, b) => tapsPerSecond(all[a]) - tapsPerSecond(all[b]));
++  const tabOf = (i) => (i < builtIn.length ? "site" : "community");
++  // A tab's levels, easiest first
++  const order = (tab = "site") => (tab === "site" ? [...builtIn.keys()] : official.map(find)).sort((a, b) => tapsPerSecond(all[a]) - tapsPerSecond(all[b]));
+ 
+-  // The level after this one on the home page, or null.
++  // The level after this one on its tab, or null.
+   function next(i) {
+-    const list = order();
++    const list = order(tabOf(i));
+     const at = list.indexOf(i);
+     return at < 0 ? null : list[at + 1] ?? null;
+   }
+ 
+-  return { all, compiled, put, setOfficial, order, next, find };
++  return { all, compiled, put, setOfficial, order, next, find, tabOf };
+ }
+ 
+ // Only official made levels count on the leaderboard.
+diff --git a/main-site/script.js b/main-site/script.js
+index d0b7740..57a7837 100644
+--- a/main-site/script.js
++++ b/main-site/script.js
+@@ -114,16 +114,22 @@ function pictureFor(i) {
+   }
+ }
+ 
+-let levelPage = 0;
++let levelTab = "site", levelPage = 0;
++const TAB_NAMES = { site: "UwU Apps", community: "community" };
+ 
+ // `show` is a level the page must hold, unless the search leaves it out.
+ function drawLevels(show = null) {
+-  const found = search(shelf.order(), all, $("levelSearch").value);
++  if (show !== null && shelf.order(shelf.tabOf(show)).includes(show)) levelTab = shelf.tabOf(show);
++  const text = $("levelSearch").value, order = shelf.order(levelTab), found = search(order, all, text);
+   if (found.includes(show)) levelPage = Math.floor(found.indexOf(show) / PER_PAGE);
+   const { items, page, pages } = pageOf(found, levelPage);
+   levelPage = page;
+   $("levelList").innerHTML = items.map(card).join("");
+-  $("levelNone").textContent = found.length ? "" : "No level matches your search.";
++  $("levelNone").textContent = found.length ? "" : nothingFound(text, order.length);
++  for (const b of $("levelTabs").children) {
++    b.classList.toggle("active", b.dataset.tab === levelTab);
++    b.setAttribute("aria-pressed", String(b.dataset.tab === levelTab));
++  }
+   $("levelPages").hidden = pages < 2;
+   $("pageAt").textContent = `Page ${page + 1} of ${pages}`;
+   $("pageBack").disabled = page === 0;
+@@ -132,6 +138,12 @@ function drawLevels(show = null) {
+   paintPictures();
+ }
+ 
++function nothingFound(text, size) {
++  const other = levelTab === "site" ? "community" : "site", there = search(shelf.order(other), all, text).length;
++  if (!size && !text.trim()) return "No community levels yet. Make one in the editor and publish it to be the first.";
++  return there ? `Nothing here matches your search, but ${there} in the ${TAB_NAMES[other]} tab ${there === 1 ? "does" : "do"}.` : "No level matches your search.";
++}
++
+ function turnPage(by) {
+   levelPage += by;
+   drawLevels();
+@@ -846,6 +858,13 @@ function wire() {
+     }
+   });
+ 
++  $("levelTabs").addEventListener("click", (e) => {
++    const tab = e.target.closest("[data-tab]")?.dataset.tab;
++    if (!tab || tab === levelTab) return;
++    levelTab = tab;
++    levelPage = 0;
++    drawLevels();
++  });
+   $("levelSearch").addEventListener("input", () => {
+     levelPage = 0;
+     drawLevels();
+diff --git a/main-site/style.css b/main-site/style.css
+index c941aaa..46d440c 100644
+--- a/main-site/style.css
++++ b/main-site/style.css
+@@ -134,6 +134,7 @@ footer p { font-size: 0.85rem; line-height: 1.5; color: var(--muted); }
+ 
+ .level-list { display: grid; gap: 14px; }
+ #levelsTitle { scroll-margin-top: 14px; }
++.level-tabs { margin-bottom: 14px; }
+ .level-search { width: 100%; min-height: 44px; margin-bottom: 14px; }
+ .level-none:empty { display: none; }
+ .level-none { margin-bottom: 14px; color: var(--muted-strong); }
+@@ -531,7 +532,7 @@ body.playing .update-notice { display: none; }
+ .admin #adminBody > form, .admin #adminBody > .mode-toggle { max-width: 420px; }
+ .admin .note.left { margin-top: 0; }
+ .admin .account h2 { margin: 14px 0 0; }
+-.admin .account .mode-toggle { grid-template-columns: repeat(3, 1fr); }
++.admin .account .mode-toggle { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+ .admin .level-list li > span { flex-basis: 100%; }
+ 
+ /* Leaderboard */
+diff --git a/migrations/009_dancingline_publishing.sql b/migrations/009_dancingline_publishing.sql
+new file mode 100644
+index 0000000..6bd4859
+--- /dev/null
++++ b/migrations/009_dancingline_publishing.sql
+@@ -0,0 +1,39 @@
++-- Dancing Line: publishing. A maker can send a shared level in, and it is on the site for everyone
++-- (`official`) once an admin approves it.
++-- Paste into the Supabase SQL editor and run. Safe to run again.
++-- Needs 004 to 007 first.
++
++alter table public.dancingline_levels add column if not exists review text
++  check (review in ('waiting', 'declined')); -- empty while private, and again once approved
++alter table public.dancingline_levels add column if not exists review_at timestamptz; -- when it was sent in or declined
++alter table public.dancingline_levels add column if not exists review_note text not null default ''
++  check (char_length(review_note) <= 300); -- why it was declined, for the maker
++
++create index if not exists dancingline_levels_review on public.dancingline_levels (review_at) where review = 'waiting';
++
++-- As before, but levels waiting for an admin stay.
++create or replace function public.dancingline_tidy_levels()
++returns table (song_id text)
++language sql
++volatile
++set search_path = ''
++as $$
++  delete from public.dancingline_levels
++  where not official and review is distinct from 'waiting' and opened_at < now() - interval '90 days';
++
++  delete from public.dancingline_edits
++  where status <> 'waiting' and closed_at < now() - interval '30 days';
++
++  select s.id
++  from public.dancingline_songs s
++  where s.created_at < now() - interval '1 day'
++    and not (s.open and s.ready)
++    and not exists (select 1 from public.dancingline_levels l where l.song_id = s.id)
++    and not exists (select 1 from public.dancingline_edits e where e.song_id = s.id and e.status = 'waiting')
++  order by s.created_at
++  limit 20;
++$$;
++
++-- Service role only
++revoke all on function public.dancingline_tidy_levels() from public, anon, authenticated;
++grant execute on function public.dancingline_tidy_levels() to service_role;
+diff --git a/tests/edits.test.mjs b/tests/edits.test.mjs
+index d4af91d..c0f6621 100644
+--- a/tests/edits.test.mjs
++++ b/tests/edits.test.mjs
+@@ -64,7 +64,7 @@ test.beforeEach((t) => {
+     }
+     const rows = filtered(db[table], url.searchParams);
+     if (init.method === "POST") {
+-      const extra = table === "levels" ? { version: 1, official: false, edit_hash: null, owner_id: null, key_hash: null }
++      const extra = table === "levels" ? { version: 1, official: false, review: null, edit_hash: null, owner_id: null, key_hash: null }
+         : table === "edits" ? { id: next++, closed_at: null } : table === "songs" ? { ready: false, owner_id: null } : {};
+       db[table].push({ ...extra, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...body });
+       return send(undefined, 201);
+@@ -226,7 +226,8 @@ test("a change made from an older version says so, and can be declined", async (
+ test("an official level has no edit link and takes no changes", async () => {
+   const { id, secret } = await linked();
+   await send(id, secret, { name: "Better" });
+-  await call(adminLevels, "POST", { id, action: "official" }, { as: BOSS });
++  await post({ action: "publish", id, on: true }, MAKER);
++  await call(adminLevels, "POST", { id, action: "approve", version: 1 }, { as: BOSS });
+   assert.equal((await post({ action: "link", id, on: true }, MAKER)).body.error, "official");
+   assert.equal((await get({ edit: id }, HELPER, secret)).body.error, "official");
+   assert.equal((await send(id, secret, { name: "New" })).body.error, "official");
+diff --git a/tests/made-levels.test.mjs b/tests/made-levels.test.mjs
+index 09023c3..93dcc92 100644
+--- a/tests/made-levels.test.mjs
++++ b/tests/made-levels.test.mjs
+@@ -83,7 +83,7 @@ test.beforeEach((t) => {
+       }
+       if (name === "dancingline_tidy_levels") {
+         const old = Date.now() - 90 * 86400000;
+-        db.levels = db.levels.filter((l) => l.official || Date.parse(l.opened_at) >= old);
++        db.levels = db.levels.filter((l) => l.official || l.review === "waiting" || Date.parse(l.opened_at) >= old);
+         return send(db.songs.filter((s) => Date.parse(s.created_at) < Date.now() - 86400000 && !db.levels.some((l) => l.song_id === s.id)).map((s) => ({ song_id: s.id })));
+       }
+       if (name === "dancingline_submit") return submitted.push(body), send([{ status: "ok", improved: true, best_score: body.p_points, rank: 1, total: body.p_points, levels: 1, total_rank: 1 }]);
+@@ -97,7 +97,7 @@ test.beforeEach((t) => {
+     if (init.method === "POST") {
+       if (db[table].some((r) => body.id && r.id === body.id)) return send({ code: "23505" }, 409);
+       const now = new Date().toISOString();
+-      const extra = table === "levels" ? { version: 1, opens: 0, official: false, official_at: null, reports: 0, opened_at: now, updated_at: now } : table === "songs" ? { ready: false } : { closed_at: null };
++      const extra = table === "levels" ? { version: 1, opens: 0, official: false, official_at: null, review: null, review_at: null, review_note: "", reports: 0, opened_at: now, updated_at: now } : table === "songs" ? { ready: false } : { closed_at: null };
+       db[table].push({ ...extra, created_at: now, ...body });
+       count();
+       return send(undefined, 201);
+@@ -142,6 +142,12 @@ const get = (query, options) => call(levels, "GET", undefined, { query, ...optio
+ const remove = (id, key = KEY) => call(levels, "DELETE", undefined, { key, query: { id } });
+ const admin = (body) => call(adminLevels, "POST", body, { admin: true });
+ 
++// Sent in by its maker, then approved by an admin
++async function published(id, options) {
++  assert.deepEqual((await post({ action: "publish", id, on: true }, options)).body, { review: "waiting" });
++  return admin({ id, action: "approve", version: db.levels.find((l) => l.id === id).version });
++}
++
+ async function addSong(options, file = MP3) {
+   const { body } = await post({ action: "song", bytes: file.length, agreed: true }, options);
+   files.set(`made-${body.id}.mp3`, file);
+@@ -291,7 +297,7 @@ test("an official level is listed, stays as it is, and counts on the leaderboard
+   const run = playThrough(compileLevel(toDef(clean(level(db.songs[0].id)), { id })));
+   const send = () => call(submit, "POST", { name: "Player", report: run });
+   assert.equal((await send()).body.error, "bad_level", "not official yet");
+-  assert.equal((await admin({ id, action: "official" })).status, 200);
++  assert.equal((await published(id)).status, 200);
+   const listed = await get({ official: "1" });
+   assert.deepEqual(listed.body.levels.map((l) => Object.keys(l)), [["id", "data", "maker", "version"]]);
+   assert.match(listed.headers["Cache-Control"], /s-maxage=300/);
+@@ -307,6 +313,42 @@ test("an official level is listed, stays as it is, and counts on the leaderboard
+   assert.equal((await save(level(db.songs[0].id), undefined, id)).status, 200);
+ });
+ 
++test("a level is private until its maker publishes it and an admin approves it", async () => {
++  const id = await shared();
++  const review = async () => (await call(adminLevels, "GET", undefined, { admin: true, query: {} })).body.levels.map((l) => l.id);
++  const listed = async () => (await get({ official: "1" })).body.levels.length;
++  const row = () => db.levels.find((l) => l.id === id);
++  // An admin can't put up a level nobody sent in
++  assert.equal((await admin({ id, action: "approve", version: 1 })).body.error, "changed");
++  assert.equal((await admin({ id, action: "official" })).status, 400);
++  assert.deepEqual([await review(), await listed()], [[], 0]);
++
++  assert.equal((await post({ action: "publish", id, on: true }, { key: OTHER })).body.error, "not_yours");
++  assert.equal((await post({ action: "publish", id, on: true }, { key: "x".repeat(40) })).body.error, "signed_out");
++  await post({ action: "publish", id, on: true });
++  assert.deepEqual([await review(), await listed()], [[id], 0]);
++  await post({ action: "publish", id, on: false });
++  assert.deepEqual([await review(), row().review], [[], null]);
++
++  // Changed while it waits: what the admin saw is out of date
++  await post({ action: "publish", id, on: true });
++  await save(level(db.songs[0].id, { name: "Changed" }), undefined, id);
++  assert.equal((await admin({ id, action: "approve", version: 1 })).body.error, "changed");
++  assert.equal((await admin({ id, action: "approve" })).status, 400);
++  assert.deepEqual([await review(), await listed()], [[id], 0]);
++
++  assert.equal((await admin({ id, action: "decline", note: " Too\nquiet " })).status, 200);
++  assert.deepEqual([row().review, row().review_note, await listed()], ["declined", "Too quiet", 0]);
++  const mine = (await get({ mine: "1" }, { key: KEY })).body.levels[0];
++  assert.deepEqual([mine.review, mine.review_note], ["declined", "Too quiet"]);
++
++  await post({ action: "publish", id, on: true });
++  assert.equal(row().review_note, "");
++  assert.equal((await admin({ id, action: "approve", version: 2 })).status, 200);
++  assert.deepEqual([await review(), await listed(), row().review], [[], 1, null]);
++  assert.equal((await post({ action: "publish", id, on: false })).body.error, "official");
++});
++
+ test("deleting takes the song too, unless another level uses it", async () => {
+   const id = await shared();
+   const song = db.songs[0].id;
+@@ -322,7 +364,7 @@ test("deleting takes the song too, unless another level uses it", async () => {
+ test("one save in ten clears out old levels and unused songs, never official ones", async (t) => {
+   const old = await shared();
+   const kept = await shared();
+-  await admin({ id: kept, action: "official" });
++  await published(kept);
+   await addSong(); // uploaded and never used
+   const long = new Date(Date.now() - 91 * 86400000).toISOString();
+   db.levels.forEach((l) => { l.opened_at = long; });
+@@ -397,7 +439,7 @@ test("the page's side shares, updates, keeps the official list and takes down",
+   assert.notEqual(again.id, first.id, "a link that ran out gets a new one");
+   assert.equal(db.levels.length, 1);
+   await assert.rejects(cloud.shareLevel({ data: { ...level(null), track: [4] }, mp3, agreed: true }), { code: "bad_level" });
+-  await admin({ id: again.id, action: "official" });
++  await published(again.id);
+   assert.equal((await cloud.officialLevels())[0].id, again.id);
+   offline = true;
+   assert.equal((await cloud.officialLevels())[0].id, again.id);
+diff --git a/tests/shelf.test.mjs b/tests/shelf.test.mjs
+index a5a36d7..413f707 100644
+--- a/tests/shelf.test.mjs
++++ b/tests/shelf.test.mjs
+@@ -20,19 +20,23 @@ test("levels go from easy to hard, and built-in ones keep their index", () => {
+   const shelf = createShelf(LEVELS);
+   const n = LEVELS.length;
+   assert.equal(shelf.setOfficial([row("aaaaaaa"), row("bbbbbbb")]), true);
+-  assert.deepEqual(shelf.order(), easiestFirst(shelf, [...LEVELS.keys(), n, n + 1]));
+-  assert.equal(shelf.order().find((i) => i < n), 0);
++  assert.deepEqual(shelf.order(), easiestFirst(shelf, [...LEVELS.keys()]));
++  assert.deepEqual(shelf.order("community"), easiestFirst(shelf, [n, n + 1]));
++  assert.deepEqual([shelf.tabOf(0), shelf.tabOf(n)], ["site", "community"]);
++  assert.equal(shelf.order()[0], 0);
+   assert.equal(shelf.all[n].id, "aaaaaaa");
+   assert.equal(shelf.all[n].song.src, "/api/levels?song=abcdefghij");
+   assert.equal(shelf.all[n].blurb, "by Someone");
+   const list = shelf.order();
+   assert.equal(shelf.next(list[0]), list[1]);
+-  assert.equal(shelf.next(list.at(-1)), null);
++  assert.equal(shelf.next(list.at(-1)), null, "the next level never crosses to the other tab");
++  const theirs = shelf.order("community");
++  assert.deepEqual(theirs.map(shelf.next), [theirs[1], null]);
+   assert.equal(shelf.setOfficial([row("aaaaaaa"), row("bbbbbbb")]), false);
+ 
+   // One leaves the list: the other keeps its index
+   assert.equal(shelf.setOfficial([row("bbbbbbb")]), true);
+-  assert.deepEqual(shelf.order(), easiestFirst(shelf, [...LEVELS.keys(), n + 1]));
++  assert.deepEqual(shelf.order("community"), [n + 1]);
+   assert.equal(onBoard(shelf.all[n]), false);
+   assert.equal(onBoard(shelf.all[n + 1]), true);
+   assert.equal(onBoard(LEVELS[0]), true);
+@@ -44,10 +48,10 @@ test("made levels take their place by their taps a second, whatever an old one s
+   const paced = (turns) => ({ ...data(), difficulty: 1, track: Array(turns + 1).fill(60 / (turns + 1)) });
+   // 30 seconds each: the busiest comes last although it was saved as the easiest
+   shelf.setOfficial([row("aaaaaaa", { data: paced(100) }), row("bbbbbbb", { data: paced(8) }), row("ccccccc", { data: paced(45) })]);
+-  const rates = shelf.order().map((i) => tapsPerSecond(shelf.all[i]));
++  const rates = shelf.order("community").map((i) => tapsPerSecond(shelf.all[i]));
+   assert.deepEqual(rates, rates.toSorted((a, b) => a - b));
+-  assert.equal(shelf.order().at(-1), n);
+-  assert.ok(shelf.order().indexOf(n + 1) < shelf.order().indexOf(n + 2));
++  assert.equal(shelf.order("community").at(-1), n);
++  assert.ok(shelf.order("community").indexOf(n + 1) < shelf.order("community").indexOf(n + 2));
+ });
+ 
+ test("a level opened by link stays off the home page and the board", () => {
+@@ -57,6 +61,7 @@ test("a level opened by link stays off the home page and the board", () => {
+   assert.equal(onBoard(shelf.all[i]), false);
+   assert.equal(shelf.next(i), null);
+   assert.equal(shelf.order().length, LEVELS.length);
++  assert.equal(shelf.order("community").length, 0);
+   // The list arriving later doesn't take a new official one off the board
+   const j = shelf.put(row("ddddddd", { official: true }));
+   shelf.setOfficial([]);

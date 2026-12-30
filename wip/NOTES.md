@@ -22,7 +22,9 @@ Live after that: The Indian Journey's tapped path, the Skins page, Slither (fixe
 
 Live as v69: loading screen, FPS counter, post-processing switch, black outline fix and Skyline's pop-ins. Live as v70: The Indian Journey's pop-ins (`patches/indian-new.patch`) and the patch notes (`patches/notes-new.patch`).
 
-Being shipped as v71 (`patches/v71.patch`): level search and pages, the path in 3D while making a Tap Map, the smooth duckling, no tab in the admin address, bigger level pictures.
+Live as v71: level search and pages, the path in 3D while making a Tap Map, the smooth duckling, no tab in the admin address, bigger level pictures.
+
+Being shipped as v72 (`patches/community.patch`): publishing, the review queue and the community tab.
 
 Still to do: pop-ins in `journey` (helper), The Journey's bigger picture (after its pop-ins), then the screenshots, last. What is asked: the end of `TODO.md`.
 
