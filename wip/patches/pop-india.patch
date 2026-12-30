@@ -1,0 +1,173 @@
+diff --git a/main-site/js/game/indian/farm.js b/main-site/js/game/indian/farm.js
+index e32aab5..ada288d 100644
+--- a/main-site/js/game/indian/farm.js
++++ b/main-site/js/game/indian/farm.js
+@@ -224,7 +224,7 @@ export function farm(kit) {
+   });
+ 
+   // The middle of the farm
+-  part(-1, 24, (s) => {
++  part(-Infinity, 24, (s) => {
+     for (const b of [[38.5, 44, 30, 37, 9.5], [44.5, 49.5, 35, 44, 5.5], [39.5, 44, 38.5, 44.5, 3.6], [46, 52, 30, 35, 11.5], [33, 38.5, 32, 36.5, 4.5],
+       [50, 55.5, 40, 47.5, 6.5], [56, 62, 44, 51, 4.4]]) stack(s, rand, b);
+     loft(s);
+@@ -235,7 +235,7 @@ export function farm(kit) {
+   });
+ 
+   // The far yard, seen as the line climbs out
+-  part(2, 26, (s) => {
++  part(-Infinity, 26, (s) => {
+     wall(s, [[76.4, 73], [77, 80], [79, 90], [81, 100], [80, 112], [43, 103], [42, 87], [45, 72], [61, 71], [76.4, 73]]);
+     bricks(s, 50.5, 2.3, 71.7, 0.06);
+     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) stack(s, rand, [55 + i * 7, 60.8 + i * 7, 80 + j * 8.5, 87.5 + j * 8.5, 2.4 + ((i + j) % 2) * 1.4]);
+@@ -245,9 +245,13 @@ export function farm(kit) {
+     trestle(s, [81, 47, 11], [83, 33, 12]);
+   });
+ 
+-  // the near bales of the far yard, out of the way before the view swings low over them
+-  part(2, 13.5, (s) => {
++  // the near bales of the far yard sink away before the view swings low over them
++  part(-Infinity, 13.5, () => {
++    const s = new Sculpt();
+     for (const b of [[82, 88, 55, 61, 9], [76, 82, 54.5, 60, 6], [88, 94, 60, 66, 11.5], [83, 89, 62.5, 68, 5], [76, 81, 52, 57, 4]]) stack(s, rand, b);
++    const mesh = loose(bake(s), 0, 0, 0);
++    move(-Infinity, 13.5, (b) => { mesh.position.y = -13 * ease(b, 10.5, 13.4); });
++    return [mesh];
+   });
+   // A lane of straw that rises in small steps to the town's ground, with low bales beside it
+   part(-Infinity, 30, (s) => {
+@@ -312,7 +316,7 @@ export function farm(kit) {
+   });
+ 
+   // The pot on the crate is knocked off, tumbles and breaks in two
+-  part(-1, 24, () => {
++  part(-Infinity, 24, () => {
+     const pot = loose(new Sculpt().at({}, (p) => lathe(p, 0, -1.5, 0, potRows(1))), 57.6, 2.1, 58.6);
+     const half = (turn) => new Sculpt().at({}, (p) => {
+       // half a pot, lying open
+@@ -326,7 +330,7 @@ export function farm(kit) {
+       }
+     });
+     const shards = [[half(0), 60, 66.4, 2.5, 0.4], [half(4), 57.8, 68.8, -1.9, -0.7]].map(([h, x, z, rz, ry]) => ({ mesh: loose(h, x, 0.4, z), x, z, rz, ry }));
+-    move(-1, 24, (b) => {
++    move(-Infinity, 24, (b) => {
+       pot.visible = b < 9.4;
+       const u = clamp01((b - 8.8) / 0.6);
+       pot.position.set(57.6 + 1.4 * u, 2.1 + 2.2 * u - 3.2 * u * u, 58.6 + 8.4 * u);
+diff --git a/main-site/js/game/indian/kit.js b/main-site/js/game/indian/kit.js
+index d8786c9..06086e6 100644
+--- a/main-site/js/game/indian/kit.js
++++ b/main-site/js/game/indian/kit.js
+@@ -62,8 +62,9 @@ function clouds(world, stage, kit) {
+         const t = beat - c.beat, left = 1 - Math.max(0, t - 0.25) / FADE;
+         mesh.visible = t > 0 && left > 0;
+         if (!mesh.visible) continue;
+-        const up = Math.min(1, t / 0.25), grow = (0.4 + 0.6 * up) * (1 + 0.3 * (1 - left)), spread = 0.6 + 0.4 * up + 0.15 * t;
+-        mesh.material.opacity = 0.55 * Math.min(1, left * 1.3);
++        // it swells out of nothing and thickens as it goes
++        const u = Math.min(1, t / 0.45), up = u * u * (3 - 2 * u), grow = (0.05 + 0.95 * up) * (1 + 0.3 * (1 - left)), spread = 0.6 + 0.4 * up + 0.15 * t;
++        mesh.material.opacity = 0.55 * Math.min(1, left * 1.3) * up;
+         bits.forEach((b, i) => {
+           at.set(c.x + b.dx * c.size * spread, c.y + (b.dy + 0.06 * t) * c.size, c.z + b.dz * c.size * spread);
+           q.copy(world.camera.quaternion).multiply(turn.setFromAxisAngle(forward, b.roll));
+diff --git a/main-site/js/game/indian/town.js b/main-site/js/game/indian/town.js
+index ccd0037..b32cb23 100644
+--- a/main-site/js/game/indian/town.js
++++ b/main-site/js/game/indian/town.js
+@@ -113,7 +113,7 @@ export function town(kit) {
+   const part = shaded(kit);
+ 
+   // The raised ground, its broken edge toward the farm
+-  kit.part(9, BREAK, (s) => {
++  kit.part(-Infinity, BREAK, (s) => {
+     apron(s, EDGE, G, 320, 320, SAND);
+     for (let i = 0; i < EDGE.length - 1; i++) {
+       const [ax, az] = EDGE[i], [bx, bz] = EDGE[i + 1];
+@@ -123,7 +123,7 @@ export function town(kit) {
+   });
+ 
+   // The groove seems to run on over the sand, until the line leaps off it
+-  part(36, BREAK + 0.25, (s) => {
++  part(-Infinity, BREAK + 0.25, (s) => {
+     for (let b = 50.25; b < 57; b += 0.25) {
+       const p = kit.spot(b), q = kit.spot(b + 0.25);
+       const x0 = Math.min(p.x, q.x), x1 = Math.max(p.x, q.x), z0 = Math.min(p.z, q.z), z1 = Math.max(p.z, q.z);
+@@ -133,8 +133,8 @@ export function town(kit) {
+   }, { shadow: false });
+ 
+   // The first block: the house with its tank, the tall brown one, a tin roofed yard
+-  // there from the start of the raised ground, so the 10% lies on its step
+-  part(9, 34, (s) => {
++  // there from the start, so the 10% lies on its step
++  part(-Infinity, 34, (s) => {
+     house(s, 121, 141, 71, 101, 7, MAUVE, rand);
+     s.at({ x: 117, y: G, z: 96 }, () => s.box(8, 4.8, 9, "#c9abb0", "#b4949c", "#8a6a70", true));
+     s.at({ x: 111, y: G, z: 95 }, () => s.box(4, 2.5, 7, "#c9abb0", "#b4949c", "#8a6a70", true));
+@@ -155,7 +155,7 @@ export function town(kit) {
+   });
+ 
+   // The middle of the town
+-  part(17, 45, (s) => {
++  part(-Infinity, 45, (s) => {
+     // the mauve house with the blue drum, and the dark red one
+     house(s, 145.5, 163.3, 158.5, 182, 7.8, GREY, rand);
+     drum(s, 151, 12.4, 174, "#1d62ac", 1.3);
+@@ -173,7 +173,7 @@ export function town(kit) {
+   });
+ 
+   // The far end of town: these stay until the ground breaks
+-  part(26, BREAK, (s) => {
++  part(-Infinity, BREAK, (s) => {
+     // the sage house with its stair
+     house(s, 173, 191.5, 179, 201, 8.8, SAGE, rand);
+     house(s, 173, 184, 189, 201, 11.6, SAGE, rand);
+@@ -185,7 +185,7 @@ export function town(kit) {
+   });
+   // The last houses sink with the ground under them
+   const sinking = [];
+-  const ride = (from, x, z, draw) => part(from, 52.6, () => {
++  const ride = (x, z, draw) => part(-Infinity, 52.6, () => {
+     const s = new Sculpt();
+     draw(s);
+     bake(s);
+@@ -197,26 +197,26 @@ export function town(kit) {
+     sinking.push({ mesh, x, z });
+     return [mesh];
+   });
+-  ride(26, 218, 171, (s) => {
++  ride(218, 171, (s) => {
+     tin(s, 205, 232, 160, 181, 8);
+     house(s, 219, 229, 165, 178, 5.4, DEEP, rand);
+   });
+-  ride(30, 235, 191, (s) => {
++  ride(235, 191, (s) => {
+     house(s, 219.5, 250, 180, 201, 14, ["#7a4a38", "#c6a486"], rand);
+     stairs(s, 214.5, 219.5, 181, 200, 15, "#5a3328", "#b59a90");
+     rack(s, 209.5, 212, 0.75, 4);
+   });
+-  ride(30, 219, 230, (s) => {
++  ride(219, 230, (s) => {
+     house(s, 207, 233, 221.5, 240, 7.8, MAUVE, rand);
+     s.at({ x: 212, y: G, z: 220 }, () => s.box(9, 3.4, 4, "#c3a0a8", "#b4949c", "#8a6a70", true));
+     drum(s, 222, 12.4, 231, "#a8dede", 1.35);
+   });
+ 
+   // Clay pots beside the lane
+-  part(16.5, BREAK, (s) => {
++  part(-Infinity, BREAK, (s) => {
+     for (const [x, z] of [[118, 116], [159, 147.3], [220, 183], [205, 174.5], [204.4, 201.5], [203.6, 177.4], [205.4, 204.8]]) lathe(s, x, G, z, potRows(1.3));
+   });
+-  cubes(16, BREAK, CUBES.map(([x, z]) => ({ x, y: G, z, size: 1.65, ry: rand() < 0.7 ? 0 : rand() * 2 })));
++  cubes(-Infinity, BREAK, CUBES.map(([x, z]) => ({ x, y: G, z, size: 1.65, ry: rand() < 0.7 ? 0 : rand() * 2 })));
+     for (const [beat, x, z, colour] of BURSTS) powder(beat, x, 4.5, z, colour, 16);
+ 
+   // The sand cracks into slabs that tilt, slide apart and sink into the sea
+@@ -252,7 +252,7 @@ export function town(kit) {
+       });
+     }
+   }
+-  move(BREAK, 52.6, (b) => {
++  move(-Infinity, 52.6, (b) => {
+     for (const { mesh, x, z } of sinking) {
+       const u = clamp01((b - 50.5 - Math.hypot(x - MID[0], z - MID[1]) * 0.002) / 1.2);
+       mesh.position.y = -u * u * 30;

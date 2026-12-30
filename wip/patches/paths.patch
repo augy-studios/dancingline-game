@@ -1555,11 +1555,11 @@ index ebd38bc..d5bdc0a 100644
    "/js/update-bar.js",
 diff --git a/migrations/006_dancingline_tap_maps.sql b/migrations/006_dancingline_tap_maps.sql
 new file mode 100644
-index 0000000..a8678de
+index 0000000..fa169eb
 --- /dev/null
 +++ b/migrations/006_dancingline_tap_maps.sql
-@@ -0,0 +1,83 @@
-+-- Dancing Line: songs others may use, tap maps, and paths tapped by an admin.
+@@ -0,0 +1,87 @@
++-- Dancing Line: songs others may use, tap maps, links that let others edit a level, and paths tapped by an admin.
 +-- Paste into the Supabase SQL editor and run. Safe to run again.
 +-- Needs 004 and 005 first.
 +
@@ -1593,6 +1593,10 @@ index 0000000..a8678de
 +
 +create index if not exists dancingline_tap_maps_song on public.dancingline_tap_maps (song_id);
 +create index if not exists dancingline_tap_maps_track on public.dancingline_tap_maps (track);
++
++-- SHA-256 of the secret in a level's edit link, or null when the maker hasn't made one.
++-- Whoever has the link can change the level, but not take it down.
++alter table public.dancingline_levels add column if not exists edit_hash text;
 +
 +-- A new path for part of a level, tapped by an admin. The level itself stays as it is
 +-- until someone builds the change.

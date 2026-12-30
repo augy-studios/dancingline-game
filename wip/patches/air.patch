@@ -1,0 +1,1604 @@
+diff --git a/main-site/README.md b/main-site/README.md
+index 158b221..a931db5 100644
+--- a/main-site/README.md
++++ b/main-site/README.md
+@@ -50,9 +50,11 @@ The Dancing Line Fan-made PWA.
+ | `api/levels.js`, `api/_lib/made.js` | Shared levels and their songs, see "Shared levels" below |
+ | `js/made/taps.js`, `api/_lib/taps.js` | Tap maps: cleaning them, turning them into turns, and keeping them in the database. See "Tap maps" below |
+ | `js/made/moves.js` | How things in a player-made level move: the pose at any beat, and ready-made moves |
++| `js/made/air.js` | Air taps: taps made while the line is off the ground, each setting something off |
+ | `js/made/solid.js` | What the line stands on or bumps into, carried along when a player's copy moves, turns, sizes, animates or removes the scenery it belongs to |
+ | `js/game/pieces.js` | A built-in level's scenery split into pieces, so a player's copy can move, turn, size, colour, animate and remove them |
+ | `js/game/made.js`, `things.js` | Scenery for player-made levels, and the library of things a player can put in one |
++| `js/game/airfx.js` | The sparks, ring and flash an air tap can set off |
+ | `js/game/sculpt.js` | Low-poly modelling: blocks, rocks and crystals |
+ | `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |
+ | `js/game/props.js` | Ready-made things to put in a scene: ship, bear, cactus, balloon, islands and more |
+@@ -69,6 +71,7 @@ The Dancing Line Fan-made PWA.
+ | `js/editor/timeline.js`, `panels.js`, `parts.js`, `palettes.js`, `gizmo.js` | The timeline, the tabs, what they are built from, ready colours, and the arrows that move things |
+ | `js/editor/library.js` | Levels and songs kept on the device |
+ | `js/editor/path.js` | A path as turns and marks, which is easier to edit than a level file |
++| `js/editor/uses.js`, `tappanel.js` | What each tap of the tap map does: turns, is made in the air or is not used, and the path that follows |
+ | `js/editor/remake.js` | Turns a built-in level into one a player can change |
+ | `js/editor/music.js`, `mp3-worker.js` | A player's own song: checks it, makes it an MP3 and gets it ready |
+ | `js/editor/beats.js`, `beat-worker.js` | Finds the tempo, beats and notes of a song |
+diff --git a/main-site/css/editor.css b/main-site/css/editor.css
+index e1fff77..002dec9 100644
+--- a/main-site/css/editor.css
++++ b/main-site/css/editor.css
+@@ -86,6 +86,12 @@
+ .ed-time { grid-area: time; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+ .ed-play { display: grid; grid-template-columns: repeat(3, auto); gap: 5px; }
+ .ed-time canvas { width: 100%; height: 106px; touch-action: none; border-radius: 10px; background: var(--surface); }
++.ed-time canvas.taps { height: 120px; }
++/* The three uses of a tap */
++.uses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
++.uses .btn { flex-direction: column; justify-content: center; gap: 2px; min-height: 60px; padding: 8px 4px; text-align: center; line-height: 1.15; }
++.uses small { font-size: 0.7rem; opacity: 0.8; }
++.uses .btn[aria-pressed="true"] { background: var(--brand-fill); color: var(--on-brand); }
+ 
+ .steps { display: grid; gap: 8px; list-style: none; }
+ .drop { display: grid; place-items: center; gap: 6px; padding: 26px 14px; border-radius: 16px; border: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent); text-align: center; cursor: pointer; }
+@@ -106,6 +112,7 @@
+   .ed-time { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px 8px; }
+   .ed-play { grid-template-columns: repeat(6, auto); justify-content: center; }
+   .ed-time canvas { height: 94px; }
++  .ed-time canvas.taps { height: 108px; }
+ }
+ /* A phone lying down */
+ @media (max-height: 520px) and (min-width: 560px) {
+@@ -120,6 +127,7 @@
+   .ed-play { grid-template-columns: repeat(3, auto); gap: 3px; }
+   .ed-play .icon-btn { width: 34px; height: 34px; }
+   .ed-time canvas { height: 90px; }
++  .ed-time canvas.taps { height: 104px; }
+ }
+ @media (max-width: 480px) {
+   .mine-row { flex-wrap: wrap; }
+diff --git a/main-site/js/editor/edit.js b/main-site/js/editor/edit.js
+index 255f4a7..0823832 100644
+--- a/main-site/js/editor/edit.js
++++ b/main-site/js/editor/edit.js
+@@ -12,6 +12,7 @@ import { openTapper } from "./tapper.js";
+ import { autoTaps } from "../made/taps.js";
+ import { addMark, addTurn, recordOver, remove, shift, snapped, toScore, toTrack } from "./path.js";
+ import { Timeline } from "./timeline.js";
++import { carry, settle, setUses, tapRows } from "./uses.js";
+ import { View } from "./view.js";
+ 
+ const $ = (id) => document.getElementById(id);
+@@ -24,7 +25,7 @@ export class Editor {
+     Object.assign(this, { toast, onLeave, onShare });
+     this.view = new View($("stage"), (name, a, b) => this.heard(name, a, b));
+     
+-    this.time = new Timeline($("time"), (name, a) => this.onTime(name, a));
++    this.time = new Timeline($("time"), (name, a, b) => this.onTime(name, a, b));
+     this.tab = "path";
+     this.tool = "move";
+     this.many = false;
+@@ -33,6 +34,9 @@ export class Editor {
+     this.playing = { on: false, snap: true, air: 1 };
+     this.brush = null;
+     this.clip = [];
++    this.picks = new Set(); // beats of the picked taps
++    this.airFor = null; // the air tap that new animations wait for
++    this.rows = [];
+     this.build();
+     this.listen();
+   }
+@@ -49,6 +53,8 @@ export class Editor {
+     this.now = 0;
+     this.item = null;
+     this.ids = [];
++    this.picks = new Set();
++    this.airFor = null;
+     this.brush = null;
+     this.playing.on = false;
+     await this.view.setSong(song.mp3);
+@@ -79,7 +85,12 @@ export class Editor {
+     const before = this.past[this.now];
+     try {
+       work?.(this.data);
+-      if (what === "path") this.data.track = toTrack(this.score);
++      if (what === "path") {
++        const was = JSON.parse(before), moved = settle(was, this.score, this.data);
++        this.data.track = toTrack(this.score);
++        // A turn a jump took or gave back shifts the path, and the things along with it.
++        if (moved) carry(was, this.data);
++      }
+       this.data.dir = this.score.dir;
+       this.data = clean(this.data);
+     } catch (err) {
+@@ -108,11 +119,13 @@ export class Editor {
+ 
+   // Keeps the same objects where it can, so what is selected stays selected.
+   show(what) {
+-    if (what === "path") this.rebuildSoon();
++    if (what === "path" || what === "taps") this.rebuildSoon();
+     else if (what === "things") this.view.sync(this.data);
+     else if (what === "look") this.view.restyle(this.data);
+     this.view.data = this.data;
+-    this.time.set(this.data, this.score, this.info);
++    this.rows = tapRows(this.data, this.score, this.songRow.taps, this.info);
++    this.time.picks = this.picks;
++    this.time.set(this.data, this.score, this.info, this.rows);
+     this.time.wrong = this.wrong ?? null;
+     this.time.picked = this.found();
+     this.time.draw();
+@@ -159,7 +172,7 @@ export class Editor {
+       this.toast("This part of the path can't be built");
+     }
+     this.show("none");
+-    this.select(this.ids, this.item);
++    this.select(this.ids, this.item, true);
+     clearTimeout(this.checking);
+     this.checking = setTimeout(() => this.check(), 700);
+   }
+@@ -207,9 +220,10 @@ export class Editor {
+ 
+   /* Selecting */
+ 
+-  select(ids = [], item = null) {
++  select(ids = [], item = null, keep = false) {
+     this.ids = ids;
+     this.item = item;
++    if (!keep) this.picks.clear();
+     this.view.select(ids, item && item.b !== undefined ? item.b : null);
+     this.time.picked = this.found();
+     this.time.draw();
+@@ -281,8 +295,66 @@ export class Editor {
+     if (this.change("path")) this.drawPanel();
+   }
+ 
++  /* The taps of the tap map */
++
++  get picked() {
++    return this.rows.filter((r) => this.picks.has(r.beat));
++  }
++
++  pickTap(beat, more = false) {
++    const picks = new Set(this.many || more ? this.picks : []);
++    if (picks.has(beat) && (this.many || more)) picks.delete(beat);
++    else picks.add(beat);
++    this.pickTaps([...picks], beat);
++  }
++
++  pickTaps(beats, at = null) {
++    if (at !== null) {
++      this.view.setBeat(at);
++      this.time.setBeat(this.view.beat, false);
++    }
++    this.picks.clear();
++    for (const b of beats) this.picks.add(b);
++    this.select([], null, true);
++    this.setTab("path");
++  }
++
++  // The taps between two beats
++  pickStretch(from, to) {
++    const [a, b] = [Math.min(from, to) - 0.01, Math.max(from, to) + 0.01];
++    this.pickTaps(this.rows.filter((r) => r.beat >= a && r.beat <= b).map((r) => r.beat));
++  }
++
++  // "turn", "air" or "off", for everything picked
++  setUse(use) {
++    const { data, refused } = setUses(this.data, this.info, this.songRow.taps, [...this.picks], use);
++    if (data !== this.data) {
++      this.change("taps", () => {
++        this.data = data;
++        this.score = toScore(data.track, data.dir, data.start);
++        this.item = null;
++      });
++    }
++    if (refused.length) this.toast(refused.length > 1 ? `${refused.length} taps stayed as they were. ${refused[0].why}` : refused[0].why);
++    this.drawPanel();
++  }
++
++  // Which ready-made effects an air tap sets off
++  setFx(id, fx) {
++    this.change("taps", (d) => { d.air.find((a) => a.id === id).fx = fx; });
++    this.drawPanel();
++  }
++
++  animateFor(id) {
++    this.airFor = id;
++    this.picks.clear();
++    this.setTab("moves");
++    this.time.draw();
++  }
++
+   // Everything that is selected
+   drop() {
++    if (this.picks.size && !this.ids.length && !this.item) return this.setUse("off");
+     if (this.ids.length) {
+       const gone = this.ids, pieces = this.things.filter((t) => t.piece);
+       this.ids = [];
+@@ -352,6 +424,7 @@ export class Editor {
+     this.score = toScore(path.track, 0);
+     this.item = null;
+     this.change("path", (d) => {
++      delete d.parked;
+       Object.assign(d, { start: 0, speed: path.speed, width: path.width, seed: path.seed, difficulty: path.difficulty });
+       d.song.bpm = path.bpm;
+       d.song.from = path.from;
+@@ -401,7 +474,8 @@ export class Editor {
+     const count = made.turns.length + made.marks.length;
+     if (!count || made.to - made.from < 0.5) return;
+     recordOver(this.score, made.from, made.to, { turns: made.turns.map(at), marks: made.marks.map((m) => ({ ...m, b: at(m.b) })) });
+-    if (this.change("path")) this.toast(`${made.turns.length} turns laid down`);
++    const outside = (p) => p.b < made.from || p.b > made.to;
++    if (this.change("path", (d) => { if (d.parked) d.parked = d.parked.filter(outside); })) this.toast(`${made.turns.length} turns laid down`);
+     this.drawPanel();
+   }
+ 
+@@ -411,7 +485,7 @@ export class Editor {
+     this.score.marks = this.score.marks.filter((m) => m.b < end - 1);
+     this.score.end = end;
+     this.item = null;
+-    this.change("path");
++    this.change("path", (d) => { if (d.parked) d.parked = d.parked.filter((p) => p.b < end - 1); });
+     this.drawPanel();
+   }
+ 
+@@ -439,7 +513,7 @@ export class Editor {
+     }
+   }
+ 
+-  onTime(name, a) {
++  onTime(name, a, b) {
+     if (this.view.mode !== "edit") {
+       if (name === "scrub") this.view.stop();
+       else return;
+@@ -454,6 +528,8 @@ export class Editor {
+       }
+       this.panelBeat?.(this.view.beat);
+     }
++    if (name === "stretch") return this.pickStretch(a.from, a.to);
++    if (name === "pick" && a.kind === "tap") return this.pickTap(a.b, b);
+     if (name === "pick") {
+       const { kind, item, b } = a;
+       this.view.setBeat(b);
+diff --git a/main-site/js/editor/panels.js b/main-site/js/editor/panels.js
+index 2fedc8d..caca87b 100644
+--- a/main-site/js/editor/panels.js
++++ b/main-site/js/editor/panels.js
+@@ -6,6 +6,7 @@ import { MOST } from "../made/format.js";
+ import { PALETTES } from "./palettes.js";
+ import { btn, colour, el, note, num, pick, picture, row, set, slide, three, tick, two, words, xyz } from "./parts.js";
+ import { shift } from "./path.js";
++import { tapPanel } from "./tappanel.js";
+ import { builtIn, camerasOf, looksOf } from "./remake.js";
+ import { suggestPath } from "./suggest.js";
+ 
+@@ -58,6 +59,7 @@ function path(ed) {
+     }
+   };
+   return [
++    tapPanel(ed),
+     chosen(ed),
+     el("div", { className: "set" }, here,
+       two(add("turn", "turn"), add("jump", "jump"), add("flip", "flip"), add("gem", "gem"), add("crown", "crown"), add("drop", "road"), add("glide", "slope")),
+@@ -192,9 +194,16 @@ function moves(ed) {
+   const { ids } = ed;
+   const mine = data.moves.filter((m) => m.who.some((id) => ids.includes(id)));
+   const move = data.moves.includes(ed.item) ? ed.item : null;
++  const tap = data.air?.find((a) => a.id === ed.airFor) ?? null;
++  if (!tap) ed.airFor = null;
++  const beat = () => tap?.beat ?? ed.beat;
++  const waits = tap ? { tap: tap.id } : {};
++  const banner = tap && set(`For the air tap at ${at(tap.beat)}`,
++    note("Tap a thing, then choose how it moves. It waits until the player makes this tap."),
++    btn("Done", () => { ed.airFor = null; ed.pickTaps([tap.beat], tap.beat); }, { kind: "btn-primary" }));
+   const say = (m) => {
+     const parts = [m.at.some(Boolean) && "moves", m.turn.some(Boolean) && "turns", m.size !== 1 && (m.size > 1 ? "grows" : "shrinks")].filter(Boolean);
+-    return `${parts.join(", ") || "waits"}${m.every ? `, every ${m.every}` : ""}`;
++    return `${parts.join(", ") || "waits"}${m.every ? `, every ${m.every}` : ""}${m.tap ? ", on a tap" : ""}`;
+   };
+   const list = (rows) => el("div", { className: "listed" }, ...rows.map((m) => {
+     const b = el("button", { type: "button", onclick: () => {
+@@ -207,15 +216,15 @@ function moves(ed) {
+     return b;
+   }));
+   const here = el("h3");
+-  const show = () => { here.textContent = `Add at ${at(ed.beat)}`; };
++  const show = () => { here.textContent = tap ? "Add to the tap" : `Add at ${at(ed.beat)}`; };
+   show();
+   ed.panelBeat = show;
+   const add = (preset) => {
+-    const rows = preset.make({ things: ed.things, beat: ed.beat, over: presetLong || undefined, level: { bpm: data.song.bpm } });
++    const rows = preset.make({ things: ed.things, beat: beat(), over: presetLong || undefined, level: { bpm: data.song.bpm } }).map((r) => ({ ...r, ...waits }));
+     if (ed.animate(rows)) {
+       ed.select(ids);
+       ed.drawPanel();
+-      ed.view.setBeat(ed.beat - 1);
++      ed.view.setBeat(beat() - 1);
+       ed.view.listen();
+     }
+   };
+@@ -232,18 +241,20 @@ function moves(ed) {
+   })();
+   if (!ids.length) {
+     return [
++      banner,
+       note("Tap a thing in the level to animate it. To pick several, turn on Pick several or hold Shift."),
+       data.moves.length ? set("All moves", list(data.moves)) : null,
+     ];
+   }
+   return [
++    banner,
+     editor,
+     el("div", { className: "set" }, here,
+       el("div", { className: "chips" }, ...PRESET_GROUPS.map((g) => btn(g, () => { presetGroup = g; ed.drawPanel(); }, { press: g === presetGroup }))),
+       two(...PRESETS.filter((p) => p.group === presetGroup).map((p) => btn(p.name, () => add(p)))),
+       num("Lasts (beats, 0: its own)", presetLong, (v) => { presetLong = v; }, { low: 0, high: 256, step: 0.5 }),
+       btn("A move of my own", () => {
+-        const m = { who: [...ids], beat: ed.beat, over: 2, at: [0, 3, 0], turn: [0, 0, 0], size: 1, ease: "smooth", every: 0, back: true };
++        const m = { who: [...ids], beat: beat(), over: 2, at: [0, 3, 0], turn: [0, 0, 0], size: 1, ease: "smooth", every: 0, back: true, ...waits };
+         if (!ed.animate([m])) return;
+         const text = JSON.stringify(m);
+         ed.select(ids, ed.data.moves.findLast((o) => JSON.stringify(o) === text) ?? null);
+diff --git a/main-site/js/editor/tappanel.js b/main-site/js/editor/tappanel.js
+new file mode 100644
+index 0000000..f8a06d6
+--- /dev/null
++++ b/main-site/js/editor/tappanel.js
+@@ -0,0 +1,49 @@
++// The panel for the taps picked on the timeline: what each does, and picking several.
++
++import { FX } from "../made/air.js";
++import { btn, el, note, num, row, set, two } from "./parts.js";
++import { WHY } from "./uses.js";
++
++const USES = [["turn", "Turn", "The line turns"], ["air", "In the air", "Sets something off"], ["off", "Not used", "Nothing happens"]];
++const FX_NAMES = { sparks: "Sparks", ring: "Ring", flash: "Flash" };
++const at = (b) => `beat ${Math.round(b * 100) / 100}`;
++
++let from = null, to = null;
++
++export function tapPanel(ed) {
++  const taps = ed.picked;
++  if (!taps.length) {
++    return ed.rows.length ? note("Taps are on the top row of the timeline: a dot turns, a triangle is made in the air, a ring is not used. Tap one to change it.") : null;
++  }
++  const one = taps.length === 1 ? taps[0] : null;
++  const picks = USES.map(([use, text, what]) => {
++    const b = btn("", () => ed.setUse(use), { press: taps.every((t) => t.use === use) });
++    b.append(el("strong", { textContent: text }), el("small", { textContent: what }));
++    return b;
++  });
++  const [a, b] = [taps[0].beat, taps.at(-1).beat];
++  if (from === null || !one) [from, to] = [a, b];
++  if (one && (from > one.beat || to < one.beat)) [from, to] = [one.beat, one.beat + 8];
++  return el("div", { className: "stack" },
++    set(one ? `Tap at ${at(one.beat)}` : `${taps.length} taps picked`,
++      el("div", { className: "uses" }, ...picks),
++      one && !one.canTurn && note(WHY.air),
++      one && one.use === "off" && one.air && note("It was made in the air. It comes back when the line is in the air here again."),
++      one && !one.canAir && one.canTurn && !one.air && note("For In the air, put a jump over this tap first.")),
++    one?.use === "air" && sets(ed, one.air),
++    set("Pick a stretch",
++      two(num("From beat", Math.round(from * 100) / 100, (v) => { from = v; }, { low: ed.data.start }), num("To beat", Math.round(to * 100) / 100, (v) => { to = v; }, { low: ed.data.start })),
++      row(btn("Pick its taps", () => ed.pickStretch(from, to)), btn("Pick none", () => { ed.select(); ed.drawPanel(); })),
++      note("Or slide along the taps, or turn on Pick several.")));
++}
++
++// What an air tap sets off
++function sets(ed, air) {
++  const moves = ed.data.moves.filter((m) => m.tap === air.id);
++  const things = new Set(moves.flatMap((m) => m.who)).size;
++  return set("It sets off",
++    row(...FX.map((k) => btn(FX_NAMES[k], () => ed.setFx(air.id, FX.filter((o) => (o === k) !== air.fx.includes(o))), { press: air.fx.includes(k) }))),
++    note(things ? `${things} ${things === 1 ? "thing" : "things"} animated.` : "Nothing is animated yet."),
++    row(btn("Animate something", () => ed.animateFor(air.id), { ico: "play", kind: "btn-primary" }),
++      moves.length ? btn("Remove animations", () => { ed.change("things", (d) => { d.moves = d.moves.filter((m) => m.tap !== air.id); }); ed.drawPanel(); }, { ico: "trash" }) : null));
++}
+diff --git a/main-site/js/editor/timeline.js b/main-site/js/editor/timeline.js
+index b671d2c..5e67994 100644
+--- a/main-site/js/editor/timeline.js
++++ b/main-site/js/editor/timeline.js
+@@ -5,10 +5,12 @@ const TOP = 16; // room for the beat numbers
+ const COLOURS = { turn: "", gem: "#e2c400", crown: "#e08a00", jump: "#2f9e6a", flip: "#8a5cf0", drop: "#4c8bd0", glide: "#4c8bd0", look: "#d8569a", camera: "#4c8bd0", move: "#6f7d76" };
+ const LETTERS = { gem: "◆", crown: "♛", jump: "⤒", flip: "⇅", drop: "↧", glide: "⇘", look: "●", camera: "■", move: "▬" };
+ const NEAR = 11; // pixels a finger may be off
++const TAPS = 14; // more room for the top row when it holds taps
++const TAP_COLOUR = { turn: "", air: "#c06bff", off: "#8d9994" };
+ 
+ export class Timeline {
+   constructor(canvas, emit) {
+-    Object.assign(this, { canvas, emit, zoom: 26, scroll: 0, beat: 0, items: [], picked: null, wrong: null, info: null });
++    Object.assign(this, { canvas, emit, zoom: 26, scroll: 0, beat: 0, items: [], picked: null, picks: new Set(), extra: 0, wrong: null, info: null });
+     this.g = canvas.getContext("2d");
+     this.touches = new Map();
+     canvas.addEventListener("pointerdown", (e) => this.down(e));
+@@ -23,10 +25,13 @@ export class Timeline {
+   }
+ 
+   // `data` is the level, `score` its path, `info` what is known about the song.
+-  set(data, score, info) {
++  set(data, score, info, taps = []) {
+     if (info !== this.info) this.loudest = info?.peaks?.reduce((a, b) => Math.max(a, b), 0.05) ?? 1;
+     Object.assign(this, { data, score, info });
++    this.extra = taps.length ? TAPS : 0;
++    this.canvas.classList.toggle("taps", taps.length > 0);
+     this.items = [
++      ...taps.map((r) => ({ kind: "tap", b: r.beat, item: r, row: 0 })),
+       ...score.turns.map((t) => ({ kind: "turn", b: t.b, item: t, row: 1 })),
+       ...score.marks.map((m) => ({ kind: m.kind, b: m.b, item: m, row: 2 })),
+       ...data.looks.map((l) => ({ kind: "look", b: l.beat, item: l, row: 3 })),
+@@ -59,8 +64,11 @@ export class Timeline {
+     this.draw();
+   }
+ 
++  // The middle of a row
++  middle(row) { return TOP + (row ? this.extra + ROW * (row + 0.5) : (ROW + this.extra) / 2); }
++
+   hit(e) {
+-    const row = Math.floor((e.offsetY - TOP) / ROW);
++    const row = e.offsetY >= TOP && e.offsetY < TOP + ROW + this.extra ? 0 : Math.floor((e.offsetY - TOP - this.extra) / ROW);
+     let best = null;
+     for (const it of this.items) {
+       if (it.row !== row) continue;
+@@ -81,7 +89,7 @@ export class Timeline {
+     }
+     const it = this.hit(e);
+     this.held = it ? { it, from: e.offsetX, moved: false } : { scrub: true };
+-    if (it) this.emit("pick", it);
++    if (it) this.emit("pick", it, e.shiftKey);
+     else this.emit("scrub", this.at(e.offsetX));
+   }
+ 
+@@ -96,6 +104,14 @@ export class Timeline {
+       return this.setZoom((this.pinch.zoom * Math.max(20, Math.abs(a - b))) / this.pinch.gap, (a + b) / 2);
+     }
+     if (this.held?.scrub) return this.emit("scrub", this.at(e.offsetX));
++    // Sliding along from a tap picks the whole stretch.
++    if (this.held?.it?.kind === "tap") {
++      if (this.held.moved || Math.abs(e.offsetX - this.held.from) > 10) {
++        this.held.moved = true;
++        this.emit("stretch", { from: this.held.it.b, to: this.at(e.offsetX) });
++      }
++      return;
++    }
+     if (this.held && (this.held.moved || Math.abs(e.offsetX - this.held.from) > 4)) {
+       this.held.moved = true;
+       this.emit("move", { it: this.held.it, beat: this.at(e.offsetX) });
+@@ -109,6 +125,34 @@ export class Timeline {
+     this.held = null;
+   }
+ 
++  // A dot turns, a triangle is made in the air, an empty ring is not used.
++  drawTap(x, y, row, brand, ink) {
++    const { g } = this, on = this.picks.has(row.beat);
++    if (on) {
++      g.fillStyle = "#ffd23a";
++      g.beginPath();
++      g.arc(x, y, 11, 0, Math.PI * 2);
++      g.fill();
++    }
++    g.fillStyle = g.strokeStyle = on ? "#1c1d22" : TAP_COLOUR[row.use] || brand;
++    g.lineWidth = 2;
++    g.beginPath();
++    if (row.use === "air") {
++      g.moveTo(x, y - 8);
++      g.lineTo(x + 7.5, y + 5);
++      g.lineTo(x - 7.5, y + 5);
++      g.closePath();
++      g.fill();
++    } else if (row.use === "turn") {
++      g.arc(x, y, 6, 0, Math.PI * 2);
++      g.fill();
++    } else {
++      g.arc(x, y, 5, 0, Math.PI * 2);
++      g.stroke();
++    }
++    g.strokeStyle = ink;
++  }
++
+   draw() {
+     const { canvas, g, info, data, score } = this;
+     const dots = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight;
+@@ -126,7 +170,7 @@ export class Timeline {
+     if (info?.peaks) {
+       g.globalAlpha = 0.28;
+       g.fillStyle = ink;
+-      const n = info.peaks.length, middle = TOP + ROW / 2;
++      const n = info.peaks.length, middle = this.middle(0);
+       for (let x = 0; x < w; x += 2) {
+         const time = data.song.from + this.at(x) * spb;
+         if (time < 0 || time > info.duration) continue;
+@@ -159,13 +203,14 @@ export class Timeline {
+     g.textAlign = "center";
+     g.textBaseline = "middle";
+     for (const it of this.items) {
+-      const x = this.x(it.b), y = TOP + ROW * (it.row + 0.5);
++      const x = this.x(it.b), y = this.middle(it.row);
+       if (x < -20 && !(it.long && this.x(it.b + it.long) > 0)) continue;
+       if (x > w + 20) continue;
+       const on = it.item === this.picked;
+       g.globalAlpha = 1;
+       g.fillStyle = on ? "#ffd23a" : COLOURS[it.kind] || brand;
+-      if (it.kind === "turn") g.fillRect(x - (on ? 2.5 : 1.5), y - 7, on ? 5 : 3, 14);
++      if (it.kind === "tap") this.drawTap(x, y, it.item, brand, ink);
++      else if (it.kind === "turn") g.fillRect(x - (on ? 2.5 : 1.5), y - 7, on ? 5 : 3, 14);
+       else {
+         if (it.long) {
+           g.globalAlpha = 0.45;
+diff --git a/main-site/js/editor/uses.js b/main-site/js/editor/uses.js
+new file mode 100644
+index 0000000..a0df7fa
+--- /dev/null
++++ b/main-site/js/editor/uses.js
+@@ -0,0 +1,244 @@
++// What the level does with each tap of the song's tap map: turns, is made in the air, or is not used.
++// The path and the air taps say it all, so nothing else is kept. Turns a jump takes away wait in data.parked.
++
++import { inFlight } from "../made/air.js";
++import { clean, MOST, tryOut } from "../made/format.js";
++import { cleanTaps, snapTap } from "../made/taps.js";
++import { addTurn, toScore, toTrack } from "./path.js";
++
++const SAME = 0.1; // seconds between a tap and the turn or air tap that is its own
++const ROOM = 0.1; // beats a turn needs from the ends of the path
++const LONGEST = 64; // beats in one straight
++const BESIDE = 40; // how far off the path a thing still belongs to it
++const ONE_BY_ONE = 60; // most taps tried singly when they can't all be done
++
++const tidy = (n) => Math.round(n * 1000) / 1000 + 0; // no minus nought
++const copyOf = (o) => JSON.parse(JSON.stringify(o));
++const scoreOf = (data) => toScore(data.track, data.dir, data.start);
++const flights = (score) => score.marks.filter((m) => m.air);
++export const airborne = (score, b) => flights(score).some((m) => b > m.b + 1e-6 && b < m.b + m.air - 1e-6);
++const takesAirTap = (score, b, spb) => flights(score).some((m) => inFlight(b, m.b, m.air, spb));
++
++export const WHY = {
++  air: "The line is in the air here, so this tap can't turn it.",
++  ground: "The line is on the ground here. Put a jump over this tap first.",
++  outside: "This tap is outside the level.",
++  crowded: "There is already a turn right beside this one.",
++  long: "That would make one straight too long. Leave a turn in.",
++  many: "That is more turns than a level can hold.",
++  stuck: "The line couldn't get to the end that way.",
++};
++
++// One row for each tap: { beat, turn, air, use: "turn", "air" or "off", canTurn, canAir }
++export function tapRows(data, score, taps, info) {
++  const spb = 60 / data.song.bpm, near = SAME / spb;
++  const beats = cleanTaps(taps ?? []).map((t) => tidy((snapTap(t, data.song.bpm, info?.offset ?? 0) - data.song.from) / spb))
++    .filter((b) => b >= score.start && b <= score.end);
++  // An air tap with no tap of its own still shows, as in a level copied without its tap map.
++  for (const a of data.air ?? []) if (!beats.some((b) => Math.abs(b - a.beat) < near)) beats.push(a.beat);
++  beats.sort((a, b) => a - b);
++  const rows = beats.map((beat) => ({ beat, turn: null, air: null }));
++  // Each turn and air tap goes to the nearest tap, one each.
++  const claim = (list, at, key) => {
++    const pairs = [];
++    for (const item of list) for (const row of rows) if (Math.abs(row.beat - at(item)) < near) pairs.push({ item, row, off: Math.abs(row.beat - at(item)) });
++    const used = new Set();
++    for (const { item, row } of pairs.sort((a, b) => a.off - b.off)) {
++      if (row[key] || used.has(item)) continue;
++      row[key] = item;
++      used.add(item);
++    }
++  };
++  claim(score.turns, (t) => t.b, "turn");
++  claim(data.air ?? [], (a) => a.beat, "air");
++  for (const row of rows) {
++    row.canTurn = !airborne(score, row.beat) && row.beat >= score.start + ROOM && row.beat <= score.end - ROOM;
++    row.canAir = takesAirTap(score, row.beat, spb);
++    row.use = row.turn ? "turn" : row.air && row.canAir ? "air" : "off";
++  }
++  return rows;
++}
++
++// Why the line can't finish this level, or null when it can
++export function stuck(data) {
++  try {
++    tryOut(clean(data));
++    return null;
++  } catch (err) {
++    return err;
++  }
++}
++
++// Where the path is at a beat, and which of its two ways it runs. A step is one beat of path.
++function spot(score, beat) {
++  let x = 0, z = 0, way = score.dir;
++  const walk = (from, to, dir) => { if (dir) z += to - from; else x += to - from; };
++  const turns = score.turns.map((t) => t.b);
++  if (beat >= 0) {
++    let at = 0;
++    way ^= turns.filter((b) => b <= 0).length & 1;
++    for (const b of turns) if (b > 0 && b <= beat) { walk(at, b, way); at = b; way ^= 1; }
++    walk(at, beat, way);
++  } else {
++    way ^= turns.filter((b) => b <= beat).length & 1;
++    let at = beat;
++    for (const b of turns) if (b > beat && b < 0) { walk(b, at, way); at = b; way ^= 1; }
++    walk(0, at, way);
++    way = score.dir ^ (turns.filter((b) => b <= beat).length & 1);
++  }
++  return { x, z, way };
++}
++
++/*
++ * Takes the added things along when turns come or go. Both ways of the path run towards x + z,
++ * so a thing stays beside the same beat. Where the path now runs the other way, it is mirrored across it.
++ */
++export function carry(was, data) {
++  const old = scoreOf(was), now = scoreOf(data), upb = (data.speed * 60) / data.song.bpm;
++  const flipped = new Set();
++  for (const t of data.things) {
++    const beat = (t.at[0] + t.at[2]) / upb;
++    const a = spot(old, beat), b = spot(now, beat);
++    let dx = t.at[0] - a.x * upb, dz = t.at[2] - a.z * upb;
++    if (Math.abs(dx - dz) / Math.SQRT2 > BESIDE) continue;
++    if (a.way !== b.way) {
++      [dx, dz] = [dz, dx];
++      t.turn = [t.turn[0], tidy(90 - t.turn[1]), tidy(-t.turn[2])];
++      flipped.add(t.id);
++    }
++    t.at = [tidy(b.x * upb + dx), t.at[1], tidy(b.z * upb + dz)];
++  }
++  // Their moves are mirrored with them.
++  data.moves = data.moves.flatMap((m) => {
++    const who = m.who.filter((id) => flipped.has(id));
++    if (!who.length) return [m];
++    const other = { ...m, who, at: [m.at[2], m.at[1], m.at[0]], turn: [m.turn[0], tidy(-m.turn[1]), tidy(-m.turn[2])] };
++    const rest = m.who.filter((id) => !flipped.has(id));
++    return rest.length ? [{ ...m, who: rest }, other] : [other];
++  });
++}
++
++/*
++ * After the path changed from `was` (the level before) to `score`: turns under a new or longer jump
++ * are put away, and put-away ones whose jump has gone come back. Returns true when a turn came or went.
++ */
++export function settle(was, score, data) {
++  const old = scoreOf(was), spb = 60 / data.song.bpm;
++  const key = (m) => `${m.kind} ${m.b} ${m.air}`;
++  const before = new Set(flights(old).map(key));
++  const fresh = flights(score).filter((m) => !before.has(key(m)));
++  let parked = [...(data.parked ?? [])], changed = false;
++  if (!fresh.length && !parked.length) return false;
++  const built = () => ({ ...data, track: toTrack(score), parked });
++  const park = (test) => {
++    const gone = score.turns.filter((t) => old.turns.some((o) => Math.abs(o.b - t.b) < 1e-3) && test(t.b));
++    if (!gone.length) return false;
++    score.turns = score.turns.filter((t) => !gone.includes(t));
++    parked.push(...gone.map((t) => ({ b: t.b, wide: t.wide ?? null, wall: Boolean(t.wall) })));
++    return true;
++  };
++
++  // Back first, so a jump that only moved gives and takes in one step.
++  const back = (p) => {
++    const turn = addTurn(score, p.b);
++    if (!turn) return false;
++    Object.assign(turn, { wide: p.wide, wall: p.wall });
++    return true;
++  };
++  const free = parked.filter((p) => !airborne(score, p.b));
++  if (free.length) {
++    const fine = !stuck(built());
++    const turns = [...score.turns], all = [...parked];
++    for (const p of free) back(p);
++    parked = parked.filter((p) => !free.includes(p));
++    changed = true;
++    // One that sat close by a jump stays away while that jump needs the room.
++    if (fine && stuck(built())) {
++      score.turns = turns;
++      parked = all;
++      changed = false;
++      for (const p of free) {
++        const kept = [...score.turns], held = parked;
++        if (!back(p)) continue;
++        parked = parked.filter((o) => o !== p);
++        if (stuck(built())) [score.turns, parked] = [kept, held];
++        else changed = true;
++      }
++    }
++  }
++
++  if (park((b) => fresh.some((m) => b > m.b + 1e-6 && b < m.b + m.air - 1e-6))) changed = true;
++  if (fresh.length && stuck(built())) {
++    // Corners need room before a take-off and after a landing.
++    const half = data.width / 2;
++    const run = Math.max(0.25, (half + 0.8) / data.speed) / spb, land = Math.max(0.3, (half + 1.6) / data.speed) / spb;
++    const turns = [...score.turns], held = [...parked];
++    if (park((b) => fresh.some((m) => b > m.b - run && b < m.b + m.air + land))) {
++      if (stuck(built())) [score.turns, parked] = [turns, held];
++      else changed = true;
++    }
++  }
++  data.parked = parked;
++  return changed;
++}
++
++// Gives the taps at `rows` a use. Returns the new level, or the old one, with the reasons for any left as they were.
++function apply(data, info, taps, beats, use) {
++  const next = copyOf(data), score = scoreOf(next), spb = 60 / next.song.bpm;
++  const rows = tapRows(next, score, taps, info).filter((r) => beats.some((b) => Math.abs(b - r.beat) < 1e-3));
++  const refused = [];
++  let ids = (next.air ?? []).reduce((most, a) => Math.max(most, a.id), 0);
++  let changed = false;
++  for (const row of rows) {
++    const no = (why) => refused.push({ beat: row.beat, why });
++    if (use === "turn" && !row.turn) {
++      if (airborne(score, row.beat)) { no(WHY.air); continue; }
++      if (!row.canTurn) { no(WHY.outside); continue; }
++      if (!addTurn(score, row.beat)) { no(WHY.crowded); continue; }
++    } else if (use === "air" && !row.canAir) {
++      no(WHY.ground);
++      continue;
++    }
++    if (use !== "turn") score.turns = score.turns.filter((t) => t !== row.turn);
++    if (use !== "air" && row.air) {
++      next.air = next.air.filter((a) => a !== row.air);
++      next.moves = next.moves.filter((m) => m.tap !== row.air.id);
++    }
++    if (use === "air" && !row.air) (next.air ??= []).push({ id: ++ids, beat: row.beat, fx: ["sparks"] });
++    // What the maker chose beats what a jump had put away.
++    if (next.parked) next.parked = next.parked.filter((p) => Math.abs(p.b - row.beat) * spb >= SAME);
++    changed = true;
++  }
++  if (!changed) return { data, refused };
++  next.track = toTrack(score);
++  const all = (why) => ({ data, failed: true, refused: rows.map((r) => ({ beat: r.beat, why })) });
++  if (next.track.length > MOST.track) return all(WHY.many);
++  if (next.track.some((s) => (s.b ?? s) > LONGEST)) return all(WHY.long);
++  carry(data, next);
++  try {
++    return { data: clean(next), refused };
++  } catch (err) {
++    return all(err.message);
++  }
++}
++
++// The same, and never leaves a level that could be finished as one that can't.
++export function setUses(data, info, taps, beats, use) {
++  const out = apply(data, info, taps, beats, use);
++  if (!out.failed && (out.data === data || stuck(data) || !stuck(out.data))) return out;
++  // Not all together, so each that works on its own
++  if (beats.length > 1 && beats.length <= ONE_BY_ONE) {
++    let now = data;
++    const refused = [];
++    for (const beat of beats) {
++      const one = apply(now, info, taps, [beat], use);
++      if (one.data !== now && !stuck(now) && stuck(one.data)) refused.push({ beat, why: WHY.stuck });
++      else {
++        now = one.data;
++        refused.push(...one.refused);
++      }
++    }
++    return { data: now, refused };
++  }
++  return { data, refused: beats.map((beat) => ({ beat, why: out.failed ? out.refused[0].why : WHY.stuck })) };
++}
+diff --git a/main-site/js/editor/view.js b/main-site/js/editor/view.js
+index 12b5ef0..0bb137f 100644
+--- a/main-site/js/editor/view.js
++++ b/main-site/js/editor/view.js
+@@ -366,6 +366,8 @@ export class View {
+       const p = this.spot(from);
+       game.player = { ...p, vy: 0 };
+       game.startTime = game.time = from * this.level.spb;
++      // Air taps before here count as made on time.
++      game.air = new Map(this.level.airTaps.map((t) => [t.id, t.beat < from ? 0 : null]));
+       for (let i = 0; i < this.level.gems.length; i++) if (this.level.gems[i].beat < from) game.spent.add(i);
+       this.world.clearTrail();
+       this.world.trailTo(p.x, p.y, p.z, 0, p.up);
+diff --git a/main-site/js/game/airfx.js b/main-site/js/game/airfx.js
+new file mode 100644
+index 0000000..e610447
+--- /dev/null
++++ b/main-site/js/game/airfx.js
+@@ -0,0 +1,80 @@
++// The ready-made effects an air tap can set off: sparks, a ring and a flash of colour.
++// Each is drawn from the beat alone, so replays and jumps in time look right.
++
++import { BoxGeometry, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3 } from "../../vendor/three.min.js";
++
++const LIFE = { sparks: 0.8, ring: 0.6, flash: 0.45 }; // seconds
++const COLOUR = { sparks: "#ffd23a", ring: "#ffffff", flash: "#ffe58a" };
++const BITS = { sparks: 28, ring: 40 };
++
++const m4 = new Matrix4(), quat = new Quaternion(), pos = new Vector3(), scl = new Vector3();
++const UP = new Vector3(0, 1, 0);
++
++export class AirFx {
++  constructor(world) {
++    this.world = world;
++    const look = (kind) => new MeshBasicMaterial({ color: COLOUR[kind], transparent: true, depthWrite: false, fog: false });
++    for (const kind of ["sparks", "ring"]) {
++      const mesh = (this[kind] = world.instanced(new BoxGeometry(1, 1, 1), look(kind), BITS[kind]));
++      mesh.frustumCulled = false;
++      mesh.visible = false;
++      world.scene.add(mesh);
++    }
++    this.flash = new Mesh(new PlaneGeometry(9, 9), look("flash"));
++    this.flash.material.depthTest = false;
++    this.flash.renderOrder = 103;
++    this.flash.frustumCulled = false;
++    this.flash.visible = false;
++    world.scene.add(this.flash);
++  }
++
++  // The latest tap still showing this effect, and how far through it is
++  latest(kind, beat) {
++    const { level, air } = this.world;
++    let found = null;
++    for (const t of level.airTaps) {
++      const late = air.get(t.id);
++      if (late === null || late === undefined || !t.fx.includes(kind)) continue;
++      const k = ((beat - t.beat - late) * level.spb) / LIFE[kind];
++      if (k > 0 && k < 1) found = { t, k };
++    }
++    return found;
++  }
++
++  put(mesh, i, x, y, z, size, turn) {
++    mesh.setMatrixAt(i, m4.compose(pos.set(x, y, z), quat.setFromAxisAngle(UP, turn), scl.setScalar(size)));
++  }
++
++  update(beat) {
++    const { calm, camera } = this.world;
++    for (const kind of ["sparks", "ring"]) {
++      const on = !(calm && kind === "sparks") && this.latest(kind, beat);
++      const mesh = this[kind];
++      mesh.visible = Boolean(on);
++      if (!on) continue;
++      const { t, k } = on, out = 1 - (1 - k) * (1 - k), y = t.y + 0.4 * t.up;
++      for (let i = 0; i < BITS[kind]; i++) {
++        const a = (i / BITS[kind]) * Math.PI * 2;
++        if (kind === "ring") {
++          const r = calm ? 2.2 : 0.7 + out * 4;
++          this.put(mesh, i, t.x + Math.cos(a) * r, y, t.z + Math.sin(a) * r, 0.32 * (1 - k * 0.6), -a);
++        } else {
++          // Three heights of spray, each a little slower than the last
++          const tier = i % 3, r = out * (3.6 - tier * 0.8);
++          const rise = (1.5 + tier * 1.8) * k - 4 * k * k;
++          this.put(mesh, i, t.x + Math.cos(a) * r, y + rise * t.up, t.z + Math.sin(a) * r, 0.34 * (1 - k), a + k * 5);
++        }
++      }
++      mesh.instanceMatrix.needsUpdate = true;
++      mesh.material.opacity = Math.min(1, (1 - k) * 2);
++    }
++    const flash = !calm && this.latest("flash", beat);
++    this.flash.visible = Boolean(flash);
++    if (!flash) return;
++    this.flash.material.opacity = 0.5 * (1 - flash.k) ** 2;
++    this.flash.position.copy(camera.position);
++    this.flash.quaternion.copy(camera.quaternion);
++    this.flash.translateZ(-camera.near * 1.01);
++    this.flash.scale.setScalar(camera.near);
++  }
++}
+diff --git a/main-site/js/game/check-run.js b/main-site/js/game/check-run.js
+index 4f23eef..57a437a 100644
+--- a/main-site/js/game/check-run.js
++++ b/main-site/js/game/check-run.js
+@@ -20,7 +20,7 @@ export function checkRun(level, report) {
+   let streak = 0;
+ 
+   for (const [i, leg] of report.legs.entries()) {
+-    if (!leg || !Array.isArray(leg.taps) || leg.taps.length > level.turns.length * 2 + 10) return fail("malformed");
++    if (!leg || !Array.isArray(leg.taps) || leg.taps.length > level.turns.length * 2 + level.airTaps.length + 10) return fail("malformed");
+ 
+     // A session starts at the start; each revive uses the lantern last lit.
+     if (i === 0) {
+@@ -39,8 +39,10 @@ export function checkRun(level, report) {
+         const exact = left !== null && Math.abs(left) <= level.def.speed * TICK * 1.01;
+         streak = exact ? streak + 1 : 0;
+         if (streak >= ROBOT_STREAK) return fail("robot");
+-        if (!wholeNumber(leg.taps[next]) || !run.player.grounded) return fail("taps");
+-        run.turn();
++        if (!wholeNumber(leg.taps[next])) return fail("taps");
++        // In the air, only an air tap in reach may have been kept.
++        if (run.player.grounded) run.turn();
++        else if (!run.airTap()) return fail("taps");
+         next += 1;
+       }
+       run.step();
+diff --git a/main-site/js/game/game.js b/main-site/js/game/game.js
+index 2b80c93..a5d4070 100644
+--- a/main-site/js/game/game.js
++++ b/main-site/js/game/game.js
+@@ -72,6 +72,9 @@ export class Game extends Run {
+       case "air":
+         world.trailBreak();
+         break;
++      case "airTap":
++        world.useAirBox(dist);
++        break;
+       case "land":
+         audio.land();
+         world.effects.puff(p.x, p.up > 0 ? p.y : p.y - 0.6, p.z);
+@@ -127,7 +130,7 @@ export class Game extends Run {
+     if (this.state === "ready") return this.start();
+     if (this.state !== "playing" || this.autoplay) return;
+     this.advance(Math.max(this.last, Math.min(when, performance.now())));
+-    if (this.state === "playing") this.turn();
++    if (this.state === "playing") this.press();
+   }
+ 
+   pause() {
+@@ -239,6 +242,7 @@ export class Game extends Run {
+       gemsSpent: this.spent,
+       lit: this.lit,
+       used: this.used,
++      air: this.air,
+       showGuides: this.options.guides,
+     });
+   }
+diff --git a/main-site/js/game/ground.js b/main-site/js/game/ground.js
+index 99fba67..b86936f 100644
+--- a/main-site/js/game/ground.js
++++ b/main-site/js/game/ground.js
+@@ -512,17 +512,17 @@ export function covers(g, x, z) {
+ export const solidsOf = (level) => SOLIDS[level.def.stage]?.(level) ?? [];
+ 
+ // Whether a point is in something solid at a beat.
+-export function blocked(level, beat, x, z) {
++export function blocked(level, beat, x, z, air) {
+   const solids = level.barriers;
+   for (const it of solids) {
+     if (beat < it.from || beat >= it.to) continue;
+-    const s = it.now ? it.now(beat) : it;
++    const s = it.now ? it.now(beat, air) : it;
+     if (s && inside(s, x, z)) return true;
+   }
+   for (const c of solids.cars ?? []) {
+     if (beat < c.from || beat >= c.to) continue;
+     const p = c.at(beat);
+-    const spot = c.held ? beforeCar(c.held(beat), x, z, ...p.road.out(p.x, p.z)) : [x, z];
++    const spot = c.held ? beforeCar(c.held(beat, air), x, z, ...p.road.out(p.x, p.z)) : [x, z];
+     if (!spot) continue;
+     const [lx, lz] = p.road.into(...spot);
+     if (Math.abs(lx - p.x) < c.wide && Math.abs(lz - p.z) < c.long) return true;
+diff --git a/main-site/js/game/level.js b/main-site/js/game/level.js
+index bd5a592..eb12f57 100644
+--- a/main-site/js/game/level.js
++++ b/main-site/js/game/level.js
+@@ -1,5 +1,6 @@
+ // Turns a short level definition into tiles, items and turn times.
+ 
++import { airTapsOf } from "../made/air.js";
+ import { groundsNow, solidsNow } from "../made/solid.js";
+ import { groundsOf, solidsOf } from "./ground.js";
+ 
+@@ -234,6 +235,11 @@ export function compileLevel(def) {
+     dir = 1 - dir;
+   });
+ 
++  // Air taps a player-made level asks for, and their state at the start and, for previews, all made on time
++  out.airTaps = airTapsOf(def.made?.air, out);
++  out.airStart = new Map(out.airTaps.map((t) => [t.id, null]));
++  out.airShown = new Map(out.airTaps.map((t) => [t.id, 0]));
++
+   // The water around a beat, if there is any.
+   const seas = [].concat((typeof def.water === "function" ? def.water(out) : def.water) ?? []);
+   out.waterAt = (b) => seas.find((w) => b >= (w.from ?? -Infinity) && b < (w.to ?? Infinity));
+diff --git a/main-site/js/game/made.js b/main-site/js/game/made.js
+index 31a3755..05ae9bd 100644
+--- a/main-site/js/game/made.js
++++ b/main-site/js/game/made.js
+@@ -4,7 +4,7 @@
+ import { Euler, Group, Matrix4, Quaternion, Vector3 } from "../../vendor/three.min.js";
+ import { painted } from "./sculpt.js";
+ import { geometryOf, sizeOf, THINGS } from "./things.js";
+-import { poseAt } from "../made/moves.js";
++import { gated, poseAt } from "../made/moves.js";
+ 
+ const FAR = 90; // things further than this from the camera's focus are left out
+ const DEG = Math.PI / 180;
+@@ -42,7 +42,7 @@ export function buildMade(world) {
+     byId.clear();
+   };
+ 
+-  const poseOf = (it) => (!world.still && it.moves.length ? poseAt(it.thing, world.calm ? it.once : it.moves, now, it.pose) : it.thing);
++  const poseOf = (it) => (!world.still && it.moves.length ? poseAt(it.thing, gated(world.calm ? it.once : it.moves, world.air), now, it.pose) : it.thing);
+ 
+   // Writes one thing's matrix if it has changed.
+   function write(it) {
+diff --git a/main-site/js/game/pieces.js b/main-site/js/game/pieces.js
+index 36b3292..f05bb0c 100644
+--- a/main-site/js/game/pieces.js
++++ b/main-site/js/game/pieces.js
+@@ -3,7 +3,7 @@
+ 
+ import { BufferGeometry, Color, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, Quaternion, Vector3 } from "../../vendor/three.min.js";
+ import { nameOf } from "../made/solid.js";
+-import { poseAt } from "../made/moves.js";
++import { gated, poseAt } from "../made/moves.js";
+ 
+ const DEG = Math.PI / 180;
+ const CLUMP = 9; // widest thing put together from touching parts
+@@ -528,7 +528,7 @@ export function makePieces(world, stage) {
+     out.multiply(m4.makeTranslation(-x, -y, -z));
+     if (!it?.moves.length || world.still) return out;
+     // Something solid moves just as the rules have it.
+-    const pose = poseAt({ id: it.key, at: [0, 0, 0], turn: [0, 0, 0], size: [1, 1, 1] }, world.calm && !change.holds ? it.once : it.moves, beatNow, it.pose);
++    const pose = poseAt({ id: it.key, at: [0, 0, 0], turn: [0, 0, 0], size: [1, 1, 1] }, gated(world.calm && !change.holds ? it.once : it.moves, world.air), beatNow, it.pose);
+     const foot = [x + change.at[0], y + change.at[1] - ((main.box[4] - main.box[1]) / 2) * change.size[1], z + change.at[2]];
+     q.setFromEuler(e.set(pose.turn[0] * DEG, pose.turn[1] * DEG, pose.turn[2] * DEG));
+     walk.compose(p.fromArray(foot).add(s.fromArray(pose.at)), q, s.fromArray(pose.size));
+diff --git a/main-site/js/game/run.js b/main-site/js/game/run.js
+index 1cb7630..b0188e0 100644
+--- a/main-site/js/game/run.js
++++ b/main-site/js/game/run.js
+@@ -1,6 +1,7 @@
+ // The rules of one game session, with no drawing or sound.
+ // Runs on a fixed tick, so the same taps always give the same result.
+ 
++import { WINDOW } from "../made/air.js";
+ import { blocked, covers } from "./ground.js";
+ import { DIRS, EXIT, GRAVITY } from "./level.js";
+ 
+@@ -32,6 +33,8 @@ export class Run {
+     this.used = new Set();
+     this.spent = new Set();
+     this.checkpoint = null;
++    // Replaced, never changed, so whoever draws can tell
++    this.air = this.level.airStart;
+     this.flags = new Set(this.autoplay ? ["autoplay"] : []);
+     this.legs = [];
+     this.place(-1);
+@@ -44,6 +47,7 @@ export class Run {
+     this.used.add(c.index);
+     this.spent = new Set(c.gems);
+     this.gemsTaken = new Set();
++    this.air = c.air;
+     this.place(c.index);
+   }
+ 
+@@ -128,6 +132,27 @@ export class Run {
+     this.fx("turn", p);
+   }
+ 
++  // A tap: a turn on the ground, or an air tap in the air
++  press() {
++    if (this.player.grounded) this.turn();
++    else this.airTap();
++  }
++
++  // Sets off the nearest air tap in reach. False when there is none.
++  airTap() {
++    const { level, time } = this;
++    let best = null;
++    for (const t of level.airTaps) {
++      const off = Math.abs(t.beat * level.spb - time);
++      if (off <= WINDOW + 1e-9 && this.air.get(t.id) === null && (!best || off < best.off)) best = { t, off };
++    }
++    if (!best || this.player.grounded) return false;
++    this.leg.taps.push(this.tick);
++    this.air = new Map(this.air).set(best.t.id, this.beat - best.t.beat);
++    this.fx("airTap", this.player, best.t);
++    return true;
++  }
++
+   // At the final corner the line turns into the pyramid by itself.
+   slant() {
+     const p = this.player;
+@@ -146,6 +171,9 @@ export class Run {
+       if (exit !== null && exit <= dist / 2) this.slant();
+       else if (axis !== null && Math.abs(axis) <= dist / 2) this.slant();
+       else if (this.autoplay && left !== null && left <= dist / 2) this.turn();
++    } else if (this.autoplay) {
++      const due = this.level.airTaps.find((t) => this.air.get(t.id) === null && Math.abs(t.beat * this.level.spb - this.time) <= TICK / 2);
++      if (due) this.airTap();
+     }
+     this.tick += 1;
+     this.time = this.startTime + this.tick * TICK;
+@@ -178,7 +206,7 @@ export class Run {
+     const { beat } = this;
+     for (const it of this.level.tops) {
+       if (beat < it.from || beat >= it.to) continue;
+-      const g = it.now ? it.now(beat) : it;
++      const g = it.now ? it.now(beat, this.air) : it;
+       if (g && g.top <= p.y + STEP && g.top > top && covers(g, p.x, p.z)) top = g.top;
+     }
+     return top;
+@@ -250,7 +278,7 @@ export class Run {
+       const { beat } = this;
+       for (const it of level.tops) {
+         if (beat < it.from || beat >= it.to) continue;
+-        const g = it.now ? it.now(beat) : it;
++        const g = it.now ? it.now(beat, this.air) : it;
+         if (g && p.y < g.top - STEP && p.y > g.bottom && covers(g, p.x, p.z)) return this.die("crash");
+       }
+     }
+@@ -259,7 +287,7 @@ export class Run {
+           p.x > w.x0 - HEAD && p.x < w.x1 + HEAD && p.z > w.z0 - HEAD && p.z < w.z1 + HEAD) return this.die("crash");
+     }
+ 
+-    if (level.openAt(this.beat) && p.dir !== EXIT && (blocked(level, this.beat, p.x, p.z) || this.atPyramid())) return this.die("crash");
++    if (level.openAt(this.beat) && p.dir !== EXIT && (blocked(level, this.beat, p.x, p.z, this.air) || this.atPyramid())) return this.die("crash");
+ 
+     if (p.grounded) {
+       for (const pad of level.pads) {
+@@ -289,7 +317,7 @@ export class Run {
+       const across = (p.x - l.x) * dz - (p.z - l.z) * dx;
+       if (Math.abs(along) > 0.6 || Math.abs(across) > l.h + EDGE) return;
+       this.lit.add(i);
+-      this.checkpoint = { index: i, gems: new Set([...this.spent, ...this.gemsTaken]) };
++      this.checkpoint = { index: i, gems: new Set([...this.spent, ...this.gemsTaken]), air: this.air };
+       this.fx("lantern", l, i);
+     });
+   }
+diff --git a/main-site/js/game/world.js b/main-site/js/game/world.js
+index e1921ca..fb79b50 100644
+--- a/main-site/js/game/world.js
++++ b/main-site/js/game/world.js
+@@ -11,6 +11,7 @@ import { CROWN_COLOUR, GEM_COLOUR, LOOKS, LOOK_COLOURS } from "./looks.js";
+ import { lineById } from "./lines.js";
+ import { BOX_FILL, boxTexture, crownTexture, textTexture } from "./decals.js";
+ import { Effects, crownFill } from "./effects.js";
++import { AirFx } from "./airfx.js";
+ import { buildChaos } from "./chaos.js";
+ import { buildDazzling } from "./dazzling.js";
+ import { buildFirst } from "./first.js";
+@@ -227,6 +228,7 @@ export class World {
+     this.scene.add(this.veil);
+ 
+     this.effects = new Effects(this.scene);
++    this.airFx = new AirFx(this);
+     this.water = new Water(this.scene);
+     this.focus = new Vector3();
+     this.calm = false;
+@@ -288,6 +290,7 @@ export class World {
+   build(level, lineId) {
+     if (this.root) this.disposeRoot();
+     this.level = level;
++    this.air = level.airShown;
+     this.root = new Group();
+     this.scene.add(this.root);
+     this.floor = level.def.floor ?? (level.def.stage ? DEEP_FLOOR : FLOOR);
+@@ -777,7 +780,30 @@ export class World {
+     this.boxes = this.instanced(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), ink, Math.max(1, level.turns.length));
+     this.boxes.renderOrder = 1;
+     this.resetBoxes(-Infinity);
+-    this.root.add(this.guides, this.boxes);
++    // The boxes that float where air taps go, in the same ink
++    this.airBoxes = this.instanced(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), ink, Math.max(1, level.airTaps.length));
++    this.airBoxes.renderOrder = 1;
++    this.airBoxes.frustumCulled = false;
++    this.airBoxes.setMatrixAt(0, HIDDEN);
++    this.root.add(this.guides, this.boxes, this.airBoxes);
++  }
++
++  // Gone once tapped or passed
++  moveAirBoxes(beat, show) {
++    this.airBoxes.visible = show;
++    this.airBoxes.renderOrder = this.boxes.renderOrder;
++    const size = (BOX * 2) / BOX_FILL;
++    this.level.airTaps.forEach((t, i) => {
++      const late = this.air.get(t.id);
++      const gone = (late !== null && late !== undefined && beat >= t.beat + late - 1e-6) || t.beat + TOUCH / this.level.upb < beat;
++      if (gone) this.airBoxes.setMatrixAt(i, HIDDEN);
++      else place(this.airBoxes, i, t.x, t.y + 0.05 * t.up, t.z, size, 1, size);
++    });
++    this.airBoxes.instanceMatrix.needsUpdate = true;
++  }
++
++  useAirBox(t) {
++    if (this.airBoxes.visible) this.effects.box(t.x, t.up > 0 ? t.y : t.y - 0.11, t.z, BOX);
+   }
+ 
+   // Puts back every box from `beat` on.
+@@ -1205,6 +1231,7 @@ export class World {
+     const { player, beat, gemsTaken, gemsSpent, showGuides, follow } = view;
+     const state = follow ? "playing" : view.state;
+     const eye = follow || player;
++    this.air = view.air ?? this.level.airShown;
+     this.paint(beat);
+ 
+     // Line head
+@@ -1240,6 +1267,7 @@ export class World {
+     this.gems.instanceMatrix.needsUpdate = true;
+ 
+     this.moveGuides(beat, Boolean(showGuides));
++    this.moveAirBoxes(beat, Boolean(showGuides));
+     this.drawCrowns(view.lit, view.used, spin, beat);
+     for (const { mesh, sign, spot } of this.marks) {
+       this.inkOn(spot, mesh.material.color);
+@@ -1338,6 +1366,7 @@ export class World {
+     this.drawVeil(beat);
+     this.effects.calm = this.calm;
+     this.effects.update(dt, this.camera);
++    this.airFx.update(beat);
+     this.renderer.render(this.scene, this.camera);
+   }
+ }
+diff --git a/main-site/js/made/air.js b/main-site/js/made/air.js
+new file mode 100644
+index 0000000..c6e3249
+--- /dev/null
++++ b/main-site/js/made/air.js
+@@ -0,0 +1,23 @@
++// Air taps: taps made while the line is off the ground, each setting something off. No three.js.
++
++export const WINDOW = 0.2; // seconds a tap may be early or late
++export const FX = ["sparks", "ring", "flash"];
++const AFTER = 0.08; // seconds clear of the take-off
++const BEFORE = 0.05; // and of the landing
++
++// Whether a beat is well inside a flight that takes off on beat `b` and lasts `air` beats
++export const inFlight = (beat, b, air, spb) => beat > b + AFTER / spb && beat < b + air - BEFORE / spb;
++
++// The air taps of a level that fall in a flight, with the place of each on the line's way.
++export function airTapsOf(taps, level) {
++  const out = [];
++  for (const tap of taps ?? []) {
++    const s = level.segments.findLast((o) => o.beat <= tap.beat);
++    if (!s) continue;
++    const a = (tap.beat - s.beat) * level.upb;
++    if (!s.gaps.some(([from, to]) => inFlight(tap.beat, s.beat + from / level.upb, (to - from) / level.upb, level.spb))) continue;
++    const dx = s.dir === 1 ? 0 : 1, dz = s.dir === 0 ? 0 : 1;
++    out.push({ id: tap.id, beat: tap.beat, fx: tap.fx ?? [], x: s.x + dx * a, y: s.heightAt(a), z: s.z + dz * a, up: s.upAt(a) });
++  }
++  return out.sort((a, b) => a.beat - b.beat);
++}
+diff --git a/main-site/js/made/format.js b/main-site/js/made/format.js
+index a53171a..29c6e42 100644
+--- a/main-site/js/made/format.js
++++ b/main-site/js/made/format.js
+@@ -15,14 +15,18 @@
+ //   looks: [{ beat, over, sky, ground, path, line, pads, sun, gem }],
+ //   cameras: [{ beat, over, kind, yaw, pitch, dist, lead }],
+ //   things: [{ id, kind, at: [x, y, z], turn: [x, y, z], size: [x, y, z], colour }],  turn in degrees
+-//   moves: [{ who: [thing ids], beat, over, at: [x, y, z], turn: [x, y, z], size, ease, every, back }],
++//   moves: [{ who: [thing ids], beat, over, at: [x, y, z], turn: [x, y, z], size, ease, every, back, tap? }],
++//                                        tap: id of an air tap the move waits for
++//   air: left out, or [{ id, beat, fx: ["sparks", "ring", "flash"] }]: taps made in the air
++//   parked: left out, or [{ b, wide, wall }]: turns a jump has taken away, to give back
+ // }
+ 
+ import { compileLevel } from "../game/level.js";
++import { FX } from "./air.js";
+ import { Run } from "../game/run.js";
+ import { LEVELS } from "../levels/index.js";
+ 
+-export const MOST = { bytes: 200_000, track: 900, things: 500, moves: 400, looks: 40, cameras: 80, rise: 40, seconds: 600, pieces: 400, holds: 300 };
++export const MOST = { bytes: 200_000, track: 900, things: 500, moves: 400, looks: 40, cameras: 80, rise: 40, seconds: 600, pieces: 400, holds: 300, air: 300 };
+ export const VIEWS = ["3d", "2d", "iso"];
+ export const EASES = ["smooth", "straight", "bounce", "spring"];
+ 
+@@ -129,6 +133,15 @@ export function clean(data) {
+   if (!cameras.length && !base) cameras.push({ beat: start, over: 0, kind: "3d", yaw: 45, pitch: 48, dist: 34, lead: 5.5 });
+   if (looks.length) looks[0].beat = start;
+   if (cameras.length) cameras[0].beat = start;
++  const airIds = new Set();
++  const air = inOrder(list(data.air, MOST.air, "air taps").map((a) => {
++    const id = number(a?.id, 1, 1e9);
++    if (!Number.isInteger(id) || airIds.has(id)) bad("A part of this level is broken.");
++    airIds.add(id);
++    return { id, beat: number(a.beat, start, 5000), fx: FX.filter((k) => Array.isArray(a.fx) && a.fx.includes(k)) };
++  }));
++  const parked = list(data.parked, MOST.track, "turns under jumps")
++    .map((t) => ({ b: number(t?.b, start, 5000), wide: maybe(t?.wide, 1.2, 9), wall: Boolean(t?.wall) })).sort((a, b) => a.b - b.b);
+   const pieces = base && data.pieces != null ? changed(data.pieces, data.moves) : null;
+   for (const c of pieces ?? []) if (!c.gone) ids.add(c.key);
+   const out = {
+@@ -146,13 +159,13 @@ export function clean(data) {
+     track,
+     rise: list(data.rise, MOST.rise, "parts that come in").map((r) => ({ from: number(r?.from, start, 5000), to: number(r?.to, start, 5000), way: oneOf(r?.way, ["up", "down"]) })).filter((r) => r.to > r.from),
+     ground: maybe(data.ground, -60, -0.6), water: maybe(data.water, -60, -0.6),
+-    base, ...(pieces && { pieces }), looks, cameras, things,
++    base, ...(pieces && { pieces }), looks, cameras, things, ...(air.length && { air }), ...(parked.length && { parked }),
+     moves: inOrder(list(data.moves, MOST.moves, "moves").map((m) => ({
+       who: [...new Set(list(m?.who, MOST.things + MOST.pieces, "things in a move"))].filter((id) => ids.has(id)),
+       beat: number(m?.beat, -16, 5000, 0), over: number(m?.over, 0, 256, 1),
+       at: point(m?.at, -500, 500, 0), turn: point(m?.turn, -7200, 7200, 0), size: number(m?.size, 0.01, 100, 1),
+-      ease: oneOf(m?.ease, EASES), every: number(m?.every, 0, 256, 0), back: Boolean(m?.back),
+-    }))).filter((m) => m.who.length),
++      ease: oneOf(m?.ease, EASES), every: number(m?.every, 0, 256, 0), back: Boolean(m?.back), ...(m?.tap != null && { tap: m.tap }),
++    }))).filter((m) => m.who.length && (m.tap === undefined || airIds.has(m.tap))),
+   };
+   const beats = track.reduce((sum, s) => sum + (s.b ?? s), 0);
+   if ((beats * 60) / out.song.bpm > MOST.seconds) bad("A level can last up to 10 minutes.");
+diff --git a/main-site/js/made/moves.js b/main-site/js/made/moves.js
+index a18847c..cbcaaf9 100644
+--- a/main-site/js/made/moves.js
++++ b/main-site/js/made/moves.js
+@@ -34,6 +34,27 @@ export function progress(move, beat) {
+   return done + ease(p);
+ }
+ 
++export const EARLY = -16; // put away from before the level starts
++
++// A move with `tap` waits for that air tap. `air` maps each live air tap to null, or to the beats after its time it was made.
++const held = new WeakMap();
++export function gated(moves, air) {
++  if (!moves.some((m) => m.tap)) return moves;
++  let known = held.get(moves);
++  if (!known || known.air !== air) {
++    const list = moves.flatMap((m) => {
++      if (!m.tap) return [m];
++      if (!air?.has(m.tap)) return [];
++      // What puts a thing away beforehand doesn't wait.
++      if (m.beat <= EARLY && !m.over) return [m];
++      const late = air.get(m.tap);
++      return late === null ? [] : [{ ...m, beat: m.beat + late }];
++    });
++    held.set(moves, known = { air, list });
++  }
++  return known.list;
++}
++
+ // `thing` is { id, at, turn, size }, turns in degrees. Pass `out` to have it filled in again.
+ export function poseAt(thing, moves, beat, out = { at: [0, 0, 0], turn: [0, 0, 0], size: [1, 1, 1] }) {
+   for (let i = 0; i < 3; i++) {
+@@ -65,7 +86,6 @@ export function lastsUntil(moves) {
+ // make({ things, beat, over, level }) gives the moves for the picked things. `over` is how long one go takes.
+ // For those that repeat, it is the beats between one time and the next.
+ 
+-const EARLY = -16; // put away from before the level starts
+ const HALF = Math.SQRT1_2;
+ const LEFT = [HALF, 0, -HALF], RIGHT = [-HALF, 0, HALF]; // of the screen, at the usual angle
+ const SPREAD = 8; // the most beats from the first thing of a group to the last
+diff --git a/main-site/js/made/solid.js b/main-site/js/made/solid.js
+index 7d7f2c9..ed79b16 100644
+--- a/main-site/js/made/solid.js
++++ b/main-site/js/made/solid.js
+@@ -2,7 +2,7 @@
+ // A change says which with `holds` (names from nameOf) and where the piece rests with `home`: [x, y, z, half its height].
+ 
+ import { area, hull } from "../game/ground.js";
+-import { poseAt } from "./moves.js";
++import { gated, poseAt } from "./moves.js";
+ 
+ const DEG = Math.PI / 180;
+ const GONE = 0.04; // smaller than this holds nothing
+@@ -94,8 +94,8 @@ function follow(list, held, shapeOf, back) {
+       out.push(it);
+       continue;
+     }
+-    const at = (beat) => {
+-      const how = carrier(by.change, by.moves, beat);
++    const at = (beat, air) => {
++      const how = carrier(by.change, gated(by.moves, air), beat);
+       return how && back(it, moved(shape, how));
+     };
+     if (!by.moves.length) {
+@@ -103,9 +103,9 @@ function follow(list, held, shapeOf, back) {
+       if (there) out.push(there);
+       continue;
+     }
+-    let beat = null, shown = null;
+-    out.push({ from: it.from, to: it.to, now(b) {
+-      if (b !== beat) shown = at(beat = b);
++    let beat = null, seen, shown = null;
++    out.push({ from: it.from, to: it.to, now(b, air) {
++      if (b !== beat || air !== seen) shown = at(beat = b, seen = air);
+       return shown;
+     } });
+   }
+@@ -128,7 +128,7 @@ export function solidsNow(def, solids) {
+   if (solids.cars) {
+     out.cars = solids.cars.map((car, i) => {
+       const by = held.get(`c${i}`);
+-      return by ? { ...car, held: (beat) => carrier(by.change, by.moves, beat) } : car;
++      return by ? { ...car, held: (beat, air) => carrier(by.change, gated(by.moves, air), beat) } : car;
+     });
+   }
+   return out;
+diff --git a/main-site/sw.js b/main-site/sw.js
+index 6922918..b55cd70 100644
+--- a/main-site/sw.js
++++ b/main-site/sw.js
+@@ -47,6 +47,8 @@ const ASSETS = [
+   "/js/editor/panels.js",
+   "/js/editor/parts.js",
+   "/js/editor/path.js",
++  "/js/editor/uses.js",
++  "/js/editor/tappanel.js",
+   "/js/editor/recorder.js",
+   "/js/editor/remake.js",
+   "/js/editor/suggest.js",
+@@ -114,6 +116,8 @@ const ASSETS = [
+   "/js/made/cloud.js",
+   "/js/made/shared.js",
+   "/js/made/moves.js",
++  "/js/made/air.js",
++  "/js/game/airfx.js",
+   "/js/made/solid.js",
+   "/js/game/made.js",
+   "/js/game/pieces.js",
+diff --git a/tests/air.test.mjs b/tests/air.test.mjs
+new file mode 100644
+index 0000000..7ba4998
+--- /dev/null
++++ b/tests/air.test.mjs
+@@ -0,0 +1,193 @@
++// Tap uses and air taps. Run with: node --test tests/air.test.mjs
++
++import test from "node:test";
++import assert from "node:assert/strict";
++import { checkRun } from "../main-site/js/game/check-run.js";
++import { compileLevel } from "../main-site/js/game/level.js";
++import { Run, TICK } from "../main-site/js/game/run.js";
++import { toScore, toTrack, addMark, remove } from "../main-site/js/editor/path.js";
++import { carry, settle, setUses, tapRows, WHY } from "../main-site/js/editor/uses.js";
++import { clean, toDef, tryOut } from "../main-site/js/made/format.js";
++import { gated, PRESETS } from "../main-site/js/made/moves.js";
++
++// 120 a minute, so two beats a second, and a tap every second beat.
++const info = { offset: 0 };
++const base = (more = {}) => clean({
++  v: 1, name: "Air", song: { bpm: 120, from: 0, length: 60 }, speed: 11, width: 2.7, thick: 1,
++  track: [4, 4, 4, { b: 8, jump: [2, 2] }, 4, 4, 4],
++  things: [{ id: 1, kind: "tree", at: [0, 0, 0] }], ...more,
++});
++const taps = [2, 4, 6, 7.5, 10, 12, 14]; // seconds: beats 4, 8, 12, 15, 20, 24, 28
++const rowsOf = (data) => tapRows(data, toScore(data.track, data.dir, data.start), taps, info);
++const uses = (data) => rowsOf(data).map((r) => r.use);
++const turnBeats = (data) => toScore(data.track, data.dir, data.start).turns.map((t) => t.b);
++
++function play(data, pressAt = () => false) {
++  const level = compileLevel(toDef(data));
++  const run = new Run(level);
++  run.state = "playing";
++  const corners = level.turns.slice(0, -1).map((t) => t.beat);
++  let next = 0;
++  while (run.state === "playing" && run.tick < 30000) {
++    if (next < corners.length && run.beat >= corners[next] - 1e-9 && run.player.grounded) { run.turn(); next++; }
++    if (pressAt(run)) run.airTap();
++    run.step();
++  }
++  return { run, level };
++}
++
++test("the row says what the path does", () => {
++  const data = base();
++  assert.ok(tryOut(data).ok);
++  assert.deepEqual(rowsOf(data).map((r) => r.beat), [4, 8, 12, 15, 20, 24, 28]);
++  assert.deepEqual(uses(data), ["turn", "turn", "turn", "off", "turn", "turn", "turn"]);
++  assert.equal(rowsOf(data)[3].canAir, true);
++  assert.equal(rowsOf(data)[3].canTurn, false);
++});
++
++test("a tap set to not used takes its corner, and set back to turn returns it", () => {
++  const data = base();
++  const off = setUses(data, info, taps, [8], "off");
++  assert.deepEqual(off.refused, []);
++  assert.deepEqual(turnBeats(off.data), [4, 12, 20, 24, 28]);
++  assert.ok(tryOut(off.data).ok);
++  const back = setUses(off.data, info, taps, [8], "turn");
++  assert.deepEqual(back.data, data);
++});
++
++test("several at once, and taps that can't turn are said in plain words", () => {
++  const data = base();
++  const most = setUses(data, info, taps, [4, 8, 12, 20, 24, 28], "off");
++  const none = most.data;
++  assert.equal(turnBeats(none).length, most.refused.length);
++  assert.ok(most.refused.length <= 1);
++  assert.ok(tryOut(none).ok);
++  const all = setUses(none, info, taps, [4, 8, 12, 15, 20, 24, 28], "turn");
++  assert.deepEqual(all.refused, [{ beat: 15, why: WHY.air }]);
++  assert.deepEqual(turnBeats(all.data), [4, 8, 12, 20, 24, 28]);
++  assert.deepEqual(setUses(data, info, taps, [4], "air").refused, [{ beat: 4, why: WHY.ground }]);
++});
++
++test("things beside the path are mirrored with it, and go back exactly", () => {
++  const data = base();
++  const upb = 5.5;
++  // Beat 6 runs along z, beat 10 along x.
++  data.things = [{ id: 1, kind: "tree", at: [4 * upb + 3, 0, 2 * upb - 3], turn: [0, 30, 0], size: [1, 1, 1], colour: null }];
++  data.moves = [{ who: [1], beat: 2, over: 1, at: [2, 1, 0], turn: [0, 40, 0], size: 1, ease: "smooth", every: 0, back: false }];
++  const off = setUses(clean(data), info, taps, [4], "off").data;
++  assert.notDeepEqual(off.things[0].at, data.things[0].at);
++  assert.equal(off.things[0].at[0] + off.things[0].at[2], data.things[0].at[0] + data.things[0].at[2]);
++  assert.equal(off.things[0].turn[1], 60);
++  assert.deepEqual(off.moves[0].at, [0, 1, 2]);
++  assert.equal(JSON.stringify(setUses(off, info, taps, [4], "turn").data), JSON.stringify(clean(data)));
++});
++
++test("a jump put over taps takes their turns, and gives them back when it goes", () => {
++  const data = base();
++  const score = toScore(data.track, data.dir, data.start);
++  const jump = addMark(score, { kind: "jump", b: 19, air: 2, dy: 0, high: null });
++  const next = JSON.parse(JSON.stringify(data));
++  assert.ok(settle(data, score, next));
++  next.track = toTrack(score);
++  const jumped = clean(next);
++  assert.ok(!turnBeats(jumped).includes(20));
++  assert.deepEqual(jumped.parked, [{ b: 20, wide: null, wall: false }]);
++  assert.equal(rowsOf(jumped).find((r) => r.beat === 20).use, "off");
++  assert.ok(tryOut(jumped).ok);
++  const again = toScore(jumped.track, jumped.dir, jumped.start);
++  remove(again, again.marks.find((m) => m.b === jump.b));
++  const last = JSON.parse(JSON.stringify(jumped));
++  assert.ok(settle(jumped, again, last));
++  last.track = toTrack(again);
++  assert.deepEqual(clean(last), data);
++});
++
++// The level with an air tap at beat 15, in its jump, and a tree that only arrives when it is made
++function tapped() {
++  const air = setUses(base(), info, taps, [15], "air");
++  assert.deepEqual(air.refused, []);
++  const data = air.data;
++  const moves = PRESETS.find((p) => p.id === "drop-in").make({ things: data.things, beat: 15 }).map((m) => ({ ...m, tap: data.air[0].id }));
++  return clean({ ...data, moves });
++}
++
++test("air taps and what they set off are kept, and cleaned", () => {
++  const data = tapped();
++  assert.deepEqual(data.air, [{ id: 1, beat: 15, fx: ["sparks"] }]);
++  assert.deepEqual(uses(data)[3], "air");
++  assert.ok(data.moves.every((m) => m.tap === 1));
++  assert.equal(JSON.stringify(clean(JSON.parse(JSON.stringify(data)))), JSON.stringify(data));
++  assert.equal(clean({ ...data, air: [] }).moves.length, 0);
++  assert.deepEqual(clean({ ...data, air: [{ id: 1, beat: 15, fx: ["sparks", "x", "sparks"] }] }).air[0].fx, ["sparks"]);
++  const gone = setUses(data, info, taps, [15], "off").data;
++  assert.equal(gone.air, undefined);
++  assert.equal(gone.moves.length, 0);
++});
++
++test("a level without them is as it was", () => {
++  const data = base();
++  assert.equal(data.air, undefined);
++  assert.equal(data.parked, undefined);
++  const level = compileLevel(toDef(data));
++  assert.deepEqual(level.airTaps, []);
++});
++
++test("with no jump under it an air tap waits, and its moves with it", () => {
++  const data = tapped();
++  const flat = clean({ ...data, track: [4, 4, 4, 8, 4, 4, 4] });
++  assert.equal(uses(flat)[3], "off");
++  const level = compileLevel(toDef(flat));
++  assert.deepEqual(level.airTaps, []);
++  assert.deepEqual(gated(flat.moves, level.airStart), []);
++});
++
++test("tapped in time it goes off, missed it doesn't, and either way the line flies on", () => {
++  const data = tapped();
++  const miss = play(data);
++  assert.equal(miss.run.state, "done");
++  assert.equal(miss.run.air.get(1), null);
++  for (const [early, hit] of [[0.19, true], [0, true], [-0.19, true], [0.25, false], [-0.25, false]]) {
++    let done = false;
++    const { run } = play(data, (r) => !done && r.time >= 7.5 - early && (done = true));
++    assert.equal(run.air.get(1) !== null, hit, `${early}`);
++    assert.equal(run.state, "done");
++  }
++});
++
++test("the server replays air taps the same", () => {
++  const data = tapped();
++  let done = false;
++  const { run, level } = play(data, (r) => !done && r.time >= 7.4 && (done = true));
++  run.leg.ms = run.tick * TICK * 1000;
++  const report = run.report();
++  assert.equal(checkRun(level, report).ok, true);
++  const again = new Run(level);
++  again.state = "playing";
++  let i = 0;
++  while (again.state === "playing") {
++    if (report.legs[0].taps[i] === again.tick) { again.press(); i++; }
++    again.step();
++  }
++  assert.equal(again.air.get(1), run.air.get(1));
++  // A tap the replay has no place for is refused.
++  const bad = structuredClone(report);
++  const n = bad.legs[0].taps.findIndex((t) => Math.abs(t * TICK - 7.4) < 0.01);
++  bad.legs[0].taps.splice(n + 1, 0, bad.legs[0].taps[n] + 5);
++  assert.equal(checkRun(level, bad).reason, "taps");
++});
++
++test("autoplay makes them, and a revive puts them back as they were", () => {
++  const data = clean({ ...tapped(), track: [4, 4, 4, { b: 8, jump: [2, 2], lantern: 6 }, 4, 4, 4] });
++  const level = tryOut(data).level;
++  const run = new Run(level);
++  run.setAutoplay(true);
++  run.state = "playing";
++  while (run.state === "playing" && run.beat < 19) run.step();
++  assert.ok(Math.abs(run.air.get(1)) < 0.01);
++  assert.equal(run.lit.size, 1);
++  run.die("fall");
++  run.toLantern();
++  assert.ok(run.air.get(1) !== null);
++  run.toStart();
++  assert.equal(run.air.get(1), null);
++});
