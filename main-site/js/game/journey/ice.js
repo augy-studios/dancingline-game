@@ -130,7 +130,7 @@ export function ice(kit) {
       floe(one, c.poly, c.top);
       const mesh = one.mesh(solid);
       move(-20, 64, (b) => {
-        const up = ease(b, beat, beat + 0.33), settle = ease(b, beat + 0.33, beat + 0.6);
+        const up = ease(b, beat - 1, beat + 0.35), settle = ease(b, beat + 0.35, beat + 0.8);
         mesh.position.y = -(c.top + 0.7) * (1 - up) + 0.2 * up * (1 - settle);
       });
       return mesh;
@@ -280,6 +280,7 @@ export function ice(kit) {
     move(64, 80, (b, t) => {
       const p = at(-33.5 + (b - 66) * 0.5, 232.5 + (b - 66) * 3);
       mesh.position.set(p.x, -0.18, p.z);
+      mesh.material.opacity = 0.36 * (1 - ease(b, 77, 80));
       mesh.rotation.y = 0.36 + Math.sin(t * 1.4) * 0.07;
       mesh.scale.set(0.8, 1, 0.75 + Math.sin(t * 1.4) * 0.05);
     });

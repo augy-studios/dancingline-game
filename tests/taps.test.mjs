@@ -32,7 +32,7 @@ test("taps snap to the grid only when close, and turns keep the difficulty's gap
   near(snapTap(1.62, 60, 0.1), 1.6);
   const turns = tapTurns([1, 1.2, 1.5, 2, 2.9, 3], { bpm: 60, difficulty: 1 });
   assert.deepEqual(turns, [1, 2, 2.9]);
-  for (const t of tapTurns([1, 1.26, 1.51, 1.76], { bpm: 60, difficulty: 5 })) assert.ok(t >= 1);
+  for (const t of tapTurns([1, 1.26, 1.51, 1.76], { bpm: 60, difficulty: 10 })) assert.ok(t >= 1);
   assert.deepEqual(tapTurns([1, 5, 9], { bpm: 60, from: 2, to: 8 }), [5]);
 });
 
@@ -45,7 +45,7 @@ const song = {
 
 function levelOf(path) {
   return clean({
-    v: 1, name: "Tapped", difficulty: path.difficulty, seed: path.seed, song: { id: null, bpm: path.bpm, from: path.from, length: 60 },
+    v: 1, name: "Tapped", rank: path.difficulty, seed: path.seed, song: { id: null, bpm: path.bpm, from: path.from, length: 60 },
     speed: path.speed, width: path.width, thick: 1, track: path.track,
   });
 }
@@ -63,7 +63,7 @@ test("an automatic tap map comes from the song's notes", () => {
 
 test("the suggested path turns on the tap map and can be finished at every difficulty", () => {
   const taps = Array.from({ length: 30 }, (_, i) => 2.13 + i * 1.7);
-  for (let difficulty = 1; difficulty <= 5; difficulty++) {
+  for (let difficulty = 1; difficulty <= 10; difficulty++) {
     const path = suggestPath(song, { difficulty, taps });
     const times = turnTimes(path);
     // Crowns and jumps clear a few turns, and every turn but the last is a tap.
@@ -75,13 +75,15 @@ test("the suggested path turns on the tap map and can be finished at every diffi
 
 test("very many or very far apart taps still make a level", () => {
   const long = { ...song, duration: 590, sections: [{ from: 0, to: 590, energy: 1 }] };
-  const many = suggestPath(long, { difficulty: 5, taps: Array.from({ length: 2500 }, (_, i) => 1 + i * 0.23) });
+  const many = suggestPath(long, { difficulty: 10, taps: Array.from({ length: 2500 }, (_, i) => 1 + i * 0.23) });
   assert.ok(many.track.length <= 900);
   levelOf(many);
-  const few = levelOf(suggestPath(long, { difficulty: 3, taps: [2, 4] }));
+  const few = levelOf(suggestPath(long, { difficulty: 5, taps: [2, 4] }));
   assert.ok(few.track.every((s) => (s.b ?? s) <= 64));
   near(few.track.reduce((sum, s) => sum + (s.b ?? s), 0), 1180);
-  assert.ok(GAP[0] > GAP[4]);
+  assert.equal(GAP.length, 10);
+  assert.deepEqual([GAP[0], GAP[9]], [0.85, 0.18]);
+  assert.ok(GAP.every((g, i) => !i || g < GAP[i - 1]));
 });
 
 /* The server */

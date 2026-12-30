@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { analyse } from "../main-site/js/editor/beats.js";
 import { MAX_FILE, prepareSong, sniffType } from "../main-site/js/editor/music.js";
 import { suggestPath } from "../main-site/js/editor/suggest.js";
+import { GAP } from "../main-site/js/made/taps.js";
 import { compileLevel, mulberry32 } from "../main-site/js/game/level.js";
 import { Run } from "../main-site/js/game/run.js";
 import "../main-site/vendor/mp3-encoder/WasmMediaEncoder.min.js";
@@ -139,20 +140,20 @@ function checkPath(song, options, closest) {
 
 test("suggested paths compile and finish at every difficulty", () => {
   const counts = [];
-  for (const [i, closest] of [0.85, 0.55, 0.35, 0.3, 0.25].entries()) {
+  for (const [i, closest] of GAP.entries()) {
     const { def, level } = checkPath(SONG, { difficulty: i + 1, seed: 5 }, closest);
     counts.push(level.turns.length);
     near(level.duration, 80, 0.01, "duration");
-    for (let seed = 1; seed <= 10; seed++) assert.equal(finish(def, i < 3 ? 0.06 : 0.045, seed).state, "done", `difficulty ${i + 1} by eye`);
-    if (i >= 3) assert.ok(level.pads.length > 0, "jumps");
-    else if (i < 2) assert.equal(level.pads.length, 0);
+    for (let seed = 1; seed <= 10; seed++) assert.equal(finish(def, i < 6 ? 0.06 : 0.045, seed).state, "done", `difficulty ${i + 1} by eye`);
+    if (i >= 6) assert.ok(level.pads.length > 0, "jumps");
+    else if (i < 3) assert.equal(level.pads.length, 0);
     // Turns are on the beat grid.
     for (const t of level.turns) {
       const step = ((t.beat * level.spb - SONG.offset) * SONG.bpm * 12) / 60;
       assert.ok(Math.abs(step - Math.round(step)) < 0.01);
     }
   }
-  assert.ok(counts[0] < counts[2] && counts[2] <= counts[4], String(counts));
+  assert.ok(counts.length === 10 && counts[0] < counts[4] && counts[4] <= counts[9], String(counts));
 });
 
 test("a suggested path can cover part of a song, and the seed fixes it", () => {

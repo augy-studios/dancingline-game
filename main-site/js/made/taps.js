@@ -3,7 +3,10 @@
 
 export const MOST_TAPS = 3000;
 export const LEAST_GAP = 0.08; // seconds between two taps
-export const GAP = [0.85, 0.55, 0.35, 0.3, 0.25]; // least seconds between turns, by difficulty 1 to 5
+// Which of ten steps: 0 to 9
+const step = (difficulty) => Math.max(0, Math.min(9, Math.round(difficulty) - 1));
+
+export const GAP = [0.85, 0.65, 0.5, 0.42, 0.36, 0.3, 0.25, 0.22, 0.185, 0.18]; // least seconds between turns, by difficulty 1 to 10
 const SNAP = 0.06; // a tap this close to the beat grid moves onto it
 const SPARE = 1e-6;
 
@@ -40,8 +43,8 @@ export function snapTap(time, bpm, offset = 0) {
 }
 
 // The times a level turns, from a tap map. `offset` is the time of one beat of the song.
-export function tapTurns(taps, { bpm, offset = 0, difficulty = 3, from = 0, to = Infinity, gap } = {}) {
-  const least = gap ?? GAP[Math.max(0, Math.min(4, Math.round(difficulty) - 1))];
+export function tapTurns(taps, { bpm, offset = 0, difficulty = 5, from = 0, to = Infinity, gap } = {}) {
+  const least = gap ?? GAP[step(difficulty)];
   const out = [];
   for (const tap of cleanTaps(taps)) {
     const t = snapTap(tap, bpm, offset);

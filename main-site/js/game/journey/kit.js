@@ -113,5 +113,38 @@ export function makeKit(world, stage, salt, first = FIRST) {
     return mesh;
   };
 
-  return { world, level, rand, pick, any, spot, centre, beside, group, solid, flat, owned, basic, part, parts, cut, of, boulder, hides, move, on, loose, bob, cloud };
+  // The beat the line draws level with a spot, going up the screen
+  let way;
+  const reach = (x, z) => {
+    way ??= Array.from({ length: 1200 }, (_, i) => {
+      const p = spot(i / 4 - 11);
+      return [i / 4 - 11, (p.x + p.z) * Math.SQRT1_2];
+    });
+    const far = (x + z) * Math.SQRT1_2;
+    return (way.find((w) => w[1] >= far) ?? way[way.length - 1])[0];
+  };
+
+  // Pieces of one mesh that rise into place and may sink away: [start, end, come, rise, go, drop, beats]
+  const rising = (mesh, list, from, to) => {
+    const at = mesh.geometry.attributes.position, base = at.array.slice(), was = list.map(() => "");
+    mesh.geometry.computeBoundingSphere();
+    move(from, to, (b) => {
+      list.forEach(([a, z, come, rise, go = Infinity, drop = 0, dur = 2], n) => {
+        const down = (1 - ease(b, come, come + dur)) * rise + (go < Infinity ? ease(b, go, go + dur) * drop : 0);
+        const now = down.toFixed(2);
+        if (now === was[n]) return;
+        was[n] = now;
+        for (let i = a + 1; i < z; i += 3) at.array[i] = base[i] - down;
+        at.needsUpdate = true;
+      });
+    });
+  };
+  // Draws one piece and notes where it lies in the shape, for `rising`
+  const piece = (s, list, draw, ...how) => {
+    const a = s.pos.length;
+    draw();
+    list.push([a, s.pos.length, ...how]);
+  };
+
+  return { reach, rising, piece, world, level, rand, pick, any, spot, centre, beside, group, solid, flat, owned, basic, part, parts, cut, of, boulder, hides, move, on, loose, bob, cloud };
 }

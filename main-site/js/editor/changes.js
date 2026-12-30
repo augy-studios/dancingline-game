@@ -195,7 +195,7 @@ export async function openEditLink(id, secret, says) {
     let key = had?.key;
     if (had) {
       // A copy nothing was done to follows the shared level. A changed one stays as it is.
-      if (had.edit.version !== found.version && JSON.stringify(clean(had.data)) === had.edit.loaded) {
+      if (had.edit.version !== found.version && JSON.stringify(clean(had.data)) === JSON.stringify(clean(JSON.parse(had.edit.loaded)))) {
         if (!sameSong(had.data.song, found.data.song)) had.song = await keepSong(found.data, { copied: true });
         had.data = clean(found.data);
         had.edit = edit;

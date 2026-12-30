@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { LEVELS } from "../main-site/js/levels/index.js";
 import { compileLevel, mulberry32 } from "../main-site/js/game/level.js";
 import { Run, TICK } from "../main-site/js/game/run.js";
-import { pointsFor } from "../main-site/js/game/points.js";
+import { difficultyFor, difficultyOf, multiplier, pointsFor, tapsPerSecond } from "../main-site/js/game/points.js";
 import { cleanName } from "../main-site/api/_lib/names.js";
 import submit from "../main-site/api/leaderboard/submit.js";
 import nameCheck from "../main-site/api/leaderboard/name.js";
@@ -260,4 +260,24 @@ test("recorded sounds: only listed files, straight from the private bucket", asy
   }
   delete process.env.SUPABASE_SERVICE_KEY;
   assert.equal((await get("crash")).status, 503);
+});
+
+// A minute long path with this many turns
+const paced = (turns) => ({ bpm: 60, track: Array(turns + 1).fill(60 / (turns + 1)) });
+
+test("difficulty is 1 to 10 by taps a second, and points count one to two times", () => {
+  assert.ok(Math.abs(tapsPerSecond(paced(120)) - 2) < 1e-9);
+  for (const [rate, difficulty] of [[0, 1], [0.6, 1], [1.16, 3], [1.99, 6], [3.1, 10], [5, 10]]) assert.equal(difficultyFor(rate), difficulty, `${rate}`);
+  assert.equal(multiplier(paced(20)), 1);
+  assert.equal(multiplier(paced(200)), 2);
+  assert.ok(Math.abs(multiplier(paced(120)) - (1 + 5 / 9)) < 1e-9);
+});
+
+test("the quick count of taps agrees with every compiled level", () => {
+  for (const def of LEVELS) {
+    const level = compileLevel(def);
+    const taps = level.turns.length + level.airTaps.length;
+    assert.ok(Math.abs(tapsPerSecond(def) - taps / level.length) < 1e-6, def.id);
+    assert.equal(difficultyOf(def), difficultyFor(taps / level.length));
+  }
 });

@@ -4,6 +4,7 @@ import { LEVELS } from "../main-site/js/levels/index.js";
 import { clean } from "../main-site/js/made/format.js";
 import { HEIGHT, plan, WIDTH } from "../main-site/js/made/picture.js";
 import { createShelf, onBoard } from "../main-site/js/made/shelf.js";
+import { tapsPerSecond } from "../main-site/js/game/points.js";
 import { checkRun } from "../main-site/js/game/check-run.js";
 import { Run } from "../main-site/js/game/run.js";
 
@@ -13,14 +14,14 @@ const data = (name = "Test") => clean({
 });
 const row = (id, extra = {}) => ({ id, data: data(), maker: "Someone", version: 1, ...extra });
 
-const easiestFirst = (shelf, ids) => ids.toSorted((a, b) => shelf.all[a].difficulty - shelf.all[b].difficulty);
+const easiestFirst = (shelf, ids) => ids.toSorted((a, b) => tapsPerSecond(shelf.all[a]) - tapsPerSecond(shelf.all[b]));
 
 test("levels go from easy to hard, and built-in ones keep their index", () => {
   const shelf = createShelf(LEVELS);
   const n = LEVELS.length;
   assert.equal(shelf.setOfficial([row("aaaaaaa"), row("bbbbbbb")]), true);
   assert.deepEqual(shelf.order(), easiestFirst(shelf, [...LEVELS.keys(), n, n + 1]));
-  assert.equal(shelf.order()[0], 0);
+  assert.equal(shelf.order().find((i) => i < n), 0);
   assert.equal(shelf.all[n].id, "aaaaaaa");
   assert.equal(shelf.all[n].song.src, "/api/levels?song=abcdefghij");
   assert.equal(shelf.all[n].blurb, "by Someone");
@@ -35,6 +36,18 @@ test("levels go from easy to hard, and built-in ones keep their index", () => {
   assert.equal(onBoard(shelf.all[n]), false);
   assert.equal(onBoard(shelf.all[n + 1]), true);
   assert.equal(onBoard(LEVELS[0]), true);
+});
+
+test("made levels take their place by their taps a second, whatever an old one said", () => {
+  const shelf = createShelf(LEVELS);
+  const n = LEVELS.length;
+  const paced = (turns) => ({ ...data(), difficulty: 1, track: Array(turns + 1).fill(60 / (turns + 1)) });
+  // 30 seconds each: the busiest comes last although it was saved as the easiest
+  shelf.setOfficial([row("aaaaaaa", { data: paced(100) }), row("bbbbbbb", { data: paced(8) }), row("ccccccc", { data: paced(45) })]);
+  const rates = shelf.order().map((i) => tapsPerSecond(shelf.all[i]));
+  assert.deepEqual(rates, rates.toSorted((a, b) => a - b));
+  assert.equal(shelf.order().at(-1), n);
+  assert.ok(shelf.order().indexOf(n + 1) < shelf.order().indexOf(n + 2));
 });
 
 test("a level opened by link stays off the home page and the board", () => {

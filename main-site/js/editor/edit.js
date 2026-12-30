@@ -2,7 +2,8 @@
 
 import { sizeOf } from "../game/things.js";
 import { icon } from "../icons.js";
-import { clean, LevelError, tryOut } from "../made/format.js";
+import { difficultyOf } from "../game/points.js";
+import { clean, LevelError, toDef, tryOut } from "../made/format.js";
 import { along, around } from "./gizmo.js";
 import { saveLevel, saveSong } from "./library.js";
 import { panels, TABS } from "./panels.js";
@@ -130,6 +131,7 @@ export class Editor {
     this.time.picked = this.found();
     this.time.draw();
     this.drawBar();
+    this.panelLevel?.();
   }
 
   restore(text) {
@@ -425,7 +427,7 @@ export class Editor {
     this.item = null;
     this.change("path", (d) => {
       delete d.parked;
-      Object.assign(d, { start: 0, speed: path.speed, width: path.width, seed: path.seed, difficulty: path.difficulty });
+      Object.assign(d, { start: 0, speed: path.speed, width: path.width, seed: path.seed });
       d.song.bpm = path.bpm;
       d.song.from = path.from;
       d.song.length = this.info.duration;
@@ -456,7 +458,7 @@ export class Editor {
   pathFromTaps() {
     const { from } = this.data.song;
     try {
-      this.suggested(suggestPath(this.info, { difficulty: this.data.difficulty, from, to: from + (this.score.end * 60) / this.data.song.bpm, taps: this.songRow.taps }));
+      this.suggested(suggestPath(this.info, { difficulty: difficultyOf(toDef(this.data)), from, to: from + (this.score.end * 60) / this.data.song.bpm, taps: this.songRow.taps }));
       this.toast("The path now turns on your taps");
     } catch (err) {
       this.toast(err.message ?? "Couldn't make a path for this part");
@@ -630,7 +632,7 @@ export class Editor {
   }
 
   drawPanel() {
-    this.panelBeat = this.panelThings = null;
+    this.panelBeat = this.panelThings = this.panelLevel = null;
     const top = $("panel").scrollTop;
     $("panel").replaceChildren(...panels[this.tab](this).filter(Boolean));
     $("panel").scrollTop = top;

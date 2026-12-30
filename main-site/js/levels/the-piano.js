@@ -36,7 +36,6 @@ export default {
   id: "the-piano",
   name: "The Piano",
   blurb: "Along the keys and in among the hammers.",
-  difficulty: 3,
   seed: 88,
   bpm: 124.9,
   speed: 10.4,

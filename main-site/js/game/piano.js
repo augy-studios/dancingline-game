@@ -15,7 +15,9 @@ const PRESS = 1.5; // how far a struck key's front edge goes down
 const SHANK = 24;
 const REST = 0.36; // how far a hammer leans back between strikes
 const DEPTH = 6; // how far under the path the low hammers strike
-const SINK = 30; // how far a low hammer comes up from
+const SINK = 50; // how far a low hammer comes up from, deep enough for the haze to hide it
+const DOWN = 56; // and a high one
+const GROW = 5; // beats a string takes to rise
 const RING = 2.4; // beats a struck string shakes for
 const APART = 3; // beats between a string's two hammers, at least
 
@@ -27,10 +29,10 @@ const ease = (t, a, b) => smooth(clamp01((t - a) / (b - a)));
 const pressed = (t) => ease(t, -0.08, 0.2) - ease(t, 0.46, 0.94);
 const swung = (t) => clamp01((t + 0.55) / 0.48) ** 1.6 - ease(t, -0.04, 0.42);
 
-const away = (t) => 1 - ease(t, -1.9, -0.8) + ease(t, 0.8, 2.2); // out of sight below
+const away = (t) => 1 - ease(t, -2.6, -0.8) + ease(t, 0.8, 2.8); // out of sight below
 // The low ones never stop: still rising as they swing, sinking as they fall back.
 const farSwung = (t) => clamp01((t + 0.9) / 0.9) ** 1.8 - ease(t, 0, 0.55);
-const farAway = (t) => 1 - ease(t, -2.6, -0.35) + ease(t, 0.1, 2.4);
+const farAway = (t) => 1 - ease(t, -3.2, -0.35) + ease(t, 0.1, 3);
 
 // A hammer's head: a felt bulb around a strip of wood, with its flat sides across.
 // It points along +x, and turns on a hinge a shank's length below.
@@ -236,7 +238,21 @@ export function buildPiano(world) {
 
   const now = { value: new Vector3() };
   const strings = world.instanced(new BoxGeometry(1, 1, 1, 1, 64, 1), ringing(mat.string, struckAt, again, now), strung.length);
-  strung.forEach((n, i) => world.place(strings, i, n.x, n.top - n.tall / 2, n.z, 0.42, n.tall, 0.42));
+  // Each grows up out of the haze before the line comes to it.
+  const grown = [];
+  const grow = (beat) => {
+    let moved = false;
+    strung.forEach((n, i) => {
+      const from = Math.max(FIRST + 61.2 + (i % 4) * 0.3, n.beat - 12);
+      const k = ease(beat, from, from + GROW);
+      if (k === grown[i]) return;
+      grown[i] = k;
+      world.place(strings, i, n.x, n.top - n.tall + (n.tall * k) / 2, n.z, 0.42, Math.max(0.001, n.tall * k), 0.42);
+      moved = true;
+    });
+    if (moved) strings.instanceMatrix.needsUpdate = true;
+  };
+  grow(0);
   strings.castShadow = true;
   group.add(strings);
 
@@ -296,6 +312,7 @@ export function buildPiano(world) {
       const since = Math.max(0, beat - FIRST - 60.5);
       lid.visible = since < 4;
       strings.visible = beat > FIRST + 61.2;
+      grow(beat);
       now.value.set(beat, world.calm ? 0.3 : 1, 0);
       lid.position.y = lidY + 3.4 * since * since;
       lidColour.copy(colours.path);
@@ -313,7 +330,7 @@ export function buildPiano(world) {
         const t = beat - n.beat;
         const much = n.far ? farAway(t) : away(t);
         const back = n.far ? 0.5 * (1 - farSwung(t)) : REST * (1 - swung(t));
-        const low = much * (n.far ? SINK : 22), key = back + low;
+        const low = much * (n.far ? SINK : DOWN), key = back + low;
         if (key === n.lean) return;
         n.lean = key;
         setHammer(n, i, back, low, much > 0.995);

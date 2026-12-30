@@ -63,7 +63,6 @@ export function summary(old, next) {
   if (differs(old.song, next.song, "id", "base")) lines.push("The song changed");
   else if (differs(old.song, next.song, "bpm", "from", "length")) lines.push("The song's tempo or start changed");
   if (differs(old, next, "speed", "width", "thick", "dir", "start")) lines.push("Speed, path size or opening changed");
-  if (differs(old, next, "difficulty")) lines.push(`Difficulty: ${old.difficulty} becomes ${next.difficulty}`);
   if (differs(old, next, "ground", "water")) lines.push("Ground or water changed");
   if (differs(old, next, "rise")) lines.push("Parts that come in changed");
   const rest = [...new Set([...Object.keys(old), ...Object.keys(next)])].filter((k) => !KNOWN.includes(k));

@@ -146,7 +146,7 @@ footer p { font-size: 0.85rem; line-height: 1.5; color: var(--muted); }
 .meter { display: block; height: 10px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--ink) 16%, transparent); }
 .meter > * { display: block; height: 100%; border-radius: inherit; background: var(--brand-ink); }
 
-.line-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.line-list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
 .line-option {
   display: flex;
   flex-direction: column;
@@ -439,6 +439,7 @@ body.playing .update-notice { display: none; }
 @media (max-width: 480px) {
   #home { padding-left: 10px; padding-right: 10px; }
   .line-list { grid-template-columns: repeat(2, 1fr); }
+  .line-option:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .level-card { grid-template-columns: 36% 1fr; }
 }
 /* Account */

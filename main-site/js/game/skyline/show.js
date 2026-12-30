@@ -64,6 +64,25 @@ export function show(kit) {
     },
   });
 
+  // Where the notes run thickest, light skips off both sides of every corner
+  const spray = basic({ color: "#ffffff", fog: false });
+  for (const [from, to, tones] of [[-32, 32, ["#ffe27a", "#8ff4ff"]], [208, 222, ["#ffd23f", "#ff6a5a"]], [432, 480, ["#ffe27a", "#ffffff"]]]) {
+    shower(from - 1, to + 2, {
+      events: level.turns.filter((t) => t.beat >= from && t.beat <= to).map((t, i) => ({ at: t.beat, x: t.x, y: t.y, z: t.z, i })),
+      n: 10, life: 1.2, live: 6, draw: lump, mat: spray,
+      colour: (ev) => tones[ev.i % 2],
+      put(ev, j, t, o) {
+        const u = t / 1.2, a = (j / 10) * 6.283 + ev.i;
+        const out = 1.9 + u * 2;
+        o.x = ev.x + Math.cos(a) * out;
+        o.z = ev.z + Math.sin(a) * out;
+        o.y = ev.y - 0.2 + Math.sin(u * Math.PI) * (0.9 + (j % 3) * 0.4);
+        o.sx = o.sy = o.sz = Math.sin(Math.min(1, u * 4) * 1.5708) * (1 - u) * 0.75;
+        o.ry = a;
+      },
+    });
+  }
+
   // Confetti cannons on the big hits, either side of the way ahead
   const cannons = [];
   for (const at of [0, 32, 48, 64, 96, 128, 144, 192, 208, 224, 256]) {

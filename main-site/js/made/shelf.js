@@ -2,6 +2,7 @@
 // Built-in levels keep their index. Made ones are added after them and never move.
 
 import { compileLevel } from "../game/level.js";
+import { tapsPerSecond } from "../game/points.js";
 import { songUrl } from "./cloud.js";
 import { clean, toDef } from "./format.js";
 
@@ -46,7 +47,7 @@ export function createShelf(builtIn) {
 
   const mark = () => official.map((id) => `${id}:${all[find(id)].version}`).join();
   // Easiest first
-  const order = () => [...builtIn.keys(), ...official.map(find)].sort((a, b) => (all[a].difficulty ?? 3) - (all[b].difficulty ?? 3));
+  const order = () => [...builtIn.keys(), ...official.map(find)].sort((a, b) => tapsPerSecond(all[a]) - tapsPerSecond(all[b]));
 
   // The level after this one on the home page, or null.
   function next(i) {

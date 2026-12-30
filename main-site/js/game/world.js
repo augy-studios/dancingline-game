@@ -9,6 +9,7 @@ import {
 import { crossing, DIRS, EXIT, mulberry32, pointAt } from "./level.js";
 import { CROWN_COLOUR, GEM_COLOUR, LOOKS, LOOK_COLOURS } from "./looks.js";
 import { lineById } from "./lines.js";
+import { Light } from "./light.js";
 import { BOX_FILL, boxTexture, crownTexture, textTexture } from "./decals.js";
 import { Effects, crownFill } from "./effects.js";
 import { AirFx } from "./airfx.js";
@@ -1044,6 +1045,7 @@ export class World {
   resetBoxes(beat) {
     this.boxesFrom = 0;
     this.boxesUsed = new Set();
+    this.boxesReset = beat;
     const size = (BOX * 2) / BOX_FILL;
     this.level.turns.forEach((t, i) => {
       // The final corner turns by itself, so it has no box.
@@ -1071,10 +1073,10 @@ export class World {
     if (this.boxes.visible) this.effects.box(t.x, t.up > 0 ? t.y : t.y - 0.11, t.z, BOX);
   }
 
-  drawGuide(b, i) {
+  drawGuide(b, i, k = 1) {
     const sea = this.level.waterAt(b.beat);
     const bold = (sea && !sea.plain) || this.look(b.beat).path.getHSL({}).l > 0.62 ? 2.2 : 1;
-    place(this.guides, i, b.x, b.y + 0.045 * b.up, b.z, b.w, 1, b.d * bold, b.turn);
+    place(this.guides, i, b.x, b.y + 0.045 * b.up, b.z, b.w * k, 1, b.d * bold * k, b.turn);
   }
 
   // Everything the line has passed is cleared away.
@@ -1117,7 +1119,29 @@ export class World {
       this.guides.count = Math.max(1, n);
       const hidden = this.level.turns.findIndex((t) => t.beat > beat && !shown(t.beat));
       this.boxes.count = Math.max(1, hidden < 0 ? this.level.turns.length : hidden);
+      this.growGuides(beat, over * 7);
     }
+  }
+
+  // Guides on path that has just risen grow in, rather than being there all at once.
+  growGuides(beat, early) {
+    const grown = (at) => {
+      const r = this.riseAt(at);
+      if (!r || this.calm) return 1;
+      const landed = at - r.ahead + (r.over ?? 1) * (1 - Math.cbrt(0.05 / Math.abs(r.depth ?? 30)));
+      return clamp01(Math.max(beat - landed, beat + early - at) / 0.6);
+    };
+    const bits = this.guideBits, { turns } = this.level;
+    for (let n = this.guidesFrom; n < bits.length && bits[n].beat < beat + 16; n++) {
+      if (this.riseAt(bits[n].beat)) this.drawGuide(bits[n], n, grown(bits[n].beat));
+    }
+    for (let n = this.boxesFrom; n < turns.length - 1 && turns[n].beat < beat + 16; n++) {
+      const t = turns[n];
+      if (t.beat <= this.boxesReset || this.boxesUsed.has(n) || !this.riseAt(t.beat)) continue;
+      const size = ((BOX * 2) / BOX_FILL) * grown(t.beat);
+      place(this.boxes, n, t.x, t.y + 0.05 * t.up, t.z, size, 1, size);
+    }
+    this.guides.instanceMatrix.needsUpdate = this.boxes.instanceMatrix.needsUpdate = true;
   }
 
   /* Path that rises into place just ahead of the line */
@@ -1188,16 +1212,25 @@ export class World {
     if (this.lineGroup) {
       this.scene.remove(this.lineGroup);
       this.lineGroup.traverse((o) => o.geometry?.dispose());
+      this.light?.dispose();
     }
     const skin = (this.skin = lineById(id));
     this.lineGroup = new Group();
+    this.spikes = this.light = null;
+    if (skin.trail === "light") {
+      this.light = new Light();
+      this.head = this.light.head;
+      this.trail = null;
+      this.lineGroup.add(this.head, this.light.glow);
+      this.scene.add(this.lineGroup);
+      return this.clearTrail();
+    }
     this.head = new Mesh(skin.head(), this.mat.line);
     this.head.castShadow = true;
     const stamps = skin.trail === "stamps";
     this.trail = this.instanced(stamps ? skin.stamp() : new BoxGeometry(1, 1, 1), this.mat.line, stamps ? STAMP_MAX : TRAIL_MAX);
     this.trail.castShadow = this.trail.receiveShadow = true;
     this.lineGroup.add(this.head, this.trail);
-    this.spikes = null;
     if (skin.spike) {
       this.spikes = this.instanced(skin.spike(), this.mat.line, STAMP_MAX);
       this.spikes.castShadow = this.spikes.receiveShadow = true;
@@ -1215,6 +1248,7 @@ export class World {
     this.live = null;
     this.stamps = [];
     this.sinceStamp = 0;
+    this.light?.clear();
     for (const mesh of [this.trail, this.spikes]) {
       if (!mesh) continue;
       for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, HIDDEN);
@@ -1233,6 +1267,7 @@ export class World {
   // `up` is -1 while the line hangs under the path.
   trailTo(x, y, z, moved, up = 1) {
     const { skin } = this;
+    if (this.light) return this.light.lay(x, y + up * skin.lift, z);
     if (skin.trail === "box") {
       if (!this.live) this.trailStart(x, y, z);
       const s = this.live;
@@ -1578,7 +1613,14 @@ export class World {
     this.scene.fog.far = away + far;
 
     this.ground.position.set(this.focus.x, this.level.def.ground ?? FLOOR, this.focus.z);
-    const haze = this.level.def.haze?.findLast((q) => q.beat <= beat) ?? null;
+    const hazes = this.level.def.haze;
+    let haze = hazes?.findLast((q) => q.beat <= beat) ?? null;
+    // A glow with `over` moves there from the one before, so nothing under it shows in an instant.
+    const was = haze?.over && hazes[hazes.indexOf(haze) - 1];
+    if (was && beat < haze.beat + haze.over) {
+      const t = (beat - haze.beat) / haze.over, k = t * t * (3 - 2 * t);
+      haze = Object.fromEntries(["low", "high", "near", "far"].map((q) => [q, was[q] + (haze[q] - was[q]) * k]));
+    }
     this.haze.set(haze, this.focus, this.colours);
     const { sun } = this.level.def;
     const [sx, sy, sz] = (Array.isArray(sun?.[0]) ? sun.findLast(([from]) => beat >= from)?.[1] : sun) || SUN;
@@ -1597,6 +1639,7 @@ export class World {
     this.stage?.water?.(this.water);
 
     this.drawVeil(beat);
+    this.light?.update(dt, this.camera, this.calm);
     this.effects.calm = this.calm;
     this.effects.update(dt, this.camera);
     this.airFx.update(beat);

@@ -51,7 +51,7 @@ function plank(s, a, b, wide, colour) {
 }
 
 export function reef(kit) {
-  const { rand, pick, any, beside, basic, part, of, bob, cloud, move, group, parts, solid, owned } = kit;
+  const { rand, pick, any, beside, basic, part, of, bob, cloud, move, group, parts, solid, owned, reach, rising, piece } = kit;
 
   /* Black rocks and the storm */
 
@@ -69,15 +69,19 @@ export function reef(kit) {
   owned.push(stone);
   move(80, 126, (b) => { mist.uPale.value = 0.88 * (1 - clamp01((b - 88) / 7)); });
   {
-    const s = new Sculpt(), edge = new Sculpt();
-    for (const c of of("rock")) {
+    const s = new Sculpt(), edge = new Sculpt(), up = [], foamUp = [];
+    const surface = (c, draw, drawEdge) => {
+      const come = Math.max(80, reach(c.x, c.z) - 9) + rand() * 0.8, deep = c.top + 2;
+      piece(s, up, draw, come, deep);
+      piece(edge, foamUp, drawEdge, come, deep);
+    };
+    for (const c of of("rock")) surface(c, () => {
       if (c.crown) s.prism(c.poly, -0.6, c.top, { cap: "#51667a", high: "#3b4a5a", low: DARK, grow: 0.8 });
       else if (c.beat > 115.5) s.prism(c.poly, -0.6, c.top, { ...slate(), grow: pick(0.7, 0.9), slope: pick(-0.2, 0.2) });
       else s.prism(c.poly, -0.6, c.top, slate());
-      rim(edge, c.poly, 0.24, 0.12);
-    }
+    }, () => rim(edge, c.poly, 0.24, 0.12));
     // Tall slabs, leaning away from the way
-    for (const c of of("crag")) {
+    for (const c of of("crag")) surface(c, () => {
       const out = Math.sign(c.across) * pick(0.05, 0.3) * c.top, along = pick(-0.2, 0.2) * c.top;
       const poly = area(c.poly) > 0 ? [...c.poly].reverse() : c.poly;
       const narrow = pick(0.7, 0.95), slope = pick(-0.45, 0.45);
@@ -91,11 +95,12 @@ export function reef(kit) {
         const j = (i + 1) % poly.length;
         s.quad(up[j], up[i], [x, -0.6, z], [poly[j][0], -0.6, poly[j][1]], "#3e4f62", DARK);
       });
-      rim(edge, c.poly, 0.26, 0.12);
-    }
+    }, () => rim(edge, c.poly, 0.26, 0.12));
     const meshes = [s.mesh(stone), edge.mesh(foam, false)];
     group.add(...meshes);
     parts.push({ from: 80, to: 126, meshes });
+    rising(meshes[0], up, 80, 126);
+    rising(meshes[1], foamUp, 80, 126);
   }
 
   // Long pointed spars of rock crossing high over the way. Each turns see-through while the line is under it.
@@ -125,8 +130,11 @@ export function reef(kit) {
     const glass = basic({ vertexColors: true, transparent: true });
     const mesh = s.mesh(glass, false);
     group.add(mesh);
-    parts.push({ from: 103.9, to: 113, meshes: [mesh] });
-    move(103.9, 113, (b) => {
+    parts.push({ from: under - 4, to: 113, meshes: [mesh] });
+    const long = Math.hypot(p.x - q.x, p.z - q.z) || 1;
+    move(under - 4, 113, (b) => {
+      const far = 45 * (1 - ease(b, under - 4, under - 1.2));
+      mesh.position.set(((p.x - q.x) / long) * far, far * 0.15, ((p.z - q.z) / long) * far);
       glass.opacity = 1 - 0.75 * ease(b, under - 0.4, under) * (1 - ease(b, past, past + 0.4));
     });
   });
@@ -149,7 +157,7 @@ export function reef(kit) {
   };
   // Its pieces face the camera, `x` of each running to the right on screen
   const FACE = (-3 * Math.PI) / 4;
-  [[wrecks, 290.3, 284, 0], [mast, 305.2, 291, 3]].forEach(([draw, x, z, phase]) => {
+  [[wrecks, 290.3, 284, 0], [mast, 308.6, 291, 3]].forEach(([draw, x, z, phase]) => {
     const w = new Sculpt();
     draw(w);
     // Unlit, so the pale timber still shows under the storm
@@ -161,7 +169,7 @@ export function reef(kit) {
     bob(mesh, 106, 126, 0.9, phase, 2.2);
   });
   part(106, 126, (s) => {
-    beam(s, [304, 0.25, 287], [302.2, 0.45, 293.5], 0.35, 0.3, TAR);
+    beam(s, [308, 0.25, 287], [306.2, 0.45, 293.5], 0.35, 0.3, TAR);
   });
 
   /* Breaking waves: a long curled ridge, a white cap over a see-through face */

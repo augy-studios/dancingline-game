@@ -128,10 +128,12 @@ function balloons(kit, spots, from, to) {
       for (let k = 0; k < each; k++) {
         const i = n * each + k, a = k * 2.3;
         const nod = world.calm ? 0 : Math.sin(Math.PI * b + n) * 0.09;
-        const x = p.x + Math.cos(a) * 0.7 + Math.sin(t * 1.3 + i) * 0.18;
-        const z = p.z + Math.sin(a) * 0.7 + Math.cos(t * 1.1 + i) * 0.18;
         // let go as the line goes by
         const gone = world.calm ? 0 : Math.max(0, b - p.beat - k * 0.3);
+        // drifting wide of the path, so none rises past the camera
+        const wide = p.side * gone * gone * 0.45 * R;
+        const x = p.x + wide + Math.cos(a) * 0.7 + Math.sin(t * 1.3 + i) * 0.18;
+        const z = p.z - wide + Math.sin(a) * 0.7 + Math.cos(t * 1.1 + i) * 0.18;
         const y = 2.6 + (k % 3) * 0.6 + nod + gone * gone * 0.35 + gone;
         put(mesh, i, x + gone * Math.cos(a) * 0.3, y, z + gone * Math.sin(a) * 0.3, 0.48, 0.6, 0.48);
         put(strings, i, (x + p.x) / 2, (y - 0.6 - 0.65) / 2, (z + p.z) / 2, 1, gone ? 0 : y - 0.6 + 0.65, 1);
@@ -232,6 +234,6 @@ export function gate(kit) {
   kit.bulbs(-20, 60, near);
 
   const bunches = [[0, 7.8], [9, -7.6], [17, 8], [24, -7.4], [31, 7.6], [38, -7.8], [46, -8]]
-    .map(([b, across]) => room(b, across, 1.3, 5) && { ...room(b, across, 1.3, 5), beat: b }).filter(Boolean);
+    .map(([b, across]) => room(b, across, 1.3, 5) && { ...room(b, across, 1.3, 5), beat: b, side: Math.sign(across) }).filter(Boolean);
   balloons(kit, bunches, -8, 56);
 }
