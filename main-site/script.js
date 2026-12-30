@@ -6,6 +6,7 @@ import {
 import { closeModal, hydrateIcons, openModal, topModal } from "./js/ui.js";
 import { clearRecords, offsetFor, recordFor, saveRun, saveSettings, settings } from "./js/store.js";
 import { createSync } from "./js/sync.js";
+import { hideLoading, isLoading, progress, showLoading } from "./js/loading.js";
 import { LEVELS } from "./js/levels/index.js";
 import { LINES } from "./js/game/lines.js";
 import { compileLevel } from "./js/game/level.js";
@@ -101,6 +102,17 @@ function card(i) {
     </button>`;
 }
 
+// A level's own picture, for behind its loading screen
+function pictureFor(i) {
+  const def = all[i];
+  if (!def.made) return `/images/levels/${def.id}.webp`;
+  try {
+    return cached(def) ?? pictureOf(compiled[i]);
+  } catch {
+    return null;
+  }
+}
+
 function drawLevels() {
   $("levelList").innerHTML = shelf.order().map(card).join("");
   hydrateIcons($("levelList"));
@@ -158,7 +170,7 @@ function madeNote(text) {
 async function openLinked(id) {
   const ticket = ++asked;
   enterGame();
-  hint("Loading");
+  showLoading({ name: "Shared level" }, null, "fetch");
   let index = -1;
   let problem = "This level can't be opened here. Reload the page to get the latest version.";
   try {
@@ -202,9 +214,11 @@ function applySettings() {
     guides: guidesOn(),
     offset: offsetFor(all[current]?.id) / 1000,
   });
-  if (game.graphics !== settings.graphics) {
+  $("fps").hidden = !settings.fps;
+  if (game.graphics !== settings.graphics || game.post !== settings.post) {
     game.graphics = settings.graphics;
-    game.world.setGraphics(settings.graphics);
+    game.post = settings.post;
+    game.world.setGraphics(settings.graphics, settings.post);
     fit();
   }
 }
@@ -297,7 +311,20 @@ function keepAwake(on) {
   mine.then((lock) => lock?.addEventListener("release", () => { if (awake === mine) awake = null; }));
 }
 
+// The number of frames drawn each second, taken every half second
+let frames = 0, fpsSince = 0;
+function countFrames() {
+  const now = performance.now(), took = now - fpsSince;
+  frames++;
+  if (took < 500) return;
+  // After a pause in drawing there is nothing to go by.
+  if (took < 2000) $("fps").textContent = `${Math.round((frames * 1000) / took)} FPS`;
+  fpsSince = now;
+  frames = 0;
+}
+
 function onFrame(g) {
+  if (settings.fps) countFrames();
   keepAwake(g.state === "playing");
   syncStart();
   paintBar(g);
@@ -473,7 +500,8 @@ async function openLevel(index, inRace = false, watch = false) {
   madeNote("");
   drawMade(all[index]);
   enterGame();
-  hint("Loading");
+  hint();
+  showLoading(all[index], pictureFor(index));
 
   if (!game) {
     try {
@@ -494,13 +522,22 @@ async function openLevel(index, inRace = false, watch = false) {
   game.race = inRace ? race : null;
   game.company = inRace ? race : company;
   game.song = undefined;
-  const loading = game.load(all[index], settings.line);
+  $("fps").textContent = "";
   game.show();
+  const loading = game.getReady(all[index], settings.line, progress);
   meetOthers();
   fit();
+  try {
+    if (!(await loading)) return;
+  } catch (err) {
+    console.error(err);
+    if (current !== index || !game.running) return;
+    goHome();
+    toast("The level didn't load. Try again.");
+    return;
+  }
+  hideLoading();
   $("stage").focus({ preventScroll: true });
-  await loading;
-  if (current !== index || !game.running) return;
   $("songNote").hidden = game.song !== null;
   if (inRace && game.song === null) toast("The song didn't load");
   syncStart();
@@ -513,6 +550,7 @@ async function openLevel(index, inRace = false, watch = false) {
 
 function goHome() {
   asked += 1;
+  hideLoading();
   cleanAddress();
   clearTimers();
   closeGameModals();
@@ -541,6 +579,9 @@ function resumeWithCount() {
   later(() => { el.classList.add("hidden"); game.resume(); }, 1500);
   $("stage").focus({ preventScroll: true });
 }
+
+// Escape: out of the loading screen, or a pause
+const leave = () => (isLoading() && !game?.race ? goHome() : pause());
 
 function pause() {
   if (!game?.running) return;
@@ -773,7 +814,7 @@ function wire() {
       if (top && !$(top).hasAttribute("data-locked")) closeModal(top);
       else if (top === "pauseModal") resumeWithCount();
       else if (top === "raceQuitModal" || (top === "raceModal" && !race.active)) closeModal(top);
-      else if (!top) pause();
+      else if (!top) leave();
       return;
     }
     if (!game?.running || topModal() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -811,7 +852,7 @@ function wire() {
   });
 
   $("pauseBtn").addEventListener("click", pause);
-  $("backBtn").addEventListener("click", () => (game?.race ? pause() : goHome()));
+  for (const id of ["backBtn", "loadingBack"]) $(id).addEventListener("click", () => (game?.race ? pause() : goHome()));
   const flip = (id, turn) => $(id).addEventListener("click", (e) => {
     turn();
     saveSettings();

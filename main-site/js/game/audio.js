@@ -4,6 +4,7 @@ import { EFFECT_FILES, soundUrl } from "../sound-files.js";
 import { RATE } from "./song.js";
 
 const LOAD_MS = 20000;
+const TYPICAL_SONG = 3e6; // bytes, when the server does not say
 const TAIL = 1.5; // seconds of a cut song after the last beat
 
 // A level without its functions
@@ -50,19 +51,20 @@ export class AudioEngine {
 
   // The level's own recording, or for our own levels a synthesised song.
   // A recording is never replaced: if it can't load, the level is silent and says so.
-  prepare(level) {
+  // `told` hears how much of it is here, from 0 to 1.
+  prepare(level, told = () => {}) {
     this.loadEffects();
     const id = level.def.id;
     if (!this.songs.has(id)) {
       const { src } = level.def.song;
-      const job = src ? this.decode(src).then((buffer) => this.cut(buffer, level)) : this.synth(level.def);
+      const job = src ? this.decode(src, told).then((buffer) => this.cut(buffer, level)) : this.synth(level.def);
       this.songs.set(id, job.catch((err) => {
         this.songs.delete(id);
         console.warn("song failed to load:", err);
         return null;
       }));
     }
-    return this.songs.get(id);
+    return this.songs.get(id).finally(() => told(1));
   }
 
   // A level's beat 0 is `from` seconds into its recording, which may `fade` out as it ends.
@@ -102,11 +104,25 @@ export class AudioEngine {
     });
   }
 
-  async decode(src) {
+  async decode(src, told) {
     const res = await fetch(src, { signal: AbortSignal.timeout(LOAD_MS) });
     if (!res.ok) throw new Error(`${src}: ${res.status}`);
     this.unlock();
-    return this.ctx.decodeAudioData(await res.arrayBuffer());
+    return this.ctx.decodeAudioData(await (told ? this.receive(res, told) : res.arrayBuffer()));
+  }
+
+  // Unpacking the song takes a while too, so the last tenth is left for it.
+  async receive(res, told) {
+    const size = Number(res.headers.get("content-length")) || TYPICAL_SONG, parts = [];
+    let got = 0;
+    for (const reader = res.body.getReader(); ; ) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      got += value.length;
+      told(0.9 * Math.min(1, got / size));
+    }
+    return new Blob(parts).arrayBuffer();
   }
 
   // Recorded effects. Any the site doesn't have yet are asked for again when a level opens.

@@ -3,7 +3,7 @@
 
 import { Color, Mesh } from "../../../vendor/three.min.js";
 import { Sculpt, shade } from "../sculpt.js";
-import { back, clamp01, ease, heading, R, set } from "./kit.js";
+import { back, clamp01, ease, flown, heading, R, set } from "./kit.js";
 import { glow, skyLayer } from "./sea.js";
 
 const SEA = 14, FAR = 55;
@@ -53,10 +53,12 @@ export function night(kit) {
     const ship = loose(show[0], show[1], p.x, y, p.z, (s) => bag(s, colour, band), { shadow: false });
     ship.add(new Mesh(sculpted(windows), lit));
     ship.scale.setScalar(size);
+    const out = beside(b, side * (far + 140), 4);
     move(show[0], show[1], (at) => {
-      // Nose along +x, turned to head up the way
+      // Nose along +x, turned to head up the way; in from far off and away again
       const on = (still(at) && at - b) * 0.45;
-      ship.position.set(p.x + on * R, y + Math.sin(still(at) * 0.39 + b) * 0.6, p.z + on * R);
+      const off = 1 - ease(at, show[0], show[0] + 10) + ease(at, show[1] - 8, show[1]);
+      ship.position.set(p.x + on * R + (out.x - p.x) * off, y + Math.sin(still(at) * 0.39 + b) * 0.6, p.z + on * R + (out.z - p.z) * off);
       ship.rotation.y = -Math.PI / 4;
     });
   };
@@ -81,7 +83,7 @@ export function night(kit) {
   const trail = many(336, 398, (s) => s.rock(() => 0.3, 1, 1, 1, "#ffffff", { detail: 0 }), planes.length * 14, { mat: basic({ color: "#ffe6d2", transparent: true, opacity: 0.6, depthWrite: false }) });
   move(336, 398, (b) => {
     planes.forEach((q, i) => {
-      const on = (world.calm ? 0 : b - q.b) * 2.4;
+      const on = world.calm ? 0 : flown(b - q.b, 2.4);
       const x = q.p.x + on * R, z = q.p.z + on * R;
       q.plane.position.set(x, q.y, z);
       // Its nose is at -x, so it faces back the way it came from
@@ -101,9 +103,11 @@ export function night(kit) {
       const p = room(b, side, far, w / 2 + 0.5, top + 3);
       if (!p) return;
       const stone = "#b06a90";
-      s.at({ x: p.x, z: p.z, y: 4 }, () => s.box(w, top - 4, w, stone, stone, shade(stone, 0.7), true));
-      s.at({ x: p.x, z: p.z, y: top }, () => s.box(w + 0.6, 0.4, w + 0.6, "#ffc648", "#ffc648", "#ffc648", true));
-      s.pole([p.x, top + 0.4, p.z], [p.x, top + 0.4 + w * 0.8, p.z], w * 0.6, any(["#d96c6c", "#4f9a9c", "#8a5c9c"]), 0.05, 6);
+      s.live({ arrive: Math.max(340.2, b - 30), deep: top, hub: [p.x, top, p.z] }, () => {
+        s.at({ x: p.x, z: p.z, y: 4 }, () => s.box(w, top - 4, w, stone, stone, shade(stone, 0.7), true));
+        s.at({ x: p.x, z: p.z, y: top }, () => s.box(w + 0.6, 0.4, w + 0.6, "#ffc648", "#ffc648", "#ffc648", true));
+        s.pole([p.x, top + 0.4, p.z], [p.x, top + 0.4 + w * 0.8, p.z], w * 0.6, any(["#d96c6c", "#4f9a9c", "#8a5c9c"]), 0.05, 6);
+      });
     });
   });
 
@@ -138,7 +142,9 @@ export function night(kit) {
       // Once a bar each, half a beat after the one before; up fast, down gently
       const u = (((b - 388 - f.at) % 4) + 4) % 4;
       const on = b < 388 + f.at ? 0 : world.calm ? 0.45 : ease(u, 0, 0.5) * (1 - ease(u, 0.8, 3));
-      const y = f.y + (world.calm ? 0 : (b - f.b) * 0.07 + Math.sin(b * 0.2 + f.k) * 0.3);
+      // Up out of the cloud as the fleet gathers, and back into it
+      const low = Math.max(1 - ease(b, 364.2 + i * 0.3, 372 + i * 0.3), ease(b, 426, 434)) * (f.y - SEA + 18);
+      const y = f.y - low + (world.calm ? 0 : (b - f.b) * 0.07 + Math.sin(b * 0.2 + f.k) * 0.3);
       set(bags, i, f.x, y, f.z, f.k, f.size);
       set(baskets, i, f.x, y, f.z, f.k, f.size);
       set(flames, i, f.x, y - 4.9 * f.size, f.z, 0, f.size, f.size * (0.25 + on), f.size);
@@ -157,7 +163,7 @@ export function night(kit) {
   }, flocks.length * BIRDS * 2, { mat: flat });
   move(370, 430, (b) => {
     flocks.forEach((f, n) => {
-      const on = world.calm ? 0 : (b - f.b) * 1.1;
+      const on = world.calm ? 0 : flown(b - f.b, 1.1);
       for (let i = 0; i < BIRDS; i++) {
         const k = Math.ceil(i / 2), left = i % 2 ? 1 : -1;
         const x = f.p.x + (on - k * 0.9 + left * k * 0.6) * R, z = f.p.z + (on - k * 0.9 - left * k * 0.6) * R;
@@ -184,9 +190,10 @@ export function night(kit) {
       // Up from the cloud to its own height, then drifting there
       const up = world.calm ? 1 : ease(b, l.b - 16, l.b + 2), seen = b > l.b - 16 && b < l.b + 14;
       const x = l.x + Math.sin(still(b) * 0.2 + l.k) * 0.5, z = l.z + Math.cos(still(b) * 0.17 + l.k) * 0.5;
-      const y = SEA - 1 + (l.top - SEA + 1) * up + Math.sin(still(b) * 0.4 + l.k) * 0.25;
-      set(paper, i, x, y, z, l.k, seen ? l.size : 0);
-      set(auras, i, x, y, z, 0, seen ? l.size : 0);
+      const y = SEA - 6 + (l.top - SEA + 6) * up + Math.sin(still(b) * 0.4 + l.k) * 0.25;
+      const size = seen ? l.size * ease(b, l.b - 16, l.b - 14) * (1 - ease(b, l.b + 12, l.b + 14)) : 0;
+      set(paper, i, x, y, z, l.k, size);
+      set(auras, i, x, y, z, 0, size);
     });
     dirty(paper, auras);
   });
@@ -203,9 +210,11 @@ export function night(kit) {
     part(from - 40, to + 20, (s) => {
       for (const q of stands.filter((t) => t.b >= from && t.b < to)) {
         const stone = "#3c3a70", roof = any(["#5a4a8a", "#2f6a7c", "#6a3f70"]);
+        s.live({ arrive: q.b - 30, deep: q.top, hub: [q.x, q.top, q.z] }, () => {
         s.at({ x: q.x, z: q.z, y: 4 }, () => s.box(q.w, q.top - 4, q.w, stone, stone, shade(stone, 0.75), true));
         s.at({ x: q.x, z: q.z, y: q.top }, () => s.box(q.w + 0.5, 0.35, q.w + 0.5, "#b89060", "#b89060", "#b89060", true));
         s.pole([q.x, q.top + 0.3, q.z], [q.x, q.top + 0.3 + q.w * 0.8, q.z], q.w * 0.58, roof, 0.05, 4);
+        });
       }
     });
   }

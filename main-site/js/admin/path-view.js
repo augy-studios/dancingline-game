@@ -51,7 +51,7 @@ export class PathView {
     this.hidden = [];
     const level = (this.level = compileLevel(def));
     this.world.build(level, settings.line);
-    this.world.setGraphics(settings.graphics);
+    this.world.setGraphics(settings.graphics, settings.post);
     this.air = [];
     this.show(level, []);
     this.song = await this.audio.prepare(level);

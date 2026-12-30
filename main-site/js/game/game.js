@@ -30,6 +30,38 @@ export class Game extends Run {
     if (this.level === level) this.song = song;
   }
 
+  // The same behind a loading screen, with all of the level ready to draw. `told` hears how far along
+  // it is, from 0 to 1, and what is being done. Resolves to false if the player left meanwhile.
+  async getReady(def, lineId, told) {
+    const level = (this.level = this.loading = compileLevel(def));
+    const wanted = () => this.level === level && this.running;
+    const done = { music: 0, world: 0 };
+    let step = "build";
+    const say = () => told(0.3 * done.music + 0.7 * done.world, step);
+    const music = this.audio.prepare(level, (share) => { done.music = share; if (wanted()) say(); });
+    say();
+    // The loading screen shows before the long work starts.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    if (!wanted()) return false;
+    this.world.build(level, lineId);
+    this.toStart();
+    done.world = 0.15;
+    step = "shine";
+    say();
+    await this.world.prepare(this.options.guides, (share) => { done.world = 0.15 + 0.85 * share; say(); }, wanted);
+    if (!wanted()) return false;
+    done.world = 1;
+    step = "music";
+    say();
+    const song = await music;
+    if (!wanted()) return false;
+    told(1, step);
+    this.song = song;
+    this.loading = null;
+    this.toStart();
+    return true;
+  }
+
   show() {
     if (this.running) return;
     this.running = true;
@@ -39,6 +71,7 @@ export class Game extends Run {
 
   hide() {
     this.running = false;
+    this.loading = null;
     this.audio.stop(0.2);
     this.state = "idle";
   }
@@ -207,6 +240,10 @@ export class Game extends Run {
   frame(now) {
     if (!this.running) return;
     requestAnimationFrame(this.frame);
+    if (this.loading) {
+      this.last = now;
+      return;
+    }
     const wall = Math.min(0.05, Math.max(0, (now - (this.drawn ?? now)) / 1000));
     this.drawn = now;
     this.advance(now);

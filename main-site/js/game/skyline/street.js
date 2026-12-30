@@ -1,7 +1,7 @@
 // The old town: a narrow street of shutters, signs and washing, then stairs up through it.
 
 import { shade } from "../sculpt.js";
-import { back, clamp01, color, ease, face, set, thump } from "./kit.js";
+import { back, clamp01, color, ease, face, set, sunk, thump } from "./kit.js";
 import { DROP, GROW } from "./live.js";
 
 const WALLS = ["#f0b48a", "#f6d9a2", "#e58f78", "#f3e3c6", "#d98a86", "#9fc0b8", "#e9a35f"];
@@ -21,16 +21,27 @@ export function street(kit) {
   const cobbles = (from, to, list) => part(list[0], list[1], (s) => {
     for (let b = from; b < to; b += 2) {
       const y = streetAt(b + 1), next = Math.min(to, b + 2);
-      const poly = [[b, -34], [b, 34], [next, 34], [next, -34]].map(([at, a]) => { const p = beside(at, a, 0); return [p.x, p.z]; });
-      s.prism(poly, y - 3, y, { cap: (b / 2) % 2 ? "#a97a72" : "#a0726c", high: "#8a5a52", low: "#6a4a4e" });
+      const top = { cap: (b / 2) % 2 ? "#a97a72" : "#a0726c", high: "#8a5a52", low: "#6a4a4e" };
+      // Up out of the water a slab at a time, from the middle out and away up the town
+      const when = Math.min(Math.max(list[0] + 0.1, b - 26), 40);
+      const slab = (a0, a1, fn) => {
+        const at = beside(b + 1, (a0 + a1) / 2, 0);
+        s.live({ arrive: when + Math.abs(a0 + a1) * 0.04 + Math.abs(a0 % 3) * 0.3, deep: 6, hub: [at.x, y - 3, at.z] }, fn);
+      };
+      const edges = [-62, -44, -26, -17, -8.5, 0, 8.5, 17, 26, 44, 62];
+      for (let k = 0; k < edges.length - 1; k++) {
+        const a0 = edges[k], a1 = edges[k + 1];
+        slab(a0, a1, () => s.prism([[b, a0], [b, a1], [next, a1], [next, a0]].map(([at, a]) => { const p = beside(at, a, 0); return [p.x, p.z]; }), y - 3, y, top));
+      }
       for (let i = 0; i < 9; i++) {
-        const p = beside(b + pick(0, 2), pick(-9, 9), 0);
-        if (free(p.x, p.z, 1)) s.at({ x: p.x, z: p.z, y: y + 0.01 }, () => s.box(pick(0.5, 1), 0.04, pick(0.5, 1), any(["#bd8f82", "#93665f", "#c49a8a"]), "#93665f", "#93665f", true));
+        const at = b + pick(0, 2), across = pick(-9, 9), p = beside(at, across, 0);
+        const k = edges.findIndex((e) => e > across);
+        if (free(p.x, p.z, 1)) slab(edges[k - 1], edges[k], () => s.at({ x: p.x, z: p.z, y: y + 0.01 }, () => s.box(pick(0.5, 1), 0.04, pick(0.5, 1), any(["#bd8f82", "#93665f", "#c49a8a"]), "#93665f", "#93665f", true)));
       }
     }
-  });
+  }, { shadow: false });
   cobbles(30, 62, [14, 74]);
-  cobbles(62, TO, [34, TO + 14]);
+  cobbles(62, TO, [14, TO + 14]);
 
   // The path's own stonework down to the street
   part(20, TO + 14, (s) => {
@@ -40,7 +51,8 @@ export function street(kit) {
       s.live({ kind: GROW, when: t.beat - 7, over: 1.2, hub: [x, low, z] }, () => {
         s.at({ x, z, y: low }, () => s.box(w - 0.1, t.top - 0.5 - low, d - 0.1, "#e9c6a4", "#d39b80", "#9c675d", true));
       });
-      s.live(twin(t), () => s.at({ x, z, y: t.top - 0.74 }, () => s.box(w + 0.1, 0.22, d + 0.1, "#fbe3c0", "#f0d0ac", "#f0d0ac", true)));
+      const how = twin(t);
+      s.live(how.kind ? how : { kind: GROW, when: t.beat - 7, over: 1.2, hub: [x, low, z] }, () => s.at({ x, z, y: t.top - 0.74 }, () => s.box(w + 0.1, 0.22, d + 0.1, "#fbe3c0", "#f0d0ac", "#f0d0ac", true)));
     }
   });
 
@@ -72,7 +84,7 @@ export function street(kit) {
     for (let f = 0; f < floors; f++) {
       const y = low + 2.4 + f * 1.7, foot = y - 0.1, h = f === floors - 1 ? top - foot : 1.7;
       const ready = start + 0.5 + f * 0.5 + 0.8;
-      s.live({ kind: DROP, when: start + 0.5 + f * 0.5, over: 1.1, amt: 4.5, hub }, () => {
+      s.live({ kind: DROP, when: start + 0.5 + f * 0.5, over: 1.1, amt: -4.5, hub }, () => {
         s.at({ x, z, y: foot }, () => s.box(w, h, d, shade(wall, 0.9), wall, shade(wall, 0.82), true));
         s.at({ x, z, y: foot }, () => s.box(w + 0.08, 0.1, d + 0.08, "#f8e3c4", "#e9cfae", "#e9cfae", true));
         for (let u = -w / 2 + 1; u <= w / 2 - 0.9; u += 1.5) window(s, "z", z - d / 2 - 0.02, x + u, y, b, trim, near, ready);
@@ -80,7 +92,7 @@ export function street(kit) {
       });
     }
     // The roof comes last and hops in a wave from then on
-    s.live({ kind: DROP, when: start + 0.8 + floors * 0.5, over: 1.4, amt: 7, hub, hop: 0.55 }, () => {
+    s.live({ kind: DROP, when: start + 0.8 + floors * 0.5, over: 1.4, amt: -7, hub, hop: 0.55 }, () => {
       s.at({ x, z, y: top - 0.25 }, () => s.box(w + 0.3, 0.25, d + 0.3, "#f8e3c4", "#e9cfae", "#e9cfae", true));
       const roof = any(ROOFS);
       if (rand() < 0.65) {
@@ -127,7 +139,7 @@ export function street(kit) {
           let tall = pick(most * 0.6, most);
           while (tall > 2.4 && hides(p.x, p.z, Math.max(w, d) / 2, low + tall + 1.6, b - 9, b + 9)) tall -= 1;
           // The far row goes up first; those the level opens with are standing already
-          if (tall > 2.4) house(s, p.x, p.z, low, w, tall, d, b, off < 12, b < 34 ? -99 : Math.floor((b - (off < 12 ? 8 : 9) + (side > 0 ? 0.5 : 0)) * 2) / 2);
+          if (tall > 2.4) house(s, p.x, p.z, low, w, tall, d, b, off < 12, b < 34 ? 13 + (b - 29) * 1.4 + (off < 12 ? 1.5 : 0) : Math.floor((b - (off < 12 ? 8 : 9) + (side > 0 ? 0.5 : 0)) * 2) / 2);
         }
       }
     }
@@ -142,6 +154,7 @@ export function street(kit) {
       const side = rand() < 0.5 ? -1 : 1, p = beside(b, side * pick(5.4, 7), pick(-0.5, 0.5));
       if (!free(p.x, p.z, 1.5)) continue;
       const y = streetAt(b), kind = rand();
+      s.live({ arrive: Math.max(shown[0] + 0.2, b - 12), deep: 6, hub: [p.x, y, p.z] }, () => {
       if (kind < 0.3) {
         s.pole([p.x, y, p.z], [p.x, y + 0.6, p.z], 0.32, "#c0664a", 0.46, 8);
         s.at({ x: p.x, y: y + 0.95, z: p.z }, () => s.rock(rand, 1.2, 1, 1.2, any(["#5fae72", "#4f9a7c"]), { detail: 0 }));
@@ -158,6 +171,7 @@ export function street(kit) {
         for (const k of [-0.5, 0.5]) s.pole([p.x + k, y, p.z], [p.x + k, y + 0.5, p.z], 0.12, "#4a4058", 0.12, 5);
         s.at({ x: p.x, z: p.z, y: y + 0.5 }, () => s.box(1.6, 0.16, 0.6, "#c98a62", "#a87258", "#a87258", true));
       }
+      });
     }
   });
   const shades = many(shown[0], shown[1], (s) => {
@@ -187,8 +201,10 @@ export function street(kit) {
       const a = beside(b, side * 7.4, -2.6), c = beside(b, side * 7.4, 2.6);
       const y = streetAt(b) + 3.6;
       if (!free(a.x, a.z, 2.2) || !free(c.x, c.z, 2.2) || hides((a.x + c.x) / 2, (a.z + c.z) / 2, 2.8, y, b - 6, b + 6)) continue;
-      for (const p of [a, c]) s.pole([p.x, streetAt(b), p.z], [p.x, y + 0.15, p.z], 0.08, "#6a4a52", 0.06, 5);
-      s.pole([a.x, y, a.z], [c.x, y, c.z], 0.025, "#4a3a4a", 0.025, 3);
+      s.live({ arrive: Math.max(shown[0] + 0.2, b - 13), deep: 6, hub: [a.x, y, a.z] }, () => {
+        for (const p of [a, c]) s.pole([p.x, streetAt(b), p.z], [p.x, y + 0.15, p.z], 0.08, "#6a4a52", 0.06, 5);
+        s.pole([a.x, y, a.z], [c.x, y, c.z], 0.025, "#4a3a4a", 0.025, 3);
+      });
       for (let i = 1; i <= 5; i++) {
         const k = i / 6;
         clothes.push({ b, x: a.x + (c.x - a.x) * k, y, z: a.z + (c.z - a.z) * k, ry: -Math.atan2(c.z - a.z, c.x - a.x), colour: any(CLOTH), k: i + b, w: pick(0.55, 0.85), h: pick(0.7, 1.2) });
@@ -281,13 +297,13 @@ export function street(kit) {
     part(at - 26, at + 20, (s) => {
       for (let f = 0; f < 5; f++) {
         const y = low + f * 1.8, w = 3 - f * 0.12;
-        s.live({ kind: DROP, when: at - 6.5 + f * 0.6, over: 1.2, amt: 9, hub }, () => {
+        s.live({ kind: DROP, when: at - 6.5 + f * 0.6, over: 1.2, amt: -9, hub }, () => {
           s.at({ x, z, y }, () => s.box(w, 1.8, w, f % 2 ? "#f3e3c6" : "#e58f78", f % 2 ? "#f3e3c6" : "#e58f78", "#a8655c", true));
           s.at({ x, z, y }, () => s.box(w + 0.3, 0.22, w + 0.3, "#fff0d8", "#e9cfae", "#e9cfae", true));
           face(s, "z", z - w / 2 - 0.03, x - 0.35, x + 0.35, y + 0.5, y + 1.4, "#3f4a6b");
         });
       }
-      s.live({ kind: DROP, when: at - 3.3, over: 1.3, amt: 10, hub, hop: 0.5 }, () => {
+      s.live({ kind: DROP, when: at - 3.3, over: 1.3, amt: -10, hub, hop: 0.5 }, () => {
         s.at({ x, z, y: low + 9 }, () => s.box(3.1, 1.9, 3.1, "#fbf0e0", "#f3e3c6", "#c9a88c", true));
         s.pole([x, low + 10.9, z], [x, low + 14, z], 2.4, "#3f7f82", 0.05, 4);
         s.pole([x, low + 14, z], [x, low + 15.2, z], 0.08, "#ffc648", 0.02, 4);
@@ -319,9 +335,12 @@ export function street(kit) {
       for (const side of [-1, 1]) {
         const a = beside(b - 1.6, side * 7.8, 0), c = beside(b + 1.6, side * 8.2, 0), y = streetAt(b) + 4.4;
         if (!free(a.x, a.z, 2) || !free(c.x, c.z, 2) || hides((a.x + c.x) / 2, (a.z + c.z) / 2, 2.6, y, b - 6, b + 6)) continue;
-        for (const p of [a, c]) s.pole([p.x, streetAt(b), p.z], [p.x, y, p.z], 0.07, "#6a4a52", 0.05, 4);
-        s.pole([a.x, y, a.z], [c.x, y, c.z], 0.02, "#4a3a4a", 0.02, 3);
-        for (let i = 1; i < 9; i++) flags.push({ x: a.x + (c.x - a.x) * (i / 9), y: y - Math.sin((i / 9) * Math.PI) * 0.3, z: a.z + (c.z - a.z) * (i / 9), ry: -Math.atan2(c.z - a.z, c.x - a.x), k: i, colour: CLOTH[1 + (i % 5)] });
+ const at = Math.max(52.2, b - 14);
+        s.live({ arrive: at, deep: 8, hub: [a.x, y, a.z] }, () => {
+          for (const p of [a, c]) s.pole([p.x, streetAt(b), p.z], [p.x, y, p.z], 0.07, "#6a4a52", 0.05, 4);
+          s.pole([a.x, y, a.z], [c.x, y, c.z], 0.02, "#4a3a4a", 0.02, 3);
+        });
+        for (let i = 1; i < 9; i++) flags.push({ at, x: a.x + (c.x - a.x) * (i / 9), y: y - Math.sin((i / 9) * Math.PI) * 0.3, z: a.z + (c.z - a.z) * (i / 9), ry: -Math.atan2(c.z - a.z, c.x - a.x), k: i, colour: CLOTH[1 + (i % 5)] });
       }
     }
   });
@@ -330,7 +349,7 @@ export function street(kit) {
   }, flags.length, { mat: flat });
   flags.forEach((c, i) => pennants.setColorAt(i, color(c.colour)));
   move(52, TO + 14, (b) => {
-    flags.forEach((c, i) => set(pennants, i, c.x, c.y + thump(b - c.k * 0.12) * 0.35, c.z, c.ry, 1, 1 + thump(b - c.k * 0.12) * 0.6, 1, thump(b - c.k * 0.12) * 1.7));
+    flags.forEach((c, i) => set(pennants, i, c.x, c.y - sunk(b, c.at, 8) + thump(b - c.k * 0.12) * 0.35, c.z, c.ry, b > c.at ? 1 : 0, 1 + thump(b - c.k * 0.12) * 0.6, 1, thump(b - c.k * 0.12) * 1.7));
     pennants.instanceMatrix.needsUpdate = true;
   });
 }

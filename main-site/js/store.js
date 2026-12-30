@@ -10,6 +10,8 @@ export const DEFAULTS = {
   offset: 0,
   guides: null, // until someone chooses, only on levels that teach
   graphics: "ultra",
+  post: null, // the finish over the drawn scene
+  fps: true,
   live: true,
   name: null,
   autoSubmit: false,
@@ -44,6 +46,8 @@ if ("boxes" in settings) {
 // Shadows used to have their own switch.
 if (settings.shadows === false) settings.graphics = "high";
 delete settings.shadows;
+// The finish used to come with Ultra.
+settings.post ??= settings.graphics === "ultra";
 if (settings.line === "icicle") settings.line = "stalagmite"; // renamed line
 if (settings.line === "beads") settings.line = "slither"; // the line that took its place
 settings.name = typeof settings.name === "string" ? settings.name.trim().slice(0, 20) || null : null;

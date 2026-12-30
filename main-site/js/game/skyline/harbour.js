@@ -50,7 +50,7 @@ export function harbour(kit) {
   // Quays with sheds, crates and lamps down both sides
   const lamps = [];
   // Whatever stands on a quay lands on it just ahead of the line
-  const lands = (s, b, x, y, z, wait, fn) => (b < 8 ? fn() : s.live({ kind: DROP, when: b - 8 + wait, over: 2, amt: 7, hub: [x, y, z] }, fn));
+  const lands = (s, b, x, y, z, wait, fn) => (b < 8 ? fn() : s.live({ kind: DROP, when: b - 8 + wait, over: 2, amt: -9, hub: [x, y, z] }, fn));
   part(-99, END, (s) => {
     for (let b = -10; b < 28; b += 3.4) {
       for (const side of [-1, 1]) {
@@ -202,7 +202,8 @@ export function harbour(kit) {
   part(-99, 40, (s) => {
     for (let i = 0; i < 26; i++) {
       const p = beside(40 + pick(0, 14), (i - 13) * 6.5 + pick(-2, 2), 26);
-      s.at({ x: p.x, z: p.z, y: WATER - 1, ry: rand() * 3 }, () => s.rock(rand, pick(10, 16), pick(5, 12), pick(9, 13), mixed("#a9798e", "#c2909a", rand()), { low: "#c9a0a6", rough: 0.4 }));
+      // They go back under as the town comes up
+      s.live({ leave: 18 + (i % 5), sink: 14, hub: [p.x, WATER - 8, p.z] }, () => s.at({ x: p.x, z: p.z, y: WATER - 1, ry: rand() * 3 }, () => s.rock(rand, pick(10, 16), pick(5, 12), pick(9, 13), mixed("#a9798e", "#c2909a", rand()), { low: "#c9a0a6", rough: 0.4 })));
     }
   }, { shadow: false });
 
@@ -217,7 +218,7 @@ export function harbour(kit) {
   sunrise.userData.beam = { colour: [1, 0.86, 0.55] };
   move(-99, 40, (b) => {
     const f = world.focus;
-    sunrise.position.set(f.x + 92, f.y - 27 + ease(b, -4, 30) * 17, f.z + 92);
+    sunrise.position.set(f.x + 92, f.y - 27 + ease(b, -4, 30) * 17 - ease(b, 32, 38) * 30, f.z + 92);
     sunrise.rotation.set(0, -Math.PI * 0.75, 0);
     sunrise.scale.setScalar(0.8 + thump(b, 4) * 0.04);
   });

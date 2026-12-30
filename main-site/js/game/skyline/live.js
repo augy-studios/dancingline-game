@@ -12,14 +12,27 @@ const HEAD = `
   attribute vec4 anim; // when, over, kind, amount
   attribute vec3 hub;
   attribute vec2 fx; // slow glide, travelling hop
+  attribute vec4 go; // comes up at, from how deep, sinks at, how deep
   vec3 living(vec3 p) {
+    float deep = 0.0;
+    if (go.y != 0.0) {
+      float k = clamp((uBeat - go.x) / 3.0, 0.0, 1.0);
+      if (k <= 0.0) return hub;
+      deep += go.y * (1.0 - k * k * (3.0 - 2.0 * k));
+    }
+    if (go.w != 0.0) {
+      float k = clamp((uBeat - go.z) / 3.0, 0.0, 1.0);
+      if (k >= 1.0) return hub;
+      deep += go.w * k * k;
+    }
+    p.y -= deep;
     if (uCalm > 0.5) return p;
     float kind = anim.z, over = max(anim.y, 0.01), since = uBeat - anim.x;
     float k = clamp(since / over, 0.0, 1.0);
     if (kind > 0.5 && kind < 1.5) {
       if (k <= 0.0) return hub;
       float c = k - 1.0;
-      p.y = hub.y + (p.y - hub.y) * (1.0 + 2.7 * c * c * c + 1.7 * c * c);
+      p.y = hub.y - deep + (p.y - hub.y + deep) * (1.0 + 2.7 * c * c * c + 1.7 * c * c);
       p.xz = hub.xz + (p.xz - hub.xz) * min(1.0, 0.5 + k);
     } else if (kind > 1.5 && kind < 2.5) {
       if (k <= 0.0) return hub;
@@ -77,10 +90,11 @@ export class Living extends Sculpt {
   }
 
   // `hub` is where it grows from or turns about, or the way it slides.
-  live({ kind = 0, when = 0, over = 1, amt = 0, hub = [0, 0, 0], glide = 0, hop = 0 }, fn) {
+  // `arrive` and `leave` bring it up from `deep` below and take it down `sink`, three beats each.
+  live({ kind = 0, when = 0, over = 1, amt = 0, hub = [0, 0, 0], glide = 0, hop = 0, arrive = 0, deep = 0, leave = 0, sink = 0 }, fn) {
     const from = this.pos.length / 3;
     fn(this);
-    this.spans.push({ from, to: this.pos.length / 3, anim: [when, over, kind, amt], hub, fx: [glide, hop] });
+    this.spans.push({ from, to: this.pos.length / 3, anim: [when, over, kind, amt], hub, fx: [glide, hop], go: [arrive, deep, leave, sink] });
     return this;
   }
 
@@ -88,6 +102,12 @@ export class Living extends Sculpt {
     const geo = super.geometry();
     const n = this.pos.length / 3;
     const anim = new Float32Array(n * 4), hub = new Float32Array(n * 3), fx = new Float32Array(n * 2), done = new Uint8Array(n);
+    const go = new Float32Array(n * 4);
+    // Coming and going reaches the pieces inside, unless they have their own
+    for (const s of this.spans) {
+      if (!s.go[1] && !s.go[3]) continue;
+      for (let i = s.from; i < s.to; i++) if (!go[i * 4 + 1] && !go[i * 4 + 3]) go.set(s.go, i * 4);
+    }
     // Inner spans were recorded first, and win
     for (const s of this.spans) {
       for (let i = s.from; i < s.to; i++) {
@@ -98,7 +118,7 @@ export class Living extends Sculpt {
         fx.set(s.fx, i * 2);
       }
     }
-    for (const [name, data, size] of [["anim", anim, 4], ["hub", hub, 3], ["fx", fx, 2]]) {
+    for (const [name, data, size] of [["anim", anim, 4], ["hub", hub, 3], ["fx", fx, 2], ["go", go, 4]]) {
       geo.setAttribute(name, new geo.attributes.position.constructor(data, size));
     }
     geo.computeBoundingSphere();

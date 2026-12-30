@@ -4,8 +4,7 @@ import { Color } from "../../../vendor/three.min.js";
 import { mulberry32 } from "../level.js";
 import { painted, shade } from "../sculpt.js";
 import { puff } from "./blocks.js";
-import { back, clamp01, ease, heading, R, set, swing } from "./kit.js";
-import { DROP } from "./live.js";
+import { back, clamp01, ease, flown, heading, R, set, sunk, swing } from "./kit.js";
 
 const SEA = 14;
 // Where the level once ended. What was built to it stays as it was; the night is in night.js.
@@ -30,25 +29,25 @@ export function above(kit) {
   const tint = (c) => tints.get(c) ?? tints.set(c, new Color(c)).get(c);
 
   // A tapering white tower under the path, down into the cloud
-  const column = (s, t, foot, stone, band) => {
+  const column = (s, t, foot, stone, band, from) => {
     const w = t.x1 - t.x0, d = t.z1 - t.z0, x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2;
     // Under path that drops from the sky, the tower still comes up out of the cloud to meet it
     const how = twin(t);
     if (how.amt < 0) how.amt = -how.amt;
-    s.live(how, () => {
+    s.live({ arrive: Math.max(from + 0.2, t.beat - 30), deep: t.top - (foot < 0 ? foot - 2 : 8), hub: [x, foot, z] }, () => s.live(how, () => {
     s.at({ x, z, y: t.top - 0.78 }, () => s.box(w + 0.14, 0.26, d + 0.14, band, band, band, true));
     s.at({ x, z, y: t.top - 3.2 }, () => s.box(w - 0.1, 2.7, d - 0.1, stone, stone, shade(stone, 0.8), true));
     s.at({ x, z, y: t.top - 3.5 }, () => s.box(w + 0.1, 0.3, d + 0.1, band, band, band, true));
     const nx = Math.min(w, 2.4), nz = Math.min(d, 2.4);
     s.at({ x, z, y: foot }, () => s.box(nx, t.top - 3.5 - foot, nz, shade(stone, 0.9), shade(stone, 0.86), shade(stone, 0.6), true));
-    });
+    }));
   };
-  part(228, 296, (s) => { for (const t of tiles(256, 288)) column(s, t, -34, "#e8e4f2", "#ffffff"); });
-  part(254, 340, (s) => { for (const t of tiles(288, 320)) column(s, t, 4, "#9a5f8a", GOLD); });
-  part(286, 402, (s) => { for (const t of tiles(320, 352)) column(s, t, 4, "#8a5084", GOLD); });
-  part(312, 418, (s) => { for (const t of tiles(352, 384)) column(s, t, 4, "#8a5084", GOLD); });
+  part(228, 306, (s) => { for (const t of tiles(256, 288)) column(s, t, -34, "#e8e4f2", "#ffffff", 228); });
+  part(254, 350, (s) => { for (const t of tiles(288, 320)) column(s, t, 4, "#9a5f8a", GOLD, 254); });
+  part(286, 402, (s) => { for (const t of tiles(320, 352)) column(s, t, 4, "#8a5084", GOLD, 286); });
+  part(312, 418, (s) => { for (const t of tiles(352, 384)) column(s, t, 4, "#8a5084", GOLD, 312); });
   for (let from = 384; from < level.pyramid.beat; from += 32) {
-    part(from - 40, from + 62, (s) => { for (const t of tiles(from, from + 32)) column(s, t, 4, from < 416 ? "#77488a" : "#4a3f7a", GOLD); });
+    part(from - 40, from + 62, (s) => { for (const t of tiles(from, from + 32)) column(s, t, 4, from < 416 ? "#77488a" : "#4a3f7a", GOLD, from - 40); });
   }
 
   // Cloud all round the way up
@@ -62,17 +61,17 @@ export function above(kit) {
       if (free(p.x, p.z, s * 1.2) && !hides(p.x, p.z, s, y + s * 0.7, b - 6, b + 6)) rising.push({ x: p.x, y, z: p.z, s, k: rand() * 6, b, side });
     }
   }
-  const climb = many(228, 300, (s) => {
+  const climb = many(228, 308, (s) => {
     s.rock(rand, 2, 1.3, 2, "#ffffff", { low: "#c9c2e4", rough: 0.16 });
     s.at({ x: 0.7, z: 0.25 }, () => s.rock(rand, 1.3, 0.95, 1.3, "#ffffff", { low: "#c9c2e4", rough: 0.18, detail: 0 }));
   }, rising.length, { mat: soft });
-  move(228, 300, (b, t) => {
+  move(228, 308, (b, t) => {
     rising.forEach((c, i) => {
       // Crowding the way, then swept apart as the line comes through
       const open = world.calm ? 1 : back(clamp01((b - c.b + 6) / 2.5));
       const off = c.side * (open * 9 - 6);
-      const k = c.s;
-      set(climb, i, c.x + off * R + Math.sin(t * 0.3 + c.k) * 0.8, c.y + swing(b, 8, c.k / 6.28) * 0.6 + (1 - clamp01(open)) * 2, c.z - off * R - Math.sin(t * 0.3 + c.k) * 0.8, c.k + off * 0.2, k, k * 0.8, k);
+      const k = c.s * ease(b, 228.2 + (i % 8) * 0.4, 231.2 + (i % 8) * 0.4);
+      set(climb, i, c.x + off * R + Math.sin(t * 0.3 + c.k) * 0.8, c.y - 40 * ease(b, 299, 306) + swing(b, 8, c.k / 6.28) * 0.6 + (1 - clamp01(open)) * 2, c.z - off * R - Math.sin(t * 0.3 + c.k) * 0.8, c.k + off * 0.2, k, k * 0.8, k);
     });
     climb.instanceMatrix.needsUpdate = true;
   });
@@ -116,13 +115,15 @@ export function above(kit) {
       if (Math.abs(c.v) > 92 && c.u < here + 30) continue;
       // A long slow swell, neighbours a little out of step
       const lift = swing(b, 10, c.u * 0.022 + c.k * 0.04) * 0.8;
-      set(waves, n++, c.x, c.y + lift + rise, c.z, c.k, c.s, c.s * 0.42, c.s);
+      const well = 45 * (1 - ease(b, 262 + (i % 9) * 0.3, 265 + (i % 9) * 0.3)), in_ = clamp01((here + 56 - c.u) / 16);
+      const size = c.s * in_;
+      set(waves, n++, c.x, c.y + lift + rise - well - (1 - in_) * 5, c.z, c.k, size, size * 0.42, size);
     }
     for (; n < NEAR; n++) set(waves, n, 0, -99, 0, 0, 0);
     waves.instanceMatrix.needsUpdate = true;
   });
-  const under = loose(272, END, 0, SEA - 3, 0, (s) => s.quad([-260, 0, -260], [-260, 0, 260], [260, 0, 260], [260, 0, -260], "#cf8aa8"), { shadow: false, mat: soft });
-  move(272, END, (b) => { under.position.set(kit.world.focus.x, SEA - 2 - 7 * (1 - ease(b, 272, 290)), kit.world.focus.z); });
+  const under = loose(268, END, 0, SEA - 3, 0, (s) => s.quad([-260, 0, -260], [-260, 0, 260], [260, 0, 260], [260, 0, -260], "#cf8aa8"), { shadow: false, mat: soft });
+  move(268, END, (b) => { under.position.set(kit.world.focus.x, SEA - 2 - 7 * (1 - ease(b, 272, 290)) - 55 * (1 - ease(b, 268, 276)), kit.world.focus.z); });
 
   // Other towers standing up out of the cloud
   const flags = [];
@@ -136,7 +137,7 @@ export function above(kit) {
         while (top > SEA + 1 && hides(p.x, p.z, w / 2 + 0.5, top + 5, b - 9, b + 9)) top -= 1.5;
         if (top <= SEA + 1) continue;
         const stone = any(STONE), roof = any(DOME);
-        const rise = { kind: DROP, when: Math.floor((b - 9 + (side > 0 ? 0.5 : 0)) * 2) / 2, over: 2.4, amt: -18, hub: [p.x, top, p.z] };
+        const rise = { arrive: Math.floor((b - 12 + (side > 0 ? 0.5 : 0)) * 2) / 2, deep: b < 292 ? top - SEA + 44 : top - SEA + 12, hub: [p.x, top, p.z] };
         s.live(rise, () => {
         s.at({ x: p.x, z: p.z, y: 4 }, () => s.box(w, top - 4, w, stone, stone, shade(stone, 0.7), true));
         s.at({ x: p.x, z: p.z, y: top }, () => s.box(w + 0.6, 0.4, w + 0.6, GOLD, GOLD, GOLD, true));
@@ -160,7 +161,7 @@ export function above(kit) {
         } else {
           s.at({ x: p.x, z: p.z, y: top + 0.4 }, () => s.box(w * 0.6, 1.4, w * 0.6, stone, stone, stone, true));
           s.pole([p.x, top + 1.8, p.z], [p.x, top + 4.4, p.z], 0.07, "#6a4a66", 0.04, 4);
-          flags.push({ x: p.x, y: top + 4.2, z: p.z, colour: any(KITES), k: rand(), b: rise.when });
+          flags.push({ x: p.x, y: top + 4.2, z: p.z, colour: any(KITES), k: rand(), b: rise.arrive + 1 });
         }
         });
       }
@@ -198,7 +199,7 @@ export function above(kit) {
   };
   const ships = [];
   for (const [b, across, up, colour, band, size, turn, show] of [
-    [297, 23, 1, "#fff2dc", "#e2453c", 1.15, 0.35, [258, 330]],
+    [297, 23, 1, "#fff2dc", "#e2453c", 1.15, 0.35, [246, 330]],
     [316, -22, 3.5, "#ffd8a8", "#2f9ca8", 1, 1.25, [280, 344]],
     [338, 24, -0.5, "#f4c0c8", "#8a4fb0", 1.25, 0.6, [300, 396]],
     [362, -27, 6, "#fff2dc", "#ffb020", 1.3, 1.1, [320, 396]],
@@ -216,15 +217,17 @@ export function above(kit) {
       screw.position.set(-1.9, -3.2, z);
       return screw;
     });
-    ships.push({ ship, screws, y, x: p.x, z: p.z, k: ships.length, show });
+    const out = beside(b, across + Math.sign(across) * 140, 3);
+    ships.push({ ship, screws, y, x: p.x, z: p.z, ox: out.x - p.x, oz: out.z - p.z, k: ships.length, show });
   }
-  move(250, 396, (b, t) => {
+  move(246, 396, (b, t) => {
     for (const s of ships) {
       if (b < s.show[0] || b > s.show[1]) continue;
       // A barrel roll as each phrase turns, one ship after another
       const spin = world.calm ? 0 : ease((((b - 304 - s.k * 2) % 16) + 16) % 16, 0, 3);
       s.ship.rotation.x = b > 303 ? spin * Math.PI * 2 : 0;
-      s.ship.position.y = s.y + swing(b, 12, s.k * 0.23) * 0.8;
+      const far = 1 - ease(b, s.show[0], s.show[0] + 10) + ease(b, s.show[1] - 8, s.show[1]);
+      s.ship.position.set(s.x + s.ox * far, s.y + swing(b, 12, s.k * 0.23) * 0.8, s.z + s.oz * far);
       s.ship.rotation.z = Math.sin(t * 0.4 + s.k) * 0.02;
       s.screws.forEach((screw) => { screw.rotation.x = t * 11; });
     }
@@ -259,13 +262,14 @@ export function above(kit) {
       const x = k.x + Math.sin(t * 0.9 + k.k) * 0.9, y = k.y + Math.sin(t * 1.3 + k.k) * 0.4 + dip * 0.7, z = k.z + Math.cos(t * 0.8 + k.k) * 0.6;
       const lean = Math.sin(t * 1.1 + k.k) * 0.25 + dip * 0.25 * k.side;
       const loop = world.calm ? 0 : ease((((b - k.k * 2) % 8) + 8) % 8, 0, 2) * Math.PI * 2;
-      set(sails, i, x + Math.sin(loop) * 1.8 * k.side, y + (1 - Math.cos(loop)) * 1.8, z - Math.sin(loop) * 1.8 * k.side, -Math.PI / 4, k.size, k.size, k.size, -0.3, lean + loop * k.side);
+      const out = ease(b, 262 + i * 0.4, 265 + i * 0.4);
+      set(sails, i, x + Math.sin(loop) * 1.8 * k.side, y + (1 - Math.cos(loop)) * 1.8, z - Math.sin(loop) * 1.8 * k.side, -Math.PI / 4, k.size * out, k.size * out, k.size * out, -0.3, lean + loop * k.side);
       for (let j = 0; j < 7; j++) {
         const u = j + 1;
-        set(tails, i * 7 + j, x + Math.sin(t * 3 - u * 0.8 + k.k) * u * 0.09 + u * 0.18 * k.side, y - 1.4 * k.size - u * 0.42, z - u * 0.14, -Math.PI / 4, 0.8, 0.8, 0.8, 0, Math.sin(t * 3 - u + k.k) * 0.6);
+        set(tails, i * 7 + j, x + Math.sin(t * 3 - u * 0.8 + k.k) * u * 0.09 + u * 0.18 * k.side, y - 1.4 * k.size - u * 0.42, z - u * 0.14, -Math.PI / 4, 0.8 * out, 0.8 * out, 0.8 * out, 0, Math.sin(t * 3 - u + k.k) * 0.6);
       }
       // Down into the cloud
-      set(strings, i, x, y - 0.4, z, 0, 1, y - SEA, 1);
+      set(strings, i, x, y - 0.4, z, 0, out, (y - SEA) * out, out);
     });
     sails.instanceMatrix.needsUpdate = tails.instanceMatrix.needsUpdate = strings.instanceMatrix.needsUpdate = true;
   });
@@ -289,7 +293,7 @@ export function above(kit) {
   }
   move(262, 402, (b) => {
     for (const q of balloons) {
-      q.mesh.position.y = q.y + swing(b, 16, q.k * 0.27) * 1.2;
+      q.mesh.position.y = q.y + swing(b, 16, q.k * 0.27) * 1.2 - sunk(b, 262.5 + q.k * 1.5, q.y + 20, 8);
     }
   });
 
@@ -306,7 +310,7 @@ export function above(kit) {
         const ahead = Math.sin(u / 12) * 4;
         return [p.mid.x + (u + ahead) * R, p.mid.z - (u - ahead) * R];
       };
-      const along = (b - p.b) * 3.2 * p.side;
+      const along = flown(b - p.b, 3.2) * p.side;
       const [x, z] = at(along), [nx, nz] = at(along + p.side * 0.5);
       p.plane.position.set(x, p.y + swing(b, 8, i * 0.3) * 0.3, z);
       // Nose first (it's at the model's -x end), the inner wing dipped in the curves
@@ -334,8 +338,9 @@ export function above(kit) {
   move(262, 384, (b, t) => {
     birds.forEach((d, i) => {
       const u = (b - d.b) * 0.8, x = d.x + u * R, z = d.z + u * R, flap = Math.sin(t * 8 + d.k) * 0.5;
-      set(gulls, i * 2, x, d.y, z, -Math.PI / 4, 1, 1, 1, -flap);
-      set(gulls, i * 2 + 1, x, d.y, z, -Math.PI / 4, 1, 1, -1, flap);
+      const y = d.y - sunk(b, 262.5, 40, 6);
+      set(gulls, i * 2, x, y, z, -Math.PI / 4, 1, 1, 1, -flap);
+      set(gulls, i * 2 + 1, x, y, z, -Math.PI / 4, 1, 1, -1, flap);
     });
     gulls.instanceMatrix.needsUpdate = true;
   });
@@ -365,7 +370,7 @@ export function above(kit) {
       // Up out of the sea on the beat, over in an arc and back under
       const u = (b - w.at + 1) / 8;
       whale.visible = !world.calm && u > 0 && u < 1;
-      whale.position.set(w.x + (u - 0.5) * 13 * R, SEA - 5 + Math.sin(u * Math.PI) * 12, w.z - (u - 0.5) * 13 * R);
+      whale.position.set(w.x + (u - 0.5) * 13 * R, SEA - 14 + Math.sin(u * Math.PI) * 21, w.z - (u - 0.5) * 13 * R);
       whale.rotation.set((u - 0.5) * 0.9 * w.side, Math.PI / 4, Math.cos(u * Math.PI) * 0.95);
     });
   }
