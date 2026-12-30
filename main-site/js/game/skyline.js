@@ -7,6 +7,8 @@ import { bridge, crane, towers } from "./skyline/high.js";
 import { harbour } from "./skyline/harbour.js";
 import { makeKit, setCalm } from "./skyline/kit.js";
 import { liveMaterial } from "./skyline/live.js";
+import { night } from "./skyline/night.js";
+import { sea } from "./skyline/sea.js";
 import { show } from "./skyline/show.js";
 import { roofs } from "./skyline/roofs.js";
 import { street } from "./skyline/street.js";
@@ -17,7 +19,7 @@ export function buildSkyline(world) {
   const live = liveMaterial(world.haze);
   const stage = { group: new Group(), solid, flat, live, owned: [solid, flat, live.mat, live.depth], parts: [], movers: [], tops: [], gone: false };
   setCalm(world.calm);
-  [harbour, street, roofs, crane, towers, bridge, above, show].forEach((build, i) => build(makeKit(world, stage, i * 101)));
+  [harbour, street, roofs, crane, towers, bridge, above, show, sea, night].forEach((build, i) => build(makeKit(world, stage, i * 101)));
 
   // Flat tops as built, from which js/levels/skyline-ground.js is taken
   stage.group.userData.tops = stage.tops;
