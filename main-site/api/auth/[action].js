@@ -40,7 +40,7 @@ const ACTIONS = {
     await limit(req, "login", 900, 10);
     await limit(req, "login-user", 900, 10, username);
 
-    const rows = await rest(`dancingline_users?username=eq.${username}&select=id,username,password_hash,is_approved,is_admin&limit=1`);
+    const rows = await rest(`dancingline_users?username=eq.${username}&select=id,username,number,password_hash,is_approved,is_admin&limit=1`);
     const user = rows?.[0];
     if (!(await passwordMatches(password, user?.password_hash))) throw wrong;
     if (!user.is_approved) throw new HttpError(403, "blocked", "This account is blocked.");

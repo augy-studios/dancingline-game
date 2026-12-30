@@ -316,3 +316,16 @@ test("solid things never touch the path itself", () => {
 test("every level can be handed to the worker that makes songs", () => {
   for (const def of LEVELS.filter((d) => !d.song?.src)) assert.doesNotThrow(() => structuredClone(plain(def)), def.id);
 });
+
+test("each long jump has a gem in the middle of the flight", () => {
+  for (const level of LEVELS.map((def) => compileLevel(def))) {
+    for (const s of level.segments) {
+      for (const [a, b] of s.gaps) {
+        const from = s.beat + a / level.upb, to = s.beat + b / level.upb;
+        if (to - from < 2.8) continue;
+        const gem = level.gems.find((g) => g.beat > from && g.beat < to);
+        assert.ok(gem?.flying && Math.abs(gem.beat - (from + to) / 2) < 0.1, `${level.def.id} at ${from}`);
+      }
+    }
+  }
+});

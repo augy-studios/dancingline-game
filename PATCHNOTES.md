@@ -3,6 +3,12 @@ Everything that's changed in UwU Line, newest first.
 
 ## 30 December 2026
 
+### v79
+- **Gems in mid-jump:** the longest jumps in The Piano, Skyline and The Chaos now have a gem to catch in the middle of the flight.
+- **Difficulty:** ratings now count the width of the path as well as how often you tap. The Piano is easier than The Journey, and The Indian Journey and The Racing are harder than before. Scores on the leaderboard are counted again with the new ratings.
+- **Level list:** levels go from the lowest rating to the highest, with the wider path first when two are the same.
+- **Your number:** every account has a number, shown before your username at the bottom right of a level.
+
 ### v78
 - **Skyline:** the clouds beside the line are pink wherever the sea of cloud is, with no white ones among them. The puffs and plane trails there are pink too.
 

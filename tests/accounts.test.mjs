@@ -38,7 +38,7 @@ test.beforeEach(() => {
     const rows = db[table].filter((r) => keys.every((k) => r[k] === eq(k)));
     if (init.method === "POST") {
       if (table === "users" && db.users.some((u) => u.username === body.username)) return send({ code: "23505" }, 409);
-      const row = table === "users" ? { id: `00000000-0000-4000-8000-00000000000${db.users.length}`, is_approved: false, is_admin: false, ...body } : body;
+      const row = table === "users" ? { id: `00000000-0000-4000-8000-00000000000${db.users.length}`, number: db.users.length + 1, is_approved: false, is_admin: false, ...body } : body;
       db[table].push(row);
       return send(init.headers.Prefer ? [row] : undefined, 201);
     }
@@ -70,7 +70,7 @@ async function signedIn(username, rights = {}) {
 test("a new account works at once, is signed in, and signs out", async () => {
   const made = await call(register, "POST", { username: " Augy_1 ", password: PASS });
   assert.equal(made.status, 200);
-  assert.deepEqual(made.body.user, { username: "augy_1", is_approved: true, is_admin: false });
+  assert.deepEqual(made.body.user, { username: "augy_1", number: 1, is_approved: true, is_admin: false });
   const [user] = db.users;
   assert.match(user.password_hash, /^scrypt\$/);
   assert.equal(JSON.stringify(db.sessions).includes(made.body.token), false, "only a hash is kept");

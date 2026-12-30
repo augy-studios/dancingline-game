@@ -168,7 +168,7 @@ export function compileLevel(def) {
     seg.upAt = (a) => (flips.filter((f) => f < a).length % 2 ? -first : first);
 
     for (const g of [].concat(s.gem ?? [])) {
-      out.gems.push({ ...at(g * upb), y: heightAt(g * upb), up: seg.upAt(g * upb), beat: beat + g });
+      out.gems.push({ ...at(g * upb), y: heightAt(g * upb), up: seg.upAt(g * upb), beat: beat + g, flying: heights.some((f) => g * upb > f.a && g * upb < f.land) });
     }
     for (const b of [].concat(s.lantern ?? [])) {
       const a = b * upb;

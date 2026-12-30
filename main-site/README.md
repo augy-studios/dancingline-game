@@ -126,7 +126,7 @@ Only checked runs become records, and each record keeps the run that earned it. 
 | Best | Each player's single best run |
 | Total | Each player's best run on every level, added up |
 
-Points: 10 for each percent, 50 for a gem, 100 for a crown kept and 500 for finishing, times 1 to 2 by the level's difficulty. Difficulty runs from 1 to 10 and is worked out from the taps a second the path asks for. Runs made offline are kept on the device and sent later. Players have no accounts, so anyone who picks the same name shares its entry.
+Points: 10 for each percent, 50 for a gem, 100 for a crown kept and 500 for finishing, times 1 to 2 by the level's difficulty. Difficulty runs from 1 to 10 and is worked out from the taps a second the path asks for and how wide the path is (`js/game/points.js`). A built-in level can set `difficulty` itself. The home page lists levels by difficulty, then the wider path first. Runs made offline are kept on the device and sent later. Players have no accounts, so anyone who picks the same name shares its entry.
 
 ## Shared levels
 
@@ -166,7 +166,7 @@ The maker can make an edit link, `/editor?edit=<id>#<secret>`. The server stores
 
 - A level remade from a built-in one plays that level's song, so it has no song of its own and needs no upload.
 
-Sharing needs `migrations/003_dancingline_accounts.sql` to `009_dancingline_publishing.sql`.
+Sharing needs `migrations/003_dancingline_accounts.sql` to `010_dancingline_numbers.sql`.
 
 ## Tap maps
 

@@ -27,8 +27,8 @@ const EXTRAS = {
   76: { gem: 0 },
   92: { gem: 0, glide: [0.5, 1.1, 3] },
   106: { gem: 0 }, 120: { gem: 0 },
-  124: { glide: [0.6, 2.9, 3] },
-  128: { lantern: 0 }, 129: { gem: 0 },
+  124: { glide: [0.6, 2.9, 3], gem: 2.05 }, // in the middle of the long fall
+  128: { lantern: 0 },
   152.5: { gem: 0, lantern: 1.4 },
 };
 
@@ -36,6 +36,7 @@ export default {
   id: "the-piano",
   name: "The Piano",
   blurb: "Along the keys and in among the hammers.",
+  difficulty: 2, // easier to play than its taps say
   seed: 88,
   bpm: 124.9,
   speed: 10.4,
