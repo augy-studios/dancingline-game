@@ -14,9 +14,9 @@ const got=await p.evaluate(async()=>{const T=await import('/vendor/three.min.js'
   if(l.id==='cube'){add(l.head(),0,.45,0);aim(1.45,0,.45,0)}
   else if(l.id==='stalagmite'){add(l.head(),0,.3,0);let n=0;for(let i=0;i<5;i++){const d=-i*.42,k=1+((((n+1)*37)%10)/10-.5)*.5;add(l.stamp(),0,.2,d,k,k,0,n*1.3,0);n++}
     [[0,1.75,.1,.1],[-.2,1.35,.35,-.35],[.25,1.5,-.15,.3],[.3,.95,.4,.45],[-.25,1.05,-.5,-.3],[.05,1.3,-.8,0],[.3,.8,-1,.35],[-.15,.9,-1.35,-.15]].forEach(([x,t,z,a])=>add(l.spike(),x,0,z,.75+t*.3,t,a*.4,0,-a));aim(1.75,0,.55,-.45)}
-  else if(l.id==='slither'){const q=l.every,mats=l.body.map(c=>new T.MeshLambertMaterial({color:c}));let n=0;const put=(x,z)=>{const o=new T.Mesh(l.stamp(),mats[n++%3]);o.position.set(x,l.lift,z);s.add(o)};for(let i=9;i>0;i--)put(0,-i*q);for(let i=0;i<7;i++)put(i*q,0);const h=new T.Mesh(l.head(),new T.MeshLambertMaterial({vertexColors:true}));h.position.set(7*q+.1,l.headLift,0);h.rotation.y=Math.PI/2;s.add(h);aim(2.6,1.3,.4,-1.4)}
+  else if(l.id==='slither'){const L=new (await import('/js/game/slither.js')).Slither();s.add(L.head,L.rest);L.lay(0,l.lift,-5);L.lay(0,l.lift,0);L.lay(2.9,l.lift,0);L.head.position.set(2.9,l.headLift,0);L.head.rotation.y=Math.PI/2;L.update(0,cam,true);aim(3,1,.4,-1.3)}
   else if(l.id==='ribbon'){const bar=(x,z,w,d)=>{const o=new T.Mesh(new T.BoxGeometry(w,l.height,d),m);o.position.set(x,l.height/2,z);s.add(o)};bar(0,-1.5,l.size,3+l.size);bar(1.25,0,2.5,l.size);add(l.head(),2.5,l.lift,0);aim(2.4,1,.2,-1)}
-  else {const L=new Light();s.add(L.head,L.glow);L.turn=.62;aim(2.2,1,.3,-1.1);const pts=[];let t=0;const V=5.2;L.lay(0,.36,-5.4);
+  else {const L=new Light();s.add(L.head,L.rest);L.turn=.62;aim(2.2,1,.3,-1.1);const pts=[];let t=0;const V=5.2;L.lay(0,.36,-5.4);
     for(let d=0;d<8.2;d+=V/120){const x=Math.max(0,d-5.4),z=Math.min(0,d-5.4);L.head.position.set(x,.36,z);L.lay(x,.36,z);L.update(1/120,cam,false)}}
   R.render(s,cam);out[l.id]=R.domElement.toDataURL('image/png')}
  return out});
