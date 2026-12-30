@@ -1,8 +1,16 @@
 diff --git a/main-site/README.md b/main-site/README.md
-index dd85c38..4b06a1e 100644
+index dd85c38..1464512 100644
 --- a/main-site/README.md
 +++ b/main-site/README.md
-@@ -183,6 +183,7 @@ The rest of the file:
+@@ -21,6 +21,7 @@ The Dancing Line Fan-made PWA.
+ | `js/game/piano.js`, `chaos.js`, `journey.js`, `racing.js` | Scenery for The Piano, The Chaos, The Journey and The Racing |
+ | `js/game/journey/` | The Journey's sections, one file each, and `kit.js`, which they all build with |
+ | `js/game/skyline.js`, `js/game/skyline/` | Scenery for Skyline: its sections, `show.js` for what bursts and flies all the way through, `kit.js`, which they build with, `live.js`, which moves buildings in the vertex shader, and `models.js`, which loads its models |
++| `js/levels/skyline-ground.js` | The flat tops of Skyline's scenery that hold the line up beside the path |
+ | `models/skyline/kit.bin` | Boats, trains and a plane for Skyline, see "Models" below |
+ | `js/game/dazzling.js` | Scenery for Dazzling |
+ | `js/game/dazzling/gate.js`, `lake.js` | Dazzling's gate and midway, then the lake |
+@@ -183,6 +184,7 @@ The rest of the file:
  - `checks`: `true` for a black and white pyramid
  - `gem`: colour of the gems
  - `open`: `[from beat, to beat]` pairs where the ground beside the path holds the line too. It can go its own way there, and only solid things stop it. `js/game/ground.js` lists those for each `stage`.
@@ -214,6 +222,423 @@ index ceb0777..3dc6e8c 100644
      for (const w of level.walls) {
        if (p.y < w.top && p.y > w.bottom - 1 &&
            p.x > w.x0 - HEAD && p.x < w.x1 + HEAD && p.z > w.z0 - HEAD && p.z < w.z1 + HEAD) return this.die("crash");
+diff --git a/main-site/js/game/skyline.js b/main-site/js/game/skyline.js
+index 16ee243..ad7c597 100644
+--- a/main-site/js/game/skyline.js
++++ b/main-site/js/game/skyline.js
+@@ -5,33 +5,31 @@ import { painted } from "./sculpt.js";
+ import { above } from "./skyline/above.js";
+ import { bridge, crane, towers } from "./skyline/high.js";
+ import { harbour } from "./skyline/harbour.js";
+-import { ease, makeKit, setCalm } from "./skyline/kit.js";
++import { makeKit, setCalm } from "./skyline/kit.js";
+ import { liveMaterial } from "./skyline/live.js";
+ import { show } from "./skyline/show.js";
+ import { roofs } from "./skyline/roofs.js";
+ import { street } from "./skyline/street.js";
+ 
+-// How hard the city bounces to the drums
+-const energy = (b) => 0.25 + 0.75 * Math.max(ease(b, 94, 96) - ease(b, 158, 160), ease(b, 190, 192) - ease(b, 222, 226) * 0.6, ease(b, 286, 288));
+-
+ export function buildSkyline(world) {
+   const solid = world.haze.add(painted()), flat = world.haze.add(painted({ emissive: "#3a2c30" }));
+   // Parts are drawn only around their own beats; movers are { from, to, move(beat, seconds) }.
+   const live = liveMaterial(world.haze);
+-  const stage = { group: new Group(), solid, flat, live, owned: [solid, flat, live.mat, live.depth], parts: [], movers: [], gone: false };
++  const stage = { group: new Group(), solid, flat, live, owned: [solid, flat, live.mat, live.depth], parts: [], movers: [], tops: [], gone: false };
+   setCalm(world.calm);
+   [harbour, street, roofs, crane, towers, bridge, above, show].forEach((build, i) => build(makeKit(world, stage, i * 101)));
+ 
++  // Flat tops as built, from which js/levels/skyline-ground.js is taken
++  stage.group.userData.tops = stage.tops;
+   let seconds = 0;
+   return {
+     group: stage.group,
+     update(beat, colours, dt = 0) {
+       setCalm(world.calm);
+       if (!world.calm) seconds += dt;
+-      const { uBeat, uCalm, uEq } = live.uniforms;
++      const { uBeat, uCalm } = live.uniforms;
+       uBeat.value = beat;
+       uCalm.value = world.calm ? 1 : 0;
+-      uEq.value = energy(beat);
+       for (const p of stage.parts) {
+         const seen = beat > p.from && beat < p.to;
+         for (const mesh of p.meshes) mesh.visible = seen;
+diff --git a/main-site/js/game/skyline/above.js b/main-site/js/game/skyline/above.js
+index 22739aa..f0107af 100644
+--- a/main-site/js/game/skyline/above.js
++++ b/main-site/js/game/skyline/above.js
+@@ -3,7 +3,7 @@
+ import { Color } from "../../../vendor/three.min.js";
+ import { painted, shade } from "../sculpt.js";
+ import { puff } from "./blocks.js";
+-import { back, clamp01, ease, R, set, thump } from "./kit.js";
++import { back, clamp01, ease, heading, R, set, swing } from "./kit.js";
+ import { DROP } from "./live.js";
+ 
+ const SEA = 14;
+@@ -54,8 +54,8 @@ export function above(kit) {
+       // Crowding the way, then swept apart as the line comes through
+       const open = world.calm ? 1 : back(clamp01((b - c.b + 6) / 2.5));
+       const off = c.side * (open * 9 - 6);
+-      const k = c.s * (1 + thump(b + c.k, 4) * 0.22);
+-      set(climb, i, c.x + off * R + Math.sin(t * 0.3 + c.k) * 0.8, c.y + Math.sin(t * 0.5 + c.k) * 0.3 + (1 - clamp01(open)) * 2, c.z - off * R - Math.sin(t * 0.3 + c.k) * 0.8, c.k + off * 0.2, k, k * 0.8, k);
++      const k = c.s;
++      set(climb, i, c.x + off * R + Math.sin(t * 0.3 + c.k) * 0.8, c.y + swing(b, 8, c.k / 6.28) * 0.6 + (1 - clamp01(open)) * 2, c.z - off * R - Math.sin(t * 0.3 + c.k) * 0.8, c.k + off * 0.2, k, k * 0.8, k);
+     });
+     climb.instanceMatrix.needsUpdate = true;
+   });
+@@ -76,7 +76,7 @@ export function above(kit) {
+     s.at({ x: 0.75, z: 0.2 }, () => s.rock(() => 0.4, 1.2, 0.95, 1.2, "#ffd9d4", { low: "#b97aa6", rough: 0.1, detail: 0 }));
+   }, NEAR, { mat: soft });
+   let from = -1;
+-  move(262, END, (b, t) => {
++  move(262, END, (b) => {
+     // It lies low while the line climbs, then fills out below it
+     const rise = -7 * (1 - ease(b, 272, 290));
+     const f = kit.world.focus, here = (f.x + f.z) * R;
+@@ -87,9 +87,8 @@ export function above(kit) {
+     for (let i = from; i < sea.length && n < NEAR; i++) {
+       const c = sea[i];
+       if (Math.abs(c.v) > 92 && c.u < here + 30) continue;
+-      // A swell that runs towards the line each bar
+-      const wave = world.calm ? 0 : Math.max(0, Math.sin((b / 4 + c.u * 0.022) * Math.PI * 2)) ** 6;
+-      const lift = Math.sin(t * 0.55 + c.k + c.u * 0.07) * 0.6 + wave * 2.1 * ease(b, 290, 294);
++      // A long slow swell, neighbours a little out of step
++      const lift = swing(b, 10, c.u * 0.022 + c.k * 0.04) * 0.8;
+       set(waves, n++, c.x, c.y + lift + rise, c.z, c.k, c.s, c.s * 0.42, c.s);
+     }
+     for (; n < NEAR; n++) set(waves, n, 0, -99, 0, 0, 0);
+@@ -121,8 +120,6 @@ export function above(kit) {
+           }
+         }
+         const kind = rand();
+-        // The tops jump off and settle, in a wave going away
+-        s.live({ ...rise, hop: 1.1 }, () => {
+         if (kind < 0.4) {
+           // A dome
+           for (let i = 0; i < 4; i++) {
+@@ -139,7 +136,6 @@ export function above(kit) {
+           flags.push({ x: p.x, y: top + 4.2, z: p.z, colour: any(KITES), k: rand(), b: rise.when });
+         }
+         });
+-        });
+       }
+     }
+   });
+@@ -150,7 +146,7 @@ export function above(kit) {
+   }, flags.length, { mat: flat });
+   flags.forEach((f, i) => banners.setColorAt(i, tint(f.colour)));
+   move(250, END, (b, t) => {
+-    flags.forEach((f, i) => set(banners, i, f.x, f.y, f.z, -0.4 + Math.sin(t * 2.2 + f.k * 6) * 0.3 + thump(b + f.k, 2) * 0.9, world.calm || b > f.b + 2 ? 1 + thump(b, 1) * 0.35 : 0, 1, 1));
++    flags.forEach((f, i) => set(banners, i, f.x, f.y, f.z, -0.4 + Math.sin(t * 2.2 + f.k * 6) * 0.3, world.calm || b > f.b + 2 ? 1 : 0, 1, 1));
+     banners.instanceMatrix.needsUpdate = true;
+   });
+ 
+@@ -201,8 +197,8 @@ export function above(kit) {
+       // A barrel roll as each phrase turns, one ship after another
+       const spin = world.calm ? 0 : ease((((b - 304 - s.k * 2) % 16) + 16) % 16, 0, 3);
+       s.ship.rotation.x = b > 303 ? spin * Math.PI * 2 : 0;
+-      s.ship.position.y = s.y + Math.sin(t * 0.6 + s.k * 2) * 0.5 + thump(b, 4) * 1.1;
+-      s.ship.rotation.z = Math.sin(t * 0.4 + s.k) * 0.02 + thump(b, 4) * 0.015;
++      s.ship.position.y = s.y + swing(b, 12, s.k * 0.23) * 0.8;
++      s.ship.rotation.z = Math.sin(t * 0.4 + s.k) * 0.02;
+       s.screws.forEach((screw) => { screw.rotation.x = t * 11; });
+     }
+   });
+@@ -232,7 +228,7 @@ export function above(kit) {
+   });
+   move(262, END, (b, t) => {
+     kites.forEach((k, i) => {
+-      const dip = thump(b + (i % 2), 2);
++      const dip = 0.5 + swing(b, 4, i * 0.3) * 0.5;
+       const x = k.x + Math.sin(t * 0.9 + k.k) * 0.9, y = k.y + Math.sin(t * 1.3 + k.k) * 0.4 + dip * 0.7, z = k.z + Math.cos(t * 0.8 + k.k) * 0.6;
+       const lean = Math.sin(t * 1.1 + k.k) * 0.25 + dip * 0.25 * k.side;
+       const loop = world.calm ? 0 : ease((((b - k.k * 2) % 8) + 8) % 8, 0, 2) * Math.PI * 2;
+@@ -264,11 +260,9 @@ export function above(kit) {
+     }, { shadow: false });
+     balloons.push({ mesh, y, k: balloons.length });
+   }
+-  move(262, END, (b, t) => {
++  move(262, END, (b) => {
+     for (const q of balloons) {
+-      const puffed = thump(b + q.k, 4);
+-      q.mesh.position.y = q.y + Math.sin(t * 0.4 + q.k * 1.7) * 1.1 + puffed * 1.4;
+-      q.mesh.scale.set(1 + puffed * 0.14, 1 - puffed * 0.08, 1 + puffed * 0.14);
++      q.mesh.position.y = q.y + swing(b, 16, q.k * 0.27) * 1.2;
+     }
+   });
+ 
+@@ -280,12 +274,16 @@ export function above(kit) {
+   const smoke = many(262, END, (s) => s.rock(() => 0.3, 1, 1, 1, "#ffffff", { detail: 0 }), planes.length * 20, { mat: kit.basic({ color: "#fff6ea", transparent: true, opacity: 0.7, depthWrite: false }) });
+   move(262, END, (b) => {
+     planes.forEach((p, i) => {
+-      // Across the view: to the left is +x, -z
++      // Across the view (to the left is +x, -z), weaving a little ahead and back
++      const at = (u) => {
++        const ahead = Math.sin(u / 12) * 4;
++        return [p.mid.x + (u + ahead) * R, p.mid.z - (u - ahead) * R];
++      };
+       const along = (b - p.b) * 3.2 * p.side;
+-      const at = (u) => [p.mid.x + u * R, p.mid.z - u * R];
+-      const [x, z] = at(along);
+-      p.plane.position.set(x, p.y + thump(b, 2) * 0.25, z);
+-      p.plane.rotation.set(0, Math.atan2(-R * p.side, R * p.side), thump(b, 4) * 0.12 * p.side, "YXZ");
++      const [x, z] = at(along), [nx, nz] = at(along + p.side * 0.5);
++      p.plane.position.set(x, p.y + swing(b, 8, i * 0.3) * 0.3, z);
++      // Nose along the flight, the inner wing dipped in the curves
++      p.plane.rotation.set(world.calm ? 0 : Math.sin(along / 12) * 0.35 * p.side, heading(nx - x, nz - z), 0, "YXZ");
+       for (let j = 0; j < 20; j++) {
+         const u = along - p.side * (3.5 + j * 1.5);
+         const seen = b > p.b - 12 && b < p.b + 16;
+diff --git a/main-site/js/game/skyline/high.js b/main-site/js/game/skyline/high.js
+index 9fb16a2..2b62663 100644
+--- a/main-site/js/game/skyline/high.js
++++ b/main-site/js/game/skyline/high.js
+@@ -2,7 +2,7 @@
+ 
+ import { shade } from "../sculpt.js";
+ import { block, glaze, puff } from "./blocks.js";
+-import { back, clamp01, color, ease, face, R, set, thump } from "./kit.js";
++import { back, clamp01, color, ease, face, heading, R, set, swing, thump } from "./kit.js";
+ import { DROP, GROW, SLIDE, TWIST } from "./live.js";
+ 
+ const BASE = -34;
+@@ -231,7 +231,7 @@ export function crane(kit) {
+ }
+ 
+ export function towers(kit) {
+-  const { world, level, rand, pick, any, beside, part, loose, move, many, shower, basic, tiles, free, hides, height, split, flat } = kit;
++  const { world, level, rand, pick, any, beside, part, loose, move, many, shower, basic, tiles, free, hides, height, split, flat, solidTop } = kit;
+   const FROM = 190, TO = 224;
+   const show = [156, 244];
+ 
+@@ -244,9 +244,11 @@ export function towers(kit) {
+       while (top > y - 4 && hides(c.x, c.z, wide, top + 4, c.beat - 10, c.beat + 10)) top -= 2;
+       const colour = any(GLASS), trim = any(TRIM);
+       const x = c.x, z = c.z, kind = wide < 2.6 ? 1 : rand();
+-      // They shoot up ahead of the line, then pump to the drums like an equaliser
++      // They rise ahead of the line, then glide gently up and down
+       const lively = kind >= 0.25 && !(kind >= 0.25 && kind < 0.55);
+-      s.live({ kind: DROP, when: Math.floor((c.beat - 10) * 2) / 2, over: 2.2, amt: -18, hub: [x, top, z], eq: lively ? (near ? 2 : pick(3, 5)) * (rand() < 0.5 ? 1 : -1) : 0 }, () => {
++      const glide = lively ? (near ? 2 : pick(3, 5)) * (rand() < 0.5 ? 1 : -1) : 0, when = Math.floor((c.beat - 10) * 2) / 2;
++      solidTop(c.poly, top + 0.05 - Math.min(Math.abs(glide) * 0.35, 1) / 2, when + 2.2, show[1]);
++      s.live({ kind: DROP, when, over: 2.2, amt: -18, hub: [x, top, z], glide }, () => {
+       block(s, c.poly, BASE, top, colour, shade(colour, 1.3), 0.5);
+       glaze(s, c.poly, top, 9, trim, { gap: 2.4, tall: 0.22, first: 1 });
+       if (kind < 0.25) {
+@@ -317,8 +319,11 @@ export function towers(kit) {
+     blades.position.set(0, 2.25, 0);
+     move(at - 8, at + 22, (b, t) => {
+       const up = world.calm ? 0 : ease(b, at, at + 8);
+-      body.position.set(p.x + up * side * 3, y + up * 7 + thump(b, 2) * 0.25, p.z - up * side * 3 + up * up * 6);
+-      body.rotation.set(0, -Math.PI / 4 + up * side * 2.2, -up * 0.25, "YXZ");
++      body.position.set(p.x + up * side * 3, y + up * 7 + swing(b, 6, at / 7) * 0.3, p.z - up * side * 3 + up * up * 6);
++      // Turns to face the way it flies as it gets going, banking into the turn
++      let turn = heading(side * 3, -side * 3 + up * 12) + Math.PI / 4;
++      turn = Math.atan2(Math.sin(turn), Math.cos(turn)) * ease(up, 0, 0.35);
++      body.rotation.set(side * Math.sin(up * Math.PI) * 0.2, -Math.PI / 4 + turn, -up * 0.2, "YXZ");
+       blades.rotation.y = t * (6 + up * 14);
+     });
+   }
+@@ -398,7 +403,7 @@ export function bridge(kit) {
+         if (!free(p.x, p.z, 7) || LINES.some((l) => Math.abs((p.x - l.x) * l.way[1] - (p.z - l.z) * l.way[0]) < 5.5)) continue;
+         let top = y + pick(-8, 6);
+         while (hides(p.x, p.z, w / 2, top + 5, b - 10, b + 10)) top -= 2;
+-        s.live({ eq: pick(2, 5) * (rand() < 0.5 ? 1 : -1), hub: [p.x, top, p.z] }, () => tower(s, p.x, p.z, w, pick(5, 7.5), top, any(GLASS), any(TRIM), rand));
++        s.live({ glide: pick(2, 5) * (rand() < 0.5 ? 1 : -1), hub: [p.x, top, p.z] }, () => tower(s, p.x, p.z, w, pick(5, 7.5), top, any(GLASS), any(TRIM), rand));
+       }
+     }
+   });
+diff --git a/main-site/js/game/skyline/kit.js b/main-site/js/game/skyline/kit.js
+index 0dc651a..413e379 100644
+--- a/main-site/js/game/skyline/kit.js
++++ b/main-site/js/game/skyline/kit.js
+@@ -9,6 +9,10 @@ import { geometry, loadModels } from "./models.js";
+ export const clamp01 = (v) => Math.max(0, Math.min(1, v));
+ export const smooth = (v) => v * v * (3 - 2 * v);
+ export const ease = (t, a, b) => smooth(clamp01((t - a) / (b - a)));
++// Yaw that points a model along (vx, vz), for noses built along +x
++export const heading = (vx, vz) => Math.atan2(-vz, vx);
++// A slow swing between -1 and 1, once every `beats`
++export const swing = (b, beats, off = 0) => calm ? 0 : Math.sin((b / beats + off) * Math.PI * 2);
+ // Reduced motion keeps everything still
+ let calm = false;
+ export const setCalm = (v) => { calm = v; };
+@@ -77,6 +81,9 @@ export function makeKit(world, stage, salt) {
+     const r = level.def.rise?.find((q) => t.beat >= q.from && t.beat < q.to);
+     return !r || r.roll ? { kind: 0 } : { kind: TWIN, when: t.beat - r.ahead, over: r.over, amt: r.depth };
+   };
++  // A flat top that can hold the line, between two beats
++  const solidTop = (pts, top, from, to, bottom = -34) => stage.tops.push({ pts, top, from, to, bottom });
++  const square = (x, z, w, d = w) => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]];
+   // Bits thrown about by things that happen at a beat. `events` are { at, ... }; each
+   // throws `n` bits which `put(event, j, beats since, bit)` places for `life` beats.
+   const shower = (from, to, { events, n, life, live = 3, draw, mat = flat, colour, put }) => {
+@@ -167,5 +174,5 @@ export function makeKit(world, stage, salt) {
+   const split = (from, to, o) => pieces(level, { first: 0, from, to, rand, size: 9, reach: 30, gap: 1, ...o })
+     .filter((c) => c.beat >= from && c.beat < to);
+ 
+-  return { world, level, rand, pick, any, spot, centre, beside, group, solid, flat, owned, basic, add, part, move, loose, many, model, shower, twin, living, tiles, free, hides, height, split };
++  return { world, level, rand, pick, any, spot, centre, beside, group, solid, flat, owned, basic, add, part, move, loose, many, model, shower, twin, living, tiles, free, hides, height, split, solidTop, square };
+ }
+diff --git a/main-site/js/game/skyline/live.js b/main-site/js/game/skyline/live.js
+index 888af58..80f9e77 100644
+--- a/main-site/js/game/skyline/live.js
++++ b/main-site/js/game/skyline/live.js
+@@ -8,10 +8,10 @@ import { painted, Sculpt } from "../sculpt.js";
+ export const GROW = 1, DROP = 2, TWIN = 3, TWIST = 5, SLIDE = 6;
+ 
+ const HEAD = `
+-  uniform float uBeat, uCalm, uEq;
++  uniform float uBeat, uCalm;
+   attribute vec4 anim; // when, over, kind, amount
+   attribute vec3 hub;
+-  attribute vec2 fx; // drum bounce, travelling hop
++  attribute vec2 fx; // slow glide, travelling hop
+   vec3 living(vec3 p) {
+     if (uCalm > 0.5) return p;
+     float kind = anim.z, over = max(anim.y, 0.01), since = uBeat - anim.x;
+@@ -23,7 +23,9 @@ const HEAD = `
+       p.xz = hub.xz + (p.xz - hub.xz) * min(1.0, 0.5 + k);
+     } else if (kind > 1.5 && kind < 2.5) {
+       if (k <= 0.0) return hub;
+-      p.y += k < 0.7 ? anim.w * (1.0 - k * k / 0.49) : abs(anim.w) * 0.06 * sin((k - 0.7) / 0.3 * 3.14159);
++      // Down from above with a small settle, up from below smoothly
++      if (anim.w < 0.0) p.y += anim.w * (1.0 - k) * (1.0 - k) * (1.0 - k);
++      else p.y += k < 0.7 ? anim.w * (1.0 - k * k / 0.49) : anim.w * 0.06 * sin((k - 0.7) / 0.3 * 3.14159);
+     } else if (kind > 2.5 && kind < 3.5) {
+       float r = 1.0 - k, down = anim.w * r * r * r;
+       p.y -= down;
+@@ -37,11 +39,8 @@ const HEAD = `
+         p.xz = hub.xz + vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+       } else p.xz += hub.xz * anim.w * e;
+     }
+-    if (fx.x != 0.0) {
+-      float q = fract(uBeat + step(fx.x, 0.0) * 0.5);
+-      float e = q < 0.16 ? q / 0.16 : pow(1.0 - (q - 0.16) / 0.84, 2.0);
+-      p.y += abs(fx.x) * uEq * (e - 1.0);
+-    }
++    // Down and back over eight beats, neighbours a little out of step, never above where it was built
++    if (fx.x != 0.0) p.y -= min(abs(fx.x) * 0.35, 1.0) * (0.5 - 0.5 * cos((uBeat / 8.0 + (hub.x - hub.z) * 0.02 + step(fx.x, 0.0) * 0.25) * 6.28318));
+     if (fx.y != 0.0) {
+       float ph = fract((uBeat - (p.x + p.z) * 0.045) / 4.0) * 4.0;
+       if (ph < 0.9) p.y += fx.y * sin(ph / 0.9 * 3.14159);
+@@ -51,7 +50,7 @@ const HEAD = `
+ `;
+ 
+ // The painted material with the movement added, and its partner for shadows
+-export function liveMaterial(haze, o, uniforms = { uBeat: { value: 0 }, uCalm: { value: 0 }, uEq: { value: 0 } }) {
++export function liveMaterial(haze, o, uniforms = { uBeat: { value: 0 }, uCalm: { value: 0 } }) {
+   const mat = haze.add(painted(o));
+   const hazed = mat.onBeforeCompile;
+   mat.onBeforeCompile = (shader, renderer) => {
+@@ -78,10 +77,10 @@ export class Living extends Sculpt {
+   }
+ 
+   // `hub` is where it grows from or turns about, or the way it slides.
+-  live({ kind = 0, when = 0, over = 1, amt = 0, hub = [0, 0, 0], eq = 0, hop = 0 }, fn) {
++  live({ kind = 0, when = 0, over = 1, amt = 0, hub = [0, 0, 0], glide = 0, hop = 0 }, fn) {
+     const from = this.pos.length / 3;
+     fn(this);
+-    this.spans.push({ from, to: this.pos.length / 3, anim: [when, over, kind, amt], hub, fx: [eq, hop] });
++    this.spans.push({ from, to: this.pos.length / 3, anim: [when, over, kind, amt], hub, fx: [glide, hop] });
+     return this;
+   }
+ 
+diff --git a/main-site/js/game/skyline/roofs.js b/main-site/js/game/skyline/roofs.js
+index ee2f7eb..77e02f9 100644
+--- a/main-site/js/game/skyline/roofs.js
++++ b/main-site/js/game/skyline/roofs.js
+@@ -1,7 +1,7 @@
+ // The rooftops: water tanks, gardens, washing and pigeons, with the city far below.
+ 
+ import { block, glaze, within } from "./blocks.js";
+-import { back, clamp01, color, ease, R, set, thump } from "./kit.js";
++import { back, clamp01, color, ease, heading, R, set, thump } from "./kit.js";
+ import { DROP, GROW } from "./live.js";
+ 
+ const BASE = -34;
+@@ -9,7 +9,7 @@ const WALLS = ["#d98a6c", "#e8b98a", "#c97468", "#efd5ae", "#9db0bb", "#d6a07a"]
+ const ROOFS = ["#8fa4ad", "#b9736a", "#c7a37e", "#7f93a6", "#a9b9a5"];
+ 
+ export function roofs(kit) {
+-  const { world, level, rand, pick, any, beside, part, loose, move, many, model, shower, twin, tiles, free, hides, height, split, flat } = kit;
++  const { world, level, rand, pick, any, beside, part, loose, move, many, model, shower, twin, tiles, free, hides, height, split, flat, solidTop, square } = kit;
+   const FROM = 88, TO = 160;
+ 
+   // Blocks of flats around the path, lower than it
+@@ -22,8 +22,10 @@ export function roofs(kit) {
+       const wide = Math.sqrt(c.size) / 2;
+       while (top > y - 4 && hides(c.x, c.z, wide, top + 1.5, c.beat - 10, c.beat + 10)) top -= 1.5;
+       const wall = any(WALLS), roof = any(ROOFS);
+-      // It shoots up out of the city just ahead, and pumps to the drums, every other one off the beat
+-      const rise = { kind: DROP, when: Math.floor((c.beat - 10 + (c.x > c.z ? 0.5 : 0)) * 2) / 2, over: 2.2, amt: -16, hub: [c.x, top, c.z], eq: (near ? 1 : pick(1.6, 2.8)) * (rand() < 0.5 ? 1 : -1) };
++      // It rises out of the city just ahead, then glides gently up and down
++      const rise = { kind: DROP, when: Math.floor((c.beat - 10 + (c.x > c.z ? 0.5 : 0)) * 2) / 2, over: 2.2, amt: -16, hub: [c.x, top, c.z], glide: (near ? 1 : pick(1.6, 2.8)) * (rand() < 0.5 ? 1 : -1) };
++      // Halfway down its glide
++      solidTop(c.poly, top + 0.05 - Math.min(Math.abs(rise.glide) * 0.35, 1) / 2, rise.when + rise.over, show[1]);
+       s.live(rise, () => {
+       block(s, c.poly, BASE, top, wall, roof);
+       glaze(s, c.poly, top, near ? 5 : 4, "#5d7590", { lit: "#ffe9b0", rand });
+@@ -36,7 +38,8 @@ export function roofs(kit) {
+         // A water tank on legs
+         const tall = hides(x, z, 1.3, top + 3.6, c.beat - 8, c.beat + 8) ? 0.45 : 1.1;
+         if (top + tall + 2.3 < y - 0.3 || (c.far > 9 && !hides(x, z, 1.3, top + tall + 2.4, c.beat - 8, c.beat + 8))) {
+-          s.live({ ...rise, hop: near ? 0.3 : 0.9 }, () => {
++          solidTop(square(x, z, 2.2), top + tall + 1.6, rise.when + rise.over, show[1], top + tall);
++          s.live(rise, () => {
+           for (const [a, b] of [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]]) s.pole([x + a, top, z + b], [x + a * 0.8, top + tall, z + b * 0.8], 0.09, "#5a4a52", 0.09, 4);
+           s.pole([x, top + tall, z], [x, top + tall + 1.6, z], 1.15, "#b98258", 1.1, 10);
+           for (const h of [0.3, 1.2]) s.pole([x, top + tall + h, z], [x, top + tall + h + 0.12, z], 1.2, "#5a4a52", 1.2, 10);
+@@ -106,6 +109,7 @@ export function roofs(kit) {
+       if (hides(p.x, p.z, 1.2, y + 0.7, b - 6, b + 4)) continue;
+       s.at({ x: p.x, z: p.z, y: y - 7 }, () => s.box(2.2, 6.8, 2.2, "#c9705a", "#b05e54", "#7d4650", true));
+       s.at({ x: p.x, z: p.z, y: y - 0.2 }, () => s.box(2.5, 0.2, 2.5, "#e8c9a8", "#d9b496", "#d9b496", true));
++      solidTop(square(p.x, p.z, 2.5), y, -99, TO + 16);
+       flocks.push({ x: p.x, y, z: p.z, b, side });
+     }
+   });
+@@ -247,7 +251,8 @@ export function roofs(kit) {
+       const u = (b - at - 0.5) * 7 * side;
+       plane.visible = !world.calm;
+       plane.position.set(mid.x + u * R, y + Math.sin(u * 0.12) * 0.6, mid.z - u * R);
+-      plane.rotation.set(0, Math.atan2(R * side, -R * side) + Math.PI, ease(b, at - 2, at + 2) * Math.PI * 2 * side, "YXZ");
++      // Nose along the flight, with a barrel roll on the way past
++      plane.rotation.set(ease(b, at - 2, at + 2) * Math.PI * 2 * side, heading(side, -side), 0, "YXZ");
+     });
+     const trail = many(at - 10, at + 10, (s) => s.rock(() => 0.2, 1, 1, 1, "#ffffff", { detail: 0 }), 24, { mat: kit.basic({ color: "#fff2e4", transparent: true, opacity: 0.75, depthWrite: false }) });
+     move(at - 10, at + 10, (b) => {
+diff --git a/main-site/js/game/skyline/street.js b/main-site/js/game/skyline/street.js
+index ef1dbc2..a6c9522 100644
+--- a/main-site/js/game/skyline/street.js
++++ b/main-site/js/game/skyline/street.js
+@@ -14,7 +14,7 @@ const FROM = 30, TO = 92;
+ export const streetAt = (b) => (b < 55 ? -1.1 : b < 70.5 ? -0.2 : b < 78.5 ? 0.8 : 1.6);
+ 
+ export function street(kit) {
+-  const { world, rand, pick, any, beside, part, loose, move, many, tiles, free, hides, flat, twin } = kit;
++  const { world, rand, pick, any, beside, part, loose, move, many, tiles, free, hides, flat, twin, solidTop, square } = kit;
+   const shown = [20, TO + 16];
+ 
+   // Cobbles, in bands that step up with the town
+@@ -61,6 +61,7 @@ export function street(kit) {
+     const wall = any(WALLS), trim = any(SHUTTERS), top = low + tall;
+     const floors = Math.max(0, Math.floor((tall - 2.2) / 1.7));
+     const hub = [x, low, z];
++    solidTop(square(x, z, w, d), top, start + 1.6 + floors * 0.5, b < 62 ? 74 : TO + 14, low);
+     s.live({ kind: GROW, when: start, over: 1.2, hub }, () => {
+       const up = floors ? 2.3 : tall;
+       s.at({ x, z, y: low }, () => s.box(w, up, d, shade(wall, 0.9), wall, shade(wall, 0.78), true));
+@@ -276,6 +277,7 @@ export function street(kit) {
+     }
+     if (!p) continue;
+     const low = streetAt(at) - 0.3, { x, z } = p, hub = [x, low, z];
++    solidTop(square(x, z, 3.1), low + 10.9, at - 2, at + 20, low);
+     part(at - 26, at + 20, (s) => {
+       for (let f = 0; f < 5; f++) {
+         const y = low + f * 1.8, w = 3 - f * 0.12;
 diff --git a/main-site/js/levels/dazzling.js b/main-site/js/levels/dazzling.js
 index 1663b2f..d366768 100644
 --- a/main-site/js/levels/dazzling.js
@@ -267,6 +692,391 @@ index 20a1b29..ed617e9 100644
  
 -export const LEVELS = [firstSteps, dazzling, thePiano, theChaos, theJourney, theRacing, skyline];
 +export const LEVELS = [firstSteps, dazzling, thePiano, theJourney, skyline, theChaos, theRacing];
+diff --git a/main-site/js/levels/skyline-ground.js b/main-site/js/levels/skyline-ground.js
+new file mode 100644
+index 0000000..419b699
+--- /dev/null
++++ b/main-site/js/levels/skyline-ground.js
+@@ -0,0 +1,311 @@
++// Flat tops of Skyline's scenery that hold the line up beside the path, taken from
++// what the scenery builds (world.stage.group.userData.tops). Take them again if the path changes.
++
++// [corners, top, bottom, from beat, to beat]
++const TOPS = [
++  [[[40.65,70.52],[44.61,70.52],[44.61,75],[40.65,75]],5.56,-1.3,-99,74],
++  [[[57.29,58.06],[62.08,58.06],[62.08,61.84],[57.29,61.84]],4.39,-1.3,-99,74],
++  [[[43.77,77.27],[48.55,77.27],[48.55,81.25],[43.77,81.25]],3.91,-1.3,-99,74],
++  [[[62.89,62.85],[67.47,62.85],[67.47,67.4],[62.89,67.4]],4.9,-1.3,-99,74],
++  [[[51.33,80.85],[55.78,80.85],[55.78,84.65],[51.33,84.65]],4.05,-1.3,28.1,74],
++  [[[69.22,67.84],[73.09,67.84],[73.09,72.44],[69.22,72.44]],3.89,-1.3,28.6,74],
++  [[[58.1,84.77],[62.05,84.77],[62.05,89.42],[58.1,89.42]],4.82,-1.3,31.6,74],
++  [[[77.4,71.2],[81.98,71.2],[81.98,74.99],[77.4,74.99]],4.92,-1.3,32.1,74],
++  [[[65.57,87.33],[69.97,87.33],[69.97,92.04],[65.57,92.04]],4.62,-1.3,34.1,74],
++  [[[82.94,75.14],[87.38,75.14],[87.38,78.87],[82.94,78.87]],4.01,-1.3,34.1,74],
++  [[[69.47,93.86],[73.53,93.86],[73.53,98.28],[69.47,98.28]],5.19,-1.3,37.1,74],
++  [[[88.04,81.75],[91.73,81.75],[91.73,86.31],[88.04,86.31]],6.53,-1.3,38.1,74],
++  [[[75.02,99.73],[79.11,99.73],[79.11,104.18],[75.02,104.18]],4.08,-1.3,39.1,74],
++  [[[92.13,87.33],[96.55,87.33],[96.55,91],[92.13,91]],3.55,-1.3,39.6,74],
++  [[[81.17,104.03],[85.38,104.03],[85.38,107.79],[81.17,107.79]],6.52,-1.3,42.6,74],
++  [[[98.21,91.9],[102.93,91.9],[102.93,95.92],[98.21,95.92]],5.45,-1.3,42.6,74],
++  [[[87.35,109.06],[92.15,109.06],[92.15,112.92],[87.35,112.92]],4.35,-1.3,45.1,74],
++  [[[105.52,95.06],[109.56,95.06],[109.56,99.15],[105.52,99.15]],4.13,-1.3,45.1,74],
++  [[[93.9,112.7],[98.8,112.7],[98.8,116.61],[93.9,116.61]],5.3,-1.3,47.6,74],
++  [[[112.73,100.08],[116.67,100.08],[116.67,103.78],[112.73,103.78]],5.5,-1.3,48.1,74],
++  [[[99.89,117.35],[104.26,117.35],[104.26,121.07],[99.89,121.07]],6.85,-0.4,50.6,74],
++  [[[116.81,105.61],[121.27,105.61],[121.27,110.34],[116.81,110.34]],6.59,-0.4,51.1,74],
++  [[[103.03,124.34],[107.89,124.34],[107.89,128.26],[103.03,128.26]],6.84,-0.4,53.1,74],
++  [[[121.37,111.01],[125.22,111.01],[125.22,115.62],[121.37,115.62]],6.29,-0.4,53.6,74],
++  [[[109.34,128.16],[113.59,128.16],[113.59,132.72],[109.34,132.72]],4.81,-0.4,55.1,74],
++  [[[127.2,117.68],[131.23,117.68],[131.23,121.5],[127.2,121.5]],5.21,-0.4,56.1,74],
++  [[[34.87,75.36],[38.61,75.36],[38.61,79.91],[34.87,79.91]],8.47,-1.3,-99,74],
++  [[[62.2,54.63],[67.03,54.63],[67.03,59.34],[62.2,59.34]],7.33,-1.3,-99,74],
++  [[[41.17,83.35],[44.96,83.35],[44.96,87.05],[41.17,87.05]],8.04,-1.3,-99,74],
++  [[[71.27,60.13],[75.34,60.13],[75.34,64.45],[71.27,64.45]],8.26,-1.3,-99,74],
++  [[[50.99,88.24],[55.22,88.24],[55.22,92.36],[50.99,92.36]],8.59,-1.3,30.6,74],
++  [[[80.38,64.91],[84.76,64.91],[84.76,69.1],[80.38,69.1]],5.96,-1.3,30.1,74],
++  [[[60.05,93.4],[64.38,93.4],[64.38,97.66],[60.05,97.66]],8.38,-1.3,34.1,74],
++  [[[89.13,71.16],[92.99,71.16],[92.99,75.77],[89.13,75.77]],6.6,-1.3,34.1,74],
++  [[[66.82,101.2],[70.74,101.2],[70.74,105.25],[66.82,105.25]],7.8,-1.3,37.6,74],
++  [[[94.69,78.93],[99.65,78.93],[99.65,83.35],[94.69,83.35]],9,-1.3,38.1,74],
++  [[[73.09,108.06],[78.07,108.06],[78.07,111.69],[73.09,111.69]],7.6,-1.3,41.1,74],
++  [[[102.42,85.65],[106.37,85.65],[106.37,89.73],[102.42,89.73]],7.3,-1.3,41.6,74],
++  [[[82.79,114.26],[86.42,114.26],[86.42,117.96],[82.79,117.96]],6.6,-1.3,44.6,74],
++  [[[111.86,90.12],[116.79,90.12],[116.79,95.03],[111.86,95.03]],5.96,-1.3,44.6,74],
++  [[[90.59,118.49],[95.1,118.49],[95.1,122.88],[90.59,122.88]],9.03,-1.3,48.6,74],
++  [[[120.61,97.44],[124.6,97.44],[124.6,101.33],[120.61,101.33]],9.61,-1.3,49.6,74],
++  [[[97.71,125.62],[101.57,125.62],[101.57,130.59],[97.71,130.59]],8.44,-0.4,51.6,74],
++  [[[126.29,105.2],[130.31,105.2],[130.31,109.31],[126.29,109.31]],10.54,-0.4,53.1,74],
++  [[[103.38,134.32],[107.79,134.32],[107.79,138.26],[103.38,138.26]],10.93,-0.4,56.1,74],
++  [[[132.44,112.08],[136.92,112.08],[136.92,116.44],[132.44,116.44]],7.64,-0.4,55.6,74],
++  [[[110.39,129.92],[114.34,129.92],[114.34,134.37],[110.39,134.37]],6.5,-0.4,56.6,106],
++  [[[127.9,117.97],[132.52,117.97],[132.52,121.86],[127.9,121.86]],6.5,-0.4,57.1,106],
++  [[[113.22,137.12],[117.63,137.12],[117.63,141.77],[113.22,141.77]],6.43,-0.4,59.1,106],
++  [[[131.3,125.55],[135.74,125.55],[135.74,129.7],[131.3,129.7]],4.43,-0.4,59.1,106],
++  [[[118.83,144.06],[123.73,144.06],[123.73,147.74],[118.83,147.74]],6.86,-0.4,61.6,106],
++  [[[137.95,130.04],[141.59,130.04],[141.59,133.85],[137.95,133.85]],6.42,-0.4,62.1,106],
++  [[[126.14,146.33],[130.31,146.33],[130.31,150.36],[126.14,150.36]],5.11,-0.4,64.1,106],
++  [[[143.49,135],[147.16,135],[147.16,139.58],[143.49,139.58]],6.27,-0.4,65.1,106],
++  [[[130.74,152.15],[135.04,152.15],[135.04,155.93],[130.74,155.93]],6.54,0.6,67.1,106],
++  [[[147.42,141.11],[152.01,141.11],[152.01,145.16],[147.42,145.16]],6.41,0.6,67.6,106],
++  [[[133.25,159.84],[137.84,159.84],[137.84,164.43],[133.25,164.43]],8.23,0.6,70.6,106],
++  [[[150.67,148.58],[154.36,148.58],[154.36,152.55],[150.67,152.55]],6.53,0.6,70.6,106],
++  [[[138.11,166.99],[142.13,166.99],[142.13,171.44],[138.11,171.44]],6.96,0.6,72.6,106],
++  [[[153.27,156.62],[157.76,156.62],[157.76,160.43],[153.27,160.43]],8.04,0.6,73.6,106],
++  [[[141.16,173.94],[145.5,173.94],[145.5,177.55],[141.16,177.55]],8.87,1.4,75.6,106],
++  [[[158.81,161.98],[163.51,161.98],[163.51,166.37],[158.81,166.37]],7.6,1.4,75.6,106],
++  [[[145.91,179.51],[149.64,179.51],[149.64,184.28],[145.91,184.28]],6.34,1.4,77.6,106],
++  [[[163.02,167.84],[167.67,167.84],[167.67,172.4],[163.02,172.4]],6.9,1.4,78.1,106],
++  [[[150.47,186.53],[155.46,186.53],[155.46,191.13],[150.47,191.13]],7.5,1.4,80.6,106],
++  [[[166.38,175.1],[170.15,175.1],[170.15,179.81],[166.38,179.81]],7.88,1.4,81.1,106],
++  [[[104.94,136.39],[108.98,136.39],[108.98,140.23],[104.94,140.23]],10.85,-0.4,57.1,106],
++  [[[132.9,114.45],[137.51,114.45],[137.51,118.17],[132.9,118.17]],8.42,-0.4,56.6,106],
++  [[[110.05,145.24],[114.67,145.24],[114.67,149.5],[110.05,149.5]],10.81,-0.4,60.6,106],
++  [[[138.98,122.53],[143.91,122.53],[143.91,127.06],[138.98,127.06]],8.99,-0.4,60.6,106],
++  [[[118.61,150.46],[122.46,150.46],[122.46,155.3],[118.61,155.3]],8.82,-0.4,63.6,106],
++  [[[148.54,128.5],[153.34,128.5],[153.34,132.27],[148.54,132.27]],11.25,-0.4,64.6,106],
++  [[[126.07,158.63],[130,158.63],[130,162.39],[126.07,162.39]],12.38,0.6,67.6,106],
++  [[[153.65,136.62],[157.85,136.62],[157.85,140.61],[153.65,140.61]],12.26,0.6,68.1,106],
++  [[[129.94,167.86],[134.2,167.86],[134.2,172.24],[129.94,172.24]],9.06,0.6,70.1,106],
++  [[[157.8,146.39],[161.99,146.39],[161.99,150.97],[157.8,150.97]],11.06,0.6,71.1,106],
++  [[[134.99,176.85],[139.44,176.85],[139.44,181.18],[134.99,181.18]],12.52,1.4,74.6,106],
++  [[[163.32,155.49],[167.55,155.49],[167.55,159.92],[163.32,159.92]],9.71,1.4,74.1,106],
++  [[[140.79,185.05],[145.03,185.05],[145.03,189.98],[140.79,189.98]],11.59,1.4,78.1,106],
++  [[[169.72,162.64],[173.47,162.64],[173.47,167.55],[169.72,167.55]],8.82,1.4,78.1,106],
++  [[[146.84,194.39],[150.56,194.39],[150.56,198.76],[146.84,198.76]],10.3,1.4,81.1,106],
++  [[[173.65,173.09],[177.95,173.09],[177.95,177.45],[173.65,177.45]],12.8,1.4,82.6,106],
++  [[[104.84,97.57],[107.94,97.57],[107.94,100.67],[104.84,100.67]],9.5,-1.4,48,70],
++  [[[122.46,143.18],[125.56,143.18],[125.56,146.28],[122.46,146.28]],10.4,-0.5,64,86],
++  [[[149.13,191.53],[133.52,195.06],[128.69,194.54],[128.69,183.17],[145.58,183.61],[147.29,185.2],[149.44,190.22]],4.42,-34,84.2,119],
++  [[[148.94,203.13],[135.56,196.04],[149.23,192.95],[150.9,198.51]],0.58,-34,84.2,119],
++  [[[155.31,157.66],[155.39,157.66],[157.1,169.72],[155.31,169.72]],1.25,-34,84.2,119],
++  [[[147.98,183.93],[146.66,182.7],[148.93,175.07],[153.16,175.07],[153.91,175.47],[153.91,180.69]],2.58,-34,84.2,119],
++  [[[157.86,187.73],[150.59,189.35],[148.77,185.1],[152.65,182.97],[157.86,182.97]],4.71,-34,84.2,119],
++  [[[158.09,197.63],[152.16,197.83],[150.44,192.1],[150.76,190.75],[159.06,188.9],[159.84,188.9],[159.84,194.53]],1.06,-34,84.2,119],
++  [[[154.64,191.85],[156.84,191.85],[156.84,194.05],[154.64,194.05]],4.16,2.56,84.2,119],
++  [[[153.41,209.22],[150.52,208.85],[150.02,208.04],[149.99,204.25],[152.12,199.23],[158.26,199.02],[161.37,201.6]],9.44,-34,84.2,119],
++  [[[158.31,158.55],[166.23,170.41],[160.36,173.67],[159.08,173.67],[158.31,168.25]],2.08,-34,84.2,119],
++  [[[169.02,177.74],[162.26,181.22],[162.26,174.22],[167.24,171.45],[167.4,171.54]],1.83,-34,84.2,119],
++  [[[164.54,174.13],[166.74,174.13],[166.74,176.33],[164.54,176.33]],4.86,3.26,84.2,119],
++  [[[164.24,187.5],[164.24,181.78],[169.74,178.95],[170.08,179.24],[168,187.5]],4.27,-34,84.2,119],
++  [[[165.92,201.87],[162.75,200.93],[159.4,198.15],[160.7,195.85],[166.46,195.85],[167.3,199.68]],0.88,-34,84.2,119],
++  [[[159.36,211.47],[154.92,209.71],[162.61,202.35],[165.65,203.25],[166.37,205.92]],4.61,-34,84.2,119],
++  [[[160.68,205.44],[162.88,205.44],[162.88,207.64],[160.68,207.64]],7.6,6,84.2,119],
++  [[[167.39,218.54],[162.6,217.08],[160.36,212.47],[167.19,207.07],[170.72,209.64],[169.53,216.27]],2,-34,84.7,119],
++  [[[156.82,149.93],[178.25,149.93],[176.37,166.29],[169.2,169.72],[167.45,169.72],[156.82,153.8]],10.32,-34,84.7,119],
++  [[[173.35,178.95],[171.2,178.36],[170.46,177.72],[168.82,171.45],[176.87,167.59],[180.1,170.81]],9.31,-34,84.2,119],
++  [[[176.36,190.15],[168.99,189.28],[171.37,179.86],[173.28,180.39],[178.51,184.46],[177.33,189.46]],3.05,-34,85.2,119],
++  [[[174.51,197.55],[168.57,198.97],[167.39,193.55],[167.39,190.95],[168.22,190.6],[175.71,191.48]],3.9,-34,84.2,119],
++  [[[177.22,207.23],[171.64,208.57],[167.78,205.77],[166.98,202.8],[168.48,200.43],[174.86,198.91],[178.93,203.73],[178.06,206.2]],1.42,-34,85.2,119],
++  [[[178.5,217.75],[170.99,216.06],[172.1,209.9],[177.18,208.68],[180.21,216.33]],9.1,-34,86.7,119],
++  [[[184.21,180.86],[179.38,183.36],[174.6,179.64],[181.25,171.62],[184.87,173.24]],6.34,-34,86.7,119],
++  [[[181.83,191.45],[178.74,189.55],[179.91,184.66],[184.85,182.1],[189.81,185.1],[189.49,190.61],[188.74,191.45]],2.28,-34,88.2,119],
++  [[[179.89,202.71],[175.87,197.94],[176.28,195.85],[183.55,195.85],[183.55,200.79]],4.22,-34,86.7,119],
++  [[[178.73,197.53],[180.93,197.53],[180.93,199.73],[178.73,199.73]],7.05,5.45,86.7,119],
++  [[[189.28,210.8],[179.55,206.19],[180.29,204.08],[184.68,201.78],[188.45,201.78],[188.79,202],[190.34,208.48]],3.04,-34,90.7,119],
++  [[[188.75,216.91],[181.55,215.91],[178.41,207.98],[178.87,207.42],[188.91,212.17]],1.92,-34,93.2,119],
++  [[[187.11,225.55],[180.35,226.35],[178.35,224.76],[179.33,218.88],[181.26,217.28],[188.85,218.33]],2.16,-34,95.7,119],
++  [[[195.63,182.14],[190.61,183.95],[185.61,180.93],[186.28,173.23],[189.82,171.24],[196.1,172.73],[197.08,174.03]],7.43,-34,88.7,119],
++  [[[194.83,193.49],[198.23,194.83],[198.1,197.38],[194.83,197.38]],1.97,-34,91.7,119],
++  [[[193.43,207.75],[191.62,207.83],[190.88,204.71],[193.43,204.71]],2.91,-34,93.2,119],
++  [[[198.73,218.12],[190.14,217.34],[190.32,211.9],[191.33,209.69],[199.96,209.69]],0.95,-34,95.7,119],
++  [[[192.76,228.77],[190.1,229.14],[188.42,226.09],[190.19,218.75],[199.04,219.55],[199.87,220.26],[198.6,225.27]],3.06,-34,97.7,119],
++  [[[193.48,238.24],[189.65,236.36],[189.55,236.2],[190.34,230.52],[192.84,230.18],[201.64,235.59],[201.55,235.73]],5.94,-34,99.2,119],
++  [[[206.63,189.72],[201.85,190.32],[198.57,184.1],[207.5,182.39],[208.81,184.18],[207.31,188.98]],1.58,-34,91.7,119],
++  [[[209.13,200],[199.47,198.04],[199.64,194.62],[201.84,191.73],[206.5,191.14],[209.52,199.62]],8.53,-34,94.7,119],
++  [[[203.25,194.76],[205.45,194.76],[205.45,196.96],[203.25,196.96]],11.66,10.06,94.7,119],
++  [[[202.73,205.29],[202.73,200.13],[208.52,201.3],[207.6,205.29]],2.52,-34,95.7,119],
++  [[[203.31,219.53],[200.94,219.33],[200.07,218.59],[200.37,216.57],[203.31,216.57]],2.66,-34,98.7,119],
++  [[[202.24,234.32],[194.34,229.46],[198.89,226.73]],1.15,-34,99.7,119],
++  [[[197.39,229.07],[199.59,229.07],[199.59,231.27],[197.39,231.27]],4.09,2.49,99.7,119],
++  [[[216.66,198.41],[210.8,199.05],[207.77,190.54],[208.14,190.14],[215.38,192.49],[218.04,195.24]],0.47,-34,94.7,119],
++  [[[213.77,211.06],[208.92,205.79],[209.99,201.12],[210.64,200.48],[216.5,199.84],[218.63,209.29]],9.04,-34,98.7,119],
++  [[[208.79,215.17],[207.71,213.62],[207.71,206.96],[207.98,206.84],[212.74,212],[211.2,215.17]],2.84,-34,99.2,119],
++  [[[212.23,228.91],[212,228.9],[208.09,220.67],[209.06,219.57],[215.25,219.57],[217.14,220.6],[217.14,226.02]],3.55,-34,101.2,119],
++  [[[214.54,254.33],[206.2,254.33],[202.75,236.47],[203.16,235.82],[203.58,235.42],[207.38,234.3],[214.52,247.86]],1.37,-34,101.2,119],
++  [[[218.97,194.18],[216.47,191.6],[216.57,184.78],[220.97,185.63],[222.92,190.27],[220.52,193.15]],1.5,-34,94.7,119],
++  [[[193.43,205.64],[178.03,208.11],[178.03,201.78],[193.43,201.78]],2.36,-34,102.2,137],
++  [[[184.63,203.23],[186.83,203.23],[186.83,205.43],[184.63,205.43]],5.36,3.76,102.2,137],
++  [[[192.52,216.31],[179.25,215.11],[179.25,209.33],[189.37,207.71],[196.78,207.71],[195.13,213.83]],2.81,-34,102.2,137],
++  [[[196.66,223.04],[178.05,229.31],[178.05,216.41],[192.41,217.7]],6.95,-34,102.2,137],
++  [[[185.19,220.52],[187.39,220.52],[187.39,222.72],[185.19,222.72]],9.93,8.33,102.2,137],
++  [[[201.78,205.29],[201.78,198.89],[204.48,197.65],[208.03,204.6],[206.98,205.29]],2.39,-34,102.7,137],
++  [[[203.51,201.24],[205.71,201.24],[205.71,203.44],[203.51,203.44]],5.48,3.88,102.7,137],
++  [[[201.33,214.39],[196.63,213.64],[197.69,209.69],[201.33,209.69]],5.89,-34,102.2,137],
++  [[[202.81,223.62],[200.44,224.36],[198.31,222.87],[193.72,217.1],[195.29,215.61],[200.13,215.61],[202.44,215.98]],9.17,-34,102.2,137],
++  [[[197.92,218.21],[200.12,218.21],[200.12,220.41],[197.92,220.41]],12.13,10.53,102.2,137],
++  [[[205.18,234.87],[199.55,233.53],[198.34,231.27],[200.83,225.7],[203.57,224.85],[204.87,225.11],[205.62,234.54]],6.48,-34,102.2,137],
++  [[[201.47,228.88],[203.67,228.88],[203.67,231.08],[201.47,231.08]],9.51,7.91,102.2,137],
++  [[[202.75,177.12],[217.14,177.12],[214.37,194.6],[213.96,194.75],[206.52,194.1]],0.62,-34,102.7,137],
++  [[[211.05,204.52],[209.41,204.22],[205.6,196.75],[206.33,195.49],[213.18,196.09]],1.77,-34,102.7,137],
++  [[[211.23,213.68],[207.71,212.87],[207.71,206.48],[209.09,205.58],[211.29,205.99],[212.15,206.61]],3.57,-34,102.7,137],
++  [[[208.76,207.44],[210.96,207.44],[210.96,209.64],[208.76,209.64]],6.54,4.94,102.7,137],
++  [[[208.71,223.54],[205.57,223.82],[204.71,223.65],[204.71,219.57],[211.82,219.57]],2.18,-34,102.2,137],
++  [[[206,220.93],[208.2,220.93],[208.2,223.13],[206,223.13]],5.12,3.52,102.2,137],
++  [[[218.34,178.49],[226.51,178.49],[224.34,196.47],[222.51,198.31],[215.77,194.72]],3.31,-34,102.7,137],
++  [[[219.11,205.02],[213.1,205.57],[212.36,205.04],[214.65,195.99],[214.95,195.88],[221.92,199.58],[221.85,200.54]],3.04,-34,102.7,137],
++  [[[213.05,215.17],[212.55,214.38],[213.52,206.93],[219.06,206.43],[221.9,213.57],[220.81,215.17]],2.12,-34,102.7,137],
++  [[[215.72,210.84],[217.92,210.84],[217.92,213.04],[215.72,213.04]],4.95,3.35,102.7,137],
++  [[[221.09,224.83],[214.58,229.56],[210.86,225.22],[210.86,223.07],[212.05,221.54],[221.09,221.54]],2.62,-34,102.2,137],
++  [[[213.99,223.19],[216.19,223.19],[216.19,225.39],[213.99,225.39]],5.45,3.85,102.2,137],
++  [[[217.95,230.27],[220.15,230.27],[220.15,232.47],[217.95,232.47]],2.68,1.08,105.7,137],
++  [[[222.67,252.94],[218.28,251.32],[212.03,245.11],[213.52,243.49],[224.75,245.27],[225.03,251.19]],9.11,-34,110.7,137],
++  [[[233.27,207.8],[223.26,200.43],[223.32,199.48],[225.26,197.54],[232.68,198.68],[233.16,199.32],[233.98,206.88]],0.85,-34,104.2,137],
++  [[[226.45,221.09],[226.45,213.84],[232.34,213.01],[233.46,214.83],[232.19,221.08],[232.18,221.09]],2.01,-34,106.7,137],
++  [[[229,234.32],[226.01,236.17],[224.66,235.33],[224.05,229.45],[229,229.45]],2.71,-34,108.7,137],
++  [[[232.95,242.62],[226.71,242.74],[226.72,237.38],[228.42,236.33],[232.95,236.33]],2.41,-34,110.7,137],
++  [[[242.64,215.68],[234.63,214.07],[233.43,212.12],[234.06,209.07],[235.12,207.69],[241.3,206.01]],6.49,-34,106.7,137],
++  [[[241.43,224.7],[233.63,220.99],[234.74,215.52],[243.24,217.23],[244.38,217.78]],9.31,-34,108.7,137],
++  [[[234.35,230.97],[234.35,222.88],[241.14,226.12],[241.64,229.64],[241.29,230.97]],2.4,-34,110.7,137],
++  [[[239.25,252.37],[234.94,250.31],[237.19,244.05],[242.34,246.65]],2.35,-34,116.2,137],
++  [[[240.13,261.06],[234.74,261.23],[228.87,252.67],[233.99,251.4],[238.97,253.79],[240.9,259.94]],1.91,-34,118.2,137],
++  [[[245.38,216.7],[244.11,216.09],[242.63,205.47],[243.13,205.15],[250.68,211.58],[245.65,216.65]],0.16,-34,106.7,137],
++  [[[249.61,232.34],[242.64,231.31],[242.94,230.18],[252.95,225.7],[255.54,226.7]],1.26,-34,113.7,137],
++  [[[249.76,244.22],[249.75,244.22],[247.23,240.59],[247.23,233.41],[249.37,233.72],[253.14,241.92],[253.14,242.6]],2.52,-34,115.7,137],
++  [[[246.78,256.28],[243.56,258.69],[242.13,259.17],[240.86,255.13],[246.78,255.13]],3.61,-34,119.2,137],
++  [[[253.79,239.98],[250.69,233.25],[256.38,227.84],[257.7,230.01]],0.52,-34,115.2,137],
++  [[[258.51,243.53],[254.54,242.5],[254.54,241.9],[258.84,230.93],[266.23,234.89]],7.45,-34,115.7,137],
++  [[[252.13,254.69],[252.13,244.64],[253.91,243.78],[258.35,244.93],[261.24,248.49],[261.85,253.53],[261.11,254.69]],2.81,-34,120.2,137],
++  [[[269.73,245],[262.16,247.39],[259.67,244.33],[267.69,235.34],[267.73,235.34]],8.75,-34,117.7,137],
++  [[[226.33,245.62],[211.22,245.79],[211.22,233.48],[227.66,235.08],[228.04,235.29],[229,238.43],[229,243.06]],3.51,-34,120.2,153],
++  [[[228.64,255.17],[215.75,255.72],[211.36,254.2],[211.36,247.18],[226.2,247.02],[229.91,253.96]],6.66,-34,120.2,153],
++  [[[237.28,242.57],[231.43,241.6],[230.73,239.33],[238.02,239.33]],1.23,-34,120.2,153],
++  [[[233.26,239.6],[235.46,239.6],[235.46,241.8],[233.26,241.8]],4.33,2.73,120.2,153],
++  [[[233.61,247.1],[235.81,247.1],[235.81,249.3],[233.61,249.3]],2.79,1.19,120.2,153],
++  [[[235.45,262.21],[228.87,264.14],[229.61,256.19],[231.04,254.82],[235.04,255.13],[235.89,261.64]],0.43,-34,120.2,153],
++  [[[231.55,257.92],[233.75,257.92],[233.75,260.12],[231.55,260.12]],3.44,1.84,120.2,153],
++  [[[250.37,234.8],[240.09,234.46],[237.91,230.86],[240.21,220.44]],8.56,-34,120.7,153],
++  [[[241.05,229.04],[243.25,229.04],[243.25,231.24],[241.05,231.24]],11.5,9.9,120.7,153],
++  [[[245.85,236.39],[248.05,236.39],[248.05,238.59],[245.85,238.59]],2.82,1.22,120.7,153],
++  [[[242.83,254.81],[238.62,252.54],[240.51,246.43],[240.55,246.43],[242.83,246.43]],1.21,-34,120.2,153],
++  [[[246.35,262.65],[237.24,261.23],[236.45,255.13],[240.49,255.13],[245.41,257.79],[246.36,262.63]],1.83,-34,120.2,153],
++  [[[243.69,282.05],[239.34,281.97],[239.18,281.72],[237.82,274.06],[238.74,272.98],[244.77,270.27],[248.57,274.44]],6.93,-34,124.2,153],
++  [[[239.9,213],[262.35,213],[251.26,233.63],[240.54,218.49]],2.07,-34,120.7,153],
++  [[[247.41,218.43],[249.61,218.43],[249.61,220.63],[247.41,220.63]],5.16,3.56,120.7,153],
++  [[[254.31,246.47],[249.31,242.34],[251.68,236.21],[255.99,237.59],[256.98,242.06]],7.89,-34,120.7,153],
++  [[[248.49,250.73],[248.18,250.2],[248.18,243.64],[248.45,243.44],[253.91,247.96],[255.02,250.73]],1.07,-34,120.7,153],
++  [[[256.09,258.64],[256.09,252.6],[257.26,253.28],[257.94,258.64]],3.92,-34,122.2,153],
++  [[[253.71,274.04],[249.78,273.69],[245.72,269.23],[247.16,263.99],[254.69,263.99],[254.69,272.36]],3.01,-34,124.2,153],
++  [[[254.49,284.3],[248.18,284.69],[245.03,282.56],[249.81,275.1],[253.66,275.44],[256.44,280.41]],10.56,-34,126.2,153],
++  [[[261.64,217.27],[263.37,217.27],[265.16,234.07],[264.76,234.65],[256.63,236.32],[252.17,234.89]],2.92,-34,120.7,153],
++  [[[264.35,246.69],[258.36,241.79],[257.42,237.59],[264.62,236.1],[266.06,243.51]],7.6,-34,121.2,153],
++  [[[257.87,252.01],[256.78,251.38],[255.27,247.59],[257.91,243.24],[263.62,247.9]],0.77,-34,121.7,153],
++  [[[257.61,279.64],[254.96,274.89],[263.33,274.89],[265.33,277.23],[265.37,278.7]],3.92,-34,127.7,153],
++  [[[267.24,291.98],[258.27,290.39],[255.71,284.98],[257.69,281.05],[265.87,280.05],[267.56,281.49]],1.46,-34,129.7,153],
++  [[[255.42,302.78],[256.73,293.44],[258.08,291.78],[267.14,293.38],[266.92,295.43]],8.61,-34,134.7,153],
++  [[[259.76,294.26],[261.96,294.26],[261.96,296.46],[259.76,296.46]],11.58,9.98,134.7,153],
++  [[[277.03,250],[268.6,250.71],[265.29,247.88],[267.21,244.33],[276.5,244.5]],1.54,-34,123.2,153],
++  [[[272.55,254.85],[274.75,254.85],[274.75,257.05],[272.55,257.05]],2.75,1.15,127.7,153],
++  [[[275.17,269.63],[272.53,270.49],[267.95,270.49],[266.3,263.49],[268.86,262.6],[273.35,263.18],[273.36,263.2],[275.59,269.15]],3.55,-34,129.7,153],
++  [[[272.24,279.44],[268.45,280.4],[267.94,279.98],[267.94,276.87],[272.47,276.87],[272.47,278.63]],3.6,-34,131.7,153],
++  [[[272.47,291.93],[268.64,292.07],[268.95,281.72],[272.47,280.83]],3.86,-34,133.7,153],
++  [[[285.33,262.55],[274.77,262.19],[280.04,253.98],[285.96,254.79],[286.25,261.4]],8.77,-34,130.7,153],
++  [[[281.37,257.88],[283.57,257.88],[283.57,260.08],[281.37,260.08]],11.81,10.21,130.7,153],
++  [[[281.35,270.62],[276.94,268.76],[275,263.6],[284.82,263.93],[283.86,269.19]],2.1,-34,131.7,153],
++  [[[279.35,280.89],[276.87,280.29],[276.87,270.25],[280.74,271.88],[281.56,279.21],[280.55,280.28]],3.71,-34,132.7,153],
++  [[[293.74,264.44],[287.64,261.2],[287.36,254.8],[293.01,254.88],[293.56,255.24],[294.6,263.79]],3.54,-34,131.7,153],
++  [[[292.25,271.3],[285.29,269.15],[286.31,263.56],[287.14,262.52],[293.04,265.65]],7.15,-34,131.7,153],
++  [[[253.71,297.79],[237.5,296],[237.5,285.99],[249.01,284.8],[254.02,287.08],[255.15,288.8]],1.23,-34,136.2,171],
++  [[[266.48,282.66],[261.43,279.17],[260.44,276.87],[271.05,276.87],[272.34,277.85]],2.74,-34,136.2,171],
++  [[[265.29,288.02],[256.26,287.95],[255.38,286.6],[260.97,280.55],[265.8,283.89],[265.61,287.71]],7.8,-34,136.2,171],
++  [[[255.44,298.57],[255.06,298.26],[256.48,289.35],[264.67,289.42],[263.57,293.71]],9.74,-34,136.2,171],
++  [[[267.26,305.08],[256.37,299.91],[256.28,299.7],[264.02,295.07],[269.11,301.13],[268.45,304.3]],10.49,-34,136.2,171],
++  [[[263.98,313.51],[258.02,314.95],[256.31,313.83],[255.33,306.26],[256.34,301.45],[266.46,306.25]],2.54,-34,136.7,171],
++  [[[270.94,272.47],[270.94,266.25],[273.15,266.11],[273.79,272.47]],1.25,-34,136.7,171],
++  [[[272.47,290.09],[267.02,287.58],[267.2,283.88],[271.9,280.02],[272.47,280.02]],1.76,-34,136.2,171],
++  [[[269.11,283.22],[271.31,283.22],[271.31,285.42],[269.11,285.42]],4.89,3.29,136.2,171],
++  [[[269.89,299.89],[264.94,293.99],[266.2,289.09],[266.44,288.86],[272.47,291.63],[272.47,297.16]],1.05,-34,136.2,171],
++  [[[276.35,306.7],[269.89,304.27],[270.5,301.28],[273.77,297.83],[277.39,298.96],[278.2,305.63]],2.79,-34,137.2,171],
++  [[[276.79,315.41],[266.13,314.6],[265.33,313.89],[267.91,306.34],[269.17,305.5],[275.77,307.98]],8.17,-34,141.2,171],
++  [[[285.29,270.28],[277.27,262.62],[279.33,254.73],[289.76,268.3]],9.37,-34,136.7,171],
++  [[[276.87,264.18],[284.24,271.22],[281.35,275.59],[276.87,276.56]],3.25,-34,136.7,171],
++  [[[278.26,286.3],[276.87,281.07],[276.87,277.99],[281.51,276.99],[287.15,283.75],[287.32,286.3]],3.73,-34,136.2,171],
++  [[[282.35,296.13],[278.01,297.69],[274.27,296.52],[274.33,294.66],[282.35,294.66]],3.47,-34,137.2,171],
++  [[[286.3,304.55],[279.56,305.24],[278.79,298.9],[279.59,298.61],[286.05,298.61],[286.3,298.99]],3.67,-34,140.2,171],
++  [[[285.73,316.16],[278.21,315.51],[277.17,307.85],[279.17,306.69],[286.54,305.93],[287.17,307.28],[288.13,314.75]],1.8,-34,143.2,171],
++  [[[282.06,309.49],[284.26,309.49],[284.26,311.69],[282.06,311.69]],4.74,3.14,143.2,171],
++  [[[287.49,342.41],[278.9,345.19],[275.62,341.84],[277.57,334.82],[281.89,332.95],[283.64,332.7],[286.6,335.51]],3.95,-34,151.2,171],
++  [[[294.59,276.25],[287.9,282.46],[282.65,276.17],[285.62,271.67],[290.39,269.55],[296.21,273.59],[296.29,273.78]],7.39,-34,136.7,171],
++  [[[289.42,273.68],[291.62,273.68],[291.62,275.88],[289.42,275.88]],10.38,8.78,136.7,171],
++  [[[290.76,283],[292.96,283],[292.96,285.2],[290.76,285.2]],3.62,2.02,138.7,171],
++  [[[296.14,297.46],[293.68,298.16],[290.7,298.16],[290.7,288.29],[295.62,289.58],[296.5,297.04]],3.18,-34,140.7,171],
++  [[[292.68,304.09],[292.68,299.9],[293.87,299.56],[296.25,299.56],[297.62,304.09]],3.28,-34,142.7,171],
++  [[[293.52,300.34],[295.72,300.34],[295.72,302.54],[293.52,302.54]],6.1,4.5,142.7,171],
++  [[[295.14,324.25],[285.08,326.01],[286.35,318.37],[290.96,318.37],[295.38,323.63]],3.6,-34,148.2,171],
++  [[[294.84,330.07],[287.37,334.3],[284.61,331.69],[285.07,327.43],[294.94,325.71]],5.37,-34,150.2,171],
++  [[[295.28,344.88],[288.92,342.5],[288.91,342.5],[288.02,335.55],[295.47,331.32],[297.09,332.59],[295.75,344.64]],9.81,-34,152.2,171],
++  [[[291.68,338.04],[293.88,338.04],[293.88,340.24],[291.68,340.24]],12.94,11.34,152.2,171],
++  [[[287.65,356.95],[286.6,355.47],[289.11,344.06],[294.64,346.13],[294.89,351.64]],4.68,-34,152.7,171],
++  [[[306.47,296.79],[297.86,296.58],[297.01,289.4],[304.08,285.95]],9.71,-34,142.2,171],
++  [[[304.13,306.85],[300.13,306.51],[299.67,306.03],[297.32,298.24],[297.55,297.97],[306.74,298.2],[307.37,302.23]],1.5,-34,143.7,171],
++  [[[300.74,301.19],[302.94,301.19],[302.94,303.39],[300.74,303.39]],4.58,2.98,143.7,171],
++  [[[299.66,313.97],[297.58,312.49],[297.58,312.43],[300.2,307.92],[303.99,308.24],[306.29,313.97]],3.9,-34,146.7,171],
++  [[[296.15,322.37],[293.78,319.54],[302.28,319.54],[301.74,321.09],[297.5,322.37]],5.78,-34,148.7,171],
++  [[[300.14,331.91],[298.11,331.62],[296.24,330.15],[296.26,329.2],[300.14,329.2]],4.79,-34,151.7,171],
++  [[[307.85,296.54],[305.34,285.17],[316.38,290.3],[314.96,293.57]],3.68,-34,142.2,171],
++  [[[310.73,313.96],[307.65,313.61],[305.26,307.67],[308.34,303.29],[315.59,306.73]],9.49,-34,147.2,171],
++  [[[308.42,307.95],[310.62,307.95],[310.62,310.15],[308.42,310.15]],12.55,10.95,147.2,171],
++  [[[314.61,324.65],[307.4,325.88],[304.54,322.95],[304.54,317.8],[307.41,314.99],[310.74,315.37],[314.59,319.46]],3.75,-34,149.7,171],
++  [[[315.41,318.29],[311.97,314.63],[316.94,307.23],[323.71,312.04],[324.13,313.2]],3.93,-34,150.2,171],
++  [[[186.34,199.17],[188.84,199.17],[188.84,201.67],[186.34,201.67]],5.7,-34,-99,176],
++  [[[201.93,200.57],[204.43,200.57],[204.43,203.07],[201.93,203.07]],5.7,-34,-99,176],
++  [[[200.97,218.53],[203.47,218.53],[203.47,221.03],[200.97,221.03]],5.7,-34,-99,176],
++  [[[221.46,215.03],[223.96,215.03],[223.96,217.53],[221.46,217.53]],5.7,-34,-99,176],
++  [[[224.2,229.29],[226.7,229.29],[226.7,231.79],[224.2,231.79]],5.7,-34,-99,176],
++  [[[238.69,231.79],[241.19,231.79],[241.19,234.29],[238.69,234.29]],5.7,-34,-99,176],
++  [[[239.23,248.25],[241.73,248.25],[241.73,250.75],[239.23,250.75]],5.7,-34,-99,176],
++  [[[252.37,252.1],[254.87,252.1],[254.87,254.6],[252.37,254.6]],6.7,-34,-99,176],
++  [[[254.08,267.38],[256.58,267.38],[256.58,269.88],[254.08,269.88]],6.7,-34,-99,176],
++  [[[270.46,268],[272.96,268],[272.96,270.5],[270.46,270.5]],6.7,-34,-99,176],
++  [[[270.21,285.24],[272.71,285.24],[272.71,287.74],[270.21,287.74]],8.3,-34,-99,176],
++  [[[284.46,287.99],[286.96,287.99],[286.96,290.49],[284.46,290.49]],6.7,-34,-99,176],
++  [[[285.62,303.82],[288.12,303.82],[288.12,306.32],[285.62,306.32]],6.7,-34,-99,176],
++  [[[297.1,309.33],[299.6,309.33],[299.6,311.83],[297.1,311.83]],6.7,-34,-99,176],
++  [[[338.03,408.23],[325.28,411.55],[321.57,411.2],[321.57,402.21],[342.4,399.6],[343.88,401.72]],14.63,-34,184.2,244],
++  [[[351.28,352.89],[359.8,352.89],[359.03,365.5],[357.09,368],[351.28,368]],14.28,-34,184.2,244],
++  [[[348.9,379.56],[348.86,378.15],[356.97,378.15],[357.53,379.56]],6.69,-34,184.2,244],
++  [[[352.19,397.75],[347.03,399.25],[345.28,396.74],[344.29,387.81],[351.5,387.81],[352.19,389.41]],8.57,-34,184.2,244],
++  [[[355.05,411.91],[348.72,402.93],[354.78,401.17]],8.24,-34,185.2,244],
++  [[[351.88,417.39],[342.04,409.75],[345.74,405.64],[353.11,416.1]],5.95,-34,185.2,244],
++  [[[363.74,353.91],[371.57,353.91],[370.25,373.54],[368.61,374.89],[363.02,365.73]],12.13,-34,184.2,244],
++  [[[361.93,379.8],[359.19,372.89],[359.19,371.82],[360.79,369.75],[365.98,378.27],[365.68,379.71]],14.22,-34,184.2,244],
++  [[[367.09,391.71],[367.09,384.97],[368.91,387.72],[368.94,391.71]],6.33,-34,184.2,244],
++  [[[358.99,409.53],[358.74,399.54],[366.35,399.58],[367.03,402.26]],6.9,-34,185.2,244],
++  [[[365.61,416.09],[359.35,414.61],[368.86,406],[371.38,409.88]],13.98,-34,186.2,244],
++  [[[382.68,393.74],[375,392.36],[375,387.34],[378.27,385.75],[384.55,389.46],[383.93,392.79]],10.05,-34,188.2,244],
++  [[[376.44,408.74],[376.17,408.66],[376.17,403.61],[379.85,403.61],[379.85,406.82]],9.33,-34,189.2,244],
++  [[[377.48,422.42],[371.38,425.56],[368.62,418.73],[374.54,412.36],[375.27,412.57],[379.08,420.69]],16.99,-34,191.7,244],
++  [[[386.32,385.87],[381.17,382.82],[385.39,376.31],[390.84,378.88],[391.2,379.9],[391.16,380.08]],7.24,-34,190.2,244],
++  [[[397.06,394.64],[388.07,392.42],[388.64,389.33],[392.53,384.68]],8.73,-34,191.2,244],
++  [[[390.81,403.57],[390.81,397.22],[396.57,398.64],[393.75,403.57]],7.64,-34,192.7,244],
++  [[[387.28,419.53],[382.78,419.15],[379.3,411.73],[381.36,410.57],[389.73,410.57],[389.73,415],[388.75,418.16]],15.32,-34,195.2,244],
++  [[[388.42,429.46],[384.12,430.03],[381.14,424.35],[382.27,423.13],[386.5,423.48]],8.31,-34,198.2,244],
++  [[[390.72,441.05],[382.78,440.84],[381.03,437.57],[384.01,434.08],[390.31,433.25],[392.37,435.39]],11.7,-34,200.7,244],
++  [[[402.59,394.75],[401.54,394.83],[395.88,382.4],[405.65,384.64],[406.27,386.43],[405.6,393.38]],7.57,-34,192.7,244],
++  [[[395.07,432.43],[392.81,430.08],[391,424.4],[399.08,424.4],[401.59,425.28],[401.59,429.42]],8.25,-34,200.7,244],
++  [[[413.64,409.83],[408.61,409.11],[405.48,397.83],[407.55,396.89],[410.88,398.15],[413,400.18],[414.25,408.4]],8.03,-34,196.7,244],
++  [[[405.59,417.4],[405.59,413.93],[407.4,412.97],[413.38,413.84],[413.42,413.96],[409.56,417.4]],7.77,-34,201.2,244],
++  [[[411.74,428.32],[411.74,420.81],[413.16,419.55],[413.16,425.18]],11.32,-34,204.2,244],
++  [[[420.98,443.66],[411.73,443.57],[411.89,438.23],[415.25,438.23],[422.02,441.87]],18.07,-34,209.2,244],
++  [[[417.62,458.87],[411.67,454.85],[412.17,447.57],[420.49,447.65],[421.56,452.86]],12.76,-34,212.2,244],
++  [[[426.95,418.09],[419.82,415.86],[417.49,413.49],[417.01,412.11],[417.74,410.41],[428.11,408.32]],13.28,-34,206.2,244],
++  [[[426.7,427.26],[426.55,427.28],[422.42,427.28],[422.42,420.87],[427.46,422.44],[428.01,423.14]],9.58,-34,207.7,244],
++  [[[426.89,451.15],[425.31,451.21],[424.24,446.01],[424.76,445.11],[429.25,445.11],[429.25,449.52]],8.6,-34,214.2,244],
++  [[[427.05,466.82],[423.61,465.26],[420.84,461.25],[424.79,455.23],[426.84,455.15],[429.95,457.79]],16.71,-34,215.2,244],
++  [[[432.3,435.18],[432.3,424.53],[437.08,424.04],[440.55,428.33],[432.89,435.18]],15.33,-34,210.7,244],
++  [[[437.2,440.64],[436.25,439.88],[436.25,437.54],[443.45,431.1],[446,432.88]],10.62,-34,213.2,244],
++  [[[448.29,429.61],[444.68,427.07],[440.99,422.51],[451.3,420.8],[451.46,421.02]],11.72,-34,212.7,244],
++];
++
++export default TOPS.map(([pts, top, bottom, from, to]) => ({ pts, top, bottom, from, to }));
+diff --git a/main-site/js/levels/skyline.js b/main-site/js/levels/skyline.js
+index d4509e3..d5d03ae 100644
+--- a/main-site/js/levels/skyline.js
++++ b/main-site/js/levels/skyline.js
+@@ -2,21 +2,33 @@
+ // Beats count from the first beat of the level, 32 beats into the song.
+ 
+ import { soundUrl } from "../sound-files.js";
++import grounds from "./skyline-ground.js";
+ 
++// Mostly on the notes of the lead melody, sixteen beats to a row
+ const CORNERS = [
+-  4, 8, 12, 14, 16, 20, 24, 28, 30,
+-  32, 34, 36, 39, 40, 42, 43, 44, 46, 48, 50, 52, 55, 56, 58, 59, 60, 62,
+-  64, 66, 68, 71, 72, 74, 76, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 90,
+-  96, 97, 98, 99.5, 101.5, 102.5, 104, 106, 107.5, 110.5, 112, 113, 114, 115.5, 117.5, 118.5,
+-  120, 122, 123.5, 126.5, 128, 129, 130, 131.5, 133.5, 134.5, 136, 138, 139.5, 142.5,
+-  144, 145, 146, 147.5, 149.5, 150.5, 152, 154, 155.5, 158.5,
+-  160, 164, 168, 172, 176, 178, 180, 182, 184, 188, 190,
+-  192, 194, 195, 198, 199, 200, 202, 204, 205, 206.5, 208, 210, 211, 214, 215, 216, 218, 220, 221, 222.5,
+-  224, 226, 228, 230, 231, 232, 234, 235, 236, 238, 240, 242, 244, 246, 247, 248, 250, 251, 252, 254,
+-  256, 258, 260, 263, 264, 266, 268, 271, 272, 273, 274, 275, 276, 277, 278, 280,
+-  288, 289, 290, 291.5, 293.5, 294.5, 296, 298, 299.5, 302.5, 304, 305, 306, 307.5, 309.5, 310.5,
+-  312, 314, 315.5, 318.5, 320, 321, 322, 323.5, 325.5, 326.5, 328, 330, 331.5, 334.5,
+-  336, 337, 338, 339.5, 341.5, 342.5, 344, 345, 346, 347.5, 349, 352,
++  2, 2.5, 3.5, 4, 5.5, 8, 10, 11.5, 12, 13.5,
++  16, 18, 19.5, 20, 21.5, 24, 27, 28, 29.5, 30, 31,
++  32, 32.5, 33.5, 34, 35, 36, 38.5, 39, 40, 41.5, 42, 43, 44, 44.5, 45.5, 46.5, 47,
++  48, 49.5, 50, 51, 52, 54.5, 55.5, 56, 57.5, 58, 59, 60, 60.5, 61.5, 62.5, 63,
++  64, 64.5, 66, 67, 68, 70.5, 71.5, 72, 73.5, 74, 75, 76, 78.5, 79,
++  80, 81, 82, 83, 84, 84.5, 85.5, 86, 87, 87.5, 89, 89.5, 90.5,
++  96, 96.5, 98, 99, 100, 101.5, 102.5, 103, 104, 105.5, 106, 107, 110.5, 111,
++  112, 113, 114, 115, 116, 117.5, 118.5, 119.5, 121, 122, 123, 126, 127,
++  128, 129, 130, 131, 132, 132.5, 133.5, 134.5, 135.5, 137, 137.5, 139, 142.5,
++  144, 145, 146, 147, 148, 149, 149.5, 151, 151.5, 153, 153.5, 154.5, 155.5, 158, 159,
++  160, 160.5, 161.5, 168, 169, 170, 171.5, 172,
++  176, 177, 178, 180, 182, 184, 188, 190,
++  192, 194, 195, 198, 199, 200, 201, 202.5, 203.5, 204.5, 206, 207,
++  208, 209, 210.5, 214, 215, 216, 217, 218.5, 219.5, 220.5, 222, 223,
++  224, 226, 227, 228, 229.5, 230.5, 231.5, 232, 233.5, 234, 235, 236, 236.5, 237.5, 238.5, 239,
++  240, 241.5, 242, 243, 244, 245.5, 246.5, 247.5, 248, 249.5, 250, 251, 252, 252.5, 253.5, 254.5, 255,
++  256.5, 257, 258, 259, 260, 262.5, 263.5, 264, 265.5, 266, 267, 268, 270.5, 271,
++  272, 273.5, 274, 275, 276, 276.5, 277.5, 278, 279, 279.5, 281,
++  288, 288.5, 290, 291, 292, 293.5, 294.5, 295, 296, 297.5, 298, 299, 302.5, 303,
++  304, 305, 306, 307, 308, 309.5, 310.5, 311.5, 313, 314, 315, 318, 319,
++  320, 321, 322, 323, 324, 324.5, 325.5, 326.5, 327.5, 329, 329.5, 331, 334.5,
++  336, 337, 338, 339, 340, 341, 341.5, 343, 343.5, 345, 345.5, 346.5, 347.5, 350, 351,
++  352,
+ ];
+ const END = 358;
+ 
+@@ -30,7 +42,7 @@ const JUMPS = {
+ };
+ 
+ const GEMS = [6, 26, 45, 93.5, 109, 141, 174, 212, 283.8, 333];
+-const CROWNS = [100.5, 191, 287.3];
++const CROWNS = [100.75, 191, 287.3];
+ 
+ const within = (list, a, b) => list.filter((v) => v >= a && v < b).map((v) => v - a);
+ 
+@@ -64,6 +76,7 @@ export default {
+   ],
+ 
+   stage: "skyline",
++  grounds,
+   pyramid: "b",
+   peak: [30, 24],
+   faces: { first: "#ffe6ae", second: "#e98f6b", foot: "#fff3da" },
 diff --git a/main-site/js/levels/the-chaos.js b/main-site/js/levels/the-chaos.js
 index 30dfb4d..6a2bae8 100644
 --- a/main-site/js/levels/the-chaos.js
@@ -345,7 +1155,7 @@ index eedc591..b7bdf22 100644
      // With no next level, replay takes the wide spot.
      const last = shelf.next(current) === null;
 diff --git a/main-site/sw.js b/main-site/sw.js
-index 24c0453..bae9a9e 100644
+index 24c0453..897114b 100644
 --- a/main-site/sw.js
 +++ b/main-site/sw.js
 @@ -1,5 +1,5 @@
@@ -355,6 +1165,14 @@ index 24c0453..bae9a9e 100644
  const FONTS = "dancingline-fonts";
  const SOUNDS = "dancingline-sounds";
  
+@@ -118,6 +118,7 @@ const ASSETS = [
+   "/js/levels/the-racing.js",
+   "/js/levels/the-chaos.js",
+   "/js/game/skyline.js",
++  "/js/levels/skyline-ground.js",
+   "/js/game/skyline/above.js",
+   "/js/game/skyline/blocks.js",
+   "/js/game/skyline/harbour.js",
 diff --git a/tests/shelf.test.mjs b/tests/shelf.test.mjs
 index 32f5bc9..dde67ac 100644
 --- a/tests/shelf.test.mjs

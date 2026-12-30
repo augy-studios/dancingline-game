@@ -1,8 +1,8 @@
 diff --git a/main-site/js/game/indian/city.js b/main-site/js/game/indian/city.js
-index 466f3b5..875bc97 100644
+index 466f3b5..16480f1 100644
 --- a/main-site/js/game/indian/city.js
 +++ b/main-site/js/game/indian/city.js
-@@ -1,3 +1,426 @@
+@@ -1,3 +1,423 @@
 -// The city, beats 125 to 150.
 +// The city, beats 125.25 to 150, cut in all at once.
  
@@ -15,7 +15,7 @@ index 466f3b5..875bc97 100644
 +const R = Math.SQRT1_2;
 +const CUT = 125.249, GONE = 158;
 +// Ground is painted over this stretch of the world: x from, z from, width, depth
-+const X0 = 420, Z0 = 520, WIDE = 300, LONG = 320, SCALE = 5;
++const X0 = 420, Z0 = 520, WIDE = 300, LONG = 320, SCALE = 6;
 +// The road ends at the stepwell: this side of x, and short of this much up the screen
 +const EDGE_X = 625.6, EDGE_T = 969;
 +// A place as the inventory has it: `a` to screen left, `t` up the screen
@@ -23,29 +23,28 @@ index 466f3b5..875bc97 100644
 +
 +/* The layout, traced from the recording. Boxes are [x0, x1, z0, z1]. */
 +
-+const ROADS = [[470, 546, 624, 643], [545, 561, 590, 700], [545, 660, 650, 663], [480, 576, 697, 714], [612.5, 625.6, 720, 840]];
++const ROADS = [[480, 546, 628.4, 639.2], [547.6, 556.6, 590, 700], [556, 620, 655, 661.4], [480, 570, 699, 707], [612.5, 625.6, 720, 840]];
 +// The long avenue the line runs down, as [a from, a to, t from, t to]
-+const AVENUE = [-84.6, -69, 876, EDGE_T];
-+const GRASS = [[522, 560, 614.5, 624.5], [547, 565, 686, 696], [563, 571, 628, 648], [566, 620, 664.5, 668], [480, 540, 646, 650],
-+  [486, 545, 619, 624], [563, 590, 644, 648], [533, 544, 668, 694], [486, 570, 716, 719], [563, 567, 590, 610]];
++const AVENUE = [-83.4, -69.2, 876, EDGE_T];
++const GRASS = [[537, 545, 621, 626], [526, 535.5, 641, 646], [549.8, 552, 640, 647], [559, 567, 666, 674], [549, 556, 670, 675],
++  [561, 581, 662.6, 664], [520, 543, 653, 657], [500, 526, 640.6, 643], [560, 590, 649, 653], [533, 544, 668, 694], [486, 570, 716, 719]];
 +// Stripes across a road: [x, z, along x?, width of the road]
-+const ZEBRAS = [[548, 634.5, true, 15], [558.5, 656.5, true, 11], [553, 666, false, 14], [543, 634.5, true, 15]];
++const ZEBRAS = [[545, 633.8, true, 10], [552.1, 652.5, false, 9], [561, 658.2, true, 6], [552.1, 624.5, false, 9]];
 +// Tower blocks: [x0, x1, z0, z1, height]
 +const TOWERS = [
-+  [534, 560, 584, 611, 34], [574, 596, 584, 604, 46], [480, 508, 596, 620, 34], [494, 521, 646, 668, 42], [455, 484, 652, 676, 30],
-+  [508, 540, 667, 690, 26], [521, 543, 700, 718, 16], [578, 598, 664, 684, 18], [573, 597, 652, 662, 17], [604, 630, 622, 645, 40],
-+  [612, 640, 668, 692, 34], [488, 512, 722, 748, 38], [524, 548, 726, 750, 30], [450, 476, 600, 618, 26], [600, 626, 588, 612, 30],
-+  [536, 560, 556, 580, 40], [490, 520, 560, 588, 30], [470, 490, 690, 712, 30], [640, 664, 705, 730, 30],
-+  [592, 610, 753, 772, 44], [584, 606, 780, 802, 36], [596, 611, 812, 834, 46], [556, 580, 756, 782, 40],
++  [518, 529, 643, 654, 14], [505, 515, 611, 625, 16], [530, 540, 607, 621, 12], [556, 569, 607, 624, 15], [568.5, 579, 665, 675, 17],
++  [550, 564, 680, 691, 14], [527, 540, 662, 678, 13], [506, 522, 664, 684, 22], [573, 590, 627, 645, 18], [490, 505, 600, 622, 24],
++  [500, 516, 682, 696, 26], [528, 546, 718, 736, 26], [604, 618, 632, 650, 26], [592, 610, 753, 772, 44], [584, 606, 780, 802, 36],
++  [596, 611, 812, 834, 46], [556, 580, 756, 782, 40],
 +];
 +// Towers square to the avenue: [a0, a1, t0, t1, height]
 +const AVENUE_TOWERS = [
-+  [-66, -46, 893, 910, 52], [-67.5, -48, 913, 929, 40], [-66, -50, 932, 946, 48], [-68, -44, 950, 966, 34],
-+  [-106, -87, 934, 950, 38], [-104, -86, 953, 966, 30], [-112, -90, 884, 896, 30],
-+  [-44, -22, 905, 925, 36], [-42, -24, 938, 958, 30], [-132, -112, 915, 940, 34], [-128, -108, 955, 975, 28],
++  [-66, -55, 877, 889, 15], [-66, -50, 893, 910, 34], [-67, -51, 913, 929, 26], [-66, -50, 932, 946, 32], [-67, -48, 950, 966, 24],
++  [-95, -85.5, 882, 894, 12], [-104, -87, 934, 950, 24], [-103, -86, 953, 966, 20], [-116, -100, 884, 898, 22],
++  [-44, -22, 905, 925, 30], [-42, -24, 938, 958, 26], [-132, -112, 915, 940, 28], [-128, -108, 955, 975, 22],
 +];
 +// Flat white roofs with their raised rims, as L and U shapes
-+const BLOCKS = [[521, 536, 644.5, 655, 11], [527, 536, 655, 662, 11]];
++const BLOCKS = [[539.2, 542.4, 641.6, 649.4, 6], [534.5, 539.6, 645, 649.4, 6]];
 +
 +/* Traffic: [kind, from [x, z], to [x, z], beat it is at `from`, units a beat] */
 +
@@ -55,10 +54,10 @@ index 466f3b5..875bc97 100644
 +// Down the avenue towards the camera, and away up the other side
 +// (they start where the avenue ends: nothing drives over the drop)
 +for (const [first, kind] of [[132, "taxi"], [135, "taxi"], [139, "bus"], [143.5, "taxi"], [146, "taxi"], [149.5, "taxi"]]) {
-+  avenue(kind, -71.1, 963, 890, first, 4.5);
++  avenue(kind, -70.6, 963, 890, first, 4.5);
 +}
 +for (const [first, kind] of [[132.5, "taxi"], [135.2, "bus"], [137.6, "taxi"], [140, "bus"], [142.3, "taxi"], [144.5, "taxi"], [146.4, "taxi"]]) {
-+  avenue(kind, -82, 912, 965, first, 9);
++  avenue(kind, -82.6, 912, 965, first, 9);
 +}
 +// The road beside the stepwell, both ways
 +for (const [first, kind] of [[134, "taxi"], [139, "taxi"], [144, "bus"], [147, "taxi"], [151, "taxi"]]) {
@@ -66,19 +65,17 @@ index 466f3b5..875bc97 100644
 +  drive("taxi", [621.8, 830], [621.8, 743], first + 1.5, 7);
 +}
 +// The cross streets and the roads of the first blocks
-+drive("taxi", [556, 625.8], [478, 625.8], 115.5, 4.5);
-+drive("taxi", [536, 625.8], [470, 625.8], 114, 4);
-+drive("bus", [547.2, 628], [547.2, 594], 123.5, 3);
-+drive("taxi", [547.2, 680], [547.2, 592], 118.5, 5);
-+drive("bus", [559.8, 590], [559.8, 694], 109.5, 4);
-+drive("taxi", [559.8, 590], [559.8, 694], 116, 5);
-+drive("bus", [547.2, 696], [547.2, 653], 127.6, 4.5);
-+drive("taxi", [565, 653], [660, 653], 125.5, 4);
-+drive("taxi", [640, 660], [545, 660], 112.5, 5.5);
-+drive("bus", [660, 653], [566, 653], 128, 3);
-+drive("bus", [480, 710], [568, 710], 122, 4);
-+drive("taxi", [568, 701], [480, 701], 126, 5);
-+drive("bus", [500, 710], [568, 710], 133, 3);
++drive("taxi", [537, 628.8], [478, 628.8], 115.5, 4.5);
++drive("taxi", [532, 638.6], [480, 638.6], 114, 4);
++drive("bus", [547, 628], [547, 594], 123.5, 3);
++drive("taxi", [547, 680], [547, 592], 118.5, 5);
++drive("bus", [556.8, 590], [556.8, 628], 109.5, 4);
++drive("taxi", [547, 696], [547, 668], 127.6, 4.5);
++drive("taxi", [565, 655.6], [618, 655.6], 125.5, 4);
++drive("bus", [618, 660.4], [566, 660.4], 128, 3);
++drive("bus", [480, 705], [566, 705], 122, 4);
++drive("taxi", [566, 701], [480, 701], 126, 5);
++drive("bus", [500, 705], [566, 705], 133, 3);
 +drive("taxi", [480, 701], [545, 701], 129, 5);
 +
 +/* Building */
@@ -154,19 +151,19 @@ index 466f3b5..875bc97 100644
 +    g.fill();
 +    // White lines
 +    const line = "#f4f2f4";
-+    rect(478, 540, 630.7, 631.4, line);
-+    rect(478, 540, 639, 639.7, line);
++    rect(478, 541, 632.7, 633.1, line);
++    rect(478, 541, 636.8, 637.2, line);
 +    rect(618.7, 619.4, 724, 840, line);
-+    for (let z = 592; z < 690; z += 5) if (z < 622 || z > 668) rect(552.7, 553.3, z, z + 2.8, line);
-+    for (let x = 566; x < 655; x += 5) rect(x, x + 2.8, 656.2, 656.8, line);
-+    for (let x = 484; x < 572; x += 5) if (x < 540 || x > 566) rect(x, x + 2.8, 705.2, 705.8, line);
++    for (let z = 592; z < 690; z += 5) if (z < 622 || z > 668) rect(551.9, 552.3, z, z + 1.8, line);
++    for (let x = 566; x < 620; x += 4) rect(x, x + 1.8, 658, 658.4, line);
++    for (let x = 484; x < 572; x += 5) if (x < 540 || x > 566) rect(x, x + 1.8, 702.8, 703.2, line);
 +    for (let t = 898; t < t1 - 4; t += 6) slant(-77.1, -76.4, t, t + 3.2, line);
 +    // The stop line at the end
 +    slant(a0, a1, t1 - 1.4, t1 - 0.4, line);
 +    for (const [x, z, alongX, wide] of ZEBRAS) {
-+      for (let k = -wide / 2 + 1; k < wide / 2 - 0.5; k += 2) {
-+        if (alongX) rect(x - 2.6, x + 2.6, z + k - 0.5, z + k + 0.5, line);
-+        else rect(x + k - 0.5, x + k + 0.5, z - 2.6, z + 2.6, line);
++      for (let k = -wide / 2 + 0.6; k < wide / 2 - 0.3; k += 1.3) {
++        if (alongX) rect(x - 1.3, x + 1.3, z + k - 0.3, z + k + 0.3, line);
++        else rect(x + k - 0.3, x + k + 0.3, z - 1.3, z + 1.3, line);
 +      }
 +    }
 +    // Shadows, as one shape so they never double
@@ -223,7 +220,7 @@ index 466f3b5..875bc97 100644
 +      const [X, Z] = ring[(i + 1) % ring.length];
 +      let nx = Z - z, nz = x - X;
 +      if (nx * ((x + X) / 2 - cx) + nz * ((z + Z) / 2 - cz) < 0) [nx, nz] = [-nx, -nz];
-+      const long = Math.hypot(X - x, Z - z), across = Math.round(long / 4), high = Math.round((y1 - y0 - 1) / 4);
++      const long = Math.hypot(X - x, Z - z), across = Math.round(long / 2.6), high = Math.round((y1 - y0 - 1) / 2.6);
 +      const u = glazed && across > 1 ? [[0, 0], [across, 0], [across, high], [0, high]] : null;
 +      if (u) {
 +        const top = y0 + (y1 - y0 - 1);
@@ -239,13 +236,13 @@ index 466f3b5..875bc97 100644
 +  const block = (ring, h, glazed = true) => {
 +    walls(ring, 0, h, glazed);
 +    const cx = ring.reduce((t, p) => t + p[0], 0) / ring.length, cz = ring.reduce((t, p) => t + p[1], 0) / ring.length;
-+    const inner = ring.map(([x, z]) => [x - Math.sign(x - cx) * 1.6, z - Math.sign(z - cz) * 1.6]);
++    const inner = ring.map(([x, z]) => [x - Math.sign(x - cx) * 0.9, z - Math.sign(z - cz) * 0.9]);
 +    ring.forEach((p, i) => {
 +      const j = (i + 1) % ring.length;
-+      quad([p, ring[j], inner[j], inner[i]].map(([x, z]) => [x, h + 1.2, z]), "#fdfdfd");
++      quad([p, ring[j], inner[j], inner[i]].map(([x, z]) => [x, h + 0.6, z]), "#fdfdfd");
 +    });
-+    walls(ring, h, h + 1.2, false);
-+    walls(inner, h, h + 1.2, false);
++    walls(ring, h, h + 0.6, false);
++    walls(inner, h, h + 0.6, false);
 +    flat(inner, h, "#eeecf0");
 +  };
 +  // A low-poly dome
@@ -297,21 +294,21 @@ index 466f3b5..875bc97 100644
 +  };
 +  const ring = box(x0, x1, z0, z1);
 +  ring.forEach((p, i) => {
-+    arch(p, ring[(i + 1) % 4], 1, 6.5, h * 0.3);
-+    arch(p, ring[(i + 1) % 4], h * 0.68, 2.2, h * 0.12);
++    arch(p, ring[(i + 1) % 4], 0.6, 3.6, h * 0.35);
++    arch(p, ring[(i + 1) % 4], h * 0.68, 1.3, h * 0.12);
 +  });
 +  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = Math.min(x1 - x0, z1 - z0);
-+  s.block(box(cx - w * 0.28, cx + w * 0.28, cz - w * 0.28, cz + w * 0.28), h + 4, false);
-+  s.walls(Array.from({ length: 8 }, (_, i) => [cx + Math.cos(i * 0.785) * w * 0.22, cz + Math.sin(i * 0.785) * w * 0.22]), h + 4, h + 9, false);
-+  s.dome(cx, h + 9, cz, w * 0.23, w * 0.24);
++  s.block(box(cx - w * 0.28, cx + w * 0.28, cz - w * 0.28, cz + w * 0.28), h + 2, false);
++  s.walls(Array.from({ length: 8 }, (_, i) => [cx + Math.cos(i * 0.785) * w * 0.22, cz + Math.sin(i * 0.785) * w * 0.22]), h + 2, h + 4.5, false);
++  s.dome(cx, h + 4.5, cz, w * 0.23, w * 0.24);
 +  for (const [x, z] of ring) {
-+    const X = x + Math.sign(cx - x) * 3, Z = z + Math.sign(cz - z) * 3;
-+    s.walls(Array.from({ length: 6 }, (_, i) => [X + Math.cos(i * 1.047) * 2, Z + Math.sin(i * 1.047) * 2]), h, h + 6, false);
-+    s.dome(X, h + 6, Z, 2.3, 2.6);
++    const X = x + Math.sign(cx - x) * 2, Z = z + Math.sign(cz - z) * 2;
++    s.walls(Array.from({ length: 6 }, (_, i) => [X + Math.cos(i * 1.047) * 1.3, Z + Math.sin(i * 1.047) * 1.3]), h, h + 3, false);
++    s.dome(X, h + 3, Z, 1.5, 1.7);
 +  }
 +}
 +
-+const CIVICS = [[567, 593, 612, 648, 17], [-106, -88, 899, 930, 18]];
++const CIVICS = [[560, 572, 640, 653, 4.5], [-100, -86, 903, 928, 10]];
 +
 +function vehicle(kind) {
 +  const s = new Sculpt();
@@ -330,7 +327,7 @@ index 466f3b5..875bc97 100644
 +    block(0.6, 3, 4, 0.35, 2.2, "#b9c4a0", "#cfd8b4");
 +  }
 +  for (const x of kind === "taxi" ? [-1.5, 1.5] : [-2.8, 2.8]) block(x, 0.05, 1, 0.55, kind === "taxi" ? 2.8 : 3.6, "#2a222c");
-+  return s.geometry().scale(0.85, 0.85, 0.85);
++  return s.geometry().scale(0.55, 0.55, 0.55);
 +}
 +
 +export function city(kit) {
@@ -386,28 +383,28 @@ index 466f3b5..875bc97 100644
 +    s.block(turned(a0, a1, t0, t1), h, false);
 +    for (let t = t0 + 4; t < t1 - 2; t += 6) {
 +      const p = [t - 1.6, t + 1.6].map((v) => [wx(a1 + 0.15, v), wz(a1 + 0.15, v)]);
-+      s.quad([[p[0][0], 1, p[0][1]], [p[1][0], 1, p[1][1]], [p[1][0], 9, p[1][1]], [p[0][0], 9, p[0][1]]], "#2c3450");
-+      s.tri([[p[0][0], 9, p[0][1]], [p[1][0], 9, p[1][1]], [wx(a1 + 0.15, t), 11, wz(a1 + 0.15, t)]], "#2c3450");
++      s.quad([[p[0][0], 1, p[0][1]], [p[1][0], 1, p[1][1]], [p[1][0], 6, p[1][1]], [p[0][0], 6, p[0][1]]], "#2c3450");
++      s.tri([[p[0][0], 6, p[0][1]], [p[1][0], 6, p[1][1]], [wx(a1 + 0.15, t), 8, wz(a1 + 0.15, t)]], "#2c3450");
 +    }
-+    for (const [a, t, r] of [[(a0 + a1) / 2, (t0 + t1) / 2, 6], [a1 - 3, t0 + 4, 2.6], [a1 - 3, t1 - 4, 2.6]]) {
++    for (const [a, t, r] of [[(a0 + a1) / 2, (t0 + t1) / 2, 4], [a1 - 3, t0 + 4, 1.8], [a1 - 3, t1 - 4, 1.8]]) {
 +      const x = wx(a, t), z = wz(a, t);
 +      s.walls(Array.from({ length: 8 }, (_, i) => [x + Math.cos(i * 0.785) * r * 0.9, z + Math.sin(i * 0.785) * r * 0.9]), h, h + r, false);
 +      s.dome(x, h + r, z, r, r * 1.1);
 +    }
 +  }
 +  // Mint shop roofs on thin legs, and the green shelter
-+  for (const [x0, x1, z0, z1, y] of [[541.5, 546.2, 650, 662, 3.4], [563, 569.5, 669, 681, 3.4], [538, 544, 674, 684, 3]]) {
++  for (const [x0, x1, z0, z1, y] of [[544, 546.6, 644.4, 648, 2], [549, 553.6, 662, 664.2, 2], [562.8, 565.6, 666.2, 670.4, 2]]) {
 +    const ring = box(x0, x1, z0, z1);
-+    s.flat(ring, y + 0.5, "#b9f7ca");
-+    s.walls(ring, y, y + 0.5, false);
-+    for (const [x, z] of ring) s.walls(box(x - 0.2, x + 0.2, z - 0.2, z + 0.2), 0, y, false);
++    s.flat(ring, y + 0.3, "#b9f7ca");
++    s.walls(ring, y, y + 0.3, false);
++    for (const [x, z] of ring) s.walls(box(x - 0.12, x + 0.12, z - 0.12, z + 0.12), 0, y, false);
 +  }
 +  add(s.mesh(basic({ map: glass, vertexColors: true, side: 2 })));
 +
 +  // Little dark and white blocks by the crossings
-+  const spots = [[542, 648.5, 1], [543.5, 651, 0], [541.5, 654, 1], [564, 645, 0], [567, 647, 1], [565, 643, 0], [563.5, 669, 1], [565.5, 672, 0],
-+    [562.5, 675, 1], [566, 678, 0], [541, 668, 0], [543, 671, 1], [541.5, 694, 0], [544, 692, 1], [568, 622, 1], [570.5, 625, 0], [567.5, 628, 1]];
-+  const blocks = kit.cubes(CUT, GONE, spots.map(([x, z, white]) => ({ x, y: 0.2, z, size: 1.7, colour: white ? "#e8e4e8" : "#382a34" })));
++  const spots = [[554.8, 634.3, 1], [553.4, 637.1, 0], [547.8, 629.6, 0], [545.3, 642.9, 0], [546, 644.5, 1], [559.5, 665.5, 0],
++    [560.5, 668, 1], [558.8, 670, 0], [546.5, 652, 1], [545.5, 655, 0], [541, 668, 0], [543, 671, 1], [541.5, 694, 0]];
++  const blocks = kit.cubes(CUT, GONE, spots.map(([x, z, white]) => ({ x, y: 0.2, z, size: 0.8, colour: white ? "#e8e4e8" : "#382a34" })));
 +  blocks.castShadow = false;
 +
 +  // Taxis and buses
@@ -432,10 +429,10 @@ index 466f3b5..875bc97 100644
 +  }
 +}
 diff --git a/main-site/js/game/indian/stepwell.js b/main-site/js/game/indian/stepwell.js
-index 32460f7..6f7f4f6 100644
+index 32460f7..c174114 100644
 --- a/main-site/js/game/indian/stepwell.js
 +++ b/main-site/js/game/indian/stepwell.js
-@@ -1,3 +1,328 @@
+@@ -1,3 +1,329 @@
  // The stepwell, beats 149 to 188, and the second line that runs beside.
  
 -export function stepwell(kit) {}
@@ -520,7 +517,7 @@ index 32460f7..6f7f4f6 100644
 +/* Walls */
 +
 +// Rows of waves made of little flat blocks: along, up, along, down
-+const PERIOD = 6.4, PAIR = 3.2;
++const PERIOD = 8, PAIR = 4;
 +function lattice(ground, step, under) {
 +  const c = document.createElement("canvas");
 +  c.width = 256;
@@ -531,11 +528,11 @@ index 32460f7..6f7f4f6 100644
 +  const rise = [1, 1, 1, 1, 0.5, 0, -0.5, -1, -1, -1, -1, -1, -0.5, 0, 0.5, 1];
 +  // Two waves to a tile, each the other upside down, so they never touch
 +  [32, 96].forEach((middle, row) => rise.forEach((h, i) => {
-+    const x = i * 16, y = middle - 8 - (row ? -h : h) * 13;
++    const x = i * 16, y = middle - 8 - (row ? -h : h) * 18;
 +    g.fillStyle = under;
-+    g.fillRect(x, y + 12, 15, 7);
++    g.fillRect(x, y + 14, 15, 8);
 +    g.fillStyle = step;
-+    g.fillRect(x, y, 15, 13);
++    g.fillRect(x, y, 15, 15);
 +  }));
 +  const t = new CanvasTexture(c);
 +  t.colorSpace = SRGBColorSpace;
@@ -742,7 +739,8 @@ index 32460f7..6f7f4f6 100644
 +    meshes.forEach((mesh) => group.add(mesh));
 +    parts.push({ from: 147, to: 158, meshes });
 +    kit.move(147, 158, (beat, seconds) => {
-+      turn.makeRotationY(beat * 1.6).setPosition(p.x, p.y + 1.8 + Math.sin(seconds * 2) * 0.2, p.z);
++      const spin = world.calm ? 0.8 : beat * 1.6;
++      turn.makeRotationY(spin).setPosition(p.x, p.y + 1.8 + Math.sin(seconds * 2) * 0.2, p.z);
 +      let i = 0;
 +      for (const u of [-1, 1]) {
 +        for (const v of [-1, 1]) {
@@ -754,7 +752,7 @@ index 32460f7..6f7f4f6 100644
 +      put(heart, 0, -0.3, 0.2, 0, 0.6, 0.6, 0.5, turn);
 +      put(heart, 1, 0.3, 0.2, 0, 0.6, 0.6, 0.5, turn);
 +      put(heart, 2, 0, -0.2, 0, 0.7, 0.6, 0.5, turn);
-+      turn.makeRotationY(beat * 1.6).setPosition(p.x + 0.9, p.y - 0.3, p.z - 1.1);
++      turn.makeRotationY(spin).setPosition(p.x + 0.9, p.y - 0.3, p.z - 1.1);
 +      put(shadow, 0, 0, -0.1, -1, 2, 0.02, 0.2, turn);
 +      put(shadow, 1, 0, -0.1, 1, 2, 0.02, 0.2, turn);
 +      put(shadow, 2, -1, -0.1, 0, 0.2, 0.02, 2, turn);
@@ -766,10 +764,15 @@ index 32460f7..6f7f4f6 100644
 +  secondLine(kit, 149.5, 219.5);
 +}
 diff --git a/main-site/js/game/looks.js b/main-site/js/game/looks.js
-index 22d5cfd..cdae35e 100644
+index 22d5cfd..c3668ae 100644
 --- a/main-site/js/game/looks.js
 +++ b/main-site/js/game/looks.js
-@@ -239,7 +239,7 @@ Object.assign(LOOKS, {
+@@ -235,11 +235,11 @@ Object.assign(LOOKS, {
+     a: "#b0764e", b: "#ffffff", c: "#8a7882", sun: "#fff4ee", light: 2.2, sky2: 1.4,
+   },
+   city: {
+-    sky: "#f9f9fa", ground: "#d4d3d6", path: "#43373f", line: "#cf9870", ink: "#3a2a30", air: "#f4f3f5", fog: [30, 150],
++    sky: "#f9f9fa", ground: "#d4d3d6", path: "#43373f", line: "#cf9870", ink: "#3a2a30", air: "#f4f3f5", fog: [10, 100],
      a: "#cf9870", b: "#ffffff", c: "#6a5a66", sun: "#fff6f0", light: 2.2, sky2: 1.4,
    },
    stepwell: {
@@ -779,7 +782,7 @@ index 22d5cfd..cdae35e 100644
    },
    palace: {
 diff --git a/main-site/js/levels/the-indian-journey.js b/main-site/js/levels/the-indian-journey.js
-index 74af29c..35aa8fc 100644
+index 74af29c..0c6e852 100644
 --- a/main-site/js/levels/the-indian-journey.js
 +++ b/main-site/js/levels/the-indian-journey.js
 @@ -65,9 +65,15 @@ export default {
@@ -787,8 +790,8 @@ index 74af29c..35aa8fc 100644
    stage: "indian",
  
 +  // Marks set on the city's roof and pavement
-+  marks: { 6: { at: [540.3, 0.3, 645.6], turn: -1.7, size: 3, beat: at(130) }, 7: { at: [621.8, 0.3, 746], turn: -3.15, size: 2.6, beat: at(149) } },
-+  crownMarks: { 1: { at: [531.5, 12.3, 649], turn: 3.14, size: 1.5, beat: at(127.5) } },
++  marks: { 6: { at: [545.4, 0.3, 642.2], turn: -1.57, size: 2.4, beat: at(130) }, 7: { at: [621.8, 0.3, 746], turn: -3.15, size: 3, beat: at(149) } },
++  crownMarks: { 1: { at: [541.6, 7.1, 643], turn: 3.14, size: 0.9, beat: at(127.5) } },
 +
 +  // A shallow slab over the stepwell, full depth again in the garden
 +  slabs: [[at(149.8), 1.6], [at(188), null]],
@@ -808,3 +811,25 @@ index 74af29c..35aa8fc 100644
      { beat: at(188), look: "palace", over: 3 },
    ],
    // How the camera moves: beat, yaw, pitch, distance and how far it looks ahead.
+@@ -97,12 +103,15 @@ export default {
+     [104, 45, 42, 36], [106, 46, 50, 30], [108, 46, 50, 26], [110, 46, 49, 24], [112, 46, 47, 23], [114, 46, 40, 22],
+     [116, 45, 32, 19], [117.25, 44, 32, 18], [117.25, 48, 42, 34], [118, 55, 50, 38], [119, 68, 57, 41], [120, 73, 58,
+     42], [122, 90, 48, 44], [124, 104, 42, 46, 2], [124.875, 104, 42, 46, 2], [124.875, 55, 50, 40], [125.25, 55, 50,
+-    40], [125.25, 45, 62, 34], [128, 45, 64, 34], [130, 45, 64, 34], [132, 45, 62, 34], [133.25, 45, 60, 36], [134,
+-    45, 60, 48], [134.75, 45, 59, 40], [135.5, 45, 58, 50], [136.25, 45, 60, 39], [137.25, 45, 58, 49], [138.75, 45,
+-    60, 34], [140, 45, 63, 32], [142, 46, 63, 32], [144, 46, 62, 31], [146, 45, 56, 26], [148, 42, 50, 21], [150, 41,
+-    55, 19], [152, 45, 55, 20], [154, 40, 40, 16], [156, 26, 34, 14], [158, 12, 38, 13], [160, 9, 40, 13], [162, 11,
+-    33, 13], [164, 12, 50, 14], [166, 30, 56, 19], [168, 40, 52, 25], [170, 42, 50, 28], [172, 49, 56, 27], [174, 45,
+-    62, 24], [176, 45, 62, 24], [178, 45, 63, 26], [180, 45, 65, 28], [182, 45, 62, 28], [184, 45, 60, 28], [186, 43,
++    40], [125.25, 44, 66, 17], [126, 45, 66, 17], [127.5, 47, 62, 16.5], [128.5, 45, 72, 16.5], [130, 45, 74, 16.5], [132, 45,
++    74, 16.5], [133.5, 45, 72, 17], [134.25, 45, 64, 46], [134.75, 45, 64, 42], [135.5, 45, 60, 56], [136.25, 45, 66,
++    32], [137.25, 45, 60, 50], [138.75, 45, 68, 23], [140, 47, 74, 34], [141, 47, 75, 37], [142, 46, 73, 33], [143.5,
++    47, 74, 36], [145, 47, 80, 31], [146, 45, 75, 24], [147.5, 42, 75, 18], [149, 45, 78, 14], [150.5, 45, 72, 16],
++    [152, 44, 45, 16], [153, 42, 48, 19], [154, 39, 48, 20], [155, 33, 36, 16], [156, 20, 55, 16], [157.5, 8, 62, 16],
++    [159, 6, 45, 12], [160, 9, 30, 12], [161.5, 4, 62, 11.5], [163, 4, 55, 12], [164, 10, 74, 12.5], [165, 20, 82,
++    16], [166, 32, 72, 20], [167, 40, 42, 21, 2], [168.5, 41, 40, 26, 3], [170, 39, 32, 30, 5], [171, 42, 40, 29, 3],
++    [172.5, 41, 36, 32, 0], [173.5, 45, 58, 24], [175, 43, 72, 22], [176.5, 46, 50, 25, 1], [178, 45, 55, 30, 1],
++    [179.5, 45, 70, 36], [181, 45, 75, 40], [182.5, 44, 68, 36], [184, 43, 62, 32], [186, 43,
+     58, 29], [188, 42, 56, 25], [190, 44, 60, 30], [192, 45, 63, 33], [194, 45, 65, 34], [196, 45, 66, 35], [198, 45,
+     66, 35], [200, 45, 66, 35], [202, 45, 66, 35], [204, 45, 64, 35], [206, 45, 62, 34], [208, 45, 60, 33], [210, 45,
+     58, 33], [212, 45, 55, 32], [214, 45, 52, 31], [216, 45, 46, 30], [219, 45, 36, 30], [222, 45, 26, 32],

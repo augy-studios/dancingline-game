@@ -16,8 +16,8 @@ Audio and video never go into the repo. The songs are in the private Supabase bu
 
 Brief: `INDIAN.md`. What the recording shows, beat by beat: `inventory.md`. Video beats start 2.813 beats after the level's own.
 
-Joined here so far: farm and town, harbour, caves and station, garden and palace.
-Still in patches: city and stepwell. Fixes from the phone round are in `patches/p-*.patch`, on top of `main`; their brief is `PHONE.md`.
+All sections are joined here.
+Left: solid ground (`grounds`), last checks, a real preview picture. Fixes from the phone round are in `patches/p-*.patch`, on top of `main`; their brief is `PHONE.md`.
 
 `patches/i-*.patch` hold each section's latest state. To open one: check out `790c8fa`, apply `patches/ind-base.patch`, then the section's patch. When joining, keep one `marks` list in the level file and only the `flight` rows each section owns:
 
@@ -38,9 +38,9 @@ Left after joining: compare the whole level with the recording, check nothing hi
 - [ ] The Journey: ice sheets never overlap
 - [ ] The Journey, at the first boat: the last two turns come too late for the song
 - [ ] The Journey, about 90%: grass slab wide enough to hide the zigzag path, flowers open as the line passes
-- [ ] Skyline and Dazzling: turns follow the melody most of the time, the beat now and then
-- [ ] Skyline: buildings right after the first crown, and the clouds at the end, glide up and down smoothly
-- [ ] Skyline: the plane at the end faces the way it flies
+- [ ] Dazzling: turns follow the melody most of the time, the beat now and then (Skyline done)
+- [x] Skyline: buildings right after the first crown, and the clouds at the end, glide up and down smoothly
+- [x] Skyline: the plane at the end faces the way it flies
 - [ ] Dazzling: lanterns swing smoothly, and the path after them stays hidden until the fade to black
 - [ ] Every level tells a story from start to finish, like Skyline
 - [x] Levels listed by difficulty

@@ -243,11 +243,11 @@ Object.assign(LOOKS, {
     a: "#b0764e", b: "#ffffff", c: "#8a7882", sun: "#fff4ee", light: 2.2, sky2: 1.4,
   },
   city: {
-    sky: "#f9f9fa", ground: "#d4d3d6", path: "#43373f", line: "#cf9870", ink: "#3a2a30", air: "#f4f3f5", fog: [30, 150],
+    sky: "#f9f9fa", ground: "#d4d3d6", path: "#43373f", line: "#cf9870", ink: "#3a2a30", air: "#f4f3f5", fog: [10, 100],
     a: "#cf9870", b: "#ffffff", c: "#6a5a66", sun: "#fff6f0", light: 2.2, sky2: 1.4,
   },
   stepwell: {
-    sky: "#fafaf8", ground: "#e0d4b8", path: "#8f5a52", line: "#d29a6c", ink: "#3a2a30", air: "#fafaf8", fog: [30, 150], deep: "#9fb4b0", shallow: "#e4e9e5",
+    sky: "#fafaf8", ground: "#e0d4b8", path: "#8f5a52", line: "#d29a6c", ink: "#3a2a30", air: "#fafaf8", fog: [8, 80], deep: "#9fb4b0", shallow: "#e4e9e5",
     a: "#d29a6c", b: "#ffffff", c: "#745a52", sun: "#fff2da", light: 2.2, sky2: 1.4,
   },
   palace: {

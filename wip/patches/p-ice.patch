@@ -1,7 +1,16 @@
 diff --git a/main-site/README.md b/main-site/README.md
-index dd85c38..4b06a1e 100644
+index dd85c38..4da6a5a 100644
 --- a/main-site/README.md
 +++ b/main-site/README.md
+@@ -19,7 +19,7 @@ The Dancing Line Fan-made PWA.
+ | `js/game/looks.js`, `js/game/lines.js` | Scene palettes and line styles |
+ | `js/game/decals.js`, `effects.js` | Percentages and crowns on the path, glows, puffs and splashes |
+ | `js/game/piano.js`, `chaos.js`, `journey.js`, `racing.js` | Scenery for The Piano, The Chaos, The Journey and The Racing |
+-| `js/game/journey/` | The Journey's sections, one file each, and `kit.js`, which they all build with |
++| `js/game/journey/` | The Journey's sections, one file each, `kit.js`, which they all build with, and `shapes-ice.js`, the shapes of the ice, sea and desert that the rules also use |
+ | `js/game/skyline.js`, `js/game/skyline/` | Scenery for Skyline: its sections, `show.js` for what bursts and flies all the way through, `kit.js`, which they build with, `live.js`, which moves buildings in the vertex shader, and `models.js`, which loads its models |
+ | `models/skyline/kit.bin` | Boats, trains and a plane for Skyline, see "Models" below |
+ | `js/game/dazzling.js` | Scenery for Dazzling |
 @@ -183,6 +183,7 @@ The rest of the file:
  - `checks`: `true` for a black and white pyramid
  - `gem`: colour of the gems
@@ -60,10 +69,35 @@ index 2b24a33..47a4b27 100644
              <p class="made-note glass" id="madeNote" role="status" hidden></p>
  
 diff --git a/main-site/js/game/ground.js b/main-site/js/game/ground.js
-index b5133b1..334ec16 100644
+index b5133b1..03e26ed 100644
 --- a/main-site/js/game/ground.js
 +++ b/main-site/js/game/ground.js
-@@ -483,6 +483,25 @@ function racing(level) {
+@@ -1,6 +1,7 @@
+ // The ground beside a path, and everything solid that stands on it. No drawing here:
+ // the rules use this to see what the line hits, and the scenery draws the same shapes.
+ 
++import { bearSheet, BEARS, BEAR_TOP, separate } from "./journey/shapes-ice.js";
+ import { DIRS, EXIT, mulberry32, pointAt } from "./level.js";
+ 
+ const R = Math.SQRT1_2;
+@@ -266,6 +267,7 @@ function journey(level) {
+   };
+   const tall = mulberry32(level.def.seed + 1);
+   const out = [
++    ...BEARS.flatMap((bear) => place("floe", bearSheet(bear), BEAR_TOP, -99, 64, { bear: true })),
+     ...FLOES.flatMap((p) => place("floe", p, 0.75 + tall() * 0.3)),
+     ...SHORES.flatMap(([side, edge]) => edge.slice(1).flatMap(([h, a], i) => {
+       const [g, b] = edge[i], far = side > 0 ? 60 : -100;
+@@ -299,7 +301,7 @@ function journey(level) {
+     add("rock", { beat: 98, crown: true }, [[-3.4, -7], [0.8, -5.4], [3.4, 1], [1.8, 7.4], [-2.4, 8], [-4, 0.6]]
+       .map(([a, d]) => { const p = beside(98, 9 + a, 0.5 + d); return [p.x, p.z]; }), 2.2, 80, 126),
+   ];
+-  return out;
++  return separate(out);
+ }
+ 
+ /* The Racing: kerbs, banks, cubes and cars */
+@@ -483,6 +485,25 @@ function racing(level) {
  const SOLIDS = { journey, racing };
  
  // Everything solid beside the path of a level: a list, with `cars` for the ones that move.
@@ -89,6 +123,785 @@ index b5133b1..334ec16 100644
  export const solidsOf = (level) => SOLIDS[level.def.stage]?.(level) ?? [];
  
  // Whether a point is in something solid at a beat.
+diff --git a/main-site/js/game/journey/desert.js b/main-site/js/game/journey/desert.js
+index f91b77e..f6828ea 100644
+--- a/main-site/js/game/journey/desert.js
++++ b/main-site/js/game/journey/desert.js
+@@ -4,7 +4,8 @@ import { Matrix4, Mesh, PlaneGeometry, Quaternion, Vector3 } from "../../../vend
+ import { area } from "../ground.js";
+ import * as props from "../props.js";
+ import { mixed, rgb, Sculpt, shade } from "../sculpt.js";
+-import { ease, FIRST, glow } from "./kit.js";
++import { ease, glow } from "./kit.js";
++import { BALLS, BANK, CACTI, desertRocks, duneAt, duneFoot, DUNES, SAND_LOW, WALL } from "./shapes-ice.js";
+ 
+ const SAND = "#ffc05c", RIDGE = "#ffcc70", LEE = "#efb055";
+ const MESA = "#ffa45c", MESA_SHADE = "#e08a50", MESA_LOW = "#c87442";
+@@ -12,82 +13,8 @@ const STONE = "#d9bc8e", STONE_SIDE = "#bd9f79", STONE_LOW = "#927653", IRON = "
+ const R = Math.SQRT1_2;
+ const SUN = new Vector3(23, 26, -13).normalize().toArray();
+ 
+-// The causeway under the path: [across, height]
+-const BANK = [[13, -1.04], [6, -0.08], [0, -0.06], [-5.6, -0.08], [-9, -1.04]];
+-
+-// Rock slabs traced over the recording: [beat, foot, [[across, ahead, top], ...]]
+-const MESAS = [
+-  [145, -1.3, [[-3.1,1.0,0.9],[-8.3,1.9,0.9],[-5.5,-4.7,0.9],[-4.0,-3.3,0.9],[-1.1,-1.5,0.9]]],
+-  [146, -1.3, [[1.1,-0.5,0.7],[-1.3,1.3,0.7],[-2.1,-1.9,0.7],[-0.0,-2.5,0.7]]],
+-  [144, -1.3, [[1.9,1.4,0.4],[0.1,1.7,0.4],[-1.1,-0.4,0.4],[0.4,-1.5,0.4]]],
+-  [145, -1.3, [[8.6,2.0,0.8],[3.9,10.1,0.8],[1.0,6.5,0.8],[4.4,-0.7,0.8]]],
+-  [156, -1.3, [[20.0,8.4,1.2],[7.0,24.2,1.2],[0.9,-2.2,1.2],[1.1,-11.0,1.2],[8.2,-11.0,1.2],[12.8,-4.0,1.2]]],
+-  [156, 1.0, [[14.8,0.2,3.0],[4.9,12.7,3.0],[2.6,-3.9,3.0],[10.2,-6.5,3.0]]],
+-  [152, -1.3, [[9.0,1.0,0.6],[5.2,7.0,0.6],[0.3,2.9,0.6],[-1.3,-2.3,0.6],[1.3,-5.0,0.6],[3.6,-6.2,0.6],[5.4,-3.8,0.6]]],
+-  [152, 0.4, [[4.2,-2.5,2.0],[3.2,1.8,2.0],[0.6,-0.1,2.0],[-0.1,-2.3,2.0],[2.1,-4.6,2.0]]],
+-  [148, -1.3, [[-3.5,4.0,1.4],[-6.1,5.2,1.4],[-10.0,3.1,1.4],[-8.2,0.5,1.4],[-7.0,-0.8,1.4],[-3.8,-0.3,1.4],[-3.5,1.1,1.4]]],
+-  [148, 1.2, [[-4.9,2.3,3.0],[-8.0,1.7,3.0],[-6.0,-0.2,3.0],[-4.4,-0.1,3.0]]],
+-  [148, 1.2, [[-3.9,3.1,2.4],[-5.1,3.0,2.4],[-4.2,-0.3,2.4],[-3.3,-0.3,2.4]]],
+-  [148, -1.3, [[7.3,0.8,1.2],[2.8,-0.5,2.4],[3.2,-3.3,1.6],[8.2,-3.6,0.7]]],
+-  [148, -1.3, [[1.2,-0.4,0.9],[-0.1,1.3,0.9],[-1.3,-0.0,0.9],[-0.1,-1.1,0.9]]],
+-  [150, -1.3, [[-1.4,1.5,0.8],[-5.3,-1.3,0.8],[-4.6,-2.7,0.8],[-1.2,-0.4,0.8]]],
+-  [151, -1.3, [[-1.2,8.2,1.0],[-7.1,4.2,1.0],[-6.3,-2.7,1.0],[-2.9,-1.5,1.0]]],
+-  [152, -1.3, [[8.9,0.5,0.9],[4.1,4.5,0.9],[-0.0,-0.2,0.9],[1.7,-2.4,0.9],[2.4,-3.1,0.9],[5.2,-3.1,0.9]]],
+-  [152, 0.7, [[4.8,-1.9,2.0],[3.0,1.5,2.0],[0.5,0.2,2.0],[2.8,-2.7,2.0]]],
+-  [153, -1.3, [[3.1,0.9,1.3],[1.8,2.7,1.3],[0.1,-0.8,1.3],[1.6,-1.6,1.3]]],
+-  [151, -1.3, [[-0.7,2.7,0.7],[-5.5,5.1,0.7],[-4.4,0.3,0.7],[-1.5,0.0,0.7]]],
+-  [153, -1.3, [[-1.6,-1.0,1.2],[-4.1,2.0,1.2],[-4.8,-1.2,1.2],[-2.9,-3.2,1.2]]],
+-  [152, -1.3, [[-2.3,2.9,0.5],[-3.9,4.4,0.5],[-4.3,1.5,0.5],[-2.9,0.3,0.5]]],
+-  [154, -1.3, [[-0.6,0.1,0.2],[-2.6,1.8,0.2],[-3.2,-0.6,0.2],[-1.4,-1.5,0.2]]],
+-  [156, -1.3, [[-1.9,-1.5,0.2],[-6.1,2.4,0.2],[-5.7,-2.5,0.2],[-2.4,-4.6,0.2]]],
+-  [163, -1.3, [[11.8,3.1,0.4],[6.2,9.1,0.4],[3.7,-6.3,0.4],[8.0,-9.0,0.4]]],
+-  [157, -1.3, [[10.2,-9.9,1.0],[22.2,7.9,1.0],[7.7,18.5,1.0],[3.7,5.5,1.0],[2.8,-4.2,1.0],[7.4,-9.5,1.0]]],
+-  [157, 0.8, [[10.9,-5.1,3.0],[14.6,0.2,3.6],[5.3,7.1,3.6],[3.2,1.3,3.0],[5.4,-0.4,2.6]]],
+-  [160, -1.3, [[10.4,8.1,1.0],[3.5,4.3,1.0],[-1.1,-1.5,1.0],[2.1,-5.4,1.0],[5.4,-3.6,1.0]]],
+-  [165, -1.3, [[19.5,8.4,0.8],[6.9,13.3,0.8],[4.6,-4.3,0.8],[13.4,-5.8,0.8]]],
+-  [156, -1.3, [[-0.8,0.8,0.4],[-3.2,2.5,0.4],[-4.4,0.8,0.4],[-2.0,-0.8,0.4]]],
+-  [155, -1.3, [[-0.0,0.6,0.6],[-1.8,1.4,0.6],[-2.7,-1.0,0.6],[-1.0,-2.4,0.6]]],
+-  [155, -1.3, [[-2.6,1.3,0.2],[-5.9,1.5,0.2],[-4.9,-1.3,0.2],[-3.4,-0.8,0.2]]],
+-  [156, -1.3, [[5.6,-0.8,5.6],[5.7,0.4,5.6],[3.2,4.7,5.6],[1.4,1.4,5.6],[1.3,-1.6,5.6],[3.7,-2.3,5.6]]],
+-  [155, -1.3, [[8.9,3.0,3.0],[3.4,4.5,3.0],[1.2,3.0,3.0],[1.0,1.3,3.0],[1.2,-0.7,3.0],[4.0,-0.8,3.0]]],
+-  [159, -1.3, [[9.0,3.2,2.2],[3.9,3.2,2.2],[1.3,-1.1,2.2],[2.2,-3.2,2.2],[5.9,-2.4,2.2]]],
+-  [157, -1.3, [[5.6,4.2,1.6],[2.6,2.7,1.6],[0.8,-1.7,1.6],[2.6,-2.7,1.6],[4.5,-1.0,1.6]]],
+-  [156, -1.3, [[-0.9,-0.3,0.3],[-3.1,1.4,0.3],[-4.1,0.3,0.3],[-1.5,-2.2,0.3]]],
+-  [157, -1.3, [[-3.2,0.7,0.4],[-5.8,-0.2,0.4],[-4.4,-2.5,0.4],[-3.0,-1.8,0.4]]],
+-  [159, -1.3, [[0.3,-1.4,0.2],[-2.8,1.5,0.2],[-3.4,-1.6,0.2],[-0.6,-3.6,0.2]]],
+-  [161, -1.3, [[12.3,1.7,2.6],[12.0,5.0,3.2],[4.7,6.6,2.6],[4.4,3.7,2.0],[9.4,2.3,2.2],[8.5,-1.1,2.0]]],
+-  [165, -0.1, [[8.1,6.6,1.7],[4.4,9.6,1.7],[1.9,-4.1,1.7],[4.1,-4.8,1.7]]],
+-  [165, -1.3, [[16.7,5.6,1.0],[9.6,7.0,1.0],[5.3,0.2,1.0],[10.1,-0.8,1.0]]],
+-  [167, -0.1, [[8.1,0.6,1.8],[5.6,1.8,1.8],[2.2,-4.3,1.8],[4.3,-4.9,1.8]]],
+-  [168, -0.1, [[4.7,1.0,1.0],[0.9,1.4,1.0],[0.0,-1.9,1.0],[2.7,-2.8,1.0]]],
+-  [165, -1.3, [[14.4,1.6,1.6],[9.3,4.0,2.8],[7.1,5.2,1.8],[5.0,2.3,0.8],[11.0,-0.7,0.8]]],
+-];
+-
+-// The navy wall, traced too: [beat of its face, depth, tone, [[across, height], ...]]
+-const WALL = [
+-  [167, 5, 0, [[-7.2,2.5],[-15.5,1.6],[-19.6,0.7],[-24.5,-2.5],[-26.0,-4.8],[-27.7,-18.2],[-19.0,-19.0],[-10.9,-12.0]]],
+-  [168.5, 4, 1, [[-5.1,7.8],[-10.1,7.4],[-15.0,6.4],[-15.6,0.1],[-6.9,1.1]]],
+-  [166.6, 0.8, 0, [[-4.9,4.8],[-5.9,5.0],[-7.2,4.3],[-8.9,-14.6],[-7.8,-26.6],[-5.9,-18.5]]],
+-  [166.8, 1, 1, [[-3.0,3.6],[-4.4,3.7],[-5.3,-4.4],[-3.5,-8.4],[-2.8,-2.3]]],
+-  [167.5, 2, 1, [[-2.2,-0.2],[-3.4,3.2],[-5.2,3.4],[-5.5,-0.3],[-3.4,-1.6]]],
+-  [170, 3, 0, [[5.2,-4.4],[0.8,-1.3],[-4.8,-2.2],[-4.0,-6.9],[0.3,-5.6]]],
+-  [169.5, 1.5, 1, [[3.4,-1.7],[0.2,3.2],[-0.5,2.1],[2.1,-2.2]]],
+-  [167.5, 4, 2, [[-9.5,-8.0],[-18.2,-16.8],[-17.6,-34.3],[-11.9,-45.0],[-8.2,-26.1]]],
+-  [173, 5, 3, [[22.2,21.5],[8.5,21.5],[7.4,-17.9],[21.7,-11.7]]],
+-  [174, 5, 4, [[9.1,22.7],[-5.8,22.7],[-8.2,-6.9],[9.0,-20.1]]],
+-];
+-
+-// [beat, across, ahead, tall, lean across, lean ahead, the beat it sprouts]
+-const CACTI = [
+-  [137, 4.3, 0.4, 5.8, 0, 0, 137.07], [138, -3.4, 0, 6.8, 0, 0, 137.67], [140, 3.4, 0.4, 4.6, 0.3, 0.45, 138.1],
+-  [142, -4.8, -1.6, 6.6, 0, 0, 138.6], [141, -5.8, -2, 7.8, 0.12, 0, 140.5], [142, -3.3, 0.2, 6.4, -0.05, 0.15, 141],
+-  [141, 5, 3.3, 4.2, 0.1, 0, 141.5], [142, 3.1, 1, 5.4, 0.1, -0.05, 141.8], [145, 3, -0.8, 5.8, 0.1, 0, 142],
+-  [145, 4.3, 0.2, 5.3, 0, 0, 142.5], [146, -4.2, 1, 5.2, 0, 0, 143], [142, 2.3, 0.5, 6.2, 0.6, -0.3, 142.5],
+-  [143, 6.4, 0, 5, 0.9, 1.3, 143.5], [143, -5.2, 0.8, 7, -4.5, 1.8, 143.6],
+-];
+-
+ export function desert(kit) {
+-  const { rand, pick, any, centre, beside, part, cut, move, loose, parts, group, world, level, solid, basic } = kit;
++  const { rand, centre, beside, part, move, loose, parts, group, world, level, solid, basic } = kit;
+ 
+   const spot3 = (b, across, ahead, y) => {
+     const p = beside(b, across, ahead);
+@@ -110,31 +37,7 @@ export function desert(kit) {
+     up(s, a, c, d, colour, far, far);
+   };
+ 
+-  // Cuts an outline of [x, y, z] back to one side of a line.
+-  const clip = (poly, nx, nz, d) => {
+-    const out = [];
+-    poly.forEach((a, i) => {
+-      const b = poly[(i + 1) % poly.length];
+-      const da = a[0] * nx + a[2] * nz - d, db = b[0] * nx + b[2] * nz - d;
+-      if (da <= 0) out.push(a);
+-      if (da * db < 0) out.push(a.map((v, j) => v + ((b[j] - v) * da) / (da - db)));
+-    });
+-    return out;
+-  };
+   const flat = (p) => p.map((v) => [v[0], v[2]]);
+-  // Raised rock never reaches over the path.
+-  const offPath = (poly) => {
+-    for (const t of level.tiles) {
+-      const gap = 0.6;
+-      const sides = [[1, 0, t.x0 - gap], [-1, 0, -t.x1 - gap], [0, 1, t.z0 - gap], [0, -1, -t.z1 - gap]];
+-      if (sides.some(([x, z, d]) => clip(poly, -x, -z, -d).length < 3)) continue;
+-      poly = sides.map((c) => clip(poly, ...c)).filter((c) => c.length > 2)
+-        .sort((a, b) => Math.abs(area(flat(b))) - Math.abs(area(flat(a))))[0] ?? [];
+-      if (!poly.length) break;
+-    }
+-    return poly;
+-  };
+-
+   // A flat rock: a faceted top, a sharp chamfer and sides down to its foot.
+   const slab = (s, top, foot, { colour = MESA, edge = 0.4, flare = 0.5 } = {}) => {
+     if (top.length < 3) return;
+@@ -162,16 +65,7 @@ export function desert(kit) {
+   /* Sand */
+ 
+   part(123.5, 169.6, (s) => {
+-    // Uneven only well away from the path
+     const a = centre(124), end = centre(167), drop = centre(160.5), step = 7;
+-    const height = (x, z) => {
+-      let far = Infinity;
+-      for (let b = 120; b < 176; b += 2) {
+-        const p = centre(b);
+-        far = Math.min(far, Math.hypot(p.x - x, p.z - z));
+-      }
+-      return -1.05 + Math.max(0, far - 24) * 0.08 * (Math.sin(x * 0.07 + 1) + Math.sin(z * 0.09) + 0.4);
+-    };
+     const X0 = a.x - 60, Z0 = a.z - 60, N = 34;
+     for (let i = 0; i < N; i++) {
+       for (let j = 0; j < N; j++) {
+@@ -180,7 +74,7 @@ export function desert(kit) {
+         // Nothing right of the path where the chasm begins
+         const mx = x + step / 2 - drop.x, mz = z + step / 2 - drop.z;
+         if ((mx + mz) * R > 0 && (mx - mz) * R < 2) continue;
+-        const p = (u, w) => [x + u * step, height(x + u * step, z + w * step), z + w * step];
++        const p = (u, w) => [x + u * step, SAND_LOW, z + w * step];
+         s.quad(p(0, 1), p(1, 1), p(1, 0), p(0, 0), SAND);
+       }
+     }
+@@ -195,54 +89,27 @@ export function desert(kit) {
+       });
+     }
+     // Big dunes with sharp crests: lit beyond, shaded this side
+-    for (const crest of [
+-      [[152, 8, 0, 0.6], [152, 16, -4, 2.6], [152, 30, -7, 1.6], [152, 44, -6, 0.2]],
+-      [[149, -13, 10, 0.3], [150, -22, 10, 2.6], [155, -32, 8, 3.4], [161, -40, 2, 0.4]],
+-      [[140, 20, 4, 0.3], [144, 24, -2, 2.6], [149, 17, -3, 1.8], [153, 13, 4, 0.2]],
+-      [[140, -11, 1, 0.1], [142, -19, -5, 2.4], [143, -30, -9, 0.6]],
+-      [[136, 36, -8, 0.6], [136, 23, 0, 2.6], [139, 15, 4, 0.2]],
+-      [[154, -9, 0, 0.1], [156, -17, -1, 1.8], [158, -28, 0, 2.4], [159, -34, 0, 0.4]],
+-    ]) {
+-      const at = crest.map(([b, across, ahead, h]) => spot3(b, across, ahead, -1.04 + h * 0.6));
+-      const skirt = (p, k) => [p[0] + k * R, -1.05, p[2] + k * R];
++    for (const crest of DUNES) {
++      const at = crest.map(([b, across, ahead, h]) => {
++        const c = duneAt(across, ahead, h);
++        return spot3(b, c.across, c.ahead, c.y);
++      });
++      const skirt = (p, k) => [p[0] + k * R, SAND_LOW, p[2] + k * R];
+       for (let i = 1; i < at.length; i++) {
+         const a = at[i - 1], c = at[i];
+-        sheet(s, a, c, skirt(c, -3 - (c[1] + 1) * 3), skirt(a, -3 - (a[1] + 1) * 3), mixed(LEE, SAND, 0.1), mixed(LEE, SAND, 0.7));
+-        sheet(s, a, c, skirt(c, 3 + (c[1] + 1) * 4), skirt(a, 3 + (a[1] + 1) * 4), mixed(RIDGE, SAND, 0.6), SAND);
++        sheet(s, a, c, skirt(c, duneFoot(c[1])[0]), skirt(a, duneFoot(a[1])[0]), mixed(LEE, SAND, 0.1), mixed(LEE, SAND, 0.7));
++        sheet(s, a, c, skirt(c, duneFoot(c[1])[1]), skirt(a, duneFoot(a[1])[1]), mixed(RIDGE, SAND, 0.6), SAND);
+       }
+     }
+   });
+ 
+   /* Rock */
+ 
+-  part(136, 172, (s) => {
+-    for (const [b, foot, rim] of MESAS) {
+-      const top = rim.map(([across, ahead, y]) => spot3(b, across, ahead, y));
+-      slab(s, offPath(top), foot, { edge: foot > -1 ? 0.25 : 0.4, flare: foot > -1 ? 0.2 : 0.5 });
+-    }
+-    // Loose rocks further off, into the haze
+-    for (const c of cut(150, 166, { size: 6, reach: 13, gap: 1.8 })) {
+-      if (Math.abs(c.across) < 5 || rand() < (c.beat < 160 ? 0.72 : 0.6) || c.across < -9) continue;
+-      const tall = pick(-0.4, 1.4);
+-      slab(s, offPath(c.poly.map(([x, z]) => [x, tall + pick(-0.4, 0.4), z])), -1.3, { colour: any([MESA, "#f89a55", "#ffad68"]) });
+-    }
+-  });
+-  // From 160 the tops of the rock carry the path: orange right up to it and just under it.
+-  part(148, 170, (s) => {
+-    for (const t of level.tiles) {
+-      const b = t.beat - FIRST;
+-      if (b < 159 || b >= 169) continue;
+-      const wide = b < 160 ? 0.4 : 1;
+-      // Left of the screen is +x and -z, where the rock spreads furthest.
+-      const x0 = t.x0 - pick(0.3, 0.9), x1 = t.x1 + pick(1.5, 5) * wide;
+-      const z0 = t.z0 - pick(1.5, 5) * wide, z1 = t.z1 + pick(0.3, 0.9);
+-      const y = () => pick(-0.12, -0.05);
+-      slab(s, [
+-        [x0, y(), z0 + pick(0, 1)], [(x0 + x1) / 2, y(), z0 - pick(0, 1.2)], [x1, y(), z0 + pick(0, 1.5)],
+-        [x1 + pick(0, 1.2), y(), (z0 + z1) / 2], [x1 - pick(0, 1), y(), z1], [x0 + pick(0, 0.5), y(), z1],
+-      ], -14, { colour: any([MESA, "#ff9e58", "#ffaa63"]), edge: 0.2, flare: -0.1 });
+-    }
+-  });
++  const rocks = (s, carry) => {
++    for (const r of desertRocks(level)) if (Boolean(r.carry) === carry) slab(s, r.top, r.foot, r);
++  };
++  part(136, 172, (s) => { rocks(s, false); });
++  part(148, 170, (s) => { rocks(s, true); });
+ 
+   /* The ruins */
+ 
+@@ -354,7 +221,7 @@ export function desert(kit) {
+     });
+   }
+   part(139, 153, (s) => {
+-    for (const [b, across, ahead, wide] of [[142, 7.8, -0.5, 1], [141, 7.5, 0.5, 0.8], [143, 6, 2, 0.9], [144, 8.5, -1, 1], [145, -5.5, 1, 0.8]]) {
++    for (const [b, across, ahead, wide] of BALLS) {
+       s.at({ ...beside(b, across, ahead), y: groundAt(across) + wide * 0.4 }, () => s.rock(rand, wide, wide, wide, "#b4bd3e", { rough: 0.06, low: "#5c6a26" }));
+     }
+   });
+diff --git a/main-site/js/game/journey/ice.js b/main-site/js/game/journey/ice.js
+index a23879f..09ab03e 100644
+--- a/main-site/js/game/journey/ice.js
++++ b/main-site/js/game/journey/ice.js
+@@ -4,6 +4,7 @@ import { BufferGeometry, Color, Float32BufferAttribute, IcosahedronGeometry, Mes
+ import * as props from "../props.js";
+ import { Sculpt } from "../sculpt.js";
+ import { ease, FIRST, glow } from "./kit.js";
++import { BEAR_SPEED, BEAR_TOP, BEAR_WALK, BEARS, shipAt, SHIP_BEATS, SHIP_TURN, SHIPS } from "./shapes-ice.js";
+ 
+ const SNOW = "#f8fdff", GREY = "#a9b0b5", CYAN = "#19b3c9", ICE = "#46cdec";
+ const WALKERS = 5; // feet per bear and its body
+@@ -107,7 +108,7 @@ export function ice(kit) {
+ 
+   // Every other beat one floe beside the way comes up from under the water
+   const rising = new Map();
+-  const free = () => of("floe").filter((f) => !rising.has(f));
++  const free = () => of("floe").filter((f) => !rising.has(f) && !f.bear);
+   // The first few are where the recording has them
+   [[-27, 46], [-39.5, 50], [-26.5, 64], [-34, 67]].forEach(([across, ahead], i) => {
+     const p = at(across, ahead), far = (f) => Math.hypot(f.x - p.x, f.z - p.z);
+@@ -137,9 +138,9 @@ export function ice(kit) {
+   });
+   part(-20, 64, () => {
+     const s = new Sculpt();
+-    for (const c of of("berg")) berg(s, c.poly, c.top, 1.06);
++    for (const c of of("berg")) berg(s, c.poly, c.top, c.grow);
+     // The wall ahead, split by a channel
+-    for (const c of of("wall")) berg(s, c.poly, c.top, pick(0.97, 1.05));
++    for (const c of of("wall")) berg(s, c.poly, c.top, c.grow ?? 1.03);
+     return [s.mesh(icy, false)];
+   });
+ 
+@@ -185,9 +186,9 @@ export function ice(kit) {
+   });
+ 
+   // A polar bear and her cub, walking along the floe
+-  part(8, 52, () => {
++  part(...BEAR_WALK, () => {
+     const meshes = [];
+-    [[-13, 132, 1.55, 0, 5 * Math.PI / 4 - 0.15], [-28.5, 128, 0.65, 1.2, 5 * Math.PI / 4 - 0.5]].forEach(([across, ahead, size, phase, face]) => {
++    BEARS.forEach(([across, ahead, size, phase, face]) => {
+       const bear = [new Sculpt(), ...Array.from({ length: WALKERS - 1 }, () => new Sculpt())];
+       props.bearBody(bear[0], rand);
+       bear.slice(1).forEach((s) => props.bearLeg(s));
+@@ -195,15 +196,15 @@ export function ice(kit) {
+       meshes.push(...made);
+       const p = at(across, ahead);
+       const fx = Math.cos(face), fz = -Math.sin(face);
+-      move(8, 52, (b, t) => {
+-        const gone = (b - 24) * 0.14;
++      move(...BEAR_WALK, (b, t) => {
++        const gone = (b - 24) * BEAR_SPEED;
+         const X = p.x + fx * gone, Z = p.z + fz * gone;
+-        made[0].position.set(X, 0.95 + Math.abs(Math.sin(t * 2.6 + phase)) * 0.08 * size, Z);
++        made[0].position.set(X, BEAR_TOP + Math.sin(t * 2.6 + phase) ** 2 * 0.06 * size, Z);
+         made[0].rotation.y = face;
+         made[0].scale.setScalar(size);
+         [[1.4, 0.7], [1.4, -0.7], [-1.5, 0.7], [-1.5, -0.7]].forEach(([lx, lz], i) => {
+           const leg = made[i + 1];
+-          leg.position.set(X + (fx * lx + fz * lz) * size, 0.95 + 1.5 * size, Z + (fz * lx - fx * lz) * size);
++          leg.position.set(X + (fx * lx + fz * lz) * size, BEAR_TOP + 1.5 * size, Z + (fz * lx - fx * lz) * size);
+           leg.rotation.order = "YXZ";
+           leg.rotation.y = face;
+           leg.rotation.z = Math.sin(t * 2.6 + phase + (i % 3 === 0 ? 0 : Math.PI)) * 0.32;
+@@ -245,20 +246,17 @@ export function ice(kit) {
+   });
+ 
+   // Two sailing ships making way beside the line
+-  [[-21, 278], [-9, 324]].forEach(([across, ahead], i) => part(56, 104, () => {
++  SHIPS.forEach((way, i) => part(...SHIP_BEATS, () => {
+     const s = new Sculpt();
+     props.ship(s, rand);
+-    const p = at(across, ahead);
+-    const mesh = loose(s, p.x, -0.9, p.z, 0.14);
++    const [x, z] = shipAt(way, way.there);
++    const mesh = loose(s, x, -0.9, z, SHIP_TURN);
+     mesh.rotation.order = "YXZ";
+-    bob(mesh, 56, 104, -0.9, i * 2);
+-    // How far it still has to sail: [across, ahead] a beat, until it gets to its place
+-    const [dx, dz, there] = i ? [1.15, 0.65, 94] : [1.25, 1.15, 80];
+-    move(56, 104, (b) => {
+-      const left = Math.max(0, Math.min(i ? 12 : 14, there - b));
+-      const q = (across - left * dx) * R, r = (ahead - left * dz) * R;
+-      mesh.position.x = r + q;
+-      mesh.position.z = r - q;
++    bob(mesh, ...SHIP_BEATS, -0.9, i * 2);
++    move(...SHIP_BEATS, (b) => {
++      const [X, Z] = shipAt(way, b);
++      mesh.position.x = X;
++      mesh.position.z = Z;
+     });
+     return [mesh];
+   }));
+diff --git a/main-site/js/game/journey/shapes-ice.js b/main-site/js/game/journey/shapes-ice.js
+new file mode 100644
+index 0000000..2edc4df
+--- /dev/null
++++ b/main-site/js/game/journey/shapes-ice.js
+@@ -0,0 +1,446 @@
++// The Journey from the ice to the desert: the shapes both the scenery and the rules use. No drawing here.
++
++import { around, area, pieces } from "../ground.js";
++import { mulberry32 } from "../level.js";
++
++const FIRST = 11.6325, R = Math.SQRT1_2;
++const at = (across, ahead) => [(ahead + across) * R, (ahead - across) * R];
++const middle = (p) => p.reduce((t, c) => [t[0] + c[0] / p.length, t[1] + c[1] / p.length], [0, 0]);
++
++/* Ice sheets */
++
++export const ICE_KINDS = ["shore", "wall", "berg", "floe", "drift"];
++export const ICE_GAP = 0.9; // open water between two sheets
++const WIDER = { berg: 1.06, wall: 1.03, floe: 1.02, drift: 1.02, shore: 1 };
++
++// A sheet as wide as it is drawn
++export function outline(c) {
++  const k = c.grow ?? WIDER[c.kind] ?? 1, [x, z] = middle(c.poly);
++  return c.poly.map(([a, b]) => [x + (a - x) * k, z + (b - z) * k]);
++}
++
++function clip(poly, nx, nz, d) {
++  const out = [];
++  poly.forEach((a, i) => {
++    const b = poly[(i + 1) % poly.length];
++    const da = a[0] * nx + a[1] * nz - d, db = b[0] * nx + b[1] * nz - d;
++    if (da <= 0) out.push(a);
++    if (da * db < 0) out.push(a.map((v, j) => v + ((b[j] - v) * da) / (da - db)));
++  });
++  return out;
++}
++
++// The smallest convex outline round some points
++function hull(points) {
++  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
++  const half = (list) => list.reduce((h, c) => {
++    while (h.length > 1) {
++      const [a, b] = h.slice(-2);
++      if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0) break;
++      h.pop();
++    }
++    h.push(c);
++    return h;
++  }, []).slice(0, -1);
++  return [...half(p), ...half([...p].reverse())];
++}
++
++// Each edge of an outline as [nx, nz, d], facing out
++const edges = (p) => {
++  const way = Math.sign(area(p));
++  return p.flatMap(([x, z], i) => {
++    const [X, Z] = p[(i + 1) % p.length], len = Math.hypot(X - x, Z - z);
++    if (len < 0.01) return [];
++    const nx = ((Z - z) / len) * way, nz = ((x - X) / len) * way;
++    return [[nx, nz, nx * x + nz * z]];
++  });
++};
++
++// How much open water lies between two convex outlines, less than 0 if they cross
++export function water(a, b) {
++  let most = -Infinity;
++  for (const [p, q] of [[a, b], [b, a]]) {
++    for (const [nx, nz, d] of edges(p)) most = Math.max(most, Math.min(...q.map(([x, z]) => nx * x + nz * z - d)));
++  }
++  return most;
++}
++
++// Trims each sheet, and each rock after them, so it floats clear of the ones before.
++export function separate(solids) {
++  const bears = (s) => (s.bear ? 0 : 1);
++  const order = [...ICE_KINDS.slice(0, 1), "bear", ...ICE_KINDS.slice(1), "rock", "crag"];
++  const rank = (s) => order.indexOf(bears(s) ? s.kind : "bear");
++  const sheets = [...solids].sort((a, b) => rank(a) - rank(b));
++  // No sheet lies in the way of a ship
++  const placed = SHIPS.map((ship) => ({
++    kind: "ship", from: SHIP_BEATS[0] + FIRST, to: SHIP_BEATS[1] + FIRST,
++    poly: hull(SHIP_BEATS.flatMap((b) => put(...shipAt(ship, b), SHIP_TURN, HULL))),
++  })), gone = new Set();
++  for (const s of sheets) {
++    const rock = s.kind === "rock" || s.kind === "crag";
++    const wide = s.grow ?? WIDER[s.kind] ?? 1;
++    let poly = s.poly;
++    const [x, z] = middle(poly);
++    const pad = Math.max(0, wide - 1) * Math.max(...poly.map(([a, b]) => Math.hypot(a - x, b - z)));
++    for (const o of placed) {
++      // Rocks are only kept off the ice
++      if (o.kind === "ship" && s.kind !== "drift") continue;
++      if (rock && (o.kind === "rock" || o.kind === "crag")) continue;
++      // Each shelf is one long sheet
++      if (s.kind === "shore" && o.kind === "shore" && s.side === o.side) continue;
++      if (s.from >= o.to || o.from >= s.to || poly.length < 3) continue;
++      const other = outline(o);
++      if (water(outline({ ...s, poly }), other) >= ICE_GAP) continue;
++      const cuts = edges(other).map(([nx, nz, d]) => clip(poly, -nx, -nz, -(d + ICE_GAP + pad))).filter((c) => c.length > 2);
++      poly = cuts.sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0] ?? [];
++    }
++    if (poly.length < 3 || Math.abs(area(poly)) < 4) {
++      gone.add(s);
++      continue;
++    }
++    if (poly !== s.poly) {
++      const xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]), [mx, mz] = middle(poly);
++      Object.assign(s, {
++        poly, way: Math.sign(area(poly)), size: Math.abs(area(poly)), x: mx, z: mz,
++        x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs),
++      });
++    }
++    placed.push(s);
++  }
++  return solids.filter((s) => !gone.has(s));
++}
++
++/* Polar bears, each on a sheet of its own */
++
++// [across, ahead] at beat 24, size, step in its walk, which way it faces
++export const BEARS = [[-13, 132, 1.55, 0, 5 * Math.PI / 4 - 0.15], [-34, 124, 0.65, 1.2, 5 * Math.PI / 4 - 0.5]];
++export const BEAR_WALK = [8, 52], BEAR_SPEED = 0.14, BEAR_TOP = 0.95;
++
++// The ground a bear covers at a beat
++export function bearFeet([across, ahead, size, , face], beat) {
++  const [x, z] = at(across, ahead), fx = Math.cos(face), fz = -Math.sin(face), gone = (beat - 24) * BEAR_SPEED;
++  return [[-2.7, 0], [-2.2, -1.3], [2, -1.3], [4.7, -0.3], [4.7, 0.3], [2, 1.3], [-2.2, 1.3]]
++    .map(([a, b]) => [x + fx * (gone + a * size) + fz * b * size, z + fz * (gone + a * size) - fx * b * size]);
++}
++
++// The sheet under a bear's whole walk, as [across, ahead]
++export const bearSheet = (bear) => BEAR_WALK.flatMap((beat) => {
++  const feet = bearFeet(bear, beat), [x, z] = middle(feet);
++  return feet.map(([a, b]) => {
++    const k = 1 + 0.8 / (Math.hypot(a - x, b - z) || 1);
++    const X = x + (a - x) * k, Z = z + (b - z) * k;
++    return [(X - Z) * R, (X + Z) * R];
++  });
++});
++
++/* The two sailing ships */
++
++// Its place, how far it sails a beat, the beat it gets there and how many beats it takes
++export const SHIPS = [
++  { across: -21, ahead: 278, dx: 1.25, dz: 1.15, there: 80, far: 14 },
++  { across: -9, ahead: 324, dx: 1.15, dz: 0.65, there: 94, far: 12 },
++];
++export const SHIP_BEATS = [56, 104], SHIP_TURN = 0.14;
++
++export function shipAt({ across, ahead, dx, dz, there, far }, beat) {
++  const left = Math.max(0, Math.min(far, there - beat));
++  return at(across - left * dx, ahead - left * dz);
++}
++
++// An outline drawn around its own middle, turned and put down
++const put = (x, z, ry, pts) => {
++  const c = Math.cos(ry), s = Math.sin(ry);
++  return pts.map(([a, b]) => [x + a * c + b * s, z - a * s + b * c]);
++};
++const box = (w, d) => [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
++const round = (r) => Array.from({ length: 8 }, (_, i) => [Math.cos((i / 8) * 6.2832) * r, Math.sin((i / 8) * 6.2832) * r]);
++const HULL = [[-9, -2.1], [-5, -2.8], [3, -2.6], [8, -1.3], [10.2, 0], [8, 1.3], [3, 2.6], [-5, 2.8], [-9, 2.1]];
++
++/* The desert */
++
++// The causeway under the path: [across, height]
++export const BANK = [[13, -1.04], [6, -0.08], [0, -0.06], [-5.6, -0.08], [-9, -1.04]];
++export const SAND_LOW = -1.05;
++
++// Big dunes: [beat, across, ahead, height] along each crest
++export const DUNES = [
++  [[152, 8, 0, 0.6], [152, 16, -4, 2.6], [152, 30, -7, 1.6], [152, 44, -6, 0.2]],
++  [[149, -13, 10, 0.3], [150, -22, 10, 2.6], [155, -32, 8, 3.4], [161, -40, 2, 0.4]],
++  [[140, 20, 4, 0.3], [144, 24, -2, 2.6], [149, 17, -3, 1.8], [153, 13, 4, 0.2]],
++  [[140, -11, 1, 0.1], [142, -19, -5, 2.4], [143, -30, -9, 0.6]],
++  [[136, 36, -8, 0.6], [136, 23, 0, 2.6], [139, 15, 4, 0.2]],
++  [[154, -9, 0, 0.1], [156, -17, -1, 1.8], [158, -28, 0, 2.4], [159, -34, 0, 0.4]],
++];
++export const duneAt = (across, ahead, h) => ({ across, ahead, y: -1.04 + h * 0.6 });
++// How far the two faces of a crest reach, along the diagonal
++export const duneFoot = (y) => [-3 - (y + 1) * 3, 3 + (y + 1) * 4];
++
++// Rock slabs traced over the recording: [beat, foot, [[across, ahead, top], ...]]
++export const MESAS = [
++  [145, -1.3, [[-3.1,1.0,0.9],[-8.3,1.9,0.9],[-5.5,-4.7,0.9],[-4.0,-3.3,0.9],[-1.1,-1.5,0.9]]],
++  [146, -1.3, [[1.1,-0.5,0.7],[-1.3,1.3,0.7],[-2.1,-1.9,0.7],[-0.0,-2.5,0.7]]],
++  [144, -1.3, [[1.9,1.4,0.4],[0.1,1.7,0.4],[-1.1,-0.4,0.4],[0.4,-1.5,0.4]]],
++  [145, -1.3, [[8.6,2.0,0.8],[3.9,10.1,0.8],[1.0,6.5,0.8],[4.4,-0.7,0.8]]],
++  [156, -1.3, [[20.0,8.4,1.2],[7.0,24.2,1.2],[0.9,-2.2,1.2],[1.1,-11.0,1.2],[8.2,-11.0,1.2],[12.8,-4.0,1.2]]],
++  [156, 1.0, [[14.8,0.2,3.0],[4.9,12.7,3.0],[2.6,-3.9,3.0],[10.2,-6.5,3.0]]],
++  [152, -1.3, [[9.0,1.0,0.6],[5.2,7.0,0.6],[0.3,2.9,0.6],[-1.3,-2.3,0.6],[1.3,-5.0,0.6],[3.6,-6.2,0.6],[5.4,-3.8,0.6]]],
++  [152, 0.4, [[4.2,-2.5,2.0],[3.2,1.8,2.0],[0.6,-0.1,2.0],[-0.1,-2.3,2.0],[2.1,-4.6,2.0]]],
++  [148, -1.3, [[-3.5,4.0,1.4],[-6.1,5.2,1.4],[-10.0,3.1,1.4],[-8.2,0.5,1.4],[-7.0,-0.8,1.4],[-3.8,-0.3,1.4],[-3.5,1.1,1.4]]],
++  [148, 1.2, [[-4.9,2.3,3.0],[-8.0,1.7,3.0],[-6.0,-0.2,3.0],[-4.4,-0.1,3.0]]],
++  [148, 1.2, [[-3.9,3.1,2.4],[-5.1,3.0,2.4],[-4.2,-0.3,2.4],[-3.3,-0.3,2.4]]],
++  [148, -1.3, [[7.3,0.8,1.2],[2.8,-0.5,2.4],[3.2,-3.3,1.6],[8.2,-3.6,0.7]]],
++  [148, -1.3, [[1.2,-0.4,0.9],[-0.1,1.3,0.9],[-1.3,-0.0,0.9],[-0.1,-1.1,0.9]]],
++  [150, -1.3, [[-1.4,1.5,0.8],[-5.3,-1.3,0.8],[-4.6,-2.7,0.8],[-1.2,-0.4,0.8]]],
++  [151, -1.3, [[-1.2,8.2,1.0],[-7.1,4.2,1.0],[-6.3,-2.7,1.0],[-2.9,-1.5,1.0]]],
++  [152, -1.3, [[8.9,0.5,0.9],[4.1,4.5,0.9],[-0.0,-0.2,0.9],[1.7,-2.4,0.9],[2.4,-3.1,0.9],[5.2,-3.1,0.9]]],
++  [152, 0.7, [[4.8,-1.9,2.0],[3.0,1.5,2.0],[0.5,0.2,2.0],[2.8,-2.7,2.0]]],
++  [153, -1.3, [[3.1,0.9,1.3],[1.8,2.7,1.3],[0.1,-0.8,1.3],[1.6,-1.6,1.3]]],
++  [151, -1.3, [[-0.7,2.7,0.7],[-5.5,5.1,0.7],[-4.4,0.3,0.7],[-1.5,0.0,0.7]]],
++  [153, -1.3, [[-1.6,-1.0,1.2],[-4.1,2.0,1.2],[-4.8,-1.2,1.2],[-2.9,-3.2,1.2]]],
++  [152, -1.3, [[-2.3,2.9,0.5],[-3.9,4.4,0.5],[-4.3,1.5,0.5],[-2.9,0.3,0.5]]],
++  [154, -1.3, [[-0.6,0.1,0.2],[-2.6,1.8,0.2],[-3.2,-0.6,0.2],[-1.4,-1.5,0.2]]],
++  [156, -1.3, [[-1.9,-1.5,0.2],[-6.1,2.4,0.2],[-5.7,-2.5,0.2],[-2.4,-4.6,0.2]]],
++  [163, -1.3, [[11.8,3.1,0.4],[6.2,9.1,0.4],[3.7,-6.3,0.4],[8.0,-9.0,0.4]]],
++  [157, -1.3, [[10.2,-9.9,1.0],[22.2,7.9,1.0],[7.7,18.5,1.0],[3.7,5.5,1.0],[2.8,-4.2,1.0],[7.4,-9.5,1.0]]],
++  [157, 0.8, [[10.9,-5.1,3.0],[14.6,0.2,3.6],[5.3,7.1,3.6],[3.2,1.3,3.0],[5.4,-0.4,2.6]]],
++  [160, -1.3, [[10.4,8.1,1.0],[3.5,4.3,1.0],[-1.1,-1.5,1.0],[2.1,-5.4,1.0],[5.4,-3.6,1.0]]],
++  [165, -1.3, [[19.5,8.4,0.8],[6.9,13.3,0.8],[4.6,-4.3,0.8],[13.4,-5.8,0.8]]],
++  [156, -1.3, [[-0.8,0.8,0.4],[-3.2,2.5,0.4],[-4.4,0.8,0.4],[-2.0,-0.8,0.4]]],
++  [155, -1.3, [[-0.0,0.6,0.6],[-1.8,1.4,0.6],[-2.7,-1.0,0.6],[-1.0,-2.4,0.6]]],
++  [155, -1.3, [[-2.6,1.3,0.2],[-5.9,1.5,0.2],[-4.9,-1.3,0.2],[-3.4,-0.8,0.2]]],
++  [156, -1.3, [[5.6,-0.8,5.6],[5.7,0.4,5.6],[3.2,4.7,5.6],[1.4,1.4,5.6],[1.3,-1.6,5.6],[3.7,-2.3,5.6]]],
++  [155, -1.3, [[8.9,3.0,3.0],[3.4,4.5,3.0],[1.2,3.0,3.0],[1.0,1.3,3.0],[1.2,-0.7,3.0],[4.0,-0.8,3.0]]],
++  [159, -1.3, [[9.0,3.2,2.2],[3.9,3.2,2.2],[1.3,-1.1,2.2],[2.2,-3.2,2.2],[5.9,-2.4,2.2]]],
++  [157, -1.3, [[5.6,4.2,1.6],[2.6,2.7,1.6],[0.8,-1.7,1.6],[2.6,-2.7,1.6],[4.5,-1.0,1.6]]],
++  [156, -1.3, [[-0.9,-0.3,0.3],[-3.1,1.4,0.3],[-4.1,0.3,0.3],[-1.5,-2.2,0.3]]],
++  [157, -1.3, [[-3.2,0.7,0.4],[-5.8,-0.2,0.4],[-4.4,-2.5,0.4],[-3.0,-1.8,0.4]]],
++  [159, -1.3, [[0.3,-1.4,0.2],[-2.8,1.5,0.2],[-3.4,-1.6,0.2],[-0.6,-3.6,0.2]]],
++  [161, -1.3, [[12.3,1.7,2.6],[12.0,5.0,3.2],[4.7,6.6,2.6],[4.4,3.7,2.0],[9.4,2.3,2.2],[8.5,-1.1,2.0]]],
++  [165, -0.1, [[8.1,6.6,1.7],[4.4,9.6,1.7],[1.9,-4.1,1.7],[4.1,-4.8,1.7]]],
++  [165, -1.3, [[16.7,5.6,1.0],[9.6,7.0,1.0],[5.3,0.2,1.0],[10.1,-0.8,1.0]]],
++  [167, -0.1, [[8.1,0.6,1.8],[5.6,1.8,1.8],[2.2,-4.3,1.8],[4.3,-4.9,1.8]]],
++  [168, -0.1, [[4.7,1.0,1.0],[0.9,1.4,1.0],[0.0,-1.9,1.0],[2.7,-2.8,1.0]]],
++  [165, -1.3, [[14.4,1.6,1.6],[9.3,4.0,2.8],[7.1,5.2,1.8],[5.0,2.3,0.8],[11.0,-0.7,0.8]]],
++];
++
++// Raised rock never reaches over the path.
++function offPath(level, poly, gap) {
++  const flat = (p) => p.map((v) => [v[0], v[2]]);
++  const cut = (p, nx, nz, d) => {
++    const out = [];
++    p.forEach((a, i) => {
++      const b = p[(i + 1) % p.length];
++      const da = a[0] * nx + a[2] * nz - d, db = b[0] * nx + b[2] * nz - d;
++      if (da <= 0) out.push(a);
++      if (da * db < 0) out.push(a.map((v, j) => v + ((b[j] - v) * da) / (da - db)));
++    });
++    return out;
++  };
++  for (const t of level.tiles) {
++    const sides = [[1, 0, t.x0 - gap], [-1, 0, -t.x1 - gap], [0, 1, t.z0 - gap], [0, -1, -t.z1 - gap]];
++    if (sides.some(([x, z, d]) => cut(poly, -x, -z, -d).length < 3)) continue;
++    poly = sides.map((c) => cut(poly, ...c)).filter((c) => c.length > 2)
++      .sort((a, b) => Math.abs(area(flat(b))) - Math.abs(area(flat(a))))[0] ?? [];
++    if (!poly.length) break;
++  }
++  return poly;
++}
++
++// Every rock of the desert: { top: [[x, y, z]], foot, edge, flare, colour }, `carry` for those under the path
++const made = new WeakMap();
++export function desertRocks(level) {
++  if (made.has(level)) return made.get(level);
++  const rand = mulberry32(level.def.seed + 211);
++  const pick = (a, b) => a + rand() * (b - a);
++  const any = (list) => list[Math.floor(rand() * list.length)];
++  const { beside } = around(level, FIRST);
++  const out = [];
++  for (const [b, foot, rim] of MESAS) {
++    const edge = foot > -1 ? 0.25 : 0.4;
++    const top = rim.map(([across, ahead, y]) => {
++      const p = beside(b, across, ahead);
++      return [p.x, y, p.z];
++    });
++    out.push({ top: offPath(level, top, 0.8 + edge), foot, edge, flare: foot > -1 ? 0.2 : 0.5 });
++  }
++  // Loose rocks further off, into the haze
++  for (const c of pieces(level, { first: FIRST, from: 150, to: 166, size: 6, reach: 13, gap: 1.8, rand })) {
++    if (c.beat <= 150 || c.beat >= 166 || Math.abs(c.across) < 5 || rand() < (c.beat < 160 ? 0.72 : 0.6) || c.across < -9) continue;
++    const tall = pick(-0.4, 1.4);
++    const top = c.poly.map(([x, z]) => [x, tall + pick(-0.4, 0.4), z]);
++    out.push({ top: offPath(level, top, 1.2), foot: -1.3, edge: 0.4, flare: 0.5, colour: any(["#ffa45c", "#f89a55", "#ffad68"]) });
++  }
++  // From 160 the tops of the rock carry the path: orange right up to it and just under it.
++  for (const t of level.tiles) {
++    const b = t.beat - FIRST;
++    if (b < 159 || b >= 169) continue;
++    const wide = b < 160 ? 0.4 : 1;
++    // Left of the screen is +x and -z, where the rock spreads furthest.
++    const x0 = t.x0 - pick(0.3, 0.9), x1 = t.x1 + pick(1.5, 5) * wide;
++    const z0 = t.z0 - pick(1.5, 5) * wide, z1 = t.z1 + pick(0.3, 0.9);
++    const y = () => pick(-0.12, -0.05);
++    const top = [
++      [x0, y(), z0 + pick(0, 1)], [(x0 + x1) / 2, y(), z0 - pick(0, 1.2)], [x1, y(), z0 + pick(0, 1.5)],
++      [x1 + pick(0, 1.2), y(), (z0 + z1) / 2], [x1 - pick(0, 1), y(), z1], [x0 + pick(0, 0.5), y(), z1],
++    ];
++    out.push({ top, foot: -14, edge: 0.2, flare: -0.1, colour: any(["#ffa45c", "#ff9e58", "#ffaa63"]), carry: true });
++  }
++  const list = out.filter((r) => r.top.length > 2);
++  made.set(level, list);
++  return list;
++}
++
++// An outline pushed out from its middle
++const spread = (pts, by) => {
++  const [x, z] = middle(pts);
++  return pts.map(([a, b]) => {
++    const k = 1 + by / (Math.hypot(a - x, b - z) || 1);
++    return [x + (a - x) * k, z + (b - z) * k];
++  });
++};
++
++/* What holds the line up or stops it, beside the path */
++
++export function iceGrounds(level) {
++  const out = [];
++  const { spot, centre, beside } = around(level, FIRST);
++  const add = (pts, top, from, to, bottom = top - 3) => out.push({ pts, top, bottom, from: from + FIRST, to: to + FIRST });
++
++  // Ice and black rock, as trimmed
++  for (const s of level.solids) {
++    if ([...ICE_KINDS, "rock", "crag"].includes(s.kind)) out.push({ pts: s.poly, top: s.top, bottom: -3, from: s.from, to: s.to });
++  }
++  for (const [i, ship] of SHIPS.entries()) {
++    for (let b = SHIP_BEATS[0]; b < SHIP_BEATS[1];) {
++      const next = b >= ship.there ? SHIP_BEATS[1] : b + 0.25;
++      add(put(...shipAt(ship, (b + Math.min(next, ship.there)) / 2), SHIP_TURN, HULL), 2.4, b, next, -3);
++      b = next;
++    }
++  }
++  // Wreckage and the rocks tumbling in the storm
++  add(put(290.3, 284, (-3 * Math.PI) / 4, box(7.2, 3.5)), 2.5, 106, 126, -2);
++  add(put(305.2, 291, (-3 * Math.PI) / 4, box(5.4, 3)), 2.5, 106, 126, -2);
++  for (const [b, across, ahead] of [[115, -17, 2], [117, -21, 5], [118, -15, 9]]) {
++    const p = beside(b, across, ahead);
++    add(put(p.x, p.z, 0, round(1.3)), 1.6, 108, 126, -2);
++  }
++
++  // Sand: flat far and wide, then the causeway and its sides in small steps
++  const a = centre(124), end = centre(167), drop = centre(160.5), step = 7;
++  const X0 = a.x - 60, Z0 = a.z - 60, N = 34;
++  for (let i = 0; i < N; i++) {
++    let run = null;
++    for (let j = 0; j <= N; j++) {
++      const x = X0 + i * step, z = Z0 + j * step;
++      const mx = x + step / 2 - drop.x, mz = z + step / 2 - drop.z;
++      const sand = j < N && (x + z - end.x - end.z) * R <= 0 && !((mx + mz) * R > 0 && (mx - mz) * R < 2);
++      if (sand) run ??= z;
++      else if (run !== null) {
++        add([[x, run], [x + step, run], [x + step, z], [x, z]], SAND_LOW + 0.06, 124, 168);
++        run = null;
++      }
++    }
++  }
++  const lane = (b, from, to) => {
++    const p = centre(b), q = centre(b + 1);
++    return [[p.x + from * R, p.z - from * R], [q.x + from * R, q.z - from * R], [q.x + to * R, q.z - to * R], [p.x + to * R, p.z - to * R]];
++  };
++  const STEPS = 5;
++  for (let b = 124; b < 163; b++) {
++    add(lane(b, BANK[1][0], b >= 160 ? BANK[2][0] : BANK[3][0]), BANK[2][1], 124, 168);
++    for (const [high, low] of b >= 160 ? [[1, 0]] : [[1, 0], [3, 4]]) {
++      const [a0, y0] = BANK[high], [a1, y1] = BANK[low];
++      for (let k = 0; k < STEPS; k++) add(lane(b, a0 + ((a1 - a0) * k) / STEPS, a0 + ((a1 - a0) * (k + 1)) / STEPS), y0 + ((y1 - y0) * (k + 0.5)) / STEPS, 124, 168);
++    }
++  }
++
++  // Dunes, in steps the line can run up
++  for (const crest of DUNES) {
++    const line = crest.map(([b, across, ahead, h]) => {
++      const d = duneAt(across, ahead, h), p = beside(b, d.across, d.ahead);
++      return [p.x, d.y, p.z];
++    });
++    for (let i = 1; i < line.length; i++) {
++      const [p, q] = [line[i - 1], line[i]];
++      for (let h = SAND_LOW + 0.2; h < Math.max(p[1], q[1]); h += 0.2) {
++        const cut = (h - p[1]) / (q[1] - p[1] || 1);
++        const t = [p[1] > h ? 0 : cut, q[1] > h ? 1 : cut];
++        const face = (k, side) => {
++          const x = p[0] + (q[0] - p[0]) * k, y = p[1] + (q[1] - p[1]) * k, z = p[2] + (q[2] - p[2]) * k;
++          const over = (duneFoot(y)[side] * Math.max(0, y - h)) / (y - SAND_LOW);
++          return [x + over * R, z + over * R];
++        };
++        add([face(t[0], 0), face(t[1], 0), face(t[1], 1), face(t[0], 1)], h, 124, 168);
++      }
++    }
++  }
++
++  // Rock slabs, as wide as they are where the line would meet them
++  const windows = (r) => (r.carry ? [148, 170] : [136, 172]);
++  for (const r of desertRocks(level)) {
++    const top = r.top.reduce((t, p) => t + p[1] / r.top.length, 0), lip = top - r.edge * 1.1;
++    const low = r.flare * Math.max(0, Math.min(1, (lip + 0.06) / (lip - r.foot || 1)));
++    add(spread(r.top.map((p) => [p[0], p[2]]), r.edge + low), top - 0.02, ...windows(r), r.foot - 1);
++  }
++
++  // The ruins
++  const DIAG = -Math.PI / 4;
++  const stand = (b, across, ahead, ry, pts, top, from = 123.5, to = 146, bottom = -2) => {
++    const p = beside(b, across, ahead);
++    add(put(p.x, p.z, ry, pts), top, from, to, bottom);
++  };
++  for (const [b, across, ahead, ry] of [[132, -6.3, 0.8, 0.3], [131, 7.3, -1.2, 0.5], [128, 2.6, 0.5, 0.2], [136.5, -11, 6, 1]]) stand(b, across, ahead, ry, box(2.7, 2.7), 2.5);
++  stand(127.6, 4.8, 1.8, DIAG, [[-5.5, -0.8], [-2.5, -1.7], [5.5, -0.9], [5.5, 0.9], [-2.5, 1.7], [-5.5, 0.8]], 1.4);
++  stand(134.6, -5.6, 2, DIAG - 0.35, [[-4, -1], [1, -1.7], [4, -0.5], [4, 0.5], [1, 1.7], [-4, 1]], 1.2);
++  stand(134, 8, -1.4, 0, round(0.3), 1.9);
++  stand(136, 3.2, -1.7, 2.4, round(0.8), 1.8);
++  for (const [b, across, ahead] of [[138, -5.6, 0], [139, -11.5, -1.5]]) stand(b, across, ahead, DIAG + 0.3, box(3, 2.3), 1);
++  for (const [b, across, ahead] of [[143, -8, 2], [144, -13.5, 0.5]]) stand(b, across, ahead, DIAG + 0.3, box(3.4, 2.6), 0.8);
++
++  // The tomb wall
++  const x = 2.4 + spot(132).x, z = spot(132).z;
++  for (const [from, to] of [[-6, -2.7], [2.6, 4.4]]) add([[x, z + from], [x + 2.1, z + from], [x + 2.1, z + to], [x, z + to]], 6.4, 123.5, 140, -2);
++
++  // Cacti, from when they stand, and the round ones
++  for (const [b, across, ahead, tall, , , born] of CACTI) stand(b, across, ahead, 0, round((0.62 * tall) / 7.4), tall, born + 0.3, 153);
++  for (const [b, across, ahead, wide] of BALLS) stand(b, across, ahead, 0, round(wide * 0.45), wide * 0.8, 139, 153);
++
++  // The navy wall, where it crosses the height of the line
++  for (const [b, deep, , face] of WALL) {
++    const cross = face.flatMap(([a0, y0], i) => {
++      const [a1, y1] = face[(i + 1) % face.length];
++      return (y0 > 0) !== (y1 > 0) ? [a0 + ((a1 - a0) * y0) / (y0 - y1)] : [];
++    });
++    if (cross.length < 2) continue;
++    const p = beside(Math.floor(b), 0, (b % 1) * level.upb);
++    const [lo, hi] = [Math.min(...cross), Math.max(...cross)];
++    const corner = (across, d) => [p.x + (across + d) * R, p.z + (d - across) * R];
++    add([corner(lo, 0), corner(hi, 0), corner(hi, deep), corner(lo, deep)], Math.max(...face.map((v) => v[1])), 150, 170.5, Math.min(...face.map((v) => v[1])));
++  }
++  return out;
++}
++
++// The navy wall, traced too: [beat of its face, depth, tone, [[across, height], ...]]
++export const WALL = [
++  [167, 5, 0, [[-7.2,2.5],[-15.5,1.6],[-19.6,0.7],[-24.5,-2.5],[-26.0,-4.8],[-27.7,-18.2],[-19.0,-19.0],[-10.9,-12.0]]],
++  [168.5, 4, 1, [[-5.1,7.8],[-10.1,7.4],[-15.0,6.4],[-15.6,0.1],[-6.9,1.1]]],
++  [166.6, 0.8, 0, [[-4.9,4.8],[-5.9,5.0],[-7.2,4.3],[-8.9,-14.6],[-7.8,-26.6],[-5.9,-18.5]]],
++  [166.8, 1, 1, [[-3.0,3.6],[-4.4,3.7],[-5.3,-4.4],[-3.5,-8.4],[-2.8,-2.3]]],
++  [167.5, 2, 1, [[-2.2,-0.2],[-3.4,3.2],[-5.2,3.4],[-5.5,-0.3],[-3.4,-1.6]]],
++  [170, 3, 0, [[5.2,-4.4],[0.8,-1.3],[-4.8,-2.2],[-4.0,-6.9],[0.3,-5.6]]],
++  [169.5, 1.5, 1, [[3.4,-1.7],[0.2,3.2],[-0.5,2.1],[2.1,-2.2]]],
++  [167.5, 4, 2, [[-9.5,-8.0],[-18.2,-16.8],[-17.6,-34.3],[-11.9,-45.0],[-8.2,-26.1]]],
++  [173, 5, 3, [[22.2,21.5],[8.5,21.5],[7.4,-17.9],[21.7,-11.7]]],
++  [174, 5, 4, [[9.1,22.7],[-5.8,22.7],[-8.2,-6.9],[9.0,-20.1]]],
++];
++
++// [beat, across, ahead, tall, lean across, lean ahead, the beat it sprouts]
++export const CACTI = [
++  [137, 4.3, 0.4, 5.8, 0, 0, 137.07], [138, -3.4, 0, 6.8, 0, 0, 137.67], [140, 3.4, 0.4, 4.6, 0.3, 0.45, 138.1],
++  [142, -4.8, -1.6, 6.6, 0, 0, 138.6], [141, -5.8, -2, 7.8, 0.12, 0, 140.5], [142, -3.3, 0.2, 6.4, -0.05, 0.15, 141],
++  [141, 5, 3.3, 4.2, 0.1, 0, 141.5], [142, 3.1, 1, 5.4, 0.1, -0.05, 141.8], [145, 3, -0.8, 5.8, 0.1, 0, 142],
++  [145, 4.3, 0.2, 5.3, 0, 0, 142.5], [146, -4.2, 1, 5.2, 0, 0, 143], [142, 2.3, 0.5, 6.2, 0.6, -0.3, 142.5],
++  [143, 6.4, 0, 5, 0.9, 1.3, 143.5], [143, -5.2, 0.8, 7, -4.5, 1.8, 143.6],
++];
++// Round cacti: [beat, across, ahead, how wide]
++export const BALLS = [[142, 7.8, -0.5, 1], [141, 7.5, 0.5, 0.8], [143, 6, 2, 0.9], [144, 8.5, -1, 1], [145, -5.5, 1, 0.8]];
 diff --git a/main-site/js/game/level.js b/main-site/js/game/level.js
 index c437d4d..0852686 100644
 --- a/main-site/js/game/level.js
@@ -280,6 +1093,36 @@ index 30dfb4d..6a2bae8 100644
    difficulty: 5,
    seed: 91,
    bpm: 102,
+diff --git a/main-site/js/levels/the-journey.js b/main-site/js/levels/the-journey.js
+index e130bd9..b5e9348 100644
+--- a/main-site/js/levels/the-journey.js
++++ b/main-site/js/levels/the-journey.js
+@@ -1,6 +1,7 @@
+ // The Journey. Corners were timed from a recording of the official level.
+ // The first corner is at 5.17 seconds, so every beat below is counted from there.
+ 
++import { iceGrounds } from "../game/journey/shapes-ice.js";
+ import { soundUrl } from "../sound-files.js";
+ 
+ const START = 11.6325;
+@@ -8,7 +9,7 @@ const at = (beat) => beat + START;
+ 
+ const CORNERS = [
+   0, 2, 4, 6, 8, 16, 18, 20, 22, 24, 32, 34, 36, 38, 40, 43, 43.5, 44, 47, 48, 51, 51.5, 52, 55, 56,
+-  58, 60, 62, 64, 66, 68, 72, 73, 80, 82, 84, 87, 87.5, 88, 96,
++  58, 60, 62, 64, 66, 68, 71, 72, 80, 82, 84, 87, 87.5, 88, 96,
+   98, 100, 101, 102, 103, 104, 106, 108, 110, 112, 114, 118,
+   128, 130, 132, 135, 136.5, 137, 137.5, 138, 138.5, 139, 140.5, 141, 141.5, 142, 142.5, 143, 144, 146, 148,
+   151, 152, 153, 153.5, 154, 154.5, 155, 156.5, 157, 157.5, 158, 158.5, 159, 160, 162, 164, 166, 168,
+@@ -41,6 +42,8 @@ export default {
+   })],
+ 
+   stage: "journey",
++  // Flat tops beside the path that hold the line up
++  grounds: (level) => [...iceGrounds(level)],
+   pyramid: "b",
+   peak: [32, 23],
+   faces: { first: "#ffffff", second: "#d2d9d8", foot: "#c9e08e" },
 diff --git a/main-site/js/made/shelf.js b/main-site/js/made/shelf.js
 index 9e0e348..b657dd6 100644
 --- a/main-site/js/made/shelf.js
@@ -345,7 +1188,7 @@ index eedc591..b7bdf22 100644
      // With no next level, replay takes the wide spot.
      const last = shelf.next(current) === null;
 diff --git a/main-site/sw.js b/main-site/sw.js
-index 24c0453..bae9a9e 100644
+index 24c0453..2dd1a76 100644
 --- a/main-site/sw.js
 +++ b/main-site/sw.js
 @@ -1,5 +1,5 @@
@@ -355,6 +1198,96 @@ index 24c0453..bae9a9e 100644
  const FONTS = "dancingline-fonts";
  const SOUNDS = "dancingline-sounds";
  
+@@ -74,6 +74,7 @@ const ASSETS = [
+   "/js/game/journey/canyon.js",
+   "/js/game/journey/desert.js",
+   "/js/game/journey/ice.js",
++  "/js/game/journey/shapes-ice.js",
+   "/js/game/journey/kit.js",
+   "/js/game/journey/reef.js",
+   "/js/game/journey/sky.js",
+diff --git a/tests/ice.test.mjs b/tests/ice.test.mjs
+new file mode 100644
+index 0000000..afdf706
+--- /dev/null
++++ b/tests/ice.test.mjs
+@@ -0,0 +1,53 @@
++// The Journey's ice: every sheet floats on its own, and each bear stands on one.
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { BEAR_TOP, BEAR_WALK, bearFeet, BEARS, ICE_KINDS, outline, water } from "../main-site/js/game/journey/shapes-ice.js";
++import { compileLevel } from "../main-site/js/game/level.js";
++import journey from "../main-site/js/levels/the-journey.js";
++
++const FIRST = 11.6325;
++const level = compileLevel(journey);
++const sheets = level.solids.filter((s) => ICE_KINDS.includes(s.kind));
++// The white shelf along each side is one long sheet
++const same = (a, b) => a.kind === "shore" && b.kind === "shore" && a.side === b.side;
++
++test("no two ice sheets cross or touch at any beat", () => {
++  const bad = [];
++  sheets.forEach((a, i) => sheets.slice(i + 1).forEach((b) => {
++    if (same(a, b) || a.from >= b.to || b.from >= a.to) return;
++    const gap = water(outline(a), outline(b));
++    if (gap < 0.5) bad.push(`${a.kind} at ${a.beat} and ${b.kind} at ${b.beat}: ${gap.toFixed(2)}`);
++  }));
++  assert.deepEqual(bad, []);
++});
++
++test("black rocks stay off the ice", () => {
++  const rocks = level.solids.filter((s) => s.kind === "rock" || s.kind === "crag");
++  for (const r of rocks) {
++    for (const s of sheets) if (r.from < s.to && s.from < r.to) assert.ok(water(r.poly, outline(s)) >= 0.5, `rock at ${r.beat}`);
++  }
++});
++
++test("each polar bear stands wholly on one sheet all through its walk", () => {
++  for (const bear of BEARS) {
++    for (let b = BEAR_WALK[0]; b <= BEAR_WALK[1]; b += 0.5) {
++      const feet = bearFeet(bear, b);
++      const under = sheets.filter((s) => s.top === BEAR_TOP && feet.every(([x, z]) => inside(s, x, z)));
++      assert.equal(under.length, 1, `bear of size ${bear[2]} at beat ${b}`);
++    }
++  }
++});
++
++function inside(s, x, z) {
++  return s.poly.every(([ax, az], i) => {
++    const [bx, bz] = s.poly[(i + 1) % s.poly.length];
++    return ((bx - ax) * (z - az) - (bz - az) * (x - ax)) * s.way >= 0;
++  });
++}
++
++test("the marks painted on the ice still have ice or rock under them", () => {
++  for (const mark of [1, 2, 3, 4].map((i) => journey.marks[i])) {
++    const [x, , z] = mark.at;
++    assert.ok(level.solids.some((s) => inside(s, x, z)), `mark at ${mark.at}`);
++  }
++});
+diff --git a/tests/levels.test.mjs b/tests/levels.test.mjs
+index 3486ff5..d4d4037 100644
+--- a/tests/levels.test.mjs
++++ b/tests/levels.test.mjs
+@@ -4,7 +4,7 @@ import test from "node:test";
+ import assert from "node:assert/strict";
+ import { readFileSync, existsSync } from "node:fs";
+ import { LEVELS } from "../main-site/js/levels/index.js";
+-import { blocked } from "../main-site/js/game/ground.js";
++import { blocked, covers } from "../main-site/js/game/ground.js";
+ import { compileLevel, DIRS, mulberry32, pointAt } from "../main-site/js/game/level.js";
+ import { Run, TICK } from "../main-site/js/game/run.js";
+ import { checkRun } from "../main-site/js/game/check-run.js";
+@@ -295,7 +295,8 @@ test("on open ground only solid things stop the line, and it may take its own wa
+       if (run.state !== "dead" || !map.openAt(run.beat)) continue;
+       const { x, z } = run.player;
+       assert.equal(run.cause, "crash");
+-      assert.ok(blocked(map, run.beat, x, z) || run.atPyramid(), `${def.id} ${seed}`);
++      const seen = map.grounds.some((g) => run.beat >= g.from && run.beat < g.to && covers(g, x, z));
++      assert.ok(blocked(map, run.beat, x, z) || seen || run.atPyramid(), `${def.id} ${seed}`);
+     }
+   }
+ });
 diff --git a/tests/shelf.test.mjs b/tests/shelf.test.mjs
 index 32f5bc9..dde67ac 100644
 --- a/tests/shelf.test.mjs
