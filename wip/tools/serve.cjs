@@ -1,0 +1,5 @@
+// node serve.cjs <port>: the site's files with the songs kept here, and no other server parts
+const http=require('http'),fs=require('fs'),path=require('path');const root=process.env.ROOT,T={'.js':'text/javascript','.html':'text/html','.css':'text/css','.webp':'image/webp','.png':'image/png','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2'};
+http.createServer((q,r)=>{const u=new URL(q.url,'http://x');if(u.pathname==='/api/audio'){const f=`${__dirname}/songs/${path.basename(u.searchParams.get('file')??'')}.mp3`;if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':'audio/mpeg'});return r.end(fs.readFileSync(f))}
+if(u.pathname==='/api/levels'){r.writeHead(200,{'content-type':'application/json'});return r.end('{"levels":[]}')}
+const f=path.join(root,u.pathname==='/'?'index.html':u.pathname);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[path.extname(f)]||'x/y'});r.end(fs.readFileSync(f))}).listen(+process.argv[2]);
