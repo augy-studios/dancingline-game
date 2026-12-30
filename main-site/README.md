@@ -6,8 +6,10 @@ The Dancing Line Fan-made PWA.
 |---|---|
 | `index.html`, `style.css`, `script.js` | Home screen, menus and wiring |
 | `css/theme.css`, `js/theme.js` | Theme system from `docs/uwuapps-theme.md` |
-| `js/account.js`, `js/session.js`, `api/auth/[action].js` | Signing in, for people who run the site |
-| `admin.html`, `js/admin.js`, `api/admin/` | The admin page at `/admin`: sound uploads, shared levels and approvals |
+| `js/account.js`, `js/session.js`, `api/auth/[action].js` | Accounts: for sharing levels and songs, and for the people who run the site |
+| `js/editor/sheet.js`, `online.js`, `changes.js` | In the editor: signing in, your shared levels, edit links and the changes sent through them |
+| `api/_lib/owner.js`, `checked.js`, `edits.js`, `diff.js` | On the server: who a level belongs to, the checks before storing, edit links and sent changes |
+| `admin.html`, `js/admin.js`, `api/admin/` | The admin page at `/admin`: sound uploads, shared levels and accounts |
 | `js/admin-songs.js` | On the admin page: tap maps for the tracks, and the songs players let others use |
 | `js/admin/path-tool.js`, `path-view.js`, `path-strip.js`, `draft.js`, `css/paths.css`, `api/_lib/paths.js` | The Paths part of the admin page: tapping a new path for part of a level, see "Tapped paths" below |
 | `js/tray.js` | The menu tray at the right edge |
@@ -116,15 +118,24 @@ Points: 10 for each percent, 50 for a gem, 100 for a crown kept and 500 for fini
 
 ## Shared levels
 
-A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy. The device that shared it keeps a random key, and only that key can update the link or take it down. The server stores the key's hash.
+A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy. Playing, opening and reporting need no account. Sharing a level, uploading a song and sending changes need one, read from the session token. A level belongs to the account that shared it, so it can be updated and taken down from any device. Levels shared before accounts are taken over by the account at that device's next signed-in save.
+
+The maker can make an edit link, `/editor?edit=<id>#<secret>`. The server stores the secret's hash. Someone with the link changes their own copy and sends it in; it waits in `dancingline_edits` until the maker accepts or declines it. The maker can replace the link or turn it off. Official levels have none.
 
 | Call | Answer |
 |---|---|
 | `GET /api/levels?id=` | `{ id, data, maker, official, version, song_url }` |
 | `GET /api/levels?official=1` | `{ levels: [{ id, data, maker, version }] }`, oldest official first |
-| `GET /api/levels?song=` | The MP3, when a level uses it, it is listed or the key made it |
+| `GET /api/levels?song=` | The MP3, when a level uses it, it is listed or it is yours |
 | `POST /api/levels` `{ action: "song", bytes, agreed: true }` | `{ id, upload_url }`, where the page PUTs the MP3 |
 | `POST /api/levels` `{ action: "save", id?, data }` | `{ id, version, data }` |
+| `GET /api/levels?mine=1` | `{ user, levels, sent }`: your levels and the changes you sent |
+| `GET /api/levels?edit=<id>` with `x-edit-secret` | The level, for someone with its edit link |
+| `POST /api/levels` `{ action: "link", id, on }` | `{ secret, edit }` or `{ edit: null }`, for the maker |
+| `POST /api/levels` `{ action: "send", id, data, version, note }` with `x-edit-secret` | `{ status, at }` |
+| `GET /api/levels?changes=<id>` and `?change=<n>&level=<id>` | The waiting changes, and one whole, for the maker |
+| `POST /api/levels` `{ action: "accept", id, change, version, at }` | `{ version, data, previous }` |
+| `POST /api/levels` `{ action: "decline", id, change }` | `{ ok }` |
 | `POST /api/levels` `{ action: "report", id, reason, note }` | `{ ok }` |
 | `DELETE /api/levels?id=` | `{ ok }` |
 | `GET /api/admin/levels?show=reported`, `official` or `new` | `{ levels }` with their open reports |
@@ -134,7 +145,7 @@ A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy
 | `PATCH /api/admin/levels?paths=1` `{ id, status }` | `{ ok }`; `status` is `new`, `done` or `dropped` |
 
 - Songs are MP3s of up to 4 MB, in the `dancingline-audio` bucket as `made-<song id>.mp3`. The uploader has to say they may share the song.
-- Limits: 6 songs a day for each key and 12 for each address, 30 saves an hour for each key, 10 reports an hour for each address and one report a day on the same level.
+- Limits: 6 songs a day for each account and 12 for each address, 30 saves an hour for each account, 20 sent changes an hour for each account, 8 new accounts a day for each address, 10 reports an hour for each address and one report a day on the same level.
 - A level nobody opens for 90 days is deleted, and so is a song over a day old that no level uses and nobody shared. About one save in ten does this.
 - While playing, the Settings window and the finish screen offer "Make my own version": `/editor?from=<level id>` for built-in levels, `/l/<id>` for shared ones.
 - `/?made=<id>` plays a shared level. Only official ones have a leaderboard, and races use built-in levels.
@@ -142,7 +153,7 @@ A shared level has a short link, `/l/<id>`. Whoever opens it gets their own copy
 
 - A level remade from a built-in one plays that level's song, so it has no song of its own and needs no upload.
 
-Sharing needs `migrations/004_dancingline_levels.sql` and `005_dancingline_level_songs.sql`.
+Sharing needs `migrations/003_dancingline_accounts.sql` to `007_dancingline_edits.sql`.
 
 ## Tap maps
 
@@ -162,7 +173,7 @@ A player's song and its tap map go to other players only when the uploader ticks
 | `POST /api/admin/sounds` `{ action: "approve" or "takeback", id }` | `{ ok }` |
 | `DELETE /api/admin/sounds?song=<id>` | `{ ok }`, when no level uses it |
 
-- Up to 3000 taps, at least 0.08 seconds apart. Limits a day: 12 tap maps for each key and 24 for each address, and 20 and 40 changes to sharing.
+- Up to 3000 taps, at least 0.08 seconds apart. Limits a day: 12 tap maps for each account and 24 for each address, and 20 and 40 changes to sharing.
 - A song others may use is kept even when no level uses it.
 
 ## Races with friends

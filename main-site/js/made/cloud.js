@@ -32,16 +32,10 @@ function write(name, value) {
   }
 }
 
-// Made once and kept here: it is what lets this device change its own links.
-let madeKey = null;
-function makerKey() {
-  madeKey ??= read("makerKey", null);
-  if (typeof madeKey !== "string") {
-    const bytes = crypto.getRandomValues(new Uint8Array(32));
-    madeKey = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    write("makerKey", madeKey);
-  }
-  return madeKey;
+// The key this device shared with before accounts. A signed-in save takes those over.
+function oldKey() {
+  const key = read("makerKey", null);
+  return typeof key === "string" ? { "x-maker-key": key } : {};
 }
 
 const mine = () => {
@@ -58,9 +52,9 @@ function readable(err) {
   return error;
 }
 
-async function send(method, path, body, timeout) {
+async function send(method, path, body, timeout, headers) {
   try {
-    return await call(method, path, body, null, { headers: { ...authHeader(), "x-maker-key": makerKey() }, timeout });
+    return await call(method, path, body, null, { headers: { ...authHeader(), ...oldKey(), ...headers }, timeout });
   } catch (err) {
     throw readable(err);
   }
@@ -119,16 +113,16 @@ async function upload(mp3, agreed, onProgress) {
 }
 
 /*
- * id          this device's earlier link for the level, to update it
+ * id          the account's earlier link for the level, to update it
  * data        the level. The song is uploaded first when data.song.id is null.
  * mp3         a Blob, needed for that upload
  * agreed      true when the box saying the song may be shared is ticked
  * onProgress  from 0 to 1
  *
- * Returns { id, data, link }. Keep the returned data: it has the song's id.
+ * Returns { id, version, data, link }. Keep the returned data: it has the song's id.
  */
 export async function shareLevel({ id, data, mp3, agreed, onProgress = () => {} }) {
-  let target = id && isMine(id) ? id : undefined;
+  let target = id || undefined;
   let songId = data.song.id;
   let sent = false;
   const sendSong = async () => {
@@ -146,10 +140,10 @@ export async function shareLevel({ id, data, mp3, agreed, onProgress = () => {} 
       const saved = await send("POST", "/api/levels", { action: "save", id: target, data: { ...data, song: { ...data.song, id: songId } } }, SLOW);
       write("shared", [...mine().filter((one) => one !== saved.id), saved.id]);
       onProgress(1);
-      return { id: saved.id, data: saved.data, link: `${location.origin}/l/${saved.id}` };
+      return { id: saved.id, version: saved.version, data: saved.data, link: `${location.origin}/l/${saved.id}` };
     } catch (err) {
-      if (err.code === "gone" && target) {
-        // The old link ran out: make a new one.
+      if ((err.code === "gone" || err.code === "not_yours") && target) {
+        // The old link ran out, or is another account's: make a new one.
         forget(target);
         target = undefined;
       } else if (err.code === "song_missing" && mp3 && !sent) {
@@ -179,7 +173,7 @@ export const setOpen = (song, { open, title, artist, seconds, bpm }) =>
   send("POST", "/api/levels", { action: "open", song, open, agreed: open, title, artist, seconds, bpm });
 
 export async function songBlob(id) {
-  const res = await fetch(songUrl(id), { headers: { ...authHeader(), "x-maker-key": makerKey() } }).catch(() => null);
+  const res = await fetch(songUrl(id), { headers: { ...authHeader(), ...oldKey() } }).catch(() => null);
   if (!res?.ok) throw readable(new ApiError(res?.status ?? 0, res ? "gone" : "offline", res ? "That song is gone." : ""));
   return res.blob();
 }
@@ -196,3 +190,33 @@ export async function takeDown(id) {
 export async function report(id, reason, note = "") {
   await send("POST", "/api/levels", { action: "report", id, reason, note });
 }
+
+/* The account's levels, edit links and the changes sent through them. These need signing in,
+   except looking at a level by its edit link. */
+
+export const myLevels = () => send("GET", "/api/levels?mine=1");
+
+export const editLink = (id, secret) => `${location.origin}/editor?edit=${id}#${secret}`;
+
+// The secret of a link this device made, as long as it hasn't been replaced elsewhere.
+export function keptLink(id, edit) {
+  const kept = read("editLinks", {})?.[id];
+  return edit && kept?.edit === edit ? editLink(id, kept.secret) : null;
+}
+
+export async function setEditLink(id, on) {
+  const made = await send("POST", "/api/levels", { action: "link", id, on });
+  const links = { ...read("editLinks", {}) };
+  if (made.secret) links[id] = { secret: made.secret, edit: made.edit };
+  else delete links[id];
+  write("editLinks", links);
+  return made.secret ? editLink(id, made.secret) : null;
+}
+
+export const openForEdit = (id, secret) => send("GET", `/api/levels?edit=${encodeURIComponent(id)}`, undefined, undefined, { "x-edit-secret": secret });
+export const sendChange = ({ id, secret, data, version, note }) =>
+  send("POST", "/api/levels", { action: "send", id, data, version, note }, SLOW, { "x-edit-secret": secret });
+export const listChanges = (id) => send("GET", `/api/levels?changes=${encodeURIComponent(id)}`);
+export const getChange = (id, change) => send("GET", `/api/levels?change=${change}&level=${encodeURIComponent(id)}`);
+export const acceptChange = (id, change, version, at) => send("POST", "/api/levels", { action: "accept", id, change, version, at }, SLOW);
+export const declineChange = (id, change) => send("POST", "/api/levels", { action: "decline", id, change });

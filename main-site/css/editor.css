@@ -30,6 +30,9 @@
 
 .ed-view { grid-area: view; position: relative; min-height: 0; overflow: hidden; }
 .ed-view .hint { bottom: 16px; }
+.ed-mark { position: absolute; top: 10px; left: 62px; right: 62px; max-width: 420px; margin: 0 auto; display: grid; gap: 6px; padding: 8px 10px; border-radius: 14px; background: var(--panel); text-align: center; font-size: 0.85rem; overflow-wrap: anywhere; }
+.ed-mark[hidden] { display: none; }
+.ed-mark .ed-row > .btn { min-height: 36px; padding: 4px 8px; font-size: 0.82rem; }
 .ed-tools { position: absolute; top: 10px; left: 10px; display: grid; gap: 6px; }
 .ed-tools.right { left: auto; right: 10px; }
 .ed-tools .icon-btn { background: var(--panel); }
@@ -86,6 +89,19 @@
 .ed-time { grid-area: time; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
 .ed-play { display: grid; grid-template-columns: repeat(3, auto); gap: 5px; }
 .ed-time canvas { width: 100%; height: 106px; touch-action: none; border-radius: 10px; background: var(--surface); }
+
+/* Accounts, edit links and sent changes */
+#sharedList { margin-top: 18px; }
+#sharedList > .btn { justify-self: start; }
+.mine-row small.editing { display: block; }
+.modal .warn { color: var(--ink); margin-top: 0; }
+.edit-link { display: grid; gap: 8px; padding: 10px; border-radius: 14px; background: var(--surface); }
+.edit-link h3, .change strong { font-weight: 400; font-size: 1.05rem; color: var(--brand-ink); }
+.change { display: grid; gap: 6px; padding: 10px; border-radius: 14px; background: var(--surface); }
+.change small { color: var(--muted-strong); }
+.change ul, .change-list { padding-left: 20px; overflow-wrap: anywhere; }
+.change .said { overflow-wrap: anywhere; font-style: italic; }
+.modal .ed-row > .btn { font-size: 0.9rem; }
 
 .steps { display: grid; gap: 8px; list-style: none; }
 .drop { display: grid; place-items: center; gap: 6px; padding: 26px 14px; border-radius: 16px; border: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent); text-align: center; cursor: pointer; }

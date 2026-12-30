@@ -28,11 +28,22 @@ export async function songInUse(songId) {
   return Boolean(rows?.length);
 }
 
+// The levels with a waiting change that plays this song.
+export async function songWaiting(songId) {
+  try {
+    const rows = await rest(`dancingline_edits?song_id=eq.${songId}&status=eq.waiting&select=level_id&limit=30`);
+    return (rows ?? []).map((r) => r.level_id);
+  } catch (err) {
+    if (notYet(err)) return [];
+    throw err;
+  }
+}
+
 // The row goes first: the database keeps it if a level has just taken the song up.
 // A song others may use stays, unless `always`.
 export async function dropSong(songId, { always = false } = {}) {
   try {
-    if (!always && (await marked(songId, "open=is.true&ready=is.true"))) return;
+    if (!always && ((await marked(songId, "open=is.true&ready=is.true")) || (await songWaiting(songId)).length)) return;
     const gone = await rest(`dancingline_songs?id=eq.${songId}`, { method: "DELETE", prefer: "return=representation" });
     if (gone?.length) await deleteFile(BUCKET, songFile(songId));
   } catch (err) {

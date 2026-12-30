@@ -2,6 +2,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import levels from "../main-site/api/levels.js";
 import adminLevels from "../main-site/api/admin/levels.js";
 import sounds from "../main-site/api/admin/sounds.js";
@@ -13,6 +14,11 @@ import { clean, toDef } from "../main-site/js/made/format.js";
 
 const KEY = "k".repeat(43);
 const OTHER = "o".repeat(43);
+// Each token is someone signed in: KEY and OTHER are two players, ADMIN runs the site.
+const ADMIN = "t".repeat(40);
+const hash = (text) => createHash("sha256").update(text).digest("hex");
+const user = (id, username, is_admin = false) => ({ id, username, is_approved: true, is_admin });
+const USERS = { [hash(KEY)]: user("u1", "maker"), [hash(OTHER)]: user("u2", "other"), [hash(ADMIN)]: user("u0", "boss", true) };
 const MP3 = Buffer.concat([Buffer.from("ID3"), Buffer.alloc(500)]);
 let db, files, limits, submitted;
 
@@ -21,7 +27,7 @@ const level = (songId, changes = {}) => ({
   speed: 11, width: 2.7, thick: 1, track: [4, 2, 4, 2, 4, 2, 4], ...changes,
 });
 
-const TABLES = { dancingline_songs: "songs", dancingline_levels: "levels", dancingline_reports: "reports", dancingline_sessions: "sessions" };
+const TABLES = { dancingline_songs: "songs", dancingline_levels: "levels", dancingline_reports: "reports", dancingline_sessions: "sessions", dancingline_edits: "edits" };
 
 function filtered(rows, params) {
   return rows.filter((row) => [...params].every(([key, value]) => {
@@ -29,6 +35,8 @@ function filtered(rows, params) {
     const [op, ...rest] = value.split(".");
     const want = rest.join(".");
     if (op === "eq") return String(row[key]) === want;
+    if (op === "neq") return String(row[key]) !== want;
+    if (op === "in") return want.slice(1, -1).split(",").includes(String(row[key]));
     if (op === "gt") return key === "expires_at" || row[key] > Number(want);
     if (op === "is") return want === "null" ? row[key] == null : String(row[key]) === want;
     throw new Error(`filter ${value}`);
@@ -40,7 +48,7 @@ const count = () => db.levels.forEach((l) => { l.reports = db.reports.filter((r)
 test.beforeEach((t) => {
   process.env.SUPABASE_URL = "http://db.invalid";
   process.env.SUPABASE_SERVICE_KEY = "test-key";
-  db = { songs: [], levels: [], reports: [], sessions: [] };
+  db = { songs: [], levels: [], reports: [], sessions: [], edits: [] };
   files = new Map();
   limits = new Map();
   submitted = [];
@@ -80,7 +88,10 @@ test.beforeEach((t) => {
       if (name === "dancingline_submit") return submitted.push(body), send([{ status: "ok", improved: true, best_score: body.p_points, rank: 1, total: body.p_points, levels: 1, total_rank: 1 }]);
     }
     const table = TABLES[path.split("/").at(-1)];
-    if (table === "sessions") return send([{ user: { id: "u", username: "boss", is_approved: true, is_admin: true } }]);
+    if (table === "sessions") {
+      const found = USERS[url.searchParams.get("token_hash")?.slice(3)];
+      return send(found ? [{ user: found }] : []);
+    }
     const rows = filtered(db[table], url.searchParams);
     if (init.method === "POST") {
       if (db[table].some((r) => body.id && r.id === body.id)) return send({ code: "23505" }, 409);
@@ -108,7 +119,7 @@ test.beforeEach((t) => {
   };
 });
 
-async function call(handler, method, body, { key, query = {}, ip = "192.0.2.1", admin } = {}) {
+async function call(handler, method, body, { key, query = {}, ip = "192.0.2.1", admin, oldKey } = {}) {
   const out = { headers: {} };
   const res = {
     headersSent: false,
@@ -117,7 +128,8 @@ async function call(handler, method, body, { key, query = {}, ip = "192.0.2.1", 
     json(data) { out.body = data; this.headersSent = true; },
     send(data) { out.body = data; this.headersSent = true; },
   };
-  const headers = { "x-forwarded-for": ip, ...(key && { "x-maker-key": key }), ...(admin && { authorization: `Bearer ${"t".repeat(40)}` }) };
+  const token = admin ? ADMIN : key;
+  const headers = { "x-forwarded-for": ip, ...(token && { authorization: `Bearer ${token}` }), ...(oldKey && { "x-maker-key": oldKey }) };
   await handler({ method, body, query, headers }, res);
   return out;
 }
@@ -143,16 +155,16 @@ test("a song gets an upload address once the box is ticked, within the size and 
   assert.equal(made.status, 200);
   assert.match(made.body.id, /^[a-z0-9]{10}$/);
   assert.equal(made.body.upload_url, `http://db.invalid/storage/v1/object/upload/sign/dancingline-audio/made-${made.body.id}.mp3?token=t`);
-  assert.equal(JSON.stringify(db.songs).includes(KEY), false, "only a hash is kept");
+  assert.equal(db.songs[0].owner_id, "u1");
   assert.ok(db.songs[0].agreed_at);
   assert.equal((await post({ action: "song", bytes: 100 })).body.error, "not_agreed");
   assert.equal((await post({ action: "song", bytes: 4_000_001, agreed: true })).body.error, "too_big");
   assert.equal((await post({ action: "song", bytes: 0, agreed: true })).body.error, "bad_song");
-  assert.equal((await post({ action: "song", bytes: 9, agreed: true }, { key: "short" })).body.error, "no_key");
+  assert.equal((await post({ action: "song", bytes: 9, agreed: true }, { key: "x".repeat(40) })).body.error, "signed_out");
   for (let i = 1; i < 6; i++) await addSong();
-  assert.equal((await post({ action: "song", bytes: 9, agreed: true })).status, 429, "6 a day for a key");
+  assert.equal((await post({ action: "song", bytes: 9, agreed: true })).status, 429, "6 a day for an account");
   for (let i = 0; i < 6; i++) await addSong({ key: OTHER });
-  assert.equal((await post({ action: "song", bytes: 9, agreed: true }, { key: "x".repeat(32) })).status, 429, "12 a day for an address");
+  assert.equal((await post({ action: "song", bytes: 9, agreed: true }, { key: ADMIN })).status, 429, "12 a day for an address");
 });
 
 test("a level is saved, opened, updated by its maker only, and taken down", async () => {
@@ -167,6 +179,8 @@ test("a level is saved, opened, updated by its maker only, and taken down", asyn
   assert.deepEqual(opened.body, { id, data: first.body.data, maker: "Someone", official: false, version: 1, song_url: `/api/levels?song=${song}` });
   assert.equal(opened.headers["Cache-Control"], "no-store");
   assert.equal((await save(level(song), { key: OTHER }, id)).body.error, "not_yours");
+  assert.equal((await save(level(song), { key: null }, id)).body.error, "signed_out");
+  assert.equal((await remove(id, null)).status, 401);
   assert.equal((await save(level(song, { name: "Better" }), undefined, id)).body.version, 2);
   assert.equal(db.levels.length, 1);
   assert.equal(db.levels[0].name, "Better");
@@ -209,7 +223,7 @@ test("broken levels and rude names are refused", async () => {
   assert.equal((await save(level(song, { name: "Tom's run! \ud800", maker: "" }))).body.data.name, "Tom's run!");
 });
 
-test("30 saves an hour for a key", async () => {
+test("30 saves an hour for an account", async () => {
   for (let i = 0; i < 30; i++) await save(null);
   assert.equal((await save(null)).status, 429);
   assert.equal((await save(null, { key: OTHER })).status, 400);
@@ -337,7 +351,7 @@ function playThrough(compiled) {
 }
 
 test("the page's side shares, updates, keeps the official list and takes down", async () => {
-  const kept = new Map();
+  const kept = new Map([["dancingline.session", KEY]]);
   globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) };
   globalThis.location = { origin: "https://game.test" };
   globalThis.XMLHttpRequest = class {
@@ -352,7 +366,9 @@ test("the page's side shares, updates, keeps the official list and takes down", 
     if (!address.startsWith("/api/")) return storage(address, init);
     if (offline) throw new TypeError("no network");
     const url = new URL(address, "https://game.test");
-    const got = await call(levels, init.method, init.body && JSON.parse(init.body), { key: init.headers["x-maker-key"], query: Object.fromEntries(url.searchParams) });
+    const got = await call(levels, init.method, init.body && JSON.parse(init.body), {
+      key: init.headers.Authorization?.slice(7), oldKey: init.headers["x-maker-key"], query: Object.fromEntries(url.searchParams),
+    });
     return new Response(JSON.stringify(got.body), { status: got.status });
   };
   const cloud = await import("../main-site/js/made/cloud.js");
@@ -384,4 +400,20 @@ test("the page's side shares, updates, keeps the official list and takes down", 
   await cloud.takeDown(again.id);
   assert.equal(cloud.isMine(again.id), false);
   await assert.rejects(cloud.openLevel(again.id), { code: "gone" });
+});
+
+test("what a device shared before accounts is taken over at the next signed-in save", async () => {
+  const id = await shared();
+  const song = db.songs[0].id;
+  for (const row of [db.levels[0], db.songs[0]]) Object.assign(row, { owner_id: null, key_hash: hash("k".repeat(44)) });
+  const mine = async (options) => (await get({ mine: "1" }, options)).body;
+  assert.deepEqual((await mine({ key: KEY })).levels, []);
+  assert.deepEqual((await mine({ key: KEY, oldKey: "k".repeat(44) })).levels.map((l) => [l.id, l.song_mine]), [[id, true]]);
+  assert.equal((await save(level(song), { key: KEY }, id)).body.error, "not_yours", "without the device's key");
+  assert.equal((await save(level(song), { key: KEY, oldKey: "w".repeat(44) }, id)).body.error, "not_yours");
+  assert.equal((await save(level(song), { key: KEY, oldKey: "k".repeat(44) }, id)).body.version, 2);
+  assert.deepEqual([db.levels[0].owner_id, db.levels[0].key_hash, db.songs[0].owner_id, db.songs[0].key_hash], ["u1", null, "u1", null]);
+  assert.equal((await save(level(song), { key: OTHER, oldKey: "k".repeat(44) }, id)).body.error, "not_yours", "the key counts no more");
+  assert.equal((await save(level(song), { key: KEY }, id)).body.version, 3, "from any device");
+  assert.equal((await call(levels, "DELETE", undefined, { key: KEY, query: { id } })).status, 200);
 });

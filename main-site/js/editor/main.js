@@ -3,7 +3,7 @@
 import { hydrateIcons, closeModal, openModal, topModal } from "../ui.js";
 import { settings } from "../store.js";
 import { clean, tryOut } from "../made/format.js";
-import { isMine, openLevel, openSongs, report, REASONS, sendTaps, setOpen, shareLevel, songBlob, songTaps, songUrl, takeDown, trackTaps } from "../made/cloud.js";
+import { isMine, openLevel, openSongs, report, REASONS, sendTaps, setOpen, shareLevel, songBlob, songTaps, takeDown, trackTaps } from "../made/cloud.js";
 import { autoTaps } from "../made/taps.js";
 import { hasRudeWord } from "../word-filter.js";
 import { openTapper } from "./tapper.js";
@@ -11,6 +11,10 @@ import { allLevels, deleteLevel, getLevel, getSong, newKey, saveLevel, saveSong 
 import { MAX_FILE, prepareSong } from "./music.js";
 import { btn, el, note, num, row, slide, tick, two, words } from "./parts.js";
 import { builtIn, remake, songOf } from "./remake.js";
+import { changesSheet, linkSection, lookSheet, openEditLink, sendSheet, setPage as setChanges, stopLooking } from "./changes.js";
+import { drawShared, keepCopy, mineRow, openMine, refresh, setPage as setOnline, waiting } from "./online.js";
+import { cameBack, sheet, signInBox } from "./sheet.js";
+import { explain, signedIn, signOut } from "../session.js";
 import { suggestPath } from "./suggest.js";
 import { LEVELS } from "../levels/index.js";
 
@@ -31,7 +35,15 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 
 /* The list */
 
+// The device's levels, then the account's, then counts of waiting changes on the first.
 async function drawMine() {
+  await drawDevice();
+  await drawShared($("sharedList"));
+  // Again, now that the counts are known.
+  await drawDevice();
+}
+
+async function drawDevice() {
   let levels;
   try {
     levels = await allLevels();
@@ -41,14 +53,15 @@ async function drawMine() {
     return;
   }
   $("mine").replaceChildren(...levels.map((level) => {
-    const { data } = level;
+    const { data, edit: theirs } = level;
+    const row = level.shared ? mineRow(level.shared) : null;
     const seconds = (data.track.reduce((sum, s) => sum + (s.b ?? s), 0) * 60) / data.song.bpm;
     let sure = false;
     const gone = btn("", async () => {
       if (!sure) {
         sure = true;
         gone.replaceChildren("Really delete?");
-        setTimeout(() => { sure = false; drawMine(); }, 3500);
+        setTimeout(() => { sure = false; drawDevice(); }, 3500);
         return;
       }
       await deleteLevel(level.key);
@@ -56,10 +69,12 @@ async function drawMine() {
     }, { ico: "trash", kind: "btn-small", title: `Delete ${data.name}` });
     return el("div", { className: "glass mine-row" },
       el("div", {}, el("strong", { textContent: data.name }),
-        el("small", { textContent: `${clock(seconds)}, ${data.things.length} things, changed ${new Date(level.at).toLocaleDateString()}${level.shared ? ", shared" : ""}` })),
+        el("small", { textContent: `${clock(seconds)}, ${data.things.length} things, changed ${new Date(level.at).toLocaleDateString()}${level.shared ? ", shared" : ""}${row?.waiting ? `, ${waiting(row.waiting)}` : ""}` }),
+        ...(theirs ? [el("small", { className: "editing", textContent: `Editing ${data.name} by ${theirs.maker || "a player"}` })] : [])),
       el("div", { className: "row" },
         btn("Edit", () => edit(level.key), { ico: "pencil", kind: "btn-small btn-primary" }),
-        btn("", async () => { await saveLevel({ ...level, key: newKey(), shared: null, data: { ...data, name: `${data.name} 2`.slice(0, 40) } }); drawMine(); }, { ico: "copy", kind: "btn-small", title: `Copy ${data.name}` }),
+        ...(row?.waiting ? [btn(`Changes (${row.waiting})`, () => changesSheet(row.id, row.name), { kind: "btn-small" })] : []),
+        btn("", async () => { await saveLevel({ ...level, key: newKey(), shared: null, edit: undefined, version: undefined, data: { ...data, name: `${data.name} 2`.slice(0, 40) } }); drawDevice(); }, { ico: "copy", kind: "btn-small", title: `Copy ${data.name}` }),
         gone));
   }), ...(levels.length ? [] : [note("Nothing here yet.")]));
 }
@@ -71,6 +86,15 @@ async function edit(key) {
   try {
     const level = await getLevel(key), song = await getSong(level.song);
     if (!song) return toast("This level's song is missing on this device");
+    await openEditor(level, song);
+  } catch (err) {
+    failedOpen(err);
+  }
+}
+
+// `entry.look` is a sent change being looked at: none of it is saved.
+async function openEditor(level, song) {
+  try {
     $("game").classList.remove("hidden");
     $("home").inert = true;
     document.body.classList.add("playing");
@@ -80,20 +104,50 @@ async function edit(key) {
       editor.keepMaker = (name) => { try { localStorage.setItem("dancingline.maker", name.trim()); } catch { /* not kept */ } };
       window.levelEditor = editor;
     }
+    editor.view.stop();
+    editor.savedText = level.look ? "Not saved" : "";
+    mark(level);
     await editor.open(level, song);
   } catch (err) {
-    console.error(err);
-    home();
-    toast(err.code === "bad_level" ? err.message : "This level couldn't be opened. The editor needs WebGL.");
+    failedOpen(err);
   }
+}
+
+function failedOpen(err) {
+  console.error(err);
+  home();
+  toast(err.code === "bad_level" ? err.message : "This level couldn't be opened. The editor needs WebGL.");
+}
+
+// Says whose level this is, when it isn't simply the player's own.
+function mark(entry) {
+  const box = $("edMark");
+  const sending = Boolean(entry?.edit);
+  $("shareBtn").title = sending ? "Send changes" : "Share";
+  $("shareBtn").querySelector(".word").textContent = sending ? "Send" : "Share";
+  box.hidden = !(entry?.look || entry?.edit);
+  if (box.hidden) return;
+  const small = (text, work) => btn(text, work, { kind: "btn-small" });
+  box.replaceChildren(...(entry.look
+    ? [el("span", { textContent: `Looking at ${entry.look.change.by || "someone"}'s change. Nothing is saved.` }),
+      el("div", { className: "ed-row" }, small("Accept or decline", () => lookSheet(entry)), small("Back", () => stopLooking(entry)))]
+    : [el("span", { textContent: `Editing ${entry.data.name} by ${entry.edit.maker || "a player"}` })]));
 }
 
 function home() {
   $("game").classList.add("hidden");
   $("home").inert = false;
   document.body.classList.remove("playing");
+  mark(null);
   drawMine();
 }
+
+const parts = {
+  toast, edit, openEditor, drawMine, builtInSong, changes: changesSheet, leave: () => editor.leave(),
+  editorNow: () => ($("game").classList.contains("hidden") ? null : editor),
+};
+setOnline(parts);
+setChanges(parts);
 
 /* A new level: the song first */
 
@@ -393,8 +447,28 @@ async function copyText(text) {
 // What the server has of a tap map, to tell when it needs sending again
 const signature = (id, taps) => `${id}:${JSON.stringify(taps)}`;
 
+// Sharing needs an account: the form stands in the window, and the level waits.
+function askSignIn(ed) {
+  sheet("Share your level", ...signInBox("Sharing needs an account. Your level stays on this device, and is still here after you sign in.",
+    () => share(ed), { share: ed.entry.key }));
+}
+
 async function share(ed, problem = "") {
   const { entry } = ed;
+  if (entry.look) return lookSheet(entry);
+  await ed.save();
+  if (entry.edit) return sendSheet(ed, () => share(ed));
+  if (!signedIn()) return askSignIn(ed);
+  const still = sheet("Share your level", note("Loading"));
+  let account;
+  try {
+    account = await refresh();
+  } catch (err) {
+    if (still()) sheet("Share your level", note(err.message || "This didn't load."), btn("Try again", () => share(ed, problem)));
+    return;
+  }
+  if (!still()) return;
+  if (!account) return askSignIn(ed);
   const kept = await getSong(entry.song);
   // Only the device that uploads a song can share it or send its tap map
   const uploader = kept && !entry.data.song.base && !kept.picked && !kept.copied && (!kept.sent || !entry.data.song.id || kept.sent === entry.data.song.id);
@@ -402,8 +476,8 @@ async function share(ed, problem = "") {
   let agreed = Boolean(entry.data.song.id || entry.data.song.base);
   const wrong = el("p", { className: "wrong", role: "alert", textContent: problem });
   const meter = el("span", { className: "meter", hidden: true }, el("span", {}));
-  const mine = entry.shared && isMine(entry.shared);
-  const go = btn(mine ? "Update my link" : "Make a link", async () => {
+  const level = entry.shared ? mineRow(entry.shared) : null;
+  const go = btn(level ? "Update my link" : "Make a link", async () => {
     wrong.textContent = "";
     try {
       tryOut(clean(ed.data));
@@ -420,45 +494,63 @@ async function share(ed, problem = "") {
       await ed.save();
       const song = await getSong(entry.song);
       // Another player's song is never uploaded again.
-      const saved = await shareLevel({ id: entry.shared, data: ed.data, mp3: song.picked ? null : song.mp3, agreed, onProgress: (k) => { meter.firstChild.style.width = `${Math.round(k * 100)}%`; } })
+      const saved = await shareLevel({ id: level?.id, data: ed.data, mp3: song.picked ? null : song.mp3, agreed, onProgress: (k) => { meter.firstChild.style.width = `${Math.round(k * 100)}%`; } })
         .catch((err) => { throw song.picked && err.code === "song_missing" ? Object.assign(err, { message: "That song isn't open to others any more." }) : err; });
       entry.shared = saved.id;
+      entry.version = saved.version;
       // Only the song's id: the level may have been changed since.
       ed.data.song.id = saved.data.song.id;
       ed.past = ed.past.map((text) => { const d = JSON.parse(text); d.song.id = saved.data.song.id; return JSON.stringify(d); });
       await ed.save();
       const missed = uploader ? await sendExtras(song, saved.data, open) : "";
       await share(ed, missed);
-      toast(mine ? "Your link shows the new version" : "Your level is shared");
+      toast(level ? "Your link shows the new version" : "Your level is shared");
     } catch (err) {
       if (!err.code) console.error(err);
+      // Signed out meanwhile: the form again.
+      if (err.status === 401) { explain(err); return share(ed); }
       wrong.textContent = err.message || "Sharing didn't work. Try again.";
       go.disabled = false;
       meter.hidden = true;
     }
   }, { ico: "share", kind: "btn-primary" });
   let sure = false;
-  const down = mine && btn("Take the link down", async () => {
+  const down = level && !level.official && btn("Take the link down", async () => {
     if (!sure) { sure = true; down.replaceChildren("Really take it down?"); return; }
     try {
       await takeDown(entry.shared);
       entry.shared = null;
+      entry.version = undefined;
       await ed.save();
       share(ed);
     } catch (err) {
       wrong.textContent = err.message;
     }
   }, { ico: "trash" });
-  $("shareBody").replaceChildren(...[head("shareTitle", "Share your level"),
-    mine && el("p", { className: "link", textContent: linkTo(entry.shared) }),
-    mine && row(btn("Copy the link", () => copyText(linkTo(entry.shared)), { ico: "copy" }), btn("Play it", () => window.open(`/?made=${entry.shared}`, "_blank", "noopener"), { ico: "play" })),
-    !entry.data.song.id && !entry.data.song.base && tick("I may share this song", agreed, (on) => { agreed = on; }, "It is mine, or its owner lets me"),
-    ...(uploader ? songChoices(ed, kept, open) : []),
-    wrong, meter, go, down || null,
-    note("Anyone with the link can play it and make their own copy. Only this device can change it. Links nobody opens for 90 days are deleted."),
-  ].filter(Boolean));
-  hydrateIcons($("shareBody"));
-  openModal("shareModal");
+  const out = btn("Sign out", async () => {
+    signOut().catch(() => {});
+    share(ed);
+  }, { kind: "btn-small" });
+  // Changed on another device, or by accepting a change, since this copy was made
+  const behind = level && entry.version < level.version;
+  sheet("Share your level",
+    level && el("p", { className: "link", textContent: linkTo(level.id) }),
+    level && row(btn("Copy the link", () => copyText(linkTo(level.id)), { ico: "copy" }), btn("Play it", () => window.open(`/?made=${level.id}`, "_blank", "noopener"), { ico: "play" })),
+    level?.waiting > 0 && btn(`${waiting(level.waiting)}: see them`, () => changesSheet(level.id, level.name), { kind: "btn-primary" }),
+    level?.official && note("This level is official now, so it can't be changed or taken down."),
+    entry.shared && !level && note("The earlier link isn't one of your account's shared levels, so this makes a new one."),
+    behind && el("p", { className: "note left warn", textContent: "The shared level has changed since this copy was made. Updating replaces it with this one." }),
+    behind && btn("Get the newer version", () => openMine(level, (text) => { wrong.textContent = text; })),
+    ...(level?.official ? [wrong] : [
+      !entry.data.song.id && !entry.data.song.base && tick("I may share this song", agreed, (on) => { agreed = on; }, "It is mine, or its owner lets me"),
+      ...(uploader ? songChoices(ed, kept, open) : []),
+      wrong, meter, go,
+    ]),
+    down,
+    level && !level.official && linkSection(level, () => share(ed), copyText),
+    note("Anyone with the link can play it and make their own copy. Only your account can change it. Links nobody opens for 90 days are deleted."),
+    el("div", { className: "account-who" }, el("p", { textContent: `Signed in as ${account.user}` }), out),
+  );
 }
 
 // The tap map and the box that lets others use the song
@@ -526,38 +618,29 @@ async function openShared(id) {
   msg.textContent = "";
   const { data, maker: by } = found;
   const says = el("p", { className: "note left", role: "status" });
+  if (signedIn()) await refresh().catch(() => {});
+  const own = () => mineRow(id) ?? (isMine(id) ? { id } : null);
   const copy = btn("Make my own copy", async () => {
     copy.disabled = true;
-    const had = isMine(id) && (await allLevels()).find((l) => l.shared === id);
-    if (had) return edit(had.key);
+    const step = (name) => { says.textContent = STEPS.find(([s]) => s === name)?.[1] ?? ""; };
     try {
-      says.textContent = "Getting the song";
-      const step = (name) => { says.textContent = STEPS.find(([s]) => s === name)?.[1] ?? ""; };
-      const from = builtIn(data.song.base);
-      if (from) {
-        const song = await builtInSong(from, step), key = newKey();
-        await saveLevel({ key, data: clean(data), song: song.key, shared: isMine(id) ? id : null });
-        history.replaceState(null, "", "/editor");
-        card.remove();
-        await edit(key);
-        return;
+      const done = () => { history.replaceState(null, "", "/editor"); card.remove(); };
+      if (mineRow(id)) {
+        done();
+        return openMine(mineRow(id), (text) => { $("homeMsg").textContent = text; });
       }
-      const res = await fetch(found.song_url ?? songUrl(data.song.id));
-      if (!res.ok) throw new Error("The song couldn't be loaded. Try again.");
-      const song = await prepareSong(new File([await res.blob()], "song.mp3", { type: "audio/mpeg" }), { onStep: step });
-      const { mp3, ...info } = song;
-      const songKey = newKey(), key = newKey();
-      await saveSong({ key: songKey, name: data.name, mp3, info, ...(!isMine(id) && { copied: true }) });
-      await saveLevel({ key, data: clean(data), song: songKey, shared: isMine(id) ? id : null });
-      history.replaceState(null, "", "/editor");
-      card.remove();
+      const had = own() && (await allLevels()).find((l) => l.shared === id);
+      if (had) return edit(had.key);
+      says.textContent = "Getting the song";
+      const key = await keepCopy(data, own() ? { shared: id, version: found.version } : {}, { copied: !own(), step });
+      done();
       await edit(key);
     } catch (err) {
       says.textContent = err.message || "That didn't work. Try again.";
       copy.disabled = false;
     }
   }, { ico: "pencil" });
-  if (isMine(id)) copy.lastChild.textContent = "Edit it";
+  if (own()) copy.lastChild.textContent = "Edit it";
   const card = el("section", { className: "glass mine-row shared" },
     el("div", {}, el("strong", { textContent: data.name }), el("small", { textContent: by ? `by ${by}` : "Made by a player" }), says),
     el("div", { className: "row" }, el("a", { className: "btn btn-small btn-primary", href: `/?made=${id}`, textContent: "Play" }), copy, btn("Report", () => reportBox(id), { ico: "flag" })));
@@ -581,9 +664,7 @@ function reportBox(id) {
       send.disabled = false;
     }
   }, { ico: "send", kind: "btn-primary" });
-  $("shareBody").replaceChildren(head("shareTitle", "Report this level"), el("div", { className: "stack" }, ...picks), words("Anything to add?", "", 300, (v) => { text = v; }), wrong, send);
-  hydrateIcons($("shareBody"));
-  openModal("shareModal");
+  sheet("Report this level", el("div", { className: "stack" }, ...picks), words("Anything to add?", "", 300, (v) => { text = v; }), wrong, send);
 }
 
 /* Start */
@@ -594,6 +675,16 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && topModal
 drawMine();
 const shared = location.pathname.match(/^\/l\/([^/]+)\/?$/)?.[1];
 if (shared) openShared(shared);
+// An edit link: the secret is after the #, so it is in no server's log. Out of the address bar at once.
+const editId = new URLSearchParams(location.search).get("edit");
+if (editId) {
+  const secret = location.hash.slice(1);
+  history.replaceState(null, "", "/editor");
+  openEditLink(editId, secret, (text) => { $("homeMsg").textContent = text; });
+}
+// Back from the page load that signing in caused
+const after = cameBack();
+if (after?.share) edit(after.share).then(() => { if (parts.editorNow()) share(editor); });
 const wanted = builtIn(new URLSearchParams(location.search).get("from"));
 if (wanted) {
   history.replaceState(null, "", "/editor");
