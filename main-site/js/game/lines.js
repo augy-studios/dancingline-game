@@ -1,10 +1,9 @@
 // The playable lines. `trail` is "box" for one solid tail, "stamps" for a row of repeated shapes,
-// or "light" for the ball of light in light.js. `life` is how many seconds a shape lasts,
-// and `floats` keeps the trail going through the air. `body` gives a line colours of its own, one shape
-// after another, in place of the level's, and `faces` turns its head the way it's going.
+// "light" for the ball of light in light.js, or "snake" for slither.js. `life` is how many seconds a shape lasts,
+// `floats` keeps the trail going through the air, and `faces` turns the head the way it's going.
 
 import {
-  BoxGeometry, BufferGeometry, Color, CylinderGeometry, DodecahedronGeometry, Float32BufferAttribute, SphereGeometry,
+  BoxGeometry, BufferGeometry, CylinderGeometry, DodecahedronGeometry, Float32BufferAttribute, SphereGeometry,
 } from "../../vendor/three.min.js";
 
 // A stalagmite one unit tall: a fluted shaft, fullest a third of the way up, drawn to a point.
@@ -29,21 +28,6 @@ function faceted(...shapes) {
   return all;
 }
 
-// Several smooth shapes as one, each in its own colour.
-function painted(...parts) {
-  const all = new BufferGeometry(), position = [], normal = [], color = [];
-  for (const [shape, hex] of parts) {
-    const g = shape.toNonIndexed(), c = new Color(hex);
-    position.push(...g.attributes.position.array);
-    normal.push(...g.attributes.normal.array);
-    for (let i = 0; i < g.attributes.position.count; i++) color.push(c.r, c.g, c.b);
-  }
-  for (const [name, points] of Object.entries({ position, normal, color })) all.setAttribute(name, new Float32BufferAttribute(points, 3));
-  return all;
-}
-
-const ball = (r, x, y, z) => new SphereGeometry(r, 16, 12).translate(x, y, z);
-
 export const LINES = [
   {
     id: "cube", name: "Cube",
@@ -59,17 +43,7 @@ export const LINES = [
     stamp: () => new DodecahedronGeometry(0.33).scale(1, 0.85, 1),
     spike: () => stalagmite(0.15),
   },
-  {
-    id: "slither", name: "Slither",
-    trail: "stamps", every: 0.42, lift: 0.42, spin: 0, wobble: 0, faces: true,
-    body: ["#3f68d6", "#33bb2b", "#d93640"],
-    head: () => painted(
-      [ball(0.55, 0, 0, 0), "#3f68d6"],
-      [ball(0.23, -0.25, 0.36, 0.2), "#ffffff"], [ball(0.23, 0.25, 0.36, 0.2), "#ffffff"],
-      [ball(0.14, -0.25, 0.47, 0.32), "#0b0b10"], [ball(0.14, 0.25, 0.47, 0.32), "#0b0b10"]
-    ), headLift: 0.55,
-    stamp: () => new SphereGeometry(0.42, 14, 10),
-  },
+  { id: "slither", name: "Slither", trail: "snake", lift: 0.43, headLift: 0.54, floats: true, faces: true },
   {
     id: "ribbon", name: "Ribbon",
     trail: "box", size: 0.55, height: 0.14,

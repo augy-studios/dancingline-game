@@ -10,6 +10,7 @@ import { crossing, DIRS, EXIT, mulberry32, pointAt } from "./level.js";
 import { CROWN_COLOUR, GEM_COLOUR, LOOKS, LOOK_COLOURS } from "./looks.js";
 import { lineById } from "./lines.js";
 import { Light } from "./light.js";
+import { Slither } from "./slither.js";
 import { BOX_FILL, boxTexture, crownTexture, textTexture } from "./decals.js";
 import { Effects, crownFill } from "./effects.js";
 import { AirFx } from "./airfx.js";
@@ -36,6 +37,7 @@ const DEEP_FLOOR = -46;
 const STAGES = { first: buildFirst, piano: buildPiano, chaos: buildChaos, journey: buildJourney, racing: buildRacing, dazzling: buildDazzling, skyline: buildSkyline, indian: buildIndian };
 const TRAIL_MAX = 320;
 const STAMP_MAX = 520;
+const OWN = { light: Light, snake: Slither }; // lines that draw themselves
 const BIT_MAX = 90;
 const GHOST_TRAIL = 36;
 // Racers share one path, so the others run beside your line.
@@ -1212,31 +1214,24 @@ export class World {
     if (this.lineGroup) {
       this.scene.remove(this.lineGroup);
       this.lineGroup.traverse((o) => o.geometry?.dispose());
-      this.light?.dispose();
-      this.ownMat?.forEach((m) => m.dispose());
+      this.own?.dispose();
     }
     const skin = (this.skin = lineById(id));
     this.lineGroup = new Group();
-    this.spikes = this.light = this.ownMat = this.body = null;
+    this.spikes = this.own = null;
     this.yaw = null;
-    if (skin.trail === "light") {
-      this.light = new Light();
-      this.head = this.light.head;
+    if (OWN[skin.trail]) {
+      this.own = new OWN[skin.trail]();
+      this.head = this.own.head;
       this.trail = null;
-      this.lineGroup.add(this.head, this.light.glow);
+      this.lineGroup.add(this.head, this.own.rest);
       this.scene.add(this.lineGroup);
       return this.clearTrail();
     }
-    if (skin.body) {
-      this.body = skin.body.map((c) => new Color(c));
-      this.ownMat = [new MeshLambertMaterial({ vertexColors: true }), new MeshLambertMaterial()];
-    }
-    const [headMat, bodyMat] = this.ownMat ?? [this.mat.line, this.mat.line];
-    this.head = new Mesh(skin.head(), headMat);
+    this.head = new Mesh(skin.head(), this.mat.line);
     this.head.castShadow = true;
     const stamps = skin.trail === "stamps";
-    this.trail = this.instanced(stamps ? skin.stamp() : new BoxGeometry(1, 1, 1), bodyMat, stamps ? STAMP_MAX : TRAIL_MAX);
-    if (this.body) for (let i = 0; i < STAMP_MAX; i++) this.trail.setColorAt(i, this.body[i % this.body.length]);
+    this.trail = this.instanced(stamps ? skin.stamp() : new BoxGeometry(1, 1, 1), this.mat.line, stamps ? STAMP_MAX : TRAIL_MAX);
     this.trail.castShadow = this.trail.receiveShadow = true;
     this.lineGroup.add(this.head, this.trail);
     if (skin.spike) {
@@ -1256,7 +1251,7 @@ export class World {
     this.live = null;
     this.stamps = [];
     this.sinceStamp = 0;
-    this.light?.clear();
+    this.own?.clear();
     for (const mesh of [this.trail, this.spikes]) {
       if (!mesh) continue;
       for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, HIDDEN);
@@ -1275,7 +1270,7 @@ export class World {
   // `up` is -1 while the line hangs under the path.
   trailTo(x, y, z, moved, up = 1) {
     const { skin } = this;
-    if (this.light) return this.light.lay(x, y + up * skin.lift, z);
+    if (this.own) return this.own.lay(x, y + up * skin.lift, z);
     if (skin.trail === "box") {
       if (!this.live) this.trailStart(x, y, z);
       const s = this.live;
@@ -1653,7 +1648,7 @@ export class World {
     this.stage?.water?.(this.water);
 
     this.drawVeil(beat);
-    this.light?.update(dt, this.camera, this.calm);
+    this.own?.update(dt, this.camera, this.calm);
     this.effects.calm = this.calm;
     this.effects.update(dt, this.camera);
     this.airFx.update(beat);
