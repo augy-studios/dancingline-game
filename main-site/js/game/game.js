@@ -75,6 +75,9 @@ export class Game extends Run {
       case "air":
         world.trailBreak();
         break;
+      case "airTap":
+        world.useAirBox(dist);
+        break;
       case "land":
         audio.land();
         world.effects.puff(p.x, p.up > 0 ? p.y : p.y - 0.6, p.z);
@@ -130,7 +133,7 @@ export class Game extends Run {
     if (this.state === "ready") return this.start();
     if (this.state !== "playing" || this.autoplay) return;
     this.advance(Math.max(this.last, Math.min(when, performance.now())));
-    if (this.state === "playing") this.turn();
+    if (this.state === "playing") this.press();
   }
 
   pause() {
@@ -242,6 +245,7 @@ export class Game extends Run {
       gemsSpent: this.spent,
       lit: this.lit,
       used: this.used,
+      air: this.air,
       showGuides: this.options.guides,
     });
   }

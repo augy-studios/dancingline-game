@@ -12,6 +12,7 @@ import { openTapper } from "./tapper.js";
 import { autoTaps } from "../made/taps.js";
 import { addMark, addTurn, recordOver, remove, shift, snapped, toScore, toTrack } from "./path.js";
 import { Timeline } from "./timeline.js";
+import { carry, settle, setUses, tapRows } from "./uses.js";
 import { View } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
@@ -24,7 +25,7 @@ export class Editor {
     Object.assign(this, { toast, onLeave, onShare });
     this.view = new View($("stage"), (name, a, b) => this.heard(name, a, b));
     
-    this.time = new Timeline($("time"), (name, a) => this.onTime(name, a));
+    this.time = new Timeline($("time"), (name, a, b) => this.onTime(name, a, b));
     this.tab = "path";
     this.tool = "move";
     this.many = false;
@@ -33,6 +34,9 @@ export class Editor {
     this.playing = { on: false, snap: true, air: 1 };
     this.brush = null;
     this.clip = [];
+    this.picks = new Set(); // beats of the picked taps
+    this.airFor = null; // the air tap that new animations wait for
+    this.rows = [];
     this.build();
     this.listen();
   }
@@ -49,6 +53,8 @@ export class Editor {
     this.now = 0;
     this.item = null;
     this.ids = [];
+    this.picks = new Set();
+    this.airFor = null;
     this.brush = null;
     this.playing.on = false;
     await this.view.setSong(song.mp3);
@@ -79,7 +85,12 @@ export class Editor {
     const before = this.past[this.now];
     try {
       work?.(this.data);
-      if (what === "path") this.data.track = toTrack(this.score);
+      if (what === "path") {
+        const was = JSON.parse(before), moved = settle(was, this.score, this.data);
+        this.data.track = toTrack(this.score);
+        // A turn a jump took or gave back shifts the path, and the things along with it.
+        if (moved) carry(was, this.data);
+      }
       this.data.dir = this.score.dir;
       this.data = clean(this.data);
     } catch (err) {
@@ -108,11 +119,13 @@ export class Editor {
 
   // Keeps the same objects where it can, so what is selected stays selected.
   show(what) {
-    if (what === "path") this.rebuildSoon();
+    if (what === "path" || what === "taps") this.rebuildSoon();
     else if (what === "things") this.view.sync(this.data);
     else if (what === "look") this.view.restyle(this.data);
     this.view.data = this.data;
-    this.time.set(this.data, this.score, this.info);
+    this.rows = tapRows(this.data, this.score, this.songRow.taps, this.info);
+    this.time.picks = this.picks;
+    this.time.set(this.data, this.score, this.info, this.rows);
     this.time.wrong = this.wrong ?? null;
     this.time.picked = this.found();
     this.time.draw();
@@ -159,7 +172,7 @@ export class Editor {
       this.toast("This part of the path can't be built");
     }
     this.show("none");
-    this.select(this.ids, this.item);
+    this.select(this.ids, this.item, true);
     clearTimeout(this.checking);
     this.checking = setTimeout(() => this.check(), 700);
   }
@@ -207,9 +220,10 @@ export class Editor {
 
   /* Selecting */
 
-  select(ids = [], item = null) {
+  select(ids = [], item = null, keep = false) {
     this.ids = ids;
     this.item = item;
+    if (!keep) this.picks.clear();
     this.view.select(ids, item && item.b !== undefined ? item.b : null);
     this.time.picked = this.found();
     this.time.draw();
@@ -281,8 +295,66 @@ export class Editor {
     if (this.change("path")) this.drawPanel();
   }
 
+  /* The taps of the tap map */
+
+  get picked() {
+    return this.rows.filter((r) => this.picks.has(r.beat));
+  }
+
+  pickTap(beat, more = false) {
+    const picks = new Set(this.many || more ? this.picks : []);
+    if (picks.has(beat) && (this.many || more)) picks.delete(beat);
+    else picks.add(beat);
+    this.pickTaps([...picks], beat);
+  }
+
+  pickTaps(beats, at = null) {
+    if (at !== null) {
+      this.view.setBeat(at);
+      this.time.setBeat(this.view.beat, false);
+    }
+    this.picks.clear();
+    for (const b of beats) this.picks.add(b);
+    this.select([], null, true);
+    this.setTab("path");
+  }
+
+  // The taps between two beats
+  pickStretch(from, to) {
+    const [a, b] = [Math.min(from, to) - 0.01, Math.max(from, to) + 0.01];
+    this.pickTaps(this.rows.filter((r) => r.beat >= a && r.beat <= b).map((r) => r.beat));
+  }
+
+  // "turn", "air" or "off", for everything picked
+  setUse(use) {
+    const { data, refused } = setUses(this.data, this.info, this.songRow.taps, [...this.picks], use);
+    if (data !== this.data) {
+      this.change("taps", () => {
+        this.data = data;
+        this.score = toScore(data.track, data.dir, data.start);
+        this.item = null;
+      });
+    }
+    if (refused.length) this.toast(refused.length > 1 ? `${refused.length} taps stayed as they were. ${refused[0].why}` : refused[0].why);
+    this.drawPanel();
+  }
+
+  // Which ready-made effects an air tap sets off
+  setFx(id, fx) {
+    this.change("taps", (d) => { d.air.find((a) => a.id === id).fx = fx; });
+    this.drawPanel();
+  }
+
+  animateFor(id) {
+    this.airFor = id;
+    this.picks.clear();
+    this.setTab("moves");
+    this.time.draw();
+  }
+
   // Everything that is selected
   drop() {
+    if (this.picks.size && !this.ids.length && !this.item) return this.setUse("off");
     if (this.ids.length) {
       const gone = this.ids, pieces = this.things.filter((t) => t.piece);
       this.ids = [];
@@ -352,6 +424,7 @@ export class Editor {
     this.score = toScore(path.track, 0);
     this.item = null;
     this.change("path", (d) => {
+      delete d.parked;
       Object.assign(d, { start: 0, speed: path.speed, width: path.width, seed: path.seed, difficulty: path.difficulty });
       d.song.bpm = path.bpm;
       d.song.from = path.from;
@@ -402,7 +475,8 @@ export class Editor {
     const count = made.turns.length + made.marks.length;
     if (!count || made.to - made.from < 0.5) return;
     recordOver(this.score, made.from, made.to, { turns: made.turns.map(at), marks: made.marks.map((m) => ({ ...m, b: at(m.b) })) });
-    if (this.change("path")) this.toast(`${made.turns.length} turns laid down`);
+    const outside = (p) => p.b < made.from || p.b > made.to;
+    if (this.change("path", (d) => { if (d.parked) d.parked = d.parked.filter(outside); })) this.toast(`${made.turns.length} turns laid down`);
     this.drawPanel();
   }
 
@@ -412,7 +486,7 @@ export class Editor {
     this.score.marks = this.score.marks.filter((m) => m.b < end - 1);
     this.score.end = end;
     this.item = null;
-    this.change("path");
+    this.change("path", (d) => { if (d.parked) d.parked = d.parked.filter((p) => p.b < end - 1); });
     this.drawPanel();
   }
 
@@ -440,7 +514,7 @@ export class Editor {
     }
   }
 
-  onTime(name, a) {
+  onTime(name, a, b) {
     if (this.view.mode !== "edit") {
       if (name === "scrub") this.view.stop();
       else return;
@@ -455,6 +529,8 @@ export class Editor {
       }
       this.panelBeat?.(this.view.beat);
     }
+    if (name === "stretch") return this.pickStretch(a.from, a.to);
+    if (name === "pick" && a.kind === "tap") return this.pickTap(a.b, b);
     if (name === "pick") {
       const { kind, item, b } = a;
       this.view.setBeat(b);

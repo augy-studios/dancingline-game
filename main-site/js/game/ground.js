@@ -512,17 +512,17 @@ export function covers(g, x, z) {
 export const solidsOf = (level) => SOLIDS[level.def.stage]?.(level) ?? [];
 
 // Whether a point is in something solid at a beat.
-export function blocked(level, beat, x, z) {
+export function blocked(level, beat, x, z, air) {
   const solids = level.barriers;
   for (const it of solids) {
     if (beat < it.from || beat >= it.to) continue;
-    const s = it.now ? it.now(beat) : it;
+    const s = it.now ? it.now(beat, air) : it;
     if (s && inside(s, x, z)) return true;
   }
   for (const c of solids.cars ?? []) {
     if (beat < c.from || beat >= c.to) continue;
     const p = c.at(beat);
-    const spot = c.held ? beforeCar(c.held(beat), x, z, ...p.road.out(p.x, p.z)) : [x, z];
+    const spot = c.held ? beforeCar(c.held(beat, air), x, z, ...p.road.out(p.x, p.z)) : [x, z];
     if (!spot) continue;
     const [lx, lz] = p.road.into(...spot);
     if (Math.abs(lx - p.x) < c.wide && Math.abs(lz - p.z) < c.long) return true;

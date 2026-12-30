@@ -366,6 +366,8 @@ export class View {
       const p = this.spot(from);
       game.player = { ...p, vy: 0 };
       game.startTime = game.time = from * this.level.spb;
+      // Air taps before here count as made on time.
+      game.air = new Map(this.level.airTaps.map((t) => [t.id, t.beat < from ? 0 : null]));
       for (let i = 0; i < this.level.gems.length; i++) if (this.level.gems[i].beat < from) game.spent.add(i);
       this.world.clearTrail();
       this.world.trailTo(p.x, p.y, p.z, 0, p.up);

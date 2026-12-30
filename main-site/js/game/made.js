@@ -4,7 +4,7 @@
 import { Euler, Group, Matrix4, Quaternion, Vector3 } from "../../vendor/three.min.js";
 import { painted } from "./sculpt.js";
 import { geometryOf, sizeOf, THINGS } from "./things.js";
-import { poseAt } from "../made/moves.js";
+import { gated, poseAt } from "../made/moves.js";
 
 const FAR = 90; // things further than this from the camera's focus are left out
 const DEG = Math.PI / 180;
@@ -42,7 +42,7 @@ export function buildMade(world) {
     byId.clear();
   };
 
-  const poseOf = (it) => (!world.still && it.moves.length ? poseAt(it.thing, world.calm ? it.once : it.moves, now, it.pose) : it.thing);
+  const poseOf = (it) => (!world.still && it.moves.length ? poseAt(it.thing, gated(world.calm ? it.once : it.moves, world.air), now, it.pose) : it.thing);
 
   // Writes one thing's matrix if it has changed.
   function write(it) {

@@ -11,6 +11,7 @@ import { CROWN_COLOUR, GEM_COLOUR, LOOKS, LOOK_COLOURS } from "./looks.js";
 import { lineById } from "./lines.js";
 import { BOX_FILL, boxTexture, crownTexture, textTexture } from "./decals.js";
 import { Effects, crownFill } from "./effects.js";
+import { AirFx } from "./airfx.js";
 import { buildChaos } from "./chaos.js";
 import { buildDazzling } from "./dazzling.js";
 import { buildFirst } from "./first.js";
@@ -229,6 +230,7 @@ export class World {
     this.scene.add(this.veil);
 
     this.effects = new Effects(this.scene);
+    this.airFx = new AirFx(this);
     this.water = new Water(this.scene);
     this.focus = new Vector3();
     this.calm = false;
@@ -488,6 +490,7 @@ export class World {
     if (this.root) this.disposeRoot();
     this.level = level;
     this.freed.clear();
+    this.air = level.airShown;
     this.root = new Group();
     this.scene.add(this.root);
     this.floor = level.def.floor ?? (level.def.stage ? DEEP_FLOOR : FLOOR);
@@ -978,7 +981,30 @@ export class World {
     this.boxes = this.instanced(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), ink, Math.max(1, level.turns.length));
     this.boxes.renderOrder = 1;
     this.resetBoxes(-Infinity);
-    this.root.add(this.guides, this.boxes);
+    // The boxes that float where air taps go, in the same ink
+    this.airBoxes = this.instanced(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), ink, Math.max(1, level.airTaps.length));
+    this.airBoxes.renderOrder = 1;
+    this.airBoxes.frustumCulled = false;
+    this.airBoxes.setMatrixAt(0, HIDDEN);
+    this.root.add(this.guides, this.boxes, this.airBoxes);
+  }
+
+  // Gone once tapped or passed
+  moveAirBoxes(beat, show) {
+    this.airBoxes.visible = show;
+    this.airBoxes.renderOrder = this.boxes.renderOrder;
+    const size = (BOX * 2) / BOX_FILL;
+    this.level.airTaps.forEach((t, i) => {
+      const late = this.air.get(t.id);
+      const gone = (late !== null && late !== undefined && beat >= t.beat + late - 1e-6) || t.beat + TOUCH / this.level.upb < beat;
+      if (gone) this.airBoxes.setMatrixAt(i, HIDDEN);
+      else place(this.airBoxes, i, t.x, t.y + 0.05 * t.up, t.z, size, 1, size);
+    });
+    this.airBoxes.instanceMatrix.needsUpdate = true;
+  }
+
+  useAirBox(t) {
+    if (this.airBoxes.visible) this.effects.box(t.x, t.up > 0 ? t.y : t.y - 0.11, t.z, BOX);
   }
 
   // Puts back every box from `beat` on.
@@ -1406,6 +1432,7 @@ export class World {
     const { player, beat, gemsTaken, gemsSpent, showGuides, follow } = view;
     const state = follow ? "playing" : view.state;
     const eye = follow || player;
+    this.air = view.air ?? this.level.airShown;
     this.paint(beat);
 
     // Line head
@@ -1441,6 +1468,7 @@ export class World {
     this.gems.instanceMatrix.needsUpdate = true;
 
     this.moveGuides(beat, Boolean(showGuides));
+    this.moveAirBoxes(beat, Boolean(showGuides));
     this.drawCrowns(view.lit, view.used, spin, beat);
     for (const { mesh, sign, spot } of this.marks) {
       this.inkOn(spot, mesh.material.color);
@@ -1538,6 +1566,7 @@ export class World {
     this.drawVeil(beat);
     this.effects.calm = this.calm;
     this.effects.update(dt, this.camera);
+    this.airFx.update(beat);
     this.release(beat, state === "playing");
     this.draw(dt, state === "playing");
   }

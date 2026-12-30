@@ -34,6 +34,27 @@ export function progress(move, beat) {
   return done + ease(p);
 }
 
+export const EARLY = -16; // put away from before the level starts
+
+// A move with `tap` waits for that air tap. `air` maps each live air tap to null, or to the beats after its time it was made.
+const held = new WeakMap();
+export function gated(moves, air) {
+  if (!moves.some((m) => m.tap)) return moves;
+  let known = held.get(moves);
+  if (!known || known.air !== air) {
+    const list = moves.flatMap((m) => {
+      if (!m.tap) return [m];
+      if (!air?.has(m.tap)) return [];
+      // What puts a thing away beforehand doesn't wait.
+      if (m.beat <= EARLY && !m.over) return [m];
+      const late = air.get(m.tap);
+      return late === null ? [] : [{ ...m, beat: m.beat + late }];
+    });
+    held.set(moves, known = { air, list });
+  }
+  return known.list;
+}
+
 // `thing` is { id, at, turn, size }, turns in degrees. Pass `out` to have it filled in again.
 export function poseAt(thing, moves, beat, out = { at: [0, 0, 0], turn: [0, 0, 0], size: [1, 1, 1] }) {
   for (let i = 0; i < 3; i++) {
@@ -65,7 +86,6 @@ export function lastsUntil(moves) {
 // make({ things, beat, over, level }) gives the moves for the picked things. `over` is how long one go takes.
 // For those that repeat, it is the beats between one time and the next.
 
-const EARLY = -16; // put away from before the level starts
 const HALF = Math.SQRT1_2;
 const LEFT = [HALF, 0, -HALF], RIGHT = [-HALF, 0, HALF]; // of the screen, at the usual angle
 const SPREAD = 8; // the most beats from the first thing of a group to the last

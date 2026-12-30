@@ -5,10 +5,12 @@ const TOP = 16; // room for the beat numbers
 const COLOURS = { turn: "", gem: "#e2c400", crown: "#e08a00", jump: "#2f9e6a", flip: "#8a5cf0", drop: "#4c8bd0", glide: "#4c8bd0", look: "#d8569a", camera: "#4c8bd0", move: "#6f7d76" };
 const LETTERS = { gem: "◆", crown: "♛", jump: "⤒", flip: "⇅", drop: "↧", glide: "⇘", look: "●", camera: "■", move: "▬" };
 const NEAR = 11; // pixels a finger may be off
+const TAPS = 14; // more room for the top row when it holds taps
+const TAP_COLOUR = { turn: "", air: "#c06bff", off: "#8d9994" };
 
 export class Timeline {
   constructor(canvas, emit) {
-    Object.assign(this, { canvas, emit, zoom: 26, scroll: 0, beat: 0, items: [], picked: null, wrong: null, info: null });
+    Object.assign(this, { canvas, emit, zoom: 26, scroll: 0, beat: 0, items: [], picked: null, picks: new Set(), extra: 0, wrong: null, info: null });
     this.g = canvas.getContext("2d");
     this.touches = new Map();
     canvas.addEventListener("pointerdown", (e) => this.down(e));
@@ -23,10 +25,13 @@ export class Timeline {
   }
 
   // `data` is the level, `score` its path, `info` what is known about the song.
-  set(data, score, info) {
+  set(data, score, info, taps = []) {
     if (info !== this.info) this.loudest = info?.peaks?.reduce((a, b) => Math.max(a, b), 0.05) ?? 1;
     Object.assign(this, { data, score, info });
+    this.extra = taps.length ? TAPS : 0;
+    this.canvas.classList.toggle("taps", taps.length > 0);
     this.items = [
+      ...taps.map((r) => ({ kind: "tap", b: r.beat, item: r, row: 0 })),
       ...score.turns.map((t) => ({ kind: "turn", b: t.b, item: t, row: 1 })),
       ...score.marks.map((m) => ({ kind: m.kind, b: m.b, item: m, row: 2 })),
       ...data.looks.map((l) => ({ kind: "look", b: l.beat, item: l, row: 3 })),
@@ -59,8 +64,11 @@ export class Timeline {
     this.draw();
   }
 
+  // The middle of a row
+  middle(row) { return TOP + (row ? this.extra + ROW * (row + 0.5) : (ROW + this.extra) / 2); }
+
   hit(e) {
-    const row = Math.floor((e.offsetY - TOP) / ROW);
+    const row = e.offsetY >= TOP && e.offsetY < TOP + ROW + this.extra ? 0 : Math.floor((e.offsetY - TOP - this.extra) / ROW);
     let best = null;
     for (const it of this.items) {
       if (it.row !== row) continue;
@@ -81,7 +89,7 @@ export class Timeline {
     }
     const it = this.hit(e);
     this.held = it ? { it, from: e.offsetX, moved: false } : { scrub: true };
-    if (it) this.emit("pick", it);
+    if (it) this.emit("pick", it, e.shiftKey);
     else this.emit("scrub", this.at(e.offsetX));
   }
 
@@ -96,6 +104,14 @@ export class Timeline {
       return this.setZoom((this.pinch.zoom * Math.max(20, Math.abs(a - b))) / this.pinch.gap, (a + b) / 2);
     }
     if (this.held?.scrub) return this.emit("scrub", this.at(e.offsetX));
+    // Sliding along from a tap picks the whole stretch.
+    if (this.held?.it?.kind === "tap") {
+      if (this.held.moved || Math.abs(e.offsetX - this.held.from) > 10) {
+        this.held.moved = true;
+        this.emit("stretch", { from: this.held.it.b, to: this.at(e.offsetX) });
+      }
+      return;
+    }
     if (this.held && (this.held.moved || Math.abs(e.offsetX - this.held.from) > 4)) {
       this.held.moved = true;
       this.emit("move", { it: this.held.it, beat: this.at(e.offsetX) });
@@ -107,6 +123,34 @@ export class Timeline {
     if (this.touches.size < 2) this.pinch = null;
     if (this.held?.moved) this.emit("moved", this.held.it);
     this.held = null;
+  }
+
+  // A dot turns, a triangle is made in the air, an empty ring is not used.
+  drawTap(x, y, row, brand, ink) {
+    const { g } = this, on = this.picks.has(row.beat);
+    if (on) {
+      g.fillStyle = "#ffd23a";
+      g.beginPath();
+      g.arc(x, y, 11, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = g.strokeStyle = on ? "#1c1d22" : TAP_COLOUR[row.use] || brand;
+    g.lineWidth = 2;
+    g.beginPath();
+    if (row.use === "air") {
+      g.moveTo(x, y - 8);
+      g.lineTo(x + 7.5, y + 5);
+      g.lineTo(x - 7.5, y + 5);
+      g.closePath();
+      g.fill();
+    } else if (row.use === "turn") {
+      g.arc(x, y, 6, 0, Math.PI * 2);
+      g.fill();
+    } else {
+      g.arc(x, y, 5, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.strokeStyle = ink;
   }
 
   draw() {
@@ -126,7 +170,7 @@ export class Timeline {
     if (info?.peaks) {
       g.globalAlpha = 0.28;
       g.fillStyle = ink;
-      const n = info.peaks.length, middle = TOP + ROW / 2;
+      const n = info.peaks.length, middle = this.middle(0);
       for (let x = 0; x < w; x += 2) {
         const time = data.song.from + this.at(x) * spb;
         if (time < 0 || time > info.duration) continue;
@@ -159,13 +203,14 @@ export class Timeline {
     g.textAlign = "center";
     g.textBaseline = "middle";
     for (const it of this.items) {
-      const x = this.x(it.b), y = TOP + ROW * (it.row + 0.5);
+      const x = this.x(it.b), y = this.middle(it.row);
       if (x < -20 && !(it.long && this.x(it.b + it.long) > 0)) continue;
       if (x > w + 20) continue;
       const on = it.item === this.picked;
       g.globalAlpha = 1;
       g.fillStyle = on ? "#ffd23a" : COLOURS[it.kind] || brand;
-      if (it.kind === "turn") g.fillRect(x - (on ? 2.5 : 1.5), y - 7, on ? 5 : 3, 14);
+      if (it.kind === "tap") this.drawTap(x, y, it.item, brand, ink);
+      else if (it.kind === "turn") g.fillRect(x - (on ? 2.5 : 1.5), y - 7, on ? 5 : 3, 14);
       else {
         if (it.long) {
           g.globalAlpha = 0.45;

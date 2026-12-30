@@ -6,6 +6,7 @@ import { MOST } from "../made/format.js";
 import { PALETTES } from "./palettes.js";
 import { btn, colour, el, note, num, pick, picture, row, set, slide, three, tick, two, words, xyz } from "./parts.js";
 import { shift } from "./path.js";
+import { tapPanel } from "./tappanel.js";
 import { builtIn, camerasOf, looksOf } from "./remake.js";
 import { suggestPath } from "./suggest.js";
 
@@ -58,6 +59,7 @@ function path(ed) {
     }
   };
   return [
+    tapPanel(ed),
     chosen(ed),
     el("div", { className: "set" }, here,
       two(add("turn", "turn"), add("jump", "jump"), add("flip", "flip"), add("gem", "gem"), add("crown", "crown"), add("drop", "road"), add("glide", "slope")),
@@ -192,9 +194,16 @@ function moves(ed) {
   const { ids } = ed;
   const mine = data.moves.filter((m) => m.who.some((id) => ids.includes(id)));
   const move = data.moves.includes(ed.item) ? ed.item : null;
+  const tap = data.air?.find((a) => a.id === ed.airFor) ?? null;
+  if (!tap) ed.airFor = null;
+  const beat = () => tap?.beat ?? ed.beat;
+  const waits = tap ? { tap: tap.id } : {};
+  const banner = tap && set(`For the air tap at ${at(tap.beat)}`,
+    note("Tap a thing, then choose how it moves. It waits until the player makes this tap."),
+    btn("Done", () => { ed.airFor = null; ed.pickTaps([tap.beat], tap.beat); }, { kind: "btn-primary" }));
   const say = (m) => {
     const parts = [m.at.some(Boolean) && "moves", m.turn.some(Boolean) && "turns", m.size !== 1 && (m.size > 1 ? "grows" : "shrinks")].filter(Boolean);
-    return `${parts.join(", ") || "waits"}${m.every ? `, every ${m.every}` : ""}`;
+    return `${parts.join(", ") || "waits"}${m.every ? `, every ${m.every}` : ""}${m.tap ? ", on a tap" : ""}`;
   };
   const list = (rows) => el("div", { className: "listed" }, ...rows.map((m) => {
     const b = el("button", { type: "button", onclick: () => {
@@ -207,15 +216,15 @@ function moves(ed) {
     return b;
   }));
   const here = el("h3");
-  const show = () => { here.textContent = `Add at ${at(ed.beat)}`; };
+  const show = () => { here.textContent = tap ? "Add to the tap" : `Add at ${at(ed.beat)}`; };
   show();
   ed.panelBeat = show;
   const add = (preset) => {
-    const rows = preset.make({ things: ed.things, beat: ed.beat, over: presetLong || undefined, level: { bpm: data.song.bpm } });
+    const rows = preset.make({ things: ed.things, beat: beat(), over: presetLong || undefined, level: { bpm: data.song.bpm } }).map((r) => ({ ...r, ...waits }));
     if (ed.animate(rows)) {
       ed.select(ids);
       ed.drawPanel();
-      ed.view.setBeat(ed.beat - 1);
+      ed.view.setBeat(beat() - 1);
       ed.view.listen();
     }
   };
@@ -232,18 +241,20 @@ function moves(ed) {
   })();
   if (!ids.length) {
     return [
+      banner,
       note("Tap a thing in the level to animate it. To pick several, turn on Pick several or hold Shift."),
       data.moves.length ? set("All moves", list(data.moves)) : null,
     ];
   }
   return [
+    banner,
     editor,
     el("div", { className: "set" }, here,
       el("div", { className: "chips" }, ...PRESET_GROUPS.map((g) => btn(g, () => { presetGroup = g; ed.drawPanel(); }, { press: g === presetGroup }))),
       two(...PRESETS.filter((p) => p.group === presetGroup).map((p) => btn(p.name, () => add(p)))),
       num("Lasts (beats, 0: its own)", presetLong, (v) => { presetLong = v; }, { low: 0, high: 256, step: 0.5 }),
       btn("A move of my own", () => {
-        const m = { who: [...ids], beat: ed.beat, over: 2, at: [0, 3, 0], turn: [0, 0, 0], size: 1, ease: "smooth", every: 0, back: true };
+        const m = { who: [...ids], beat: beat(), over: 2, at: [0, 3, 0], turn: [0, 0, 0], size: 1, ease: "smooth", every: 0, back: true, ...waits };
         if (!ed.animate([m])) return;
         const text = JSON.stringify(m);
         ed.select(ids, ed.data.moves.findLast((o) => JSON.stringify(o) === text) ?? null);

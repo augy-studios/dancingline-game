@@ -1,5 +1,6 @@
 // Turns a short level definition into tiles, items and turn times.
 
+import { airTapsOf } from "../made/air.js";
 import { groundsNow, solidsNow } from "../made/solid.js";
 import { groundsOf, solidsOf } from "./ground.js";
 
@@ -237,6 +238,11 @@ export function compileLevel(def) {
     seg.end = { x, y, z };
     dir = 1 - dir;
   });
+
+  // Air taps a player-made level asks for, and their state at the start and, for previews, all made on time
+  out.airTaps = airTapsOf(def.made?.air, out);
+  out.airStart = new Map(out.airTaps.map((t) => [t.id, null]));
+  out.airShown = new Map(out.airTaps.map((t) => [t.id, 0]));
 
   // The water around a beat, if there is any.
   const seas = [].concat((typeof def.water === "function" ? def.water(out) : def.water) ?? []);

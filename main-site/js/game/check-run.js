@@ -20,7 +20,7 @@ export function checkRun(level, report) {
   let streak = 0;
 
   for (const [i, leg] of report.legs.entries()) {
-    if (!leg || !Array.isArray(leg.taps) || leg.taps.length > level.turns.length * 2 + 10) return fail("malformed");
+    if (!leg || !Array.isArray(leg.taps) || leg.taps.length > level.turns.length * 2 + level.airTaps.length + 10) return fail("malformed");
 
     // A session starts at the start; each revive uses the lantern last lit.
     if (i === 0) {
@@ -39,8 +39,10 @@ export function checkRun(level, report) {
         const exact = left !== null && Math.abs(left) <= level.def.speed * TICK * 1.01;
         streak = exact ? streak + 1 : 0;
         if (streak >= ROBOT_STREAK) return fail("robot");
-        if (!wholeNumber(leg.taps[next]) || !run.player.grounded) return fail("taps");
-        run.turn();
+        if (!wholeNumber(leg.taps[next])) return fail("taps");
+        // In the air, only an air tap in reach may have been kept.
+        if (run.player.grounded) run.turn();
+        else if (!run.airTap()) return fail("taps");
         next += 1;
       }
       run.step();
