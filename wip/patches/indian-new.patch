@@ -1,0 +1,797 @@
+diff --git a/main-site/js/game/indian/caves.js b/main-site/js/game/indian/caves.js
+index 1882374..ddd6bfc 100644
+--- a/main-site/js/game/indian/caves.js
++++ b/main-site/js/game/indian/caves.js
+@@ -214,9 +214,13 @@ export function heartCube(kit, from, to, x, y, z) {
+   group.add(cube, core, shadow);
+   parts.push({ from, to, meshes: [cube, core, shadow] });
+   move(from, to, (beat) => {
++    // it swells into being and dwindles away
++    const size = ease(beat, from, from + 1) * (1 - ease(beat, to - 0.8, to));
+     cube.rotation.set(0, beat * 1.3, 0);
++    cube.scale.setScalar(size);
+     core.rotation.y = beat * -1.9;
+-    core.scale.setScalar(1 + 0.12 * Math.max(0, Math.cos(beat * Math.PI * 2)));
++    core.scale.setScalar(size * (1 + 0.12 * Math.max(0, Math.cos(beat * Math.PI * 2))));
++    shadow.scale.setScalar(size);
+   });
+ }
+ 
+@@ -422,7 +426,7 @@ export function caves(kit) {
+     }
+     bake(s);
+     blueWalls(s, sides);
+-    add(74, 117.25, meshOf(s));
++    add(64, 117.25, meshOf(s));
+     // pale sky at the far mouth of the tunnel
+     const sky = new BufferGeometry(), pos = [], col = [];
+     const tri = (pts) => pts.forEach(([A, U, y, colour]) => {
+@@ -477,8 +481,8 @@ export function caves(kit) {
+     plinth(-51.8, 714.5, 1.8, 4.2);
+     sit(-51.8, 715, 1.8, faceTo(-0.6, -1), 1.5);
+     bake(s, 0, 1.12);
+-    add(78, 117.25, meshOf(s));
+-    add(81.5, 117.25, meshOf(niche));
++    add(66, 117.25, meshOf(s));
++    add(68, 117.25, meshOf(niche));
+   }
+ 
+   // Cyan spikes high on the walls, with their own light round them
+@@ -495,7 +499,16 @@ export function caves(kit) {
+         s.tri(P(...tip), P(...p), P(...q), low ? "#7fdcff" : "#9ae6ff", c, c);
+         s.tri(P(A, U, foot + long), P(...q), P(...p), "#1c4ca8", c, c);
+       });
+-      add(from, to, meshOf(s, bright), ...glows([[A, U - 2, foot + long * 0.45, long * 0.75]], "#1d6cf0", 0.4));
++      const spike = meshOf(s, bright), [shine] = glows([[A, U - 2, foot + long * 0.45, long * 0.75]], "#1d6cf0", 0.4);
++      const root = new Vector3(X(A, U), foot + long, Z(A, U));
++      spike.geometry.translate(-root.x, -root.y, -root.z);
++      spike.position.copy(root);
++      add(from - 1, to, spike, shine);
++      move(from - 1, to, (beat) => {
++        const k = ease(beat, from - 1, from + 0.6) * (1 - ease(beat, to - 1.5, to));
++        spike.scale.set(0.3 + 0.7 * k, Math.max(0.001, k), 0.3 + 0.7 * k);
++        shine.material.opacity = 0.4 * k;
++      });
+     }
+   }
+ 
+@@ -532,7 +545,7 @@ export function caves(kit) {
+       const T = P(...tip), [p, q, r] = [P(...a), P(...b), P(...c)];
+       s.tri(T, p, q, "#1c0c1e").tri(T, q, r, "#8a180c").tri(T, r, p, "#d42a06").tri(p, q, r, "#160814");
+     }
+-    add(90, 117.25, meshOf(s));
++    add(83, 117.25, meshOf(s));
+   }
+ 
+   // The blue cave's walls in soft gradients: crystal blue on the right, navy to maroon on the left
+@@ -599,7 +612,7 @@ export function caves(kit) {
+     bake(s, 0, 0.72);
+     // the clump by the gap stays dark against the blue
+     for (let i = 0; i < s.pos.length; i += 3) if ((s.pos[i] + s.pos[i + 2]) * R < 618) for (let c = 0; c < 3; c++) s.col[i + c] *= 0.5;
+-    add(84, 117.25, meshOf(s));
++    add(68, 117.25, meshOf(s));
+ 
+     // small stones hanging in the mouth light
+     const stones = [[-72, 752, 12, 1.6], [-52, 748, 16, 1.2], [-69, 738, 9, 1.1], [-56, 759, 7, 1.4], [-75, 760, 4, 1], [-54, 736, 5, 0.9]];
+@@ -615,6 +628,7 @@ export function caves(kit) {
+       add(108, 117.25, mesh);
+       move(108, 117.25, (beat, t) => {
+         mesh.position.y = y + Math.sin(beat * 1.1 + i * 2) * 0.6 + Math.sin(t * 0.8 + i) * 0.2;
++        mesh.scale.setScalar(ease(beat, 108 + i * 0.15, 109.4 + i * 0.15));
+         mesh.rotation.set(beat * 0.3 + i, beat * 0.22, i);
+       });
+     });
+diff --git a/main-site/js/game/indian/city.js b/main-site/js/game/indian/city.js
+index 742689d..170a575 100644
+--- a/main-site/js/game/indian/city.js
++++ b/main-site/js/game/indian/city.js
+@@ -12,7 +12,7 @@ import {
+ import { glow } from "./kit.js";
+ 
+ const R = Math.SQRT1_2, TAU = Math.PI * 2;
+-const CUT = 125.4995, GONE = 158;
++const CUT = 125.4995, GONE = 165;
+ // Ground is painted over this stretch of the world: x from, z from, width, depth
+ const X0 = 420, Z0 = 520, WIDE = 300, LONG = 320, SCALE = 6;
+ // The street ends at the stepwell: this side of x, and short of this much up the screen
+@@ -616,7 +616,9 @@ export function city(kit) {
+       kit.cloud(134, 154, geo, basic({ color: c, side: 2 }), n ? 45 : 90, [44, 20, 44], (d, seconds, beat) => ({
+         dx: Math.sin(beat * 0.8 + d.k * 20) * 1.2, dy: -beat * (1.4 + d.k), dz: Math.cos(beat * 0.6 + d.k * 31) * 1.2,
+         rx: beat * 2 + d.i, rz: beat * 1.4 + d.k * 6,
+-        sx: ease(beat, 134 + d.k * 2, 135 + d.k * 2), sz: ease(beat, 134 + d.k * 2, 135 + d.k * 2),
++        // each grows in, and later thins away
++        sx: ease(beat, 134 + d.k * 2, 135 + d.k * 2) * (1 - ease(beat, 151 + d.k * 2, 152 + d.k * 2)),
++        sz: ease(beat, 134 + d.k * 2, 135 + d.k * 2) * (1 - ease(beat, 151 + d.k * 2, 152 + d.k * 2)),
+       }));
+     });
+     const throws = [[134.5, -1, 886, "pink"], [136.25, -1, 896, "yellow"], [137.75, 1, 906, "teal"], [139.75, -1, 918, "pink"],
+diff --git a/main-site/js/game/indian/farm.js b/main-site/js/game/indian/farm.js
+index 1ad6f15..ecbbdaf 100644
+--- a/main-site/js/game/indian/farm.js
++++ b/main-site/js/game/indian/farm.js
+@@ -331,7 +331,11 @@ export function farm(kit) {
+         }
+       }
+     });
+-    const shards = [[half(0), 60, 66.4, 2.5, 0.4], [half(4), 57.8, 68.8, -1.9, -0.7]].map(([h, x, z, rz, ry]) => ({ mesh: kit.loose(h, x + dx, 0.4, z + dz), x, z, rz, ry }));
++    const shards = [[half(0), 60, 66.4, 2.5, 0.4], [half(4), 57.8, 68.8, -1.9, -0.7]].map(([h, x, z, rz, ry]) => {
++      const mesh = kit.loose(h, x + dx, 0.4, z + dz);
++      mesh.rotation.set(0, ry, rz);
++      return { mesh, x, z, rest: mesh.quaternion.clone() };
++    });
+     move(-Infinity, 24, (b) => {
+       pot.visible = b < 9.4;
+       const u = clamp01((b - 8.8) / 0.6);
+@@ -340,8 +344,10 @@ export function farm(kit) {
+       const v = clamp01((b - 9.4) / 0.3);
+       for (const d of shards) {
+         d.mesh.visible = b >= 9.4;
+-        d.mesh.position.set(59 + dx + (d.x - 59) * v, 0.6 + Math.sin(v * Math.PI) * 1.4, 67 + dz + (d.z - 67) * v);
+-        d.mesh.rotation.set(0, d.ry * v, d.rz * v);
++        // the halves set out exactly where the pot was, turned and sized as it was
++        d.mesh.position.set(59 + dx + (d.x - 59) * v, 1.1 - 0.5 * v + Math.sin(v * Math.PI) * 1.4, 67 + dz + (d.z - 67) * v);
++        d.mesh.quaternion.copy(pot.quaternion).slerp(d.rest, v);
++        d.mesh.scale.setScalar((1 + 0.05 * v) / 1.05);
+       }
+     });
+     return [pot, ...shards.map((d) => d.mesh)];
+diff --git a/main-site/js/game/indian/garden.js b/main-site/js/game/indian/garden.js
+index 6ce5c03..6077e55 100644
+--- a/main-site/js/game/indian/garden.js
++++ b/main-site/js/game/indian/garden.js
+@@ -1,7 +1,7 @@
+ // The palace gardens on festival night, beats 186 to the end: lamp towers, fountains that
+ // dance on the melody, elephants with lanterns, sky lanterns, the palace and fireworks.
+ 
+-import { BoxGeometry, Color, Euler, Matrix4, OctahedronGeometry, PlaneGeometry, Quaternion, Vector3 } from "../../../vendor/three.min.js";
++import { Group, BoxGeometry, Color, Euler, Matrix4, OctahedronGeometry, PlaneGeometry, Quaternion, Vector3 } from "../../../vendor/three.min.js";
+ import { painted, Sculpt } from "../sculpt.js";
+ import { at, banks, DOOR, FRONT, gardenPlan, MID, road, START, TOWERS } from "./festival-plan.js";
+ import { clamp01, ease, FIRST, glow, smooth } from "./kit.js";
+@@ -9,7 +9,7 @@ import { clamp01, ease, FIRST, glow, smooth } from "./kit.js";
+ const R = Math.SQRT1_2;
+ // Ground is measured along the last straight: `u` forward, `v` to the left.
+ const P = (u, v, y) => [(u + v) * R, y, (u - v) * R];
+-const BEFORE = 185.5; // video beat the garden comes into view
++const BEFORE = 181.4; // video beat the garden starts to come up out of the water
+ 
+ const GRASS = "#3d6274", SLAB = "#7c6f9c", LIP = "#c79ab0", WALL = "#4a3a66", FADE = "#1b1f4a";
+ const GOLD = "#ffc24a", ROSE = "#e23c8a", TEAL = "#27c4b8", MARIGOLD = "#ffae2b", WARM = "#ffd27a";
+@@ -234,6 +234,15 @@ export function garden(kit) {
+     return mesh;
+   };
+ 
++  // The garden comes up out of the water: what was last added starts to rise at `start`
++  const rises = (start, deep) => {
++    const it = parts.at(-1), lift = new Group();
++    group.add(lift);
++    if (it.meshes.length) lift.add(...it.meshes);
++    it.from = start;
++    move(-Infinity, Infinity, (b) => { lift.position.y = -deep * (1 - ease(b, start, start + 1.5)); });
++  };
++
+   const CHUNK = 14;
+   for (let from = 0; from < ts.length - 1; from += CHUNK) {
+     const list = ts.slice(from, from + CHUNK + 1);
+@@ -261,6 +270,7 @@ export function garden(kit) {
+       }
+     }, { shadow: false });
+     parts.at(-1).meshes.forEach((m) => { m.receiveShadow = true; });
++    rises(BEFORE + (from / CHUNK) * 0.3, 16);
+   }
+   // the water, dark as the sky
+   part(BEFORE, Infinity, (s) => {
+@@ -270,6 +280,7 @@ export function garden(kit) {
+     }
+   }, { shadow: false });
+   parts.at(-1).meshes.forEach((m) => { m.receiveShadow = true; });
++  rises(BEFORE, 16);
+ 
+   const m4 = new Matrix4(), m5 = new Matrix4(), q = new Quaternion(), e = new Euler(), pos = new Vector3(), size = new Vector3(), tint = new Color();
+   const put = (mesh, i, x, y, z, sx = 1, sy = sx, sz = sx, ry = 0) =>
+@@ -279,6 +290,7 @@ export function garden(kit) {
+     const mesh = world.instanced(geo, mat, count);
+     group.add(mesh);
+     parts.push({ from, to: Infinity, meshes: [mesh] });
++    if (from <= BEFORE) rises(182.4, 24);
+     return mesh;
+   };
+   const changed = (...list) => list.forEach((mesh) => {
+@@ -312,20 +324,23 @@ export function garden(kit) {
+       }
+       return [solidly(s, stone)];
+     });
++    rises(181.8 + i * 0.35, 24);
+   }
+   const towerLamps = [];
+   TOWERS.forEach(([u, v]) => {
+     const [x, , z] = P(u, v, 0), beat = way.beatAt(u);
++    // lit once its tower is up
++    const up = 183 + [1232, 1270, 1310].filter((t) => u >= t).length * 0.35;
+     TIERS.forEach((y, tier) => {
+-      for (let i = 0; i < 8; i++) towerLamps.push({ x: x + Math.cos(i * 0.785) * 1.65, y: y + 0.3, z: z + Math.sin(i * 0.785) * 1.65, beat, tier, s: 0.8 });
++      for (let i = 0; i < 8; i++) towerLamps.push({ x: x + Math.cos(i * 0.785) * 1.65, y: y + 0.3, z: z + Math.sin(i * 0.785) * 1.65, beat, tier, s: 0.8, up });
+     });
+-    towerLamps.push({ x, y: 14, z, beat, tier: 4, s: 2.1 });
++    towerLamps.push({ x, y: 14, z, beat, tier: 4, s: 2.1, up });
+   });
+   /* Little lamps lining the channel */
+   for (let u = 1199; u < FRONT - 2; u += 3.3) {
+     for (const v of [near(u) - 0.35, out(u) + 0.35]) {
+       const [x, , z] = P(u, v, 0);
+-      towerLamps.push({ x, y: 0.3, z, beat: way.beatAt(u), tier: 0, s: 0.75, low: true });
++      towerLamps.push({ x, y: 0.3, z, beat: way.beatAt(u), tier: 0, s: 0.75, low: true, up: 183.6 });
+     }
+   }
+   const flames = many(flame, lit, towerLamps.length);
+@@ -335,7 +350,7 @@ export function garden(kit) {
+       // tier by tier up the tower, ahead of the line
+       const on = ease(b, l.beat - 6 + l.tier * 0.45, l.beat - 5.2 + l.tier * 0.45);
+       const finale = ease(b, 214, 215);
+-      const s = l.s * Math.max(on, finale) * (world.calm ? 1 : 1 + 0.18 * Math.sin(b * Math.PI + l.tier * 1.3 + i));
++      const s = l.s * Math.max(on, finale) * ease(b, l.up, l.up + 0.8) * (world.calm ? 1 : 1 + 0.18 * Math.sin(b * Math.PI + l.tier * 1.3 + i));
+       if (s <= 0) {
+         hide(flames, i);
+         hide(halos, i);
+@@ -356,6 +371,7 @@ export function garden(kit) {
+     }
+     return [solidly(s, stone)];
+   });
++  rises(182.4, 20);
+   const corners = level.turns.map((t) => t.beat - FIRST).filter((b) => b > 180);
+   const DROPS = 8, ARCS = 6, EACH = DROPS * ARCS;
+   const water = many(new OctahedronGeometry(0.2), basic({ color: "#ffffff", transparent: true, opacity: 0.85, depthWrite: false }), plan.fountains.length * EACH);
+@@ -452,6 +468,7 @@ export function garden(kit) {
+       if (!s.pos.length) return [];
+       return [solidly(s, stone)];
+     });
++    rises(182.2 + ((from - 1225) / 30) * 0.2, 20);
+   }
+ 
+   /* Flower patterns on the steps, unfolding as the line comes */
+@@ -521,6 +538,7 @@ export function garden(kit) {
+       .map(([u, v]) => { const p = P(u, v, 0); return [p[0], p[2]]; });
+     s.prism(poly, -7, 0.5, { cap: top, high: side, low: side });
+   });
++  rises(182, 16);
+ 
+   const [px, , pz] = P(DOOR, MID, 0);
+   const rows = Array.from({ length: 5 }, () => new Sculpt());
+diff --git a/main-site/js/game/indian/harbour.js b/main-site/js/game/indian/harbour.js
+index 84661ce..f7ef938 100644
+--- a/main-site/js/game/indian/harbour.js
++++ b/main-site/js/game/indian/harbour.js
+@@ -1,6 +1,6 @@
+ // The harbour, beats 50 to 78: container ships under the path, the hollow lighthouse, boats, gulls and the sea.
+ 
+-import { Color, IcosahedronGeometry, Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from "../../../vendor/three.min.js";
++import { Color, Group, IcosahedronGeometry, Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from "../../../vendor/three.min.js";
+ import { Sculpt, mixed, painted, shade } from "../sculpt.js";
+ import { FIRST } from "./kit.js";
+ import { SHIFT } from "../../levels/the-indian-journey-ground.js";
+@@ -8,6 +8,8 @@ import { SHIFT } from "../../levels/the-indian-journey-ground.js";
+ const R = Math.SQRT1_2;
+ // Drawn from just before the town's ground breaks until the cave has taken over
+ const FROM = 50.3, TO = 86;
++// The sea lies under the sand before it breaks
++const SEAFROM = 49.9;
+ const SEA = -2.6, DECK = 0.2, PATH = 0.5;
+ // Past the lighthouse the path, and all beside it, sits this far further left than in the recording
+ const LEFT = (SHIFT[0] - SHIFT[1]) * Math.SQRT1_2;
+@@ -88,7 +90,7 @@ export function harbour(kit) {
+   }
+ 
+   // Reflections lie below the water but are depth tested as if painted on it
+-  const mirrored = basic({ vertexColors: true, depthWrite: false });
++  const mirrored = basic({ vertexColors: true, depthWrite: false, transparent: true, opacity: 0 });
+   mirrored.onBeforeCompile = (shader) => {
+     shader.vertexShader = shader.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+       vec3 ray = (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition;
+@@ -480,9 +482,26 @@ export function harbour(kit) {
+     trailing.push({ mesh: trail, x: wx, z: wz });
+   };
+ 
++  // Everything here comes up out of the sea as the sand breaks, each a moment after the last
++  const rise = (from, start, deep) => {
++    const lift = new Group();
++    group.add(lift);
++    for (const p of parts.slice(from)) if (p.meshes.length) lift.add(...p.meshes);
++    move(-Infinity, TO, (b) => { lift.position.y = -deep * (1 - smooth(clamp01((b - start) / 1.15))); });
++    return lift;
++  };
++  // The sea drains off as the cave takes over, and its foam and reflections go with it
++  const drained = (b) => smooth(clamp01((b - 81.6) / 2.2));
++  move(-Infinity, TO, (b) => {
++    const left = 1 - smooth(clamp01((b - 81.2) / 1.6));
++    mirrored.opacity = smooth(clamp01((b - 51.3) / 1.2)) * left;
++    foamPaint.opacity = 0.6 * left;
++    wavePaint.opacity = 0.92 * left;
++  });
++
+   const sky = { value: new Color() };
+   const spinning = [], swaying = [], swinging = [], trailing = [], smoke = [];
+-  SHIPS.forEach((def) => part(FROM, TO, (s) => {
++  const lifts = SHIPS.map((def, n) => (part(FROM, TO, (s) => {
+     const under = new Sculpt(), soft = new Sculpt(), extra = [];
+     if (!def.haze) {
+       ship(s, under, soft, def, extra);
+@@ -505,7 +524,7 @@ export function harbour(kit) {
+       sky.value.copy(world.colours.sky).convertLinearToSRGB();
+     });
+     return [mesh, ...extra];
+-  }));
++  }), rise(parts.length - 1, FROM + [0, 0.2, 0.35, 0.5][n], 22)));
+ 
+   move(FROM, TO, (b) => {
+     for (const m of spinning) m.rotation.y = b * 1.7;
+@@ -524,20 +543,23 @@ export function harbour(kit) {
+     const mat = basic({ color: new Color(...(Array.isArray(tone) ? tone : new Color(tone).toArray())), transparent: true, opacity: 0.45, depthWrite: false });
+     const mesh = world.instanced(puffShape, mat, 6);
+     mesh.frustumCulled = false;
+-    group.add(mesh);
++    lifts[n].add(mesh);
+     parts.push({ from: FROM, to: 78, meshes: [mesh] });
+     move(FROM, 78, (b) => {
+       for (let i = 0; i < 6; i++) {
+         const k = ((((b * 0.3 + i / 6 + n * 0.37) % 1) + 1) % 1);
+         at3.set(at[0] + (tail[0] - at[0]) * k, at[1] + 0.3 + k * 2.6 + Math.sin(k * 7 + i) * 0.2, at[2] + (tail[2] - at[2]) * k);
+-        const r = (0.25 + k * 1.1) * Math.min(1, (1 - k) * 3);
++        // the funnels fall quiet before they are put away
++        const r = (0.25 + k * 1.1) * Math.min(1, (1 - k) * 3) * (1 - clamp01((b - 76.6) / 1.4));
+         mesh.setMatrixAt(i, m4.compose(at3, q, size.set(r, r * 0.8, r)));
+       }
+       mesh.instanceMatrix.needsUpdate = true;
+     });
+   });
+ 
++  const before = parts.length;
+   lighthouse();
++  rise(before, FROM + 0.35, 36);
+ 
+   // The lighthouse in the water between the ships: hollow, with an arch for the line each way
+   function lighthouse() {
+@@ -737,6 +759,7 @@ export function harbour(kit) {
+     }
+     return [unlit(soft, foamPaint, -1)];
+   });
++  rise(parts.length - 1, FROM, 22);
+   for (const [beat, u, v] of [[55.25, 370, -9], [57.25, 379, -9]]) {
+     const [x, z] = xz([u, v]);
+     powder(beat, x, -1.8, z, "white", 5);
+@@ -766,6 +789,7 @@ export function harbour(kit) {
+     wash.scale.setScalar(size);
+     group.add(boat, wash);
+     parts.push({ from: FROM, to: TO, meshes: [boat, wash] });
++    rise(parts.length - 1, FROM + 0.45 + i * 0.15, 15);
+     move(FROM, TO, (b, t) => {
+       boat.position.y = SEA + 0.3 + Math.sin(t * 1.1 + i * 2) * 0.12;
+       boat.rotation.x = Math.sin(t * 0.8 + i) * 0.05;
+@@ -798,9 +822,9 @@ export function harbour(kit) {
+     const keys = flown.map(([b, x, y, z]) => (b < 61 ? [b, x, y, z] : [b, x + SHIFT[0], y, z + SHIFT[1]]));
+     const { mesh, wings } = gull();
+     group.add(mesh);
+-    parts.push({ from: 50.5, to: 78, meshes: [mesh] });
++    parts.push({ from: FROM, to: 78, meshes: [mesh] });
+     const slope = (i, k) => (keys[Math.min(keys.length - 1, i + 1)][k] - keys[Math.max(0, i - 1)][k]) / (keys[Math.min(keys.length - 1, i + 1)][0] - keys[Math.max(0, i - 1)][0]);
+-    move(50.5, 78, (b) => {
++    move(FROM, 78, (b) => {
+       let i = 0;
+       while (i < keys.length - 2 && b >= keys[i + 1][0]) i++;
+       const A = keys[i], B = keys[i + 1], h = B[0] - A[0], f = Math.max(0, Math.min(1, (b - A[0]) / h));
+@@ -811,7 +835,9 @@ export function harbour(kit) {
+         at.push(A[k] + f * (m0 + f * (c2 + f * c3)));
+         way.push(m0 + f * (2 * c2 + 3 * f * c3));
+       }
+-      mesh.position.set(at[0], at[1], at[2]);
++      // and at first they drop in from high up
++      const high = 1 - smooth(clamp01((b - FROM - n * 0.2) / 1.8));
++      mesh.position.set(at[0] + high * 25, at[1] + high * high * 70, at[2] + high * 25);
+       mesh.rotation.set(0, -Math.atan2(way[2], way[0]), 0);
+       // Long glides with a few beats of the wings
+       const flap = Math.sin(b * 9 + n * 2) * Math.max(0.12, Math.sin(b * 1.3 + n * 2.1)) * 0.55 + 0.08;
+@@ -869,9 +895,9 @@ export function harbour(kit) {
+   water.renderOrder = -3;
+   water.frustumCulled = false;
+   group.add(water);
+-  parts.push({ from: FROM, to: 84, meshes: [water] });
+-  move(FROM, 84, (b, t) => {
+-    water.position.set(world.focus.x, SEA, world.focus.z);
++  parts.push({ from: SEAFROM, to: 84, meshes: [water] });
++  move(SEAFROM, 84, (b, t) => {
++    water.position.set(world.focus.x, SEA - 34 * drained(b), world.focus.z);
+     const u = sea.uniforms;
+     u.uDeep.value = along(DEPTH, b);
+     u.uTime.value = t;
+diff --git a/main-site/js/game/indian/station.js b/main-site/js/game/indian/station.js
+index 8237479..69339ea 100644
+--- a/main-site/js/game/indian/station.js
++++ b/main-site/js/game/indian/station.js
+@@ -170,8 +170,8 @@ export function station(kit) {
+       }
+       train.rotation.y = Math.PI / 4;
+       group.add(train);
+-      parts.push({ from: 118.5, to: TO, meshes: [train] });
+-      move(118.5, TO, (b) => {
++      parts.push({ from: FROM, to: TO, meshes: [train] });
++      move(FROM, TO, (b) => {
+         const U = nose - speed * (b - beat);
+         train.position.set(X(A, U), 0, Z(A, U));
+       });
+@@ -231,6 +231,6 @@ export function station(kit) {
+       const c = mixed([s.col[i], s.col[i + 1], s.col[i + 2]], "#fbf9f7", 0.15);
+       [s.col[i], s.col[i + 1], s.col[i + 2]] = c;
+     }
+-    add([new Mesh(s.geometry(), soft)], 119.5, TO);
++    add([new Mesh(s.geometry(), soft)]);
+   }
+ }
+diff --git a/main-site/js/game/indian/stepwell.js b/main-site/js/game/indian/stepwell.js
+index 73d3a5f..1932311 100644
+--- a/main-site/js/game/indian/stepwell.js
++++ b/main-site/js/game/indian/stepwell.js
+@@ -1,7 +1,7 @@
+ // The stepwell on festival night, beats 149 to 188: water that rises step by step, lamps in
+ // every niche, lotus and candles on the air and water, stairs that slide out and peacocks.
+ 
+-import {
++import { Group,
+   BoxGeometry, BufferGeometry, CanvasTexture, Color, Euler, Float32BufferAttribute, Matrix4, Mesh, MeshBasicMaterial,
+   OctahedronGeometry, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3,
+ } from "../../../vendor/three.min.js";
+@@ -138,19 +138,26 @@ export function stepwell(kit) {
+     return skins;
+   };
+   const deep = mist(-22, -8), gorge = mist(-27, -12);
++  // Stone comes up out of the water: `from` is when it starts to rise
+   const show = (from, to, skins, draw) => {
++    const lift = new Group();
++    group.add(lift);
++    risen = from + 1.4;
++    move(-Infinity, Infinity, (beat) => { lift.position.y = -30 * (1 - ease(beat, from, from + 1.8)); });
+     const s = { plain: sheet(), lit: sheet(), shade: sheet() };
+     draw(s);
+     const meshes = Object.keys(s).filter((k) => s[k].pos.length).map((k) => s[k].mesh(skins[k]));
+-    meshes.forEach((m) => group.add(m));
++    meshes.forEach((m) => lift.add(m));
+     parts.push({ from, to, meshes });
+   };
+ 
+   // Every lamp: its place, and the beat the line comes by
+   const lamps = [];
++  // when the stone that the next lamps stand on has come up
++  let risen = 0;
+   const lamp = (x, y, z, row, out) => {
+     const t = (x + z) * R;
+-    lamps.push({ x, y, z, row, out, t, beat: way.beatAt(t) });
++    lamps.push({ x, y, z, row, out, t, beat: way.beatAt(t), risen });
+   };
+ 
+   // A wall face from a top edge p-q down to r-u, with niches on its upper part
+@@ -193,7 +200,9 @@ export function stepwell(kit) {
+     const foot = [[-side * lean, -lean * 0.5], [-side * lean, lean * 0.3], [side, lean * 0.3], [side, -lean * 0.5]];
+     const high = ring.map(([a, t]) => xyz(a, t, top));
+     const low = ring.map(([a, t], k) => xyz(edge(a + foot[k][0], t + foot[k][1]), t + foot[k][1], DEPTH));
+-    show(i === 0 || i === 5 ? 143 : 147, (mid - 960) / 6.4 + 156, deep, (s) => {
++    // the two by the city first, then the others one after another
++    const start = i === 0 || i === 5 ? 143.5 : 143.9 + i * 0.25;
++    show(start, (mid - 960) / 6.4 + 158, deep, (s) => {
+       s.plain.quad(high, [STONE, STONE, PALE, PALE]);
+       // a band of rose and gold inlaid near the gap
+       const band = (from, to, colour) => {
+@@ -206,7 +215,7 @@ export function stepwell(kit) {
+       for (const [a, b] of [[0, 1], [3, 0], [1, 2], [2, 3]]) face(s, high[a], high[b], low[a], low[b], (i * 13) % 4);
+     });
+     // flower patterns inlaid on the top
+-    show(i === 0 || i === 5 ? 143 : 147, (mid - 960) / 6.4 + 156, deep, (s) => {
++    show(start, (mid - 960) / 6.4 + 158, deep, (s) => {
+       for (const [u, w] of [[0.25, 0.3], [0.7, 0.26], [0.45, 0.55]]) {
+         const near_ = [0, 2].map((k) => high[0][k] + (high[1][k] - high[0][k]) * u), far = [0, 2].map((k) => high[3][k] + (high[2][k] - high[3][k]) * u);
+         const x = near_[0] + (far[0] - near_[0]) * w, z = near_[1] + (far[1] - near_[1]) * w;
+@@ -226,7 +235,7 @@ export function stepwell(kit) {
+   // The long walls, sloping down to the water, with flat tops out to the dusk
+   for (const [rim, side] of [[LEFT, 1], [RIGHT, -1]]) {
+     let along = 0;
+-    show(161, 191, gorge, (s) => {
++    show(159.3 + side * 0.2, 197, gorge, (s) => {
+       for (let i = 0; i < rim.length - 1; i++) {
+         const [t0, a0] = rim[i], [t1, a1] = rim[i + 1];
+         const p = xyz(a0, t0, TOP), q2 = xyz(a1, t1, TOP);
+@@ -247,7 +256,7 @@ export function stepwell(kit) {
+   // The gateway's crossbar, the deck the path crosses, and the stepped bridge under it
+   // the gateway and all on it moved over with the path
+   const over = drift(1195);
+-  show(163, 193, gorge, (s) => {
++  show(161, 198, gorge, (s) => {
+     const to = (a, t, y) => xyz(a + over, t, y);
+     const slab = (ring, y, colour) => {
+       const p = ring.map(([a, t]) => to(a, t, y));
+@@ -288,6 +297,7 @@ export function stepwell(kit) {
+     block(-127, 1203, 30, 5, -6, 4);
+     block(-127, 1180, 7, 4, -15, 6);
+   });
++  risen = 163;
+   for (const [a, t] of [[-105.8, 1195], [-148.2, 1195], [-149.8, 1199], [-104.2, 1199], [-118, 1214.8], [-138.5, 1214.8], [-112, 1201], [-141, 1202], [-134, 1211]]) {
+     lamp(...xyz(a + over, t, 0.55), -1);
+   }
+@@ -311,14 +321,18 @@ export function stepwell(kit) {
+     t.wrapS = t.wrapT = 1000;
+     return t;
+   })();
+-  ripples.repeat.set(7, 9);
++  ripples.repeat.set(16, 15);
+   const pool = sheet();
+-  pool.quad([xyz(-45, 950, 0), xyz(-205, 950, 0), xyz(-205, 1225, 0), xyz(-45, 1225, 0)], "#ffffff", [[0, 0], [1, 0], [1, 1], [0, 1]]);
+-  const surface = pool.mesh(basic({ map: ripples, vertexColors: true, side: 2 }));
++  pool.quad([xyz(60, 950, 0), xyz(-310, 950, 0), xyz(-310, 1420, 0), xyz(60, 1420, 0)], "#ffffff", [[0, 0], [1, 0], [1, 1], [0, 1]]);
++  const skin2 = basic({ map: ripples, vertexColors: true, side: 2, transparent: true });
++  const surface = pool.mesh(skin2);
++  surface.renderOrder = -1;
+   owned.push(ripples);
+   group.add(surface);
+-  parts.push({ from: 143, to: 190, meshes: [surface] });
+-  move(143, 190, (beat, seconds) => {
++  parts.push({ from: 142.8, to: 197, meshes: [surface] });
++  move(142.8, 197, (beat, seconds) => {
++    // it wells up out of the dusk
++    skin2.opacity = ease(beat, 142.8, 144.2);
+     surface.position.y = water(beat);
+     ripples.offset.set(seconds * 0.012, seconds * 0.008);
+   });
+@@ -337,14 +351,14 @@ export function stepwell(kit) {
+       s.tri(p[0], b, a, "#fff6d0", "#ffb43a", "#ffb43a").tri(p[5], a, b, "#ff7a2a", "#ffb43a", "#ffb43a");
+     }
+   });
+-  const flames = many(flame, basic({ vertexColors: true }), lamps.length, 143, 193);
+-  const halos = many(flat, light, lamps.length, 143, 193);
+-  const glints = many(flat, mirror, lamps.length, 143, 190);
+-  move(143, 193, (beat) => {
++  const flames = many(flame, basic({ vertexColors: true }), lamps.length, 143, 198);
++  const halos = many(flat, light, lamps.length, 143, 198);
++  const glints = many(flat, mirror, lamps.length, 143, 197);
++  move(143, 198, (beat) => {
+     const level = water(beat);
+     lamps.forEach((l, i) => {
+       // lit from the top row down, a little before the line arrives
+-      const on = ease(beat, l.beat - 7 + l.row * 0.7, l.beat - 6 + l.row * 0.7);
++      const on = ease(beat, l.beat - 7 + l.row * 0.7, l.beat - 6 + l.row * 0.7) * ease(beat, l.risen, l.risen + 0.8);
+       if (on <= 0 || l.y < level + 0.2 || Math.abs(l.beat - beat) > 22) {
+         hide(flames, i);
+         hide(halos, i);
+@@ -391,7 +405,7 @@ export function stepwell(kit) {
+     for (let i = 0; i < COUNT; i++) {
+       const k = first + i, s = k * DS + drift;
+       const [p, o, n] = scatter[((k % 97) + 97) % 97];
+-      const show = ease(s, beat - 7, beat - 5) * ease(beat + 15 - s, 0, 2.5) * ease(s, 150.6, 152);
++      const show = ease(s, beat - 7, beat - 5) * ease(beat + 15 - s, 0, 2.5) * ease(s, 150.6, 152) * ease((beat - 148) * 9 - (s - 150.6), 0, 4);
+       if (show <= 0 || s > 218) {
+         hide(bowls, i);
+         hide(wicks, i);
+@@ -436,23 +450,25 @@ export function stepwell(kit) {
+     }
+   }
+   const PETALS = 13;
+-  const petals = many(petal, basic({ vertexColors: true, side: 2 }), flowers.length * PETALS, 146, 190);
+-  const pads = many(pad, basic({ vertexColors: true, side: 2 }), flowers.length, 146, 190);
+-  const hearts = many(new OctahedronGeometry(0.28), basic({ color: "#ffd04a" }), flowers.length, 146, 190);
++  const petals = many(petal, basic({ vertexColors: true, side: 2 }), flowers.length * PETALS, 146, 197);
++  const pads = many(pad, basic({ vertexColors: true, side: 2 }), flowers.length, 146, 197);
++  const hearts = many(new OctahedronGeometry(0.28), basic({ color: "#ffd04a" }), flowers.length, 146, 197);
+   flowers.forEach((f, n) => {
+     for (let i = 0; i < PETALS; i++) petals.setColorAt(n * PETALS + i, tint.set(f.pink < 0.6 ? "#ffffff" : f.pink < 0.8 ? "#ffd27a" : "#c8b0ff"));
+   });
+-  move(146, 190, (beat) => {
++  move(146, 197, (beat) => {
+     const level = water(beat);
+     flowers.forEach((f, n) => {
+       const [x, z] = at(f.a, f.t), open = ease(beat, f.beat - 2.5, f.beat - 0.5);
+       const y = level + 0.12 + Math.sin(beat * 1.5 + n) * 0.05;
+-      put(pads, n, x + 0.5, level + 0.06, z, f.r * 1.25, 1, f.r * 1.25, f.turn);
+-      put(hearts, n, x, y + 0.3, z, open);
++      // they spread on the water as it settles
++      const grown = ease(beat, 146 + (n % 5) * 0.2, 147.6 + (n % 5) * 0.2), r = f.r * grown;
++      put(pads, n, x + 0.5, level + 0.06, z, r * 1.25, 1, r * 1.25, f.turn);
++      put(hearts, n, x, y + 0.3, z, open * grown);
+       for (let i = 0; i < PETALS; i++) {
+         const outer = i < 8, turn = f.turn + (outer ? i / 8 : (i - 8) / 5 + 0.08) * Math.PI * 2;
+         const tilt = outer ? 1.42 - open * 1.2 : 1.5 - open * 0.7;
+-        put(petals, n * PETALS + i, x, y, z, f.r * (outer ? 1 : 0.7), 1, f.r * (outer ? 1 : 0.7), turn, 0, tilt);
++        put(petals, n * PETALS + i, x, y, z, r * (outer ? 1 : 0.7), 1, r * (outer ? 1 : 0.7), turn, 0, tilt);
+       }
+     });
+     [petals, pads, hearts].forEach(changed);
+@@ -465,8 +481,8 @@ export function stepwell(kit) {
+     s.prism(ring, -0.55, 0, { cap: PALE, high: RIM, low: DARK });
+     s.prism([[-1.4, -1.6], [-1.15, -1.6], [-1.15, 1.6], [-1.4, 1.6]], 0, 0.03, { cap: GOLD, high: GOLD, low: GOLD });
+   });
+-  const stairs = many(tread, basic({ vertexColors: true, side: 2 }), steps.length, 160, 191);
+-  move(160, 191, (beat) => {
++  const stairs = many(tread, basic({ vertexColors: true, side: 2 }), steps.length, 160, 197);
++  move(160, 197, (beat) => {
+     steps.forEach((s, i) => {
+       const k = ease(beat, s.out - 0.8, s.out);
+       if (k <= 0) return hide(stairs, i);
+@@ -502,15 +518,15 @@ export function stepwell(kit) {
+   });
+   const FEATHERS = 13;
+   const skin = basic({ vertexColors: true, side: 2 });
+-  const bodies = many(body, skin, birds.length, 146, 193);
+-  const legs = many(leg, skin, birds.length * 2, 146, 193);
+-  const tails = many(feather, skin, birds.length * FEATHERS, 146, 193);
++  const bodies = many(body, skin, birds.length, 146, 198);
++  const legs = many(leg, skin, birds.length * 2, 146, 198);
++  const tails = many(feather, skin, birds.length * FEATHERS, 146, 198);
+   const whole = new Matrix4(), one = new Matrix4(), scale = 1.5;
+   const piece = (mesh, i, x, y, z, rx, rz, sx = 1, sy = 1) => {
+     one.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, 0, rz, "XYZ")), size.set(sx, sy, 1));
+     mesh.setMatrixAt(i, m5.multiplyMatrices(whole, one));
+   };
+-  move(146, 193, (beat) => {
++  move(146, 198, (beat) => {
+     birds.forEach((b, n) => {
+       const come = ease(beat, b.beat - 5, b.beat - 3), far = (1 - come) * 4;
+       const fan = ease(beat, b.beat - 2.6, b.beat - 1.2);
+diff --git a/main-site/js/game/indian/town.js b/main-site/js/game/indian/town.js
+index c55f04e..86ef4cd 100644
+--- a/main-site/js/game/indian/town.js
++++ b/main-site/js/game/indian/town.js
+@@ -1,6 +1,6 @@
+ // The town, beats 17 to 52, and the ground breaking apart. Places are world x and z.
+ 
+-import { Mesh, PlaneGeometry, Vector3 } from "../../../vendor/three.min.js";
++import { BufferGeometry, Float32BufferAttribute, Group, Mesh, PlaneGeometry, Vector3 } from "../../../vendor/three.min.js";
+ import { Sculpt, shade } from "../sculpt.js";
+ import { apron, bake, EDGE, FARM_Y, lathe, potRows, shaded, TOWN_Y, wall } from "./farm.js";
+ import { clamp01, ease, glow, slideAll } from "./kit.js";
+@@ -112,11 +112,11 @@ const BURSTS = [[17.5,130,94,"pink"],[19,110,99,"green"],[20.25,99,112,"white"],
+ export function town(kit) {
+   // for what already stands on the line, or has been moved by hand
+   const raw = kit.raw;
+-  const { move, loose, rand, world, cubes, powder, basic, group, parts } = kit;
++  const { move, loose, rand, world, cubes, powder, basic, group, parts, owned } = kit;
+   const part = shaded(kit);
+ 
+-  // The raised ground, its broken edge toward the farm
+-  kit.part(-Infinity, BREAK, (s) => {
++  // The raised ground, its broken edge toward the farm; it lies under the slabs until they part
++  kit.part(-Infinity, BREAK + 0.1, (s) => {
+     apron(s, EDGE, G, 320, 320, SAND);
+     for (let i = 0; i < EDGE.length - 1; i++) {
+       const [ax, az] = EDGE[i], [bx, bz] = EDGE[i + 1];
+@@ -125,8 +125,17 @@ export function town(kit) {
+     }
+   });
+ 
++  // What lies out on the sand goes down with it as it breaks
++  const falling = new Group();
++  group.add(falling);
++  const fall = () => falling.add(...parts.at(-1).meshes);
++  move(-Infinity, 52.6, (b) => {
++    const u = clamp01((b - 50.3) / 1.3);
++    falling.position.y = -u * u * 18;
++  });
++
+   // The groove seems to run on over the sand, until the line leaps off it
+-  shaded(raw)(-Infinity, BREAK + 0.25, (s) => {
++  shaded(raw)(-Infinity, 52.6, (s) => {
+     for (let b = 50.25; b < 57; b += 0.25) {
+       const p = kit.spot(b), q = kit.spot(b + 0.25);
+       const x0 = Math.min(p.x, q.x), x1 = Math.max(p.x, q.x), z0 = Math.min(p.z, q.z), z1 = Math.max(p.z, q.z);
+@@ -134,10 +143,11 @@ export function town(kit) {
+       s.at({ x: (x0 + x1) / 2, y: G + 0.06, z: (z0 + z1) / 2 }, () => s.box(x1 - x0 + 0.9, 0.06, z1 - z0 + 0.9, "#b87e62"));
+     }
+   }, { shadow: false });
++  fall();
+ 
+   // The first block: the house with its tank, the tall brown one, a tin roofed yard
+   // there from the start, so the 10% lies on its step
+-  part(-Infinity, 34, (s) => {
++  part(-Infinity, 37, (s) => {
+     house(s, 121, 141, 71, 101, 7, MAUVE, rand);
+     s.at({ x: 117, y: G, z: 96 }, () => s.box(8, 4.8, 9, "#c9abb0", "#b4949c", "#8a6a70", true));
+     s.at({ x: 111, y: G, z: 95 }, () => s.box(4, 2.5, 7, "#c9abb0", "#b4949c", "#8a6a70", true));
+@@ -157,8 +167,8 @@ export function town(kit) {
+     for (const [x, z, ry] of [[128, 131, -1.57], [140, 112, -1.57]]) s.at({ x, y: G + 2.8, z, ry }, () => s.box(3.4, 0.6, 1, "#c65238"));
+   });
+ 
+-  // The middle of the town
+-  part(-Infinity, 45, (s) => {
++  // The middle of the town, and further off the far end: drawn once the haze is near them
++  part(4, 45, (s) => {
+     // the mauve house with the blue drum, and the dark red one
+     house(s, 145.5, 163.3, 158.5, 182, 7.8, GREY, rand);
+     drum(s, 151, 12.4, 174, "#1d62ac", 1.3);
+@@ -176,7 +186,7 @@ export function town(kit) {
+   });
+ 
+   // The far end of town: these stay until the ground breaks
+-  part(-Infinity, BREAK, (s) => {
++  part(6, BREAK, (s) => {
+     // the sage house with its stair
+     house(s, 173, 191.5, 179, 201, 8.8, SAGE, rand);
+     house(s, 173, 184, 189, 201, 11.6, SAGE, rand);
+@@ -188,7 +198,7 @@ export function town(kit) {
+   });
+   // The last houses sink with the ground under them
+   const sinking = [];
+-  const ride = (atX, atZ, draw) => part(-Infinity, 52.6, () => {
++  const ride = (atX, atZ, draw) => part(6, 52.6, () => {
+     const s = new Sculpt();
+     draw(s);
+     bake(slideAll(s));
+@@ -217,9 +227,10 @@ export function town(kit) {
+   });
+ 
+   // Clay pots beside the lane
+-  part(-Infinity, BREAK, (s) => {
++  part(-Infinity, 52.6, (s) => {
+     for (const [x, z] of [[115.5, 120], [159, 147.3], [220, 183], [205, 174.5], [204.4, 201.5], [203.6, 177.4], [205.4, 204.8]]) lathe(s, x, G, z, potRows(1.3));
+   });
++  fall();
+   // none left in the line's way: one too near is pushed out to the side
+   const aside = ([x, z]) => {
+     const [a, b] = slide(x, z);
+@@ -231,7 +242,8 @@ export function town(kit) {
+     const k = Math.max(1, 2.4 / (far || 0.1));
+     return { x: p.x + (a - p.x) * k, z: p.z + (b - p.z) * k };
+   };
+-  raw.cubes(-Infinity, BREAK, CUBES.map((c) => ({ ...aside(c), y: G, size: 1.65, ry: rand() < 0.7 ? 0 : rand() * 2 })));
++  raw.cubes(-Infinity, 52.6, CUBES.map((c) => ({ ...aside(c), y: G, size: 1.65, ry: rand() < 0.7 ? 0 : rand() * 2 })));
++  fall();
+     for (const [beat, x, z, colour] of BURSTS) powder(beat, x, 4.5, z, colour, 16);
+ 
+   // The sand cracks into slabs that tilt, slide apart and sink into the sea
+@@ -258,15 +270,52 @@ export function town(kit) {
+         move(BREAK, 52.8, (b) => {
+           const gap = ease(b, 50, 50.3), u = clamp01((b - start) / 1.3), slide = gap * 0.9 + away * u * u + (ahead ? u * 12 : u * 3);
+           const side = ahead ? Math.sign(dx || 1) : 0;
+-          mesh.position.set(x + (ahead ? side * slide : (dx / d) * slide), G - 0.004 * k - u * u * (ahead ? 13 : 10), z + (ahead ? slide * 0.15 : (dz / d) * slide));
++          // (the wide ones then go on down until their raised edges are under too)
++          mesh.position.set(x + (ahead ? side * slide : (dx / d) * slide), G - 0.004 * k - u * u * (ahead ? 13 : 10) - 45 * ease(b, start + 0.9, 52.8), z + (ahead ? slide * 0.15 : (dz / d) * slide));
+           mesh.scale.set(1 - 0.012 * gap, 1, 1 - 0.012 * gap);
+           mesh.rotation.set((dz / d) * tilt * u * 2.4, spin * u, -(dx / d) * tilt * u * 2.4);
+-          mesh.visible = u < 1;
+         });
+         return [mesh];
+       });
+     }
+   }
++  // Hairline cracks run out from where the line will leap, then the slabs part along them
++  {
++    const edges = [];
++    for (let k = 1; k < rings.length - 1; k++) {
++      for (let i = 0; i < sides; i++) edges.push([points[k][i], points[k][(i + 1) % sides]], [points[k][i], points[k + 1][i]]);
++    }
++    for (let i = 0; i < sides; i++) edges.push([slide(...MID), points[1][i]]);
++    const [mx, mz] = slide(...MID), bits = [];
++    for (const [[ax, az], [bx, bz]] of edges) {
++      const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 2), wx = ((az - bz) / Math.hypot(bx - ax, bz - az)) * 0.07, wz = ((bx - ax) / Math.hypot(bx - ax, bz - az)) * 0.07;
++      for (let i = 0; i < n; i++) {
++        const at = (t) => [ax + (bx - ax) * t, az + (bz - az) * t];
++        const [px, pz] = at(i / n), [qx, qz] = at((i + 1) / n), y = G + 0.015;
++        bits.push({
++          far: Math.hypot((px + qx) / 2 - mx, (pz + qz) / 2 - mz),
++          pos: [px - wx, y, pz - wz, qx + wx, y, qz + wz, qx - wx, y, qz - wz, px - wx, y, pz - wz, px + wx, y, pz + wz, qx + wx, y, qz + wz],
++        });
++      }
++    }
++    bits.sort((a, b) => a.far - b.far);
++    const geo = new BufferGeometry();
++    geo.setAttribute("position", new Float32BufferAttribute(bits.flatMap((c) => c.pos), 3));
++    const mat = basic({ color: "#b98564", transparent: true, depthWrite: false, side: 2 });
++    const cracks = new Mesh(geo, mat);
++    cracks.frustumCulled = false;
++    group.add(cracks);
++    owned.push(geo);
++    parts.push({ from: 48.5, to: 50.3, meshes: [cracks] });
++    move(48.5, 50.3, (b) => {
++      const reach = 160 * ease(b, 48.6, 49.95) ** 1.5;
++      let n = 0;
++      while (n < bits.length && bits[n].far < reach) n++;
++      // all of them once the front has passed the last one in sight
++      geo.setDrawRange(0, b >= 49.95 ? bits.length * 6 : n * 6);
++      mat.opacity = 1 - ease(b, 50.02, 50.2);
++    });
++  }
+   move(-Infinity, 52.6, (b) => {
+     for (const { mesh, x, z } of sinking) {
+       const u = clamp01((b - 50.5 - Math.hypot(x - MID[0], z - MID[1]) * 0.002) / 1.2);
