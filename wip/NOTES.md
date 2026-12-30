@@ -2,6 +2,8 @@
 
 Only on the working branch, never on `main`. Read this first when picking the work up.
 
+**What is left to do: `TODO.md`.** Unfinished code is in `patches/`, one file per worktree: `git apply` it on `main`.
+
 Recordings and songs (Google Drive): https://drive.google.com/drive/folders/1g6Q91fMoleeH-iRqFUUFh9faz0ZJg9AC
 
 Audio and video never go into the repo. The songs are in the private Supabase bucket `dancingline-audio`.

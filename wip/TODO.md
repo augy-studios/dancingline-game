@@ -1,0 +1,60 @@
+# Requests from 30 December 2026
+
+Everything asked for in one message, with the exact words where they matter. Tick a line when it is live on `main`. Beats of The Indian Journey count from its first corner (`at(beat)` in the level file adds 2.813).
+
+## Already agreed, was being built when this list came in
+
+- [x] The old scores of Lantern Garden, and those of Dazzling and Skyline from before their longer versions, are removed
+- [ ] Remade levels: moving or deleting a solid piece of original scenery also moves or removes what the line stands on or crashes into, "so what looks solid is solid". Design below
+- [ ] Remade levels: original scenery pieces can be animated like things a player adds. Design below
+
+## The Piano (seen at about 80%)
+
+- [ ] "Why are there hammers in the background at the bottom of the scene? There should not be hammers stationary there. They should be the ones that's animating and coming up towards the strings and hitting the strings, and the strings should also vibrate as the hammers hit those strings." So: no still hammers (`js/game/piano.js`, the still rows), every hammer strikes, every struck string vibrates
+
+## Graphics
+
+- [ ] "Ultra setting should have post-processing"
+- [ ] Shadows: "Why are the shadows only appearing near where the line is? Why isn't the shadow showing up for the entirety of where the camera can see?" (seen in the town of The Indian Journey, for all levels)
+
+## Skyline
+
+- [ ] "When the hot air balloons light up, their lighted up round ball thing is placed slightly lower than their actual model" (`js/game/skyline/night.js`)
+
+## The Indian Journey
+
+- [ ] The start (farm): "the line is blocked a lot, so this makes it extremely hard to see where's the line going. So don't block the line as much, please." (screenshot: straw bales and the pergola in front of the line, low camera)
+- [ ] The hay bales in the farm, beats 13 to 17: "I think it's best that this part also doesn't have jumping at all"
+- [ ] "There should not be a jump at 10%" (town, about beat 20)
+- [ ] The lighthouse in the harbour: "doesn't have a hole for the line to jump into, and when the line is within the lighthouse, it's supposed to have 2 taps according to the rhythm of the music of the melody before it leaves the lighthouse onto the next platform" (about beats 58 to 62)
+- [ ] "The platforms here with boxes are meant to be container ships, not just platforms with boxes"
+- [ ] Entering the city, about beats 124.9 to 126, 60%: the camera jumps to its new angle while the station with the trains is still showing. "The scene change and the camera switching to this camera angle should happen at the same time and not separately"
+- [ ] From the bus stops in the city on (just after 60%, about beat 134) to the end: "I want you to go crazy with the design and the animations, because the original recording, the camera kind of go a little bit too crazy. So I want you to change the design a bit, but I want you to also follow the original recordings tapping to the melody." So: new design, calmer camera, same corners
+- [ ] The stepwell, where a second line runs beside the player's: it "is not supposed to converge like this ... I want this part removed and changed to some other design so that it doesn't copy exactly to the original. So it's actually a fan-made version of the game"
+
+## Tap maps
+
+- [ ] "Every track that is uploaded to the site, it can also be accompanied by a tap map." A tap map is the times someone taps to the melody or rhythm of a track
+- [ ] It can be automatic ("most likely terrible") or tapped by the player. When a user uploads a track, the site asks if they also want to upload a tap map
+- [ ] It is sent in with the track, "so that it can be used for anyone who wants to create a custom level, or for me as the admin to create an official level". Custom levels can already be made official
+- [ ] It is called Tap Map, not Tab Map
+
+## Paths tapped by an admin
+
+- [ ] In the admin page an admin can pick a level, flag its path, and tap to the melody: "I can tap to the melody that I want for you, then you can help me design the level around it for dazzling and skyline"
+- [ ] Pick only a certain section to fix. While tapping, see the level as it is now, "and then I can see a preview as to how the path can be changed live, but only the path changes in the draft itself"
+- [ ] Send it to the database. "Then you can take from the database later on and design the level around the path that I created"
+
+## Music sync
+
+- [ ] Like the Iatros Epic encounter in the Chambers of the `augy-studios/destiny-nostalgia` repository: "the auto sync that does the 4 beats thing, and then after 12 beats the synchronization will be automatic, and you will set the delay in terms of milliseconds"
+- [ ] A global sync in the settings page
+- [ ] A sync per level, from a button in the level itself before it starts, with "its own separate system for tapping"
+
+## Design: solid parts follow pieces, and animated pieces
+
+- `made/solid.js`, no three.js: `keyOf(ground)` names a ground or solid by a hash of its place. A changed piece in `data.pieces` also holds `home` (its middle and half its height) and `holds` (names of the grounds, solids and cars that belong to it).
+- `game/pieces.js` works out `holds` in the editor: a ground belongs to the piece whose triangles lie under most of its sample points at its height. `editor/view.js` writes `home` and `holds` into the data after every change and build.
+- `game/level.js` keeps `grounds` and `solids` as they are for drawing, and adds the moved ones for the rules, used by `game/run.js` and `blocked()`. Moves are worked out at each beat with `poseAt()`, so play, shared levels and the server agree.
+- `data.moves[].who` may hold piece keys. A piece a move names always has an entry in `data.pieces`. The move turns and grows about the bottom of the piece, as for added things.
+- A part of a merged shape that is animated becomes a mesh of its own, so the big shape isn't sent again every frame.
