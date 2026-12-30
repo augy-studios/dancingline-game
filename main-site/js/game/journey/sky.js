@@ -84,7 +84,10 @@ export function sky(kit) {
   const faint = basic({ vertexColors: true, transparent: true, opacity: 0 });
   const veiled = hazed(), veiledShip = hazed();
   const emerge = (meshes, from, to, thin, full = solid) => {
-    for (const m of meshes) m.renderOrder = -1;
+    for (const m of meshes) {
+      m.renderOrder = -1;
+      m.userData.also = full;
+    }
     move(from - 100, 400, (b) => {
       const k = ease(b, from, to);
       thin.opacity = k;

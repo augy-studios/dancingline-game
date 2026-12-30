@@ -139,6 +139,7 @@ export function canyon(kit) {
     const s = new Sculpt();
     for (const { ring, bottom, foot } of shapes.cliff) lump(s, ring, bottom, any(CAP), "#4a5380", "#343b62", foot);
     wall = s.mesh(kit.solid);
+    wall.userData.also = thin;
     return [wall];
   });
   move(...SPAN.cliff, (b) => {

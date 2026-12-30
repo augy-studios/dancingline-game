@@ -11,6 +11,7 @@ export class Game extends Run {
     this.audio = audio;
     this.emit = emit;
     this.world = new World(canvas);
+    this.world.frees = true;
     this.options = { guides: false, offset: 0 };
     this.running = false;
     this.carry = 0;
