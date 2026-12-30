@@ -16,6 +16,7 @@ The Dancing Line Fan-made PWA.
 | `js/update-bar.js`, `sw.js` | Offline support and the "new version" bar |
 | `js/patch-notes.js`, `patch-notes.json`, `css/patch-notes.css` | The Patch notes page, opened by the button under Settings in the edge tray and by "What's new" in the update bar. Newer versions stand at the top with a Reload button. `sw.js` fetches the JSON from the network first, because whoever sees the update bar still runs the old version |
 | `js/store.js` | Settings and records, saved on the device |
+| `js/level-list.js` | The home page's search and its pages of 10 levels |
 | `js/loading.js` | The loading screen shown until a level is ready to play |
 | `js/sync.js` | Music sync by tapping: in Settings, and for one level before it starts |
 | `js/game/run.js` | Rules of one game session, on a fixed tick |
@@ -87,7 +88,7 @@ The Dancing Line Fan-made PWA.
 | `js/editor/music.js`, `mp3-worker.js` | A player's own song: checks it, makes it an MP3 and gets it ready |
 | `js/editor/beats.js`, `beat-worker.js` | Finds the tempo, beats and notes of a song |
 | `js/editor/suggest.js` | Suggests a path that turns on the song's strong notes, or on a tap map |
-| `js/editor/tapper.js`, `css/taps.css` | The tapping screen, for the editor and the admin page |
+| `js/editor/tapper.js`, `tap-view.js`, `css/taps.css` | The tapping screen, for the editor and the admin page, and the path in 3D that the taps make on it |
 | `vendor/mp3-encoder/` | The LAME MP3 encoder and its licences, loaded only to convert a song |
 | `js/leaderboard.js`, `js/api.js` | Leaderboard window, names and sending runs |
 | `js/race/` | Races with friends: pairing, lobby, rules and bots |
@@ -289,7 +290,7 @@ Add it to `js/game/lines.js`, save a square preview as `images/lines/<id>.webp` 
 
 1. Copy a level file and give it a new `id`.
 2. Add it to `js/levels/index.js`.
-3. Save a 640x480 preview as `images/levels/<id>.webp`.
+3. Save a 1280x960 preview as `images/levels/<id>.webp`.
 4. Add both files to `ASSETS` in `sw.js`, then bump `VERSION`.
 5. Run `node --test tests/*.test.mjs`. It fails if the level can't be finished.
 

@@ -3,6 +3,13 @@ Everything that's changed in Dancing Line Fan-made, newest first.
 
 ## 30 December 2026
 
+### v71
+- **Search** the levels on the home page by name or maker. The list now shows 10 levels a page.
+- Making a **tap map** now looks like the real thing: you see your path grow in 3D as you tap, and follow it when you listen.
+- **First Steps:** the duckling now runs smoothly instead of bouncing about.
+- Sharper level pictures, on the home page and the loading screen. (small)
+- Admin: tapping a track shows its own level, and the address no longer shows the open tab.
+
 ### v70
 - **Patch notes** have a page of their own. Its button is under Settings in the edge tray.
 - When there's a new version, press "What's new" beside the Reload button to see what you'll get before you reload.

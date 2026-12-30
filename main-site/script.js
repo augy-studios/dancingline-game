@@ -6,6 +6,7 @@ import {
 import { closeModal, hydrateIcons, openModal, topModal } from "./js/ui.js";
 import { clearRecords, offsetFor, recordFor, saveRun, saveSettings, settings } from "./js/store.js";
 import { createSync } from "./js/sync.js";
+import { PER_PAGE, pageOf, search } from "./js/level-list.js";
 import { hideLoading, isLoading, progress, showLoading } from "./js/loading.js";
 import { LEVELS } from "./js/levels/index.js";
 import { LINES } from "./js/game/lines.js";
@@ -113,10 +114,29 @@ function pictureFor(i) {
   }
 }
 
-function drawLevels() {
-  $("levelList").innerHTML = shelf.order().map(card).join("");
+let levelPage = 0;
+
+// `show` is a level the page must hold, unless the search leaves it out.
+function drawLevels(show = null) {
+  const found = search(shelf.order(), all, $("levelSearch").value);
+  if (found.includes(show)) levelPage = Math.floor(found.indexOf(show) / PER_PAGE);
+  const { items, page, pages } = pageOf(found, levelPage);
+  levelPage = page;
+  $("levelList").innerHTML = items.map(card).join("");
+  $("levelNone").textContent = found.length ? "" : "No level matches your search.";
+  $("levelPages").hidden = pages < 2;
+  $("pageAt").textContent = `Page ${page + 1} of ${pages}`;
+  $("pageBack").disabled = page === 0;
+  $("pageNext").disabled = page === pages - 1;
   hydrateIcons($("levelList"));
   paintPictures();
+}
+
+function turnPage(by) {
+  levelPage += by;
+  drawLevels();
+  $("levelsTitle").scrollIntoView({ block: "start" });
+  $("levelList").querySelector("[data-level]")?.focus({ preventScroll: true });
 }
 
 // One picture at a time, so the page stays quick to the touch.
@@ -145,7 +165,7 @@ function paintPictures() {
 function showOfficial(rows) {
   if (!shelf.setOfficial(rows)) return;
   const at = document.activeElement?.closest("#levelList [data-level]")?.dataset.level;
-  drawLevels();
+  drawLevels(at === undefined ? null : Number(at));
   if (at !== undefined) document.querySelector(`[data-level="${at}"]`)?.focus({ preventScroll: true });
 }
 
@@ -565,7 +585,7 @@ function goHome() {
   barFrames = 0;
   $("game").classList.add("hidden");
   $("home").inert = false;
-  drawLevels();
+  drawLevels(current);
   document.querySelector(`[data-level="${current}"]`)?.focus({ preventScroll: true });
 }
 
@@ -826,6 +846,12 @@ function wire() {
     }
   });
 
+  $("levelSearch").addEventListener("input", () => {
+    levelPage = 0;
+    drawLevels();
+  });
+  $("pageBack").addEventListener("click", () => turnPage(-1));
+  $("pageNext").addEventListener("click", () => turnPage(1));
   $("levelList").addEventListener("click", (e) => {
     const card = e.target.closest("[data-level]");
     if (!card) return;

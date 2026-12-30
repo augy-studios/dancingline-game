@@ -4,6 +4,8 @@ import { ApiError } from "./api.js";
 import { ask, button, el } from "./session.js";
 import { MAX_FILE, prepareSong } from "./editor/music.js";
 import { openTapper } from "./editor/tapper.js";
+import { LEVELS } from "./levels/index.js";
+import { soundUrl } from "./sound-files.js";
 
 const SOURCES = { admin: "admin", player: "player", auto: "automatic" };
 const clock = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "length not known");
@@ -18,7 +20,9 @@ export async function tapFor({ track, song }, heading, say) {
   if (!res?.ok) throw new ApiError(res?.status ?? 0, "storage", "The song couldn't be loaded. Try again.");
   const { mp3, ...info } = await prepareSong(new File([await res.blob()], "song.mp3", { type: "audio/mpeg" }), { maxBytes: MAX_FILE });
   say();
-  const made = await openTapper({ mp3, info, taps: maps[0]?.taps, source: maps[0]?.source, heading: `Tap map: ${heading}` });
+  // A track with a level of its own is tapped in that level.
+  const def = track && LEVELS.find((l) => l.song?.src === soundUrl(track));
+  const made = await openTapper({ mp3, info, def, taps: maps[0]?.taps, source: maps[0]?.source, heading: `Tap map: ${heading}` });
   if (!made) return false;
   await ask("POST", "/api/admin/sounds", { action: "taps", ...(track ? { track } : { song }), taps: made.taps });
   say("Tap map saved.");

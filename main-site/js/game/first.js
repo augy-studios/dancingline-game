@@ -17,7 +17,10 @@ const CAPS = ["#e2604f", "#f0914a", "#c9608f"];
 const PETALS = ["#ffffff", "#ffb3c7", "#ffd66b", "#c6b4f5", "#ff9d7a"];
 const CLOSED = 1.4, OPEN = 0.22; // how far a petal stands up
 const LEGS = 0.18; // how much its legs lift it
-const STRIDE = 2.4; // how far it gets on a step of each foot
+const PACE = 1.5; // times each foot steps in a beat, however fast it goes
+const SMOOTH = 1.1; // beats either way over which its way is evened out
+const LOOKS = [-0.88, -0.66, -0.44, -0.22, 0, 0.22, 0.44, 0.66, 0.88].map((k) => [k * SMOOTH, 0.5 + 0.5 * Math.cos(k * Math.PI)]);
+const LOOKS_SUM = LOOKS.reduce((sum, [, much]) => sum + much, 0);
 const WATER_WIDE = 150, WATER_CUTS = 52;
 
 // A round soft shape
@@ -268,6 +271,18 @@ export function buildFirst(world) {
     return (2 * t3 - 3 * t2 + 1) * p[1] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * q[1] + (t3 - t2) * m1;
   };
 
+  // Its way with the corners rounded and the rushes evened out, so it never jerks
+  const evenly = (beat) => {
+    let u = 0, x = 0, z = 0;
+    for (const [by, much] of LOOKS) {
+      const at = reached(beat + by), [sx, sz] = spot(at), k = much / LOOKS_SUM;
+      u += at * k;
+      x += sx * k;
+      z += sz * k;
+    }
+    return [u, x, z];
+  };
+
   // Home: a spot by the pyramid, on the duckling's side of the way in
   const [hx, hz] = [pyramid.x + 3.7, pyramid.z - 4.3];
   const gold = { coat: "#ffd83d", low: "#f2a922", cheek: "#ff9b7a" };
@@ -310,17 +325,16 @@ export function buildFirst(world) {
   pond.frustumCulled = false;
   group.add(pond);
 
-  let yaw = null, seconds = 0, push = [0, 0];
+  let yaw = null, seconds = 0, push = [0, 0], ground = null;
   const turnTo = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
   // Which way to turn to look from one spot to another; a duck faces +x.
   const facing = (x, z, tx, tz) => Math.atan2(-(tz - z), tx - x);
 
   function walk(beat, dt, player) {
     const calm = world.calm;
-    const u = reached(beat);
-    const speed = (reached(beat + 0.2) - reached(beat - 0.2)) / 0.4;
-    const going = clamp01(speed);
-    let [x, z] = spot(u);
+    let [u, x, z] = evenly(beat);
+    const [soon, sx, sz] = evenly(beat + 0.25), [before] = evenly(beat - 0.25);
+    const going = clamp01((soon - before) / 0.5);
     // The last few steps lead off the path's line to the family.
     const near = ease(u, pyramid.beat - 3.5, pyramid.beat);
     x += (hx - x) * near;
@@ -336,24 +350,26 @@ export function buildFirst(world) {
 
     let y = height(x, z);
     if (y === -Infinity) y = grass[0]?.top ?? 0;
-    // Runs along on quick little steps, and leaps the stream
-    const phase = ((u * upb) / STRIDE) % 1;
+    ground = ground === null ? y : ground + (y - ground) * (1 - Math.exp(-9 * dt));
+    y = ground;
+    // Trots along in time with the music, and leaps the stream
+    const phase = (((beat * PACE) % 1) + 1) % 1;
     let hop = 0;
     let leap = 0;
     for (const s of streams) {
       const [at, a, b] = s.dir === 0 ? [x, s.x0, s.x1] : [z, s.z0, s.z1];
-      if (off(s, x, z) < 1.1) leap = Math.max(leap, arc(at, a - 1.1, b + 1.1));
+      if (off(s, x, z) < 2.7) leap = Math.max(leap, arc(at, a - 2.6, b + 2.6));
     }
-    hop = leap * 2.3;
+    hop = leap * 1.9;
     // A happy jump when the line takes the thing it showed
-    for (const s of sights) if (s.kind !== "pad" && !calm) hop += 0.9 * arc(beat, s.at.beat - 0.2, s.at.beat + 1);
+    for (const s of sights) if (s.kind !== "pad" && !calm) hop += 0.6 * arc(beat, s.at.beat - 0.3, s.at.beat + 1.3);
 
     const wake = ease(beat, 0.2, 1.1);
     const arrived = ease(beat, home - 0.4, home + 0.4);
-    if (!calm && arrived > 0) hop += 0.5 * arc((beat - home) % 1.5, 0.2, 1.2) * arrived;
+    if (!calm && arrived > 0) hop += 0.2 * arc((beat - home) % 2, 0, 2) * arrived;
 
     // Faces where it is going, or what it is showing
-    let [tx, tz] = spot(u + 0.25);
+    const [tx, tz] = [sx, sz];
     let look = facing(x, z, hx + (tx - hx) * (1 - near) + 0.001, hz + (tz - hz) * (1 - near));
     const shown = sights.find((s) => beat > s.at.beat - 3.2 && beat < s.at.beat + 1.4);
     // How much it is showing it off, eased in and out
@@ -361,7 +377,7 @@ export function buildFirst(world) {
     if (shown) look = turnTo(look, facing(x, z, shown.at.x, shown.at.z), 1 - going);
     if (beat >= home - 0.5) look = turnTo(look, facing(x, z, family[0].x, family[0].z), arrived);
     if (beat < 1) look = -2.2;
-    yaw = yaw === null ? look : turnTo(yaw, look, 1 - Math.exp(-7 * dt));
+    yaw = yaw === null ? look : turnTo(yaw, look, 1 - Math.exp(-5 * dt));
 
     const { group: g, body, head, wings, feet, awake, asleep } = duckling;
     g.position.set(x, y + hop, z);
@@ -370,14 +386,14 @@ export function buildFirst(world) {
     body.position.y = LEGS * wake - 0.26 * (1 - wake);
     body.scale.set(1, 1 + 0.05 * breathe, 1);
     head.position.set(0.34 - 0.06 * (1 - wake), 0.86 - 0.3 * (1 - wake), 0);
-    // Nods on the beat while it waits, to say "look here"
+    // Nods slowly while it waits, to say "look here"
     const still = wake * (1 - going) * (1 - arrived);
-    head.rotation.z = -0.5 * (1 - wake) - (calm ? 0 : 0.28 * showing * still * (0.5 - 0.5 * Math.cos(beat * Math.PI * 2)));
+    head.rotation.z = -0.5 * (1 - wake) - (calm ? 0 : 0.2 * showing * still * (0.5 - 0.5 * Math.cos(beat * Math.PI)));
     awake.visible = wake > 0.5;
     asleep.visible = !awake.visible;
     const stretched = arc(beat, 0.7, 1.9);
-    const flap = calm ? 0 : Math.max(stretched, clamp01(hop * 1.4), still * 0.6 * showing, arrived);
-    const beatWing = 0.5 - 0.5 * Math.cos(beat * Math.PI * 2);
+    const flap = calm ? 0 : Math.max(stretched, clamp01(hop * 1.4), still * 0.3 * showing, arrived * 0.5);
+    const beatWing = 0.5 - 0.5 * Math.cos(beat * Math.PI);
     for (const w of wings) w.rotation.x = -w.userData.side * flap * (0.25 + 0.95 * beatWing);
     // Each foot is planted and pushed back, then lifted and swung ahead. In the air they paddle.
     const run = calm ? 0 : going * (1 - clamp01(hop * 5)), fly = calm ? 0 : clamp01(hop * 3);
@@ -385,24 +401,24 @@ export function buildFirst(world) {
       const k = (phase + i * 0.5) % 1, planted = k < 0.45;
       const swing = planted ? 1 - (k / 0.45) * 2 : -Math.cos(((k - 0.45) / 0.55) * Math.PI);
       const lift = planted ? 0 : Math.sin(((k - 0.45) / 0.55) * Math.PI);
-      const paddle = Math.sin(seconds * 22 + i * Math.PI);
+      const paddle = Math.sin(seconds * 9 + i * Math.PI);
       // The feet come out from under it as it wakes.
       f.visible = wake > 0;
       f.scale.setScalar(Math.max(wake, 0.001));
-      f.position.x = run * swing * 0.52 + fly * (-0.28 + 0.16 * paddle);
-      f.position.y = run * lift * 0.34 + fly * 0.06;
+      f.position.x = run * swing * 0.36 + fly * (-0.28 + 0.16 * paddle);
+      f.position.y = run * lift * 0.2 + fly * 0.06;
       f.rotation.z = run * (lift * -0.9 + (planted ? 0 : 0.35 * swing)) + fly * (-0.8 + 0.5 * paddle);
     });
-    // Rocks from foot to foot, leaning into the run
+    // Sways only a little from foot to foot, leaning into the run; the head stays still
     const side = Math.sin((phase + 0.02) * Math.PI * 2);
-    body.rotation.x = run * 0.2 * side;
+    body.rotation.x = run * 0.05 * side;
     body.rotation.z = run * -0.12 + fly * 0.18;
-    body.position.y += run * 0.09 * Math.abs(Math.sin(phase * Math.PI * 2));
-    body.position.z = run * 0.05 * side;
-    head.position.x += run * 0.05 * Math.sin(phase * Math.PI * 4);
+    body.position.y += run * 0.03 * (0.5 - 0.5 * Math.cos(phase * Math.PI * 4));
+    body.position.z = run * 0.02 * side;
+    head.rotation.x = -body.rotation.x;
 
     family.forEach((f, i) => {
-      const jump = calm ? 0 : 0.5 * arc((beat - home - i * 0.35) % 1.5, 0, 1) * arrived;
+      const jump = calm ? 0 : 0.2 * arc((beat - home - i * 0.5) % 2, 0, 2) * arrived;
       f.group.position.y = height(f.x, f.z) + jump;
       f.group.rotation.y = facing(f.x, f.z, x, z);
       f.head.rotation.z = calm ? 0 : 0.1 * Math.sin(beat * Math.PI + i * 2);

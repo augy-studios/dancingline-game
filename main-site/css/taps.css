@@ -1,28 +1,45 @@
 /* Tap maps: the tapping screen, the song list and the admin's songs */
 
-.tapper { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: center; background: var(--bg); color: var(--ink); }
-.tapper-card { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 640px; min-height: 0; overflow-y: auto; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.tapper { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); user-select: none; -webkit-user-select: none; }
+.tapper h2 { flex: none; padding: max(8px, env(safe-area-inset-top)) 12px 8px; font-weight: 400; font-size: 1.15rem; color: var(--brand-ink); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The path in 3D, which is also what is tapped */
+.tapper-stage { position: relative; flex: 1 1 0; min-height: 26vh; overflow: hidden; }
+.tapper-pad { position: absolute; inset: 0; width: 100%; display: grid; place-content: center; gap: 4px; justify-items: center; overflow: hidden; border: 0; padding: 0; background: #3d5a58; color: #fff; text-shadow: 0 0 2px rgba(0, 0, 0, 0.7), 0 1px 7px rgba(0, 0, 0, 0.95); touch-action: none; }
+.tapper-pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tapper-pad:focus-visible { outline: 3px solid var(--brand-ink); outline-offset: -3px; }
+.tapper-pad strong, .tapper-pad small { position: relative; }
+.tapper-pad strong { font-weight: 400; font-size: 1.6rem; }
+.tapper-pad small { font-size: 1rem; }
+.tapper-stage .btn { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); display: none; background: var(--panel); }
+.tapper.flat .tapper-pad.hit { background: var(--brand-ink); }
+.tapper-card { flex: 0 1 auto; display: flex; flex-direction: column; gap: 8px; width: 100%; max-height: 62vh; overflow-y: auto; overscroll-behavior: contain; padding: 8px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
 .tapper-card > * { flex-shrink: 0; }
-.tapper h2 { font-weight: 400; font-size: 1.25rem; color: var(--brand-ink); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tapper canvas { display: block; width: 100%; touch-action: none; border-radius: 10px; background: var(--surface-strong); cursor: pointer; }
+.tapper-card canvas { display: block; width: 100%; touch-action: none; border-radius: 10px; background: var(--surface-strong); cursor: pointer; }
 .tapper-whole { height: 30px; }
-.tapper-wave { height: 110px; }
+.tapper-wave { height: 84px; }
 .tapper-line { display: flex; justify-content: space-between; font-size: 0.9rem; color: var(--muted-strong); }
-.tapper-pad { flex: 1 0 140px; display: grid; place-content: center; gap: 4px; border-radius: 22px; border: 2px solid var(--brand-ink); background: var(--brand-fill); color: var(--on-brand); touch-action: none; }
-.tapper-pad strong { font-weight: 400; font-size: 2rem; }
-.tapper-pad.hit { background: var(--brand-ink); color: var(--bg); }
-.tapper .note { min-height: 2.6em; }
+.tapper .note:empty { display: none; }
 .tapper-row { display: flex; gap: 6px; }
 .tapper-row .btn { flex: 1 1 0; min-width: 0; padding-inline: 8px; white-space: nowrap; }
 .tapper-row .btn > span:has(svg) { display: inline-flex; }
 .tapper-row .btn[hidden] { display: none; }
 .tapper-row.end .btn:last-child { flex-grow: 2; }
+/* The picture fills the screen while tapping, with the words out of the line's way */
+.tapper.tapping :is(h2, .tapper-card) { display: none; }
+.tapper.tapping .tapper-stage .btn { display: inline-flex; }
+.tapper.tapping .tapper-pad { align-content: start; padding-top: 12vh; }
 @media (max-width: 420px) { .tapper-row .btn svg { display: none; } }
-/* A phone lying down */
+/* Wide screens, and a phone lying down: the controls beside the picture */
+@media (min-width: 900px), (max-height: 520px) {
+  .tapper:not(.tapping) { display: grid; grid-template: "top top" auto "stage card" minmax(0, 1fr) / minmax(0, 1fr) min(440px, 52vw); }
+  .tapper h2 { grid-area: top; }
+  .tapper-stage { grid-area: stage; min-height: 0; }
+  .tapper-card { grid-area: card; max-height: none; }
+}
 @media (max-height: 520px) {
+  .tapper h2 { padding-block: 4px; }
   .tapper-wave { height: 64px; }
   .tapper-whole { height: 20px; }
-  .tapper-pad { flex-basis: 76px; }
 }
 
 .song-list { display: grid; gap: 8px; max-height: 52dvh; overflow-y: auto; }

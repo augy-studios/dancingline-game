@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy that changes a file below.
-const VERSION = "dancingline-v70";
+const VERSION = "dancingline-v71";
 const FONTS = "dancingline-fonts";
 const SOUNDS = "dancingline-sounds";
 const PATCH_NOTES_FILE = "/patch-notes.json";
@@ -31,6 +31,8 @@ const ASSETS = [
   "/js/admin/path-strip.js",
   "/js/admin/path-tool.js",
   "/js/admin/path-view.js",
+  "/js/editor/tap-view.js",
+  "/js/level-list.js",
   "/css/paths.css",
   "/js/session.js",
   "/js/tray.js",
