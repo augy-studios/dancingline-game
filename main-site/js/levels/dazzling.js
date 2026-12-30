@@ -1,30 +1,37 @@
 // Dazzling: a funfair from the last of the sun into the night, set to the song by Kei Morimoto.
-// The recording is cut from its fifth bar on, so beat 0 is there. Turns land on its drums and melody.
+// The recording is cut from its fifth bar on, so beat 0 is there. Turns follow the notes of its lead melody,
+// and its drums only here and there.
 
 import { soundUrl } from "../sound-files.js";
 
 const BPM = 138;
 const END = 280;
 
-// Where the line turns in each bar of four beats.
-const BARS = {
-  ".": [], a: [0, 2], b: [0, 2, 3], c: [0, 1, 2, 3], d: [0, 1.5, 3], e: [0, 1.5, 2.5], f: [0, 1, 2],
-  // one long straight, with room for a jump
-  j: [0, 3],
-  // a quick double
-  x: [0, 1, 1.5, 3], y: [0, 1, 2, 2.5],
-};
+// The eighths of each bar of four beats that the line turns on. Most are notes of the lead,
+// so a phrase that comes back makes the same shape, and a held note is a long straight.
 const SCORE = [
-  ".aaa", "bbbb", "ccbf", // gate and midway
-  "j", "cdcdcdc", // the drop, over the lake
-  "jcjdjcj", "f", // the coaster
-  "aaabaaab", // lantern tunnel
-  "aaaa", "bbbb", // building up
-  "jbjbjcjf", // the big wheel
-  "jcdcjdcx", // the show
-  "cdcdjdcy",
-].join("");
-const CORNERS = [...SCORE].flatMap((bar, i) => BARS[bar].map((beat) => i * 4 + beat)).concat(272);
+  // the gates
+  "5", "0135", "37", "1247",
+  // the midway
+  "023", "16", "2457", "1257", "045", "0357", "247", "126",
+  // the drop, over the lake
+  "057", "1367", "023", "257", "16", "1367", "2357", "1356",
+  // the lake again
+  "056", "1357", "167", "27", "6", "0257", "7", "1257",
+  // the coaster and into the lantern tunnel
+  "046", "067", "046", "0456", "046", "067", "046", "0456",
+  // the lantern tunnel
+  "046", "0", "046", "046", "046", "046", "046", "046",
+  // up past the great wheel
+  "057", "0467", "057", "0467", "057", "0467", "057", "3567",
+  // the show
+  "057", "1367", "023", "257", "16", "1367", "2357", "1356",
+  // the show again
+  "056", "1357", "167", "27", "6", "0257", "7", "1257",
+  // into the pyramid
+  "0",
+];
+const CORNERS = SCORE.flatMap((bar, i) => [...bar].map((n) => i * 4 + n / 2)).filter((b) => b > 0);
 
 // Jumps, each from one beat: beats in the air, height gained and how high.
 const JUMPS = [
@@ -33,7 +40,7 @@ const JUMPS = [
   [177, 1, 1.4, 1.6], [185, 1, 1.4, 1.6], [193, 1, 1.4, 1.6], [201, 1, 1.4, 1.6],
   [209, 1, -2.9, 1.8], [225, 1, -2.7, 1.2], [257, 1, 0, 2],
 ];
-const GEMS = [10, 34, 59, 70, 101, 134, 166, 183, 238, 262];
+const GEMS = [10, 33, 59, 70, 100.5, 134, 166.5, 182.5, 238, 262];
 const CROWNS = [94, 151, 219];
 
 // How a piece of path arrives, from `u` = 1 (still away) down to 0 (in place), as
@@ -96,6 +103,9 @@ export default {
     rises(148, 176, plate), rises(178, 208, swing), rises(214, 270, surface),
   ],
 
+  // The fair past the tunnel is not there at all until the dark of the power cut.
+  unshown: { from: 144, until: 143.55 },
+
   stage: "dazzling",
   ground: -0.65,
   pyramid: "b",
@@ -123,7 +133,7 @@ export default {
   // [beat, colour, how much]: a flash on each drop, and the dip between tunnel and wheel
   veil: [
     [0, "#ffffff", 0], [49.25, "#e8d8ff", 0], [50, "#e8d8ff", 0.35], [50.25, "#e8d8ff", 0.35], [51.25, "#e8d8ff", 0],
-    [141.5, "#05030f", 0], [143.9, "#05030f", 1], [144.4, "#05030f", 1], [146.5, "#05030f", 0],
+    [141.5, "#05030f", 0], [143.5, "#05030f", 1], [144.4, "#05030f", 1], [146.5, "#05030f", 0],
     [207.25, "#ffe9c8", 0], [208, "#ffe9c8", 0.35], [208.5, "#ffe9c8", 0.35], [209.25, "#ffe9c8", 0],
   ],
   // beat, yaw, pitch, distance, lead

@@ -127,7 +127,7 @@ function balloons(kit, spots, from, to) {
     spots.forEach((p, n) => {
       for (let k = 0; k < each; k++) {
         const i = n * each + k, a = k * 2.3;
-        const nod = world.calm ? 0 : (1 - (((b % 1) + 1) % 1)) ** 2 * 0.18;
+        const nod = world.calm ? 0 : Math.sin(Math.PI * b + n) * 0.09;
         const x = p.x + Math.cos(a) * 0.7 + Math.sin(t * 1.3 + i) * 0.18;
         const z = p.z + Math.sin(a) * 0.7 + Math.cos(t * 1.1 + i) * 0.18;
         // let go as the line goes by
@@ -184,7 +184,7 @@ export function gate(kit) {
       // They spin open, their fronts ending up back towards the camera and in to the path.
       spots.forEach(({ p, b }, i) => {
         const k = world.calm ? 1 : pop(beat, b - 8, 1.6);
-        const knock = world.calm ? 0 : thump(beat) * 0.08;
+        const knock = world.calm ? 0 : thump(beat / 2) * 0.02;
         // At the drop they spin down into the lake.
         const out = world.calm ? Number(beat > 48) : ease(beat, 47 + (i % 3) * 0.4, 1.5);
         const w = 2.7 * k * (1 - out);

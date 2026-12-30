@@ -11,8 +11,8 @@ export const pop = (beat, from, long = 1) => {
   const k = ramp(beat, from, long) - 1;
   return 1 + 2.7 * k * k * k + 1.7 * k * k;
 };
-// A knock on each beat that dies away
-export const thump = (beat) => (1 - (beat - Math.floor(beat))) ** 3;
+// A soft swell that peaks on each beat, with no jump in it
+export const thump = (beat) => ((1 + Math.cos(2 * Math.PI * beat)) / 2) ** 2;
 
 // Bursts of small pieces thrown out from places at beats: sparks, spray, confetti, smoke.
 // Each event is { beat, x, y, z, colour, speed, up, fall, size }; `colour` may be a list.

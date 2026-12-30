@@ -11,7 +11,7 @@ import { carousel } from "./gate.js";
 const CARS = 12;
 
 // Faces back down the way, its middle `high` above the ground. `from` and `to` are the beats it is shown.
-export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity) {
+export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity, power = -Infinity) {
   const { world, own, part, move, cloth, lit, bulbMat, rand } = kit;
   const foot = -3;
   const still = new Sculpt();
@@ -55,7 +55,6 @@ export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity) {
   const colour = kit.colour, size = radius > 12 ? 0.3 : 0.24;
   let shown = NaN;
   move(from, to, (b) => {
-    const beat = Math.floor(b), k = b - beat;
     // Once it is off: a hop, a half turn to face its way, then away down the fair.
     const off = world.calm ? 0 : Math.max(0, b - roll);
     const gone = off < 2 ? off * off * 1.4 : (off - 2) * 5.6 + 5.6;
@@ -63,7 +62,7 @@ export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity) {
     // faster than the line, and a little out from it
     const ax = gone * 0.79, az = gone * 0.61;
     const hop = Math.sin(Math.min(1, off) * Math.PI) * 3 + (off > 1 ? Math.abs(Math.sin((off - 1) * Math.PI)) * 0.8 : 0);
-    const turn = (world.calm ? 0 : (beat + 1 - (1 - k) ** 3) * 0.055) - gone / radius;
+    const turn = (world.calm ? 0 : b * 0.055) - gone / radius;
     rim.rotation.z = turn;
     const x0 = at.x + ax, z0 = at.z + az, y0 = high + hop, cos = Math.cos(ry), sin = Math.sin(ry);
     frame.position.set(x0, y0, z0);
@@ -79,8 +78,9 @@ export function wheel(kit, at, radius, high, from, to, sea, roll = Infinity) {
     const tone = COLOURS[Math.floor(b / 4) % 4];
     list.forEach(([x, y, z, n], i) => {
       const on = ((n - step) % 3 + 3) % 3 === 0;
-      put(lamps, i, x, y, z, on ? size * 1.25 : size * 0.8);
-      lamps.setColorAt(i, colour.set(i < 72 ? (on ? "#fff2c8" : tone) : tone).multiplyScalar(on ? 1 : 0.75));
+      const lit = world.calm || b >= power + (i < 72 ? i / 9 : 8);
+      put(lamps, i, x, y, z, on && lit ? size * 1.25 : size * 0.8);
+      lamps.setColorAt(i, colour.set(i < 72 && on ? "#fff2c8" : tone).multiplyScalar(!lit ? 0.12 : on ? 1 : 0.75));
     });
     lamps.instanceMatrix.needsUpdate = lamps.instanceColor.needsUpdate = true;
   });
@@ -164,7 +164,7 @@ function hoops(kit, beats) {
     part(beat - 14, Math.min(beat + 6, 208.3), [hoop]);
     move(beat - 14, Math.min(beat + 6, 208.3), (b) => {
       const k = world.calm ? 1 : pop(b, beat - 9, 1.8);
-      const knock = world.calm ? 0 : thump(b) * 0.05;
+      const knock = world.calm ? 0 : thump(b / 2) * 0.02;
       hoop.position.set(p.x, p.y + 2 - (1 - k) * 11, p.z);
       hoop.scale.setScalar(Math.max(0.01, k + knock));
     });
@@ -177,7 +177,7 @@ export function wheels(kit) {
   wheel(kit, first, 13, 13, 44, 84, true);
   // The great wheel itself, which the climb goes up beside
   const great = kit.beside(194, 26, 10);
-  wheel(kit, great, 17, 17, 140, 208.3, false, 196);
+  wheel(kit, great, 17, 17, 140, 208.3, false, 196, 152);
   spray(kit, Array.from({ length: 12 }, (_, i) => {
     const gone = i < 2 ? i * i * 1.4 : (i - 2) * 5.6 + 5.6;
     return { beat: 196 + i, x: great.x + gone * 0.79, y: -0.4, z: great.z + gone * 0.61, colour: ["#ffd27a", "#ffffff", "#b98cff"], speed: 7, up: 7, fall: 14, size: 0.36 };
@@ -185,8 +185,8 @@ export function wheels(kit) {
   hoops(kit, [182, 190, 198, 206]);
   const { draw, cloth, pick, rand } = kit;
   const near = [], stand = [], flags = [];
+  draw(143.55, 208.3, (s) => trestle(kit, s, 176, 207, -0.7), cloth, false);
   draw(140, 208.3, (s) => {
-    trestle(kit, s, 176, 207, -0.7);
     for (const [beat, across, r, style] of [
       [150, 11, 3.2, 0], [153, -12, 3, 1], [160, 14, 4, 2], [164, -10, 2.8, 3], [172, -14, 3.8, 0], [176, 13, 3, 1],
       [184, -12, 3, 2], [194, -15, 4, 3], [202, -11, 3, 0], [206, 15, 3.6, 2],

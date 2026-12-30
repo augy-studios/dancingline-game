@@ -84,7 +84,7 @@ function strongmen(kit, spots) {
       const t = world.calm ? -9 : b - hit;
       // up in a third of a beat or so, then sliding back down
       const high = t < 0 ? 0 : t < 0.8 ? 1 - (1 - t / 0.8) ** 2 : Math.max(0, 1 - (t - 1.6) / 3);
-      const rung = t > 0.8 ? Math.sin((t - 0.8) * 9) * Math.max(0, 1 - (t - 0.8) / 4) : 0;
+      const rung = t > 0.8 ? Math.sin((t - 0.8) * 3) * 0.5 * Math.max(0, 1 - (t - 0.8) / 4) : 0;
       put(pucks, i, p.x - 0.35, 0.2 + high * 9.4, p.z - 0.35, 1 + rung * 0.2, 1, 1, Math.PI / 4);
       put(bells, i, p.x, 11.2, p.z, 1 + Math.abs(rung) * 0.25, undefined, undefined, Math.PI / 4, 0, rung * 0.7);
       // lifted over the beat before, then down hard
@@ -131,12 +131,12 @@ function teacups(kit, beat, across, from, to) {
     // the ones by the lake spin away at the drop
     const out = beat > 48 ? 0 : world.calm ? Number(b > 48) : ease(b, 47, 1.5);
     const k = (world.calm ? 1 : pop(b, beat - 9, 1.6)) * (1 - out);
-    const step = world.calm ? 0 : Math.floor(b) + 1 - (1 - (b - Math.floor(b))) ** 3;
+    const step = world.calm ? 0 : b;
     disc.rotation.y = step * 0.5 + out * 9;
     disc.scale.setScalar(k);
     for (let i = 0; i < 5; i++) {
       const a = -step * 0.5 + (i / 5) * Math.PI * 2;
-      put(cups, i, at.x + Math.cos(a) * 3.3 * k, -0.3, at.z + Math.sin(a) * 3.3 * k, k, k, k, step * (i % 2 ? 2.2 : -1.7), world.calm ? 0 : thump(b + i / 5) * 0.14);
+      put(cups, i, at.x + Math.cos(a) * 3.3 * k, -0.3, at.z + Math.sin(a) * 3.3 * k, k, k, k, step * (i % 2 ? 2.2 : -1.7), world.calm ? 0 : thump((b + i) / 2) * 0.08);
     }
     cups.instanceMatrix.needsUpdate = true;
   });

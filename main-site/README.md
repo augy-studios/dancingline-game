@@ -29,6 +29,7 @@ The Dancing Line Fan-made PWA.
 | `js/game/dazzling/wheels.js`, `show.js` | The great wheels, hoops and searchlights, then the fireworks show |
 | `js/game/dazzling/fair.js`, `lively.js` | Gates, confetti, bells, teacups, the loose horse and cannons, then fountains, swans and lanterns |
 | `js/game/dazzling/react.js`, `anim.js` | Sparks and splashes where the line goes, and the movement every set piece is timed with |
+| `js/game/dazzling/balloon.js` | The red balloon that leads the way through the night |
 | `js/game/dazzling/sky.js` | Sunset, horizon glow, moon and stars |
 | `js/game/dazzling/kit.js`, `gear.js` | Lamps, glows, reflections, tents, decks and boats they all build with |
 | `js/game/dazzling/models.js`, `models/dazzling/funfair.json` | Borrowed models, see "Models" below |
@@ -173,6 +174,7 @@ The rest of the file:
 - `rise` entries with `squares: true` bring the path in one square at a time.
 - `rise` entries with `how(u, i)` give the path their own way in: `[dx, dy, dz, rx, ry, rz, size]` for how far off piece `i` still is, with `u` going from 1 to 0.
 - `rise` entries with `roll: true` turn each piece over about its length as it comes up.
+- `unshown`: `{ from, until }` keeps the path from beat `from` on out of sight until beat `until`, to bring it in under a `veil`
 - `crumble`: parts of the path that break away once the line has passed, as `{ from, to, when }`
 - `tint`: `[from beat, colour]`, another path colour from that beat on
 - `shade`: how dark the shadows are, from 0 to 1

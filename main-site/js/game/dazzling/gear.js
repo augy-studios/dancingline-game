@@ -110,7 +110,7 @@ export function pitch(kit, list, from, to) {
         // diving away, it shoots up a touch first
         const out = t.off === undefined ? 0 : world.calm ? Number(beat > t.off) : ramp(beat, t.off, 1.6);
         const k = (world.calm ? 1 : pop(beat, t.up, 1.5)) * (1 - out * out);
-        const knock = world.calm ? 0 : thump(beat + (i % 2) * 0.5) * 0.09 * (i % 3 ? 1 : 1.6);
+        const knock = world.calm ? 0 : thump((beat + (i % 2)) / 2) * 0.03 * (i % 3 ? 1 : 1.6);
         const wide = t.r * k * (1 - knock * 0.5);
         const hop = Math.sin(Math.min(1, out * 2) * Math.PI) * 1.5 - out * out * 3;
         put(mesh, i, t.x, (t.y ?? -0.65) + hop, t.z, wide, t.r * k * (1 + knock), wide, (1 - k) * 2.5);
