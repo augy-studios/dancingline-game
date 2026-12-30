@@ -1,6 +1,11 @@
 {
   "smallVersions": [],
   "versions": [
+    { "number": 73, "name": "v73", "changes": [
+      [{"text":"The Journey:","isBold":true},{"text":" nothing pops into view anymore. The canyon rises out of the haze, crystals come down from above, and the reef comes up out of the sea."}],
+      [{"text":"With that, nothing pops into view in any of the eight levels."}],
+      [{"text":"A sharper picture for The Journey. (small)"}]
+    ] },
     { "number": 72, "name": "v72", "changes": [
       [{"text":"Community levels","isBold":true},{"text":" have a tab of their own on the home page, next to the ones by UwU Apps."}],
       [{"text":"You can now "},{"text":"publish","isBold":true},{"text":" a level you made. Press Share in the editor, then Publish. An admin looks at it first, and you can take it back while it waits."}],

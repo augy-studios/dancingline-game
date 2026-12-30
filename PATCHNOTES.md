@@ -3,6 +3,11 @@ Everything that's changed in Dancing Line Fan-made, newest first.
 
 ## 30 December 2026
 
+### v73
+- **The Journey:** nothing pops into view anymore. The canyon rises out of the haze, crystals come down from above, and the reef comes up out of the sea.
+- With that, nothing pops into view in any of the eight levels.
+- A sharper picture for The Journey. (small)
+
 ### v72
 - **Community levels** have a tab of their own on the home page, next to the ones by UwU Apps.
 - You can now **publish** a level you made. Press Share in the editor, then Publish. An admin looks at it first, and you can take it back while it waits.

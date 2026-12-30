@@ -71,9 +71,10 @@ export function reef(kit) {
   {
     const s = new Sculpt(), edge = new Sculpt(), up = [], foamUp = [];
     const surface = (c, draw, drawEdge) => {
-      const come = Math.max(80, reach(c.x, c.z) - 9) + rand() * 0.8, deep = c.top + 2;
-      piece(s, up, draw, come, deep);
-      piece(edge, foamUp, drawEdge, come, deep);
+      // Deep enough to be hidden under the sea bed of low graphics
+      const come = Math.max(80, reach(c.x, c.z) - 9) + rand() * 0.8, deep = c.top + 5;
+      piece(s, up, draw, come, deep, Infinity, 0, 2.5);
+      piece(edge, foamUp, drawEdge, come, deep, Infinity, 0, 2.5);
     };
     for (const c of of("rock")) surface(c, () => {
       if (c.crown) s.prism(c.poly, -0.6, c.top, { cap: "#51667a", high: "#3b4a5a", low: DARK, grow: 0.8 });
@@ -130,9 +131,9 @@ export function reef(kit) {
     const glass = basic({ vertexColors: true, transparent: true });
     const mesh = s.mesh(glass, false);
     group.add(mesh);
-    parts.push({ from: under - 4, to: 113, meshes: [mesh] });
+    parts.push({ from: under - 4, to: 122, meshes: [mesh] });
     const long = Math.hypot(p.x - q.x, p.z - q.z) || 1;
-    move(under - 4, 113, (b) => {
+    move(under - 4, 122, (b) => {
       const far = 45 * (1 - ease(b, under - 4, under - 1.2));
       mesh.position.set(((p.x - q.x) / long) * far, far * 0.15, ((p.z - q.z) / long) * far);
       glass.opacity = 1 - 0.75 * ease(b, under - 0.4, under) * (1 - ease(b, past, past + 0.4));
@@ -167,9 +168,14 @@ export function reef(kit) {
     group.add(mesh);
     parts.push({ from: 106, to: 126, meshes: [mesh] });
     bob(mesh, 106, 126, 0.9, phase, 2.2);
+    move(106, 126, (b) => { mesh.position.y -= 10 * (1 - ease(b, 106, 109)); });
   });
-  part(106, 126, (s) => {
+  part(106, 126, () => {
+    const s = new Sculpt();
     beam(s, [308, 0.25, 287], [306.2, 0.45, 293.5], 0.35, 0.3, TAR);
+    const mesh = s.mesh(solid);
+    move(106, 126, (b) => { mesh.position.y = -5 * (1 - ease(b, 106, 108)); });
+    return [mesh];
   });
 
   /* Breaking waves: a long curled ridge, a white cap over a see-through face */
@@ -198,7 +204,7 @@ export function reef(kit) {
     return [body.mesh(sea, false), cap.mesh(foam, false)];
   };
   // From one end to the other, on the water
-  [[312.6, 280.5, 306.6, 297.5, 5.4, 0], [297.5, 301, 285, 311.5, 4.2, 2.2], [322, 296, 313, 313, 3.2, 4.1]].forEach(([x0, z0, x1, z1, high, phase]) => {
+  [[312.6, 280.5, 306.6, 297.5, 5.4, 0], [297.5, 301, 285, 311.5, 4.2, 2.2], [322, 296, 313, 313, 3.2, 4.1]].forEach(([x0, z0, x1, z1, high, phase], i) => {
     const meshes = wave(Math.hypot(x1 - x0, z1 - z0), high);
     const x = (x0 + x1) / 2, z = (z0 + z1) / 2, turn = Math.atan2(z0 - z1, x1 - x0);
     // The face has to look back towards the camera
@@ -210,9 +216,9 @@ export function reef(kit) {
     });
     parts.push({ from: 106, to: 126, meshes });
     move(106, 126, (b, t) => {
-      const roll = Math.sin(t * 2.2 + phase);
+      const roll = Math.sin(t * 2.2 + phase), under = (1 - ease(b, 106 + i * 0.5, 108.5 + i * 0.5)) * (high * 1.3 + 4);
       for (const m of meshes) {
-        m.position.set(x + Math.sin(ry) * roll * 0.7, roll * 0.25, z + Math.cos(ry) * roll * 0.7);
+        m.position.set(x + Math.sin(ry) * roll * 0.7, roll * 0.25 - under, z + Math.cos(ry) * roll * 0.7);
         m.rotation.x = roll * 0.12;
         m.scale.y = 0.9 + 0.2 * Math.sin(t * 1.6 + phase * 2);
       }
@@ -237,7 +243,7 @@ export function reef(kit) {
     move(from - 1, from + 2.5, (b) => {
       const k = (b - from) / 1.4;
       mesh.visible = k > 0 && k < 1;
-      const grow = size * (0.5 + 0.5 * k);
+      const grow = size * (0.5 + 0.5 * k) * ease(k, 0, 0.2) * (1 - ease(k, 0.75, 1));
       mesh.scale.set(grow, size * Math.sin(Math.PI * Math.max(0, Math.min(1, k))), grow);
     });
   };
@@ -257,8 +263,8 @@ export function reef(kit) {
     mesh.position.set(p.x, 0.4, p.z);
     group.add(mesh);
     parts.push({ from: 108, to: 126, meshes: [mesh] });
-    move(108, 126, (_, t) => {
-      mesh.position.y = 0.4 + Math.sin(t * 1.8 + i * 2) * 0.6;
+    move(108, 126, (at, t) => {
+      mesh.position.y = 0.4 + Math.sin(t * 1.8 + i * 2) * 0.6 - 8 * (1 - ease(at, 108 + i * 0.3, 110.5 + i * 0.3));
       mesh.rotation.set(t * 0.8 + i, i, t * 0.5);
     });
   });
