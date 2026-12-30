@@ -1,6 +1,9 @@
 {
   "smallVersions": [],
   "versions": [
+    { "number": 77, "name": "v77", "changes": [
+      [{"text":"The game has a new name: "},{"text":"UwU Line","isBold":true},{"text":". Your scores, levels and settings stay as they are."}]
+    ] },
     { "number": 76, "name": "v76", "changes": [
       [{"text":"No percentage or crown marker "},{"text":"floats in midair","isBold":true},{"text":" anymore. Those beside the path hold on to it with two arms and slide out of its side, and the painted ones lie flat on something."}],
       [{"text":"The Journey:","isBold":true},{"text":" the rock with the first crown on it is back in the sea."}],
