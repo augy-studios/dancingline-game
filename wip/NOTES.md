@@ -16,7 +16,7 @@ Audio and video never go into the repo. The songs are in the private Supabase bu
 
 ## Pick up here (30 December, second session)
 
-All eight updates listed before are on `main`. Now running, one worktree each in the scratchpad (`patches/<name>.patch` here, notes in `progress/<name>.md`): `journey`, `dazzling`, `skyline`, `indian` get the owner's tapped path first (step 1), then their pop-ins fixed (step 2); `road` (The Chaos, The Racing) does both; `piano` (The Piano, First Steps) pop-ins; `misc` the difficulty scale. Rules for helpers: `JOBS.md`. What is asked: the end of `TODO.md`.
+All eight updates listed before are on `main`. Now running, one worktree each in the scratchpad (`patches/<name>.patch` here, notes in `progress/<name>.md`): `journey`, `dazzling`, `skyline`, `indian` get the owner's tapped path first (step 1), then their pop-ins fixed (step 2); `road` (The Chaos, The Racing) does both; `piano` (The Piano, First Steps) pop-ins; `misc` the difficulty scale. Rules for helpers: `JOBS.md`. What is asked: the end of `TODO.md`. The Journey's step 1 is done (`patches/journey-step1.patch`, on 1e681ad), its step 2 running on top of it.
 
 Measured so far:
 
