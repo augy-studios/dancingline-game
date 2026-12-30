@@ -1,0 +1,280 @@
+diff --git a/main-site/README.md b/main-site/README.md
+index 5443d73..31b782c 100644
+--- a/main-site/README.md
++++ b/main-site/README.md
+@@ -59,6 +59,7 @@ The Dancing Line Fan-made PWA.
+ | `js/game/pieces.js` | A built-in level's scenery split into pieces, so a player's copy can move, turn, size, colour, animate and remove them |
+ | `js/game/post.js` | Ultra graphics only: bloom, shade in corners, sunbeams and a light grade over the drawn scene |
+ | `js/game/made.js`, `things.js` | Scenery for player-made levels, and the library of things a player can put in one |
++| `js/game/light.js` | The Light line: a ball of rainbow light and its fading trail |
+ | `js/game/airfx.js` | The sparks, ring and flash an air tap can set off |
+ | `js/game/sculpt.js` | Low-poly modelling: blocks, rocks and crystals |
+ | `js/game/ground.js` | Ground and solid things beside a path, shared by the rules and the scenery |
+diff --git a/main-site/js/game/game.js b/main-site/js/game/game.js
+index dda450c..ac38250 100644
+--- a/main-site/js/game/game.js
++++ b/main-site/js/game/game.js
+@@ -102,7 +102,7 @@ export class Game extends Run {
+         if (this.cause === "water") audio.splash();
+         else audio.crash();
+         if (p.crashed) {
+-          world.burst(p.x, p.y, p.z, colour("line"), 26, 7);
++          world.burst(p.x, p.y, p.z, world.light?.colour ?? colour("line"), 26, 7);
+         } else if (this.cause === "water") {
+           world.splash(p.x, p.y, p.z);
+         }
+diff --git a/main-site/js/game/light.js b/main-site/js/game/light.js
+new file mode 100644
+index 0000000..1f977a2
+--- /dev/null
++++ b/main-site/js/game/light.js
+@@ -0,0 +1,142 @@
++// The Light line: a ball of light that runs as a glowing streak and leaves a trail of beads,
++// in its own rainbow colours whatever the level's are.
++
++import {
++  BufferGeometry, CanvasTexture, Color, DynamicDrawUsage, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, Vector3,
++} from "../../vendor/three.min.js";
++
++const MOST = 100; // beads at a time
++const EVERY = 0.25; // from one bead to the next
++const LIFE = 1.9; // seconds a bead lasts
++const GROWS = 0.13; // and takes to reach its full size, so the front is a soft tip
++const RAINBOW = 5; // seconds to go once round the colours
++const BALL = 0.31, WIDE = 0.4, SMALL = 0.1; // half widths: waiting, just behind the tip and at the tail's end
++const GLITTER = 3; // specks at the rim of each bead
++const SQUARE = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
++const right = new Vector3(), up = new Vector3(), eye = new Vector3(), away = new Vector3(), at = new Vector3(), ink = new Color();
++
++// Left half: a soft glow. Right half: a disc with a crisp rim.
++function dots() {
++  const canvas = document.createElement("canvas");
++  canvas.width = 256;
++  canvas.height = 128;
++  const g = canvas.getContext("2d");
++  for (const [x, stops] of [
++    [64, [[0, 1], [0.35, 0.85], [0.6, 0.42], [0.82, 0.12], [1, 0]]],
++    [192, [[0, 1], [0.86, 1], [1, 0]]],
++  ]) {
++    const fill = g.createRadialGradient(x, 64, 0, x, 64, 60);
++    for (const [k, a] of stops) fill.addColorStop(k, `rgba(255,255,255,${a})`);
++    g.fillStyle = fill;
++    g.fillRect(x - 64, 0, 128, 128);
++  }
++  const map = new CanvasTexture(canvas);
++  map.colorSpace = SRGBColorSpace;
++  return map;
++}
++
++export class Light {
++  constructor() {
++    this.head = new Group();
++    const count = MOST * (2 + GLITTER) + 6;
++    const geo = (this.geo = new BufferGeometry());
++    for (const [name, size] of [["position", 3], ["color", 4], ["uv", 2]]) {
++      geo.setAttribute(name, new Float32BufferAttribute(new Float32Array(count * 4 * size), size).setUsage(DynamicDrawUsage));
++    }
++    geo.setIndex(Array.from({ length: count }, (_, i) => [0, 1, 2, 0, 2, 3].map((n) => i * 4 + n)).flat());
++    this.map = dots();
++    this.glow = new Mesh(geo, new MeshBasicMaterial({ map: this.map, vertexColors: true, transparent: true, depthWrite: false, side: 2 }));
++    this.glow.frustumCulled = false;
++    this.glow.renderOrder = 5;
++    this.turn = 0.33; // green
++    this.clear();
++  }
++
++  get colour() {
++    return new Color().setHSL(this.turn, 1, 0.6);
++  }
++
++  clear() {
++    this.beads = [];
++    this.last = null;
++    this.waits = true;
++    this.count = 0;
++  }
++
++  // Lays beads all the way from the last one, evenly spaced. The ball itself stays behind as the first.
++  lay(x, y, z) {
++    if (!this.last) this.last = { x, y, z };
++    const { last } = this, dx = x - last.x, dy = y - last.y, dz = z - last.z, far = Math.hypot(dx, dy, dz);
++    if (this.waits && far > 0) {
++      this.waits = false;
++      this.beads.push({ ...last, turn: this.turn, age: 0, n: 0, ball: true });
++    }
++    for (let d = EVERY; d <= far; d += EVERY) {
++      const k = d / far;
++      this.beads.push({ x: last.x + dx * k, y: last.y + dy * k, z: last.z + dz * k, turn: this.turn, age: 0, n: ++this.count });
++    }
++    const k = far ? (Math.floor(far / EVERY) * EVERY) / far : 0;
++    this.last = { x: last.x + dx * k, y: last.y + dy * k, z: last.z + dz * k };
++    if (this.beads.length > MOST) this.beads.splice(0, this.beads.length - MOST);
++  }
++
++  update(dt, camera, calm) {
++    this.turn = (this.turn + dt / RAINBOW) % 1;
++    for (const b of this.beads) b.age += dt;
++    this.beads = this.beads.filter((b) => b.age < LIFE);
++    right.setFromMatrixColumn(camera.matrixWorld, 0);
++    up.setFromMatrixColumn(camera.matrixWorld, 1);
++    eye.setFromMatrixPosition(camera.matrixWorld);
++    this.n = 0;
++
++    // Colour first, then the white-hot middle over it, each from the oldest to the newest
++    const size = (b) => Math.min(1, b.age / GROWS) * (SMALL + (WIDE - SMALL) * (1 - Math.min(1, b.age / (LIFE * 0.75))) ** 1.2) * Math.min(1, (LIFE - b.age) / 0.35);
++    for (const b of this.beads) {
++      const r = size(b), fresh = 1 - b.age / LIFE;
++      this.dot(b, r * 1.45, ink.setHSL(b.turn, 1, 0.55), 0.6 + 0.3 * fresh);
++      if (b.ball) this.ball(b, BALL * fresh, b.turn);
++    }
++    for (const b of this.beads) {
++      const r = size(b), fresh = Math.max(0, 1 - b.age / (LIFE * 0.6));
++      this.dot(b, r * (0.6 + 0.2 * fresh), ink.setHSL(b.turn, 1, 0.68 + 0.24 * fresh), 0.9);
++      if (calm || b.ball) continue;
++      for (let i = 0; i < GLITTER; i++) {
++        // Each speck keeps its place for a moment, then jumps to another
++        const s = Math.abs(Math.sin((b.n * 7 + i * 3 + Math.floor(b.age * 14 + i / GLITTER) * 5) * 12.9898) * 43758.5453) % 1, a = s * 44;
++        at.set(b.x, b.y, b.z).addScaledVector(right, Math.cos(a) * r * 1.05).addScaledVector(up, Math.sin(a) * r * 1.05);
++        this.dot(at, 0.022 + 0.018 * s, ink.setHSL(b.turn, 1, 0.92), 0.9 * Math.min(1, r / 0.2), 1);
++      }
++    }
++    if (this.head.visible) {
++      const p = this.head.position;
++      if (this.waits) this.ball(p, BALL, this.turn);
++      else this.dot(p, 0.16, ink.setHSL(this.turn, 1, 0.8), 0.9);
++    }
++    this.geo.setDrawRange(0, this.n * 6);
++    for (const name of ["position", "color", "uv"]) this.geo.attributes[name].needsUpdate = true;
++  }
++
++  ball(p, r, turn) {
++    this.dot(p, r * 1.9, ink.setHSL(turn, 1, 0.6), 0.55);
++    this.dot(p, r * 1.12, ink.setHSL(turn, 1, 0.72), 1, 1);
++    this.dot(p, r, ink.setHSL(turn, 1, 0.97), 1, 1);
++  }
++
++  // One round light facing the camera, brought a little nearer to it so the ground doesn't cut it.
++  dot(p, r, colour, alpha, disc = 0) {
++    const { position, color, uv } = this.geo.attributes, first = this.n++ * 4;
++    const far = away.copy(eye).sub(p).length(), k = 0.6 / far, size = r * (1 - k);
++    const x = p.x + away.x * k, y = p.y + away.y * k, z = p.z + away.z * k;
++    SQUARE.forEach(([a, b], i) => {
++      const n = first + i;
++      position.setXYZ(n, x + (right.x * a + up.x * b) * size, y + (right.y * a + up.y * b) * size, z + (right.z * a + up.z * b) * size);
++      color.setXYZW(n, colour.r, colour.g, colour.b, alpha);
++      uv.setXY(n, (disc + 0.5 + a * 0.47) / 2, 0.5 + b * 0.47);
++    });
++  }
++
++  dispose() {
++    this.map.dispose();
++    this.glow.material.dispose();
++  }
++}
+diff --git a/main-site/js/game/lines.js b/main-site/js/game/lines.js
+index c60d095..0d75c65 100644
+--- a/main-site/js/game/lines.js
++++ b/main-site/js/game/lines.js
+@@ -1,5 +1,5 @@
+-// The playable lines. `trail` is "box" for one solid tail,
+-// or "stamps" for a row of repeated shapes. `life` is how many seconds a shape lasts,
++// The playable lines. `trail` is "box" for one solid tail, "stamps" for a row of repeated shapes,
++// or "light" for the ball of light in light.js. `life` is how many seconds a shape lasts,
+ // and `floats` keeps the trail going through the air.
+ 
+ import {
+@@ -54,6 +54,7 @@ export const LINES = [
+     trail: "box", size: 0.55, height: 0.14,
+     head: () => new BoxGeometry(0.7, 0.7, 0.7), lift: 0.35,
+   },
++  { id: "light", name: "Light", note: "Rainbow glow", trail: "light", lift: 0.36, floats: true },
+ ];
+ 
+ export const lineById = (id) => LINES.find((l) => l.id === id) || LINES[0];
+diff --git a/main-site/js/game/world.js b/main-site/js/game/world.js
+index 85a981d..977abe1 100644
+--- a/main-site/js/game/world.js
++++ b/main-site/js/game/world.js
+@@ -9,6 +9,7 @@ import {
+ import { crossing, DIRS, EXIT, mulberry32, pointAt } from "./level.js";
+ import { CROWN_COLOUR, GEM_COLOUR, LOOKS, LOOK_COLOURS } from "./looks.js";
+ import { lineById } from "./lines.js";
++import { Light } from "./light.js";
+ import { BOX_FILL, boxTexture, crownTexture, textTexture } from "./decals.js";
+ import { Effects, crownFill } from "./effects.js";
+ import { AirFx } from "./airfx.js";
+@@ -1188,16 +1189,25 @@ export class World {
+     if (this.lineGroup) {
+       this.scene.remove(this.lineGroup);
+       this.lineGroup.traverse((o) => o.geometry?.dispose());
++      this.light?.dispose();
+     }
+     const skin = (this.skin = lineById(id));
+     this.lineGroup = new Group();
++    this.spikes = this.light = null;
++    if (skin.trail === "light") {
++      this.light = new Light();
++      this.head = this.light.head;
++      this.trail = null;
++      this.lineGroup.add(this.head, this.light.glow);
++      this.scene.add(this.lineGroup);
++      return this.clearTrail();
++    }
+     this.head = new Mesh(skin.head(), this.mat.line);
+     this.head.castShadow = true;
+     const stamps = skin.trail === "stamps";
+     this.trail = this.instanced(stamps ? skin.stamp() : new BoxGeometry(1, 1, 1), this.mat.line, stamps ? STAMP_MAX : TRAIL_MAX);
+     this.trail.castShadow = this.trail.receiveShadow = true;
+     this.lineGroup.add(this.head, this.trail);
+-    this.spikes = null;
+     if (skin.spike) {
+       this.spikes = this.instanced(skin.spike(), this.mat.line, STAMP_MAX);
+       this.spikes.castShadow = this.spikes.receiveShadow = true;
+@@ -1215,6 +1225,7 @@ export class World {
+     this.live = null;
+     this.stamps = [];
+     this.sinceStamp = 0;
++    this.light?.clear();
+     for (const mesh of [this.trail, this.spikes]) {
+       if (!mesh) continue;
+       for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, HIDDEN);
+@@ -1233,6 +1244,7 @@ export class World {
+   // `up` is -1 while the line hangs under the path.
+   trailTo(x, y, z, moved, up = 1) {
+     const { skin } = this;
++    if (this.light) return this.light.lay(x, y + up * skin.lift, z);
+     if (skin.trail === "box") {
+       if (!this.live) this.trailStart(x, y, z);
+       const s = this.live;
+@@ -1597,6 +1609,7 @@ export class World {
+     this.stage?.water?.(this.water);
+ 
+     this.drawVeil(beat);
++    this.light?.update(dt, this.camera, this.calm);
+     this.effects.calm = this.calm;
+     this.effects.update(dt, this.camera);
+     this.airFx.update(beat);
+diff --git a/main-site/js/icons.js b/main-site/js/icons.js
+index 29f30c0..abe4615 100644
+--- a/main-site/js/icons.js
++++ b/main-site/js/icons.js
+@@ -53,6 +53,7 @@ export const icons = {
+   zoomin: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M11 8.5v5M8.5 11h5"/>'),
+   zoomout: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M8.5 11h5"/>'),
+   flag: svg('<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>'),
++  light: svg('<circle cx="15" cy="9" r="4"/><path d="M3 21l7-7M15 2V1M20 4l1-1M22 9h1M20 14l1 1M10 4 9 3"/>'),
+   ribbon: svg('<path d="M3 14h12v-4h5v5h-5"/>'),
+ };
+ 
+diff --git a/main-site/sw.js b/main-site/sw.js
+index b20d5c9..84e50e3 100644
+--- a/main-site/sw.js
++++ b/main-site/sw.js
+@@ -112,6 +112,7 @@ const ASSETS = [
+   "/js/game/journey/sky.js",
+   "/js/game/level.js",
+   "/js/game/lines.js",
++  "/js/game/light.js",
+   "/js/game/looks.js",
+   "/js/game/piano.js",
+   "/js/game/props.js",
