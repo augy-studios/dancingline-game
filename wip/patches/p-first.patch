@@ -25,10 +25,10 @@ index 4b06a1e..66b2991 100644
  - `scenes`: palette changes, by name from `js/game/looks.js`
 diff --git a/main-site/js/game/first.js b/main-site/js/game/first.js
 new file mode 100644
-index 0000000..3186ab4
+index 0000000..022dcd3
 --- /dev/null
 +++ b/main-site/js/game/first.js
-@@ -0,0 +1,421 @@
+@@ -0,0 +1,430 @@
 +// Scenery for First Steps: a meadow in a pond at dawn. A duckling wakes as the line
 +// starts, shows it the gem, the crown and the jump, and walks it home to its family.
 +
@@ -136,6 +136,15 @@ index 0000000..3186ab4
 +    }
 +  });
 +
++  // A mark that would hang over a stream goes back onto the grass before it.
++  for (const m of [...world.markSpots, ...world.crownSpots]) {
++    const s = m && !m.on && streams.find((t) => off(t, m.x, m.z) < 1.5);
++    if (!s) continue;
++    const axis = s.dir ? "z" : "x", by = s[`${axis}0`] - 1.6 - m[axis];
++    m[axis] += by;
++    m[`${axis}0`] += by;
++    m[`${axis}1`] += by;
++  }
 +  const clear = (x, z, r) => level.tiles.every((t) => off(t, x, z) > r) && world.signs.every((t) => off(t, x, z) > r);
 +
 +  // Spots on the grass along the path, each with the beat the line passes it
@@ -252,7 +261,7 @@ index 0000000..3186ab4
 +  ].filter(Boolean).sort((a, b) => a.at.beat - b.at.beat);
 +  const home = pyramid.beat - 1.5;
 +  // [beat, how far along the path]
-+  const way = [[0, 0.6], [2, 0.6], [3.4, 4.1], [4.6, 4.3]];
++  const way = [[0, -0.4], [1.2, -0.4], [3.4, 4.1], [4.6, 4.3]];
 +  const add = (b, u) => {
 +    const [b0, u0] = way.at(-1);
 +    if (b > b0 + 0.3 && b < home - 0.5) way.push([b, Math.max(u0, u)]);
@@ -287,7 +296,7 @@ index 0000000..3186ab4
 +  const [hx, hz] = [pyramid.x + 3.7, pyramid.z - 4.3];
 +  const gold = { coat: "#ffd83d", low: "#f2a922", cheek: "#ff9b7a" };
 +  const duckling = duck(mat, mulberry32(3), gold);
-+  duckling.group.scale.setScalar(1.12);
++  duckling.group.scale.setScalar(1.28);
 +  group.add(duckling.group);
 +  const family = [
 +    { ...duck(mat, mulberry32(4), { coat: "#fffaf0", low: "#d9cdbd" }), x: hx + 1.3, z: hz - 1.2, size: 1.8 },
@@ -363,7 +372,7 @@ index 0000000..3186ab4
 +    // A happy jump when the line takes the thing it showed
 +    for (const s of sights) if (s.kind !== "pad" && !calm) hop += 0.9 * arc(beat, s.at.beat - 0.2, s.at.beat + 1);
 +
-+    const wake = ease(beat, 0.5, 1.7);
++    const wake = ease(beat, 0.2, 1.1);
 +    const arrived = ease(beat, home - 0.4, home + 0.4);
 +    if (!calm && arrived > 0) hop += 0.5 * arc((beat - home) % 1.5, 0.2, 1.2) * arrived;
 +
@@ -373,7 +382,7 @@ index 0000000..3186ab4
 +    const shown = sights.find((s) => beat > s.at.beat - 3.2 && beat < s.at.beat + 1.4);
 +    if (shown) look = turnTo(look, facing(x, z, shown.at.x, shown.at.z), 1 - going);
 +    if (beat >= home - 0.5) look = turnTo(look, facing(x, z, family[0].x, family[0].z), arrived);
-+    if (beat < 1.4) look = -2.2;
++    if (beat < 1) look = -2.2;
 +    yaw = yaw === null ? look : turnTo(yaw, look, 1 - Math.exp(-7 * dt));
 +
 +    const { group: g, body, head, wings, feet, awake, asleep } = duckling;
@@ -388,7 +397,7 @@ index 0000000..3186ab4
 +    head.rotation.z = -0.5 * (1 - wake) - (calm || !shown ? 0 : 0.28 * still * (0.5 - 0.5 * Math.cos(beat * Math.PI * 2)));
 +    awake.visible = wake > 0.5;
 +    asleep.visible = !awake.visible;
-+    const stretched = arc(beat, 1, 2.4);
++    const stretched = arc(beat, 0.7, 1.9);
 +    const flap = calm ? 0 : Math.max(stretched, clamp01(hop * 1.4), shown ? still * 0.6 : 0, arrived);
 +    const beatWing = 0.5 - 0.5 * Math.cos(beat * Math.PI * 2);
 +    for (const w of wings) w.rotation.x = -w.userData.side * flap * (0.25 + 0.95 * beatWing);
@@ -463,6 +472,30 @@ index 0852686..a378c92 100644
    out.waterAt = (b) => seas.find((w) => b >= (w.from ?? -Infinity) && b < (w.to ?? Infinity));
    // Ground the line can drive on beside the path. Only solid things stop it there.
    out.openAt = (b) => (def.open ?? []).some(([from, to]) => b >= from && b < to);
+diff --git a/main-site/js/game/looks.js b/main-site/js/game/looks.js
+index 0f490d5..2c517e0 100644
+--- a/main-site/js/game/looks.js
++++ b/main-site/js/game/looks.js
+@@ -207,3 +207,19 @@ Object.assign(LOOKS, {
+ });
+ 
+ export const LOOK_COLOURS = ["sky", "ground", "path", "line", "a", "b", "c", "sun"];
++
++// First Steps: dawn over the meadow, then morning and a warm end. `deep` and `shallow` colour its pond.
++Object.assign(LOOKS, {
++  meadowDawn: {
++    sky: "#d6c2dc", ground: "#8fb6a8", path: "#f4e9ee", line: "#2b5a52",
++    a: "#5fa58c", b: "#f6b56b", c: "#8a6a52", sun: "#ffbf94", light: 1.7, sky2: 1.25, deep: "#1c3554", shallow: "#8f86b4",
++  },
++  meadowDay: {
++    sky: "#cdeee4", ground: "#9fd8bd", path: "#fbfff6", line: "#2b6b58",
++    a: "#5fb58c", b: "#f6c56b", c: "#8a6a52", sun: "#fff6df", light: 2.5, sky2: 1.7, deep: "#0f5470", shallow: "#62c4cf",
++  },
++  meadowGold: {
++    sky: "#ffe2bd", ground: "#c9d89a", path: "#fffaf0", line: "#2f6350",
++    a: "#e5a674", b: "#f6b552", c: "#8f5a52", sun: "#ffe2b4", light: 2.5, sky2: 1.6, deep: "#1d5668", shallow: "#8cc6bc",
++  },
++});
 diff --git a/main-site/js/game/world.js b/main-site/js/game/world.js
 index a4d9bc3..72206c4 100644
 --- a/main-site/js/game/world.js
@@ -494,18 +527,18 @@ index a4d9bc3..72206c4 100644
      this.effects.calm = this.calm;
 diff --git a/main-site/js/levels/first-steps-ground.js b/main-site/js/levels/first-steps-ground.js
 new file mode 100644
-index 0000000..476dd4a
+index 0000000..cc91042
 --- /dev/null
 +++ b/main-site/js/levels/first-steps-ground.js
-@@ -0,0 +1,105 @@
+@@ -0,0 +1,111 @@
 +// The meadow of First Steps: its grass, the stream at each jump, and the trees and
 +// mushrooms that grow beside the path. The rules and the drawing both use these shapes.
 +
-+import { mulberry32 } from "../game/level.js";
++import { mulberry32, pointAt } from "../game/level.js";
 +
 +export const REACH = 3.5; // grass beyond the edge of the path
 +const SINK = 0.22; // how far the grass lies below the path
-+export const SIDE = 1.5; // how far off the edge of the path the duckling walks
++export const SIDE = 0.8; // how far off the edge of the path the duckling walks
 +
 +const known = new WeakMap();
 +
@@ -562,7 +595,13 @@ index 0000000..476dd4a
 +  const plants = [];
 +  const d = level.def.width / 2 + SIDE;
 +  const marks = [...level.gems, ...level.lanterns, ...level.pads];
++  // Where the percentage and crown marks are likely to lie
++  const signs = [
++    ...Array.from({ length: 9 }, (_, i) => pointAt(level, ((i + 1) / 10) * level.beats)),
++    ...level.lanterns.map((l) => pointAt(level, l.beat + 2.4 / level.upb)),
++  ];
 +  const fits = (px, pz) =>
++    signs.every((q) => Math.hypot(q.x - px, q.z - pz) > 5.2) &&
 +    level.tiles.every((t) => off(t, px, pz) > 2.4 && off(t, px - d, pz + d) > 1) &&
 +    marks.every((m) => Math.hypot(m.x - px, m.z - pz) > 5) &&
 +    streams.every((t) => off(t, px, pz) > 1.2) &&
@@ -604,47 +643,39 @@ index 0000000..476dd4a
 +// The pond around the meadow, a little under the lowest grass
 +export const water = (level) => ({ y: Math.min(0, ...level.tiles.map((t) => t.top)) - 1.25, swell: 0.7, glint: 0.6 });
 diff --git a/main-site/js/levels/first-steps.js b/main-site/js/levels/first-steps.js
-index 5c0ff95..c5f9059 100644
+index 5c0ff95..eb895a2 100644
 --- a/main-site/js/levels/first-steps.js
 +++ b/main-site/js/levels/first-steps.js
-@@ -1,4 +1,20 @@
+@@ -1,4 +1,7 @@
  // A short, slow introduction: wide path, one jump, one lantern.
 +// A duckling wakes at dawn and walks with the line to its family by the pyramid.
 +
 +import { grounds, water } from "./first-steps-ground.js";
-+
-+const DAWN = {
-+  sky: "#d6c2dc", ground: "#8fb6a8", path: "#f4e9ee", line: "#2b5a52",
-+  a: "#5fa58c", b: "#f6b56b", c: "#8a6a52", sun: "#ffbf94", light: 1.7, sky2: 1.25, deep: "#1c3554", shallow: "#8f86b4",
-+};
-+const MORNING = {
-+  sky: "#cdeee4", ground: "#9fd8bd", path: "#fbfff6", line: "#2b6b58",
-+  a: "#5fb58c", b: "#f6c56b", c: "#8a6a52", sun: "#fff6df", light: 2.5, sky2: 1.7, deep: "#0f5470", shallow: "#62c4cf",
-+};
-+const GOLDEN = {
-+  sky: "#ffe2bd", ground: "#c9d89a", path: "#fffaf0", line: "#2f6350",
-+  a: "#e5a674", b: "#f6b552", c: "#8f5a52", sun: "#ffe2b4", light: 2.5, sky2: 1.6, deep: "#1d5668", shallow: "#8cc6bc",
-+};
  
  export default {
    id: "first-steps",
-@@ -28,10 +44,13 @@ export default {
+@@ -28,13 +31,16 @@ export default {
    ],
  
    scenes: [
 -    { beat: 0, look: "meadow" },
 -    { beat: 30, look: "peach", over: 4 },
-+    { beat: 0, look: DAWN },
-+    { beat: 1, look: MORNING, over: 13 },
-+    { beat: 32, look: GOLDEN, over: 6 },
++    { beat: 0, look: "meadowDawn" },
++    { beat: 1, look: "meadowDay", over: 13 },
++    { beat: 32, look: "meadowGold", over: 6 },
    ],
 -  scenery: [{ beat: 0, set: "garden" }],
 +  stage: "first",
 +  grounds,
 +  water,
    camera: [
-     { beat: 0, yaw: 45, pitch: 50, dist: 34 },
-     { beat: 30, yaw: 40, pitch: 44, dist: 36, over: 8 },
+-    { beat: 0, yaw: 45, pitch: 50, dist: 34 },
+-    { beat: 30, yaw: 40, pitch: 44, dist: 36, over: 8 },
++    { beat: 0, yaw: 45, pitch: 50, dist: 37 },
++    { beat: 30, yaw: 40, pitch: 44, dist: 39, over: 8 },
+   ],
+ 
+   song: {
 diff --git a/main-site/sw.js b/main-site/sw.js
 index bae9a9e..d488659 100644
 --- a/main-site/sw.js
