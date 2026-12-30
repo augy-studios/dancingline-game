@@ -17,7 +17,7 @@ export class AudioEngine {
     this.source = null;
     this.startedAt = 0;
     this.musicVolume = 1;
-    this.sfxVolume = this.deathVolume = 0.7;
+    this.sfxVolume = this.alwaysVolume = 0.7;
   }
 
   // Must first run inside a tap or key press.
@@ -28,24 +28,24 @@ export class AudioEngine {
       this.ctx = new Ctx({ latencyHint: "interactive" });
       this.music = this.ctx.createGain();
       this.sfx = this.ctx.createGain();
-      this.death = this.ctx.createGain();
+      this.always = this.ctx.createGain();
       this.music.connect(this.ctx.destination);
       this.sfx.connect(this.ctx.destination);
-      this.death.connect(this.ctx.destination);
-      this.setVolumes(this.musicVolume, this.sfxVolume, this.deathVolume);
+      this.always.connect(this.ctx.destination);
+      this.setVolumes(this.musicVolume, this.sfxVolume, this.alwaysVolume);
     }
     if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
   }
 
-  // The sound of the line dying has its own volume: it plays even with sound effects off.
-  setVolumes(music, sfx, death = sfx) {
+  // The line dying and the finish screen's crowns have their own volume: they play even with sound effects off.
+  setVolumes(music, sfx, always = sfx) {
     this.musicVolume = music;
     this.sfxVolume = sfx;
-    this.deathVolume = death;
+    this.alwaysVolume = always;
     if (!this.ctx) return;
     this.music.gain.value = music;
     this.sfx.gain.value = sfx;
-    this.death.gain.value = death;
+    this.always.gain.value = always;
   }
 
   // The level's own recording, or for our own levels a synthesised song.
@@ -230,7 +230,7 @@ export class AudioEngine {
 
   // The finish screen opening with 1, 2 or 3 crowns kept
   crowns(n) {
-    if (n) this.recorded(`crown-${Math.min(3, n)}`);
+    if (n) this.recorded(`crown-${Math.min(3, n)}`, this.always);
   }
 
   // A springy lift off a jump pad
@@ -245,9 +245,9 @@ export class AudioEngine {
     this.tone(125, 0.16, 0.2, { slide: 0.5 });
   }
 
-  crash() { this.recorded("crash", this.death); }
+  crash() { this.recorded("crash", this.always); }
 
-  splash() { this.recorded("splash", this.death); }
+  splash() { this.recorded("splash", this.always); }
 
   tick() { this.blip(880, 0.08, "sine", 0.2); }
 }
