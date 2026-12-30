@@ -204,7 +204,7 @@ export function buildRacing(world) {
   /* How far along, painted on the scenery */
 
   const word = (text, w) => {
-    const mat = basic({ map: keep(textTexture(text)), color: "#1c3940", transparent: true, depthWrite: false });
+    const mat = basic({ alphaMap: keep(textTexture(text)), color: "#1c3940", transparent: true, depthWrite: false });
     return new Mesh(new PlaneGeometry(w, w / 2), mat);
   };
   // Flat on the ground beside the road.
