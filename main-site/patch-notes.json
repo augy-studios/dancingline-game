@@ -1,6 +1,9 @@
 {
   "smallVersions": [],
   "versions": [
+    { "number": 74, "name": "v74", "changes": [
+      [{"text":"New, sharper screenshots of Skyline and Dazzling for when you install the app. (small)"}]
+    ] },
     { "number": 73, "name": "v73", "changes": [
       [{"text":"The Journey:","isBold":true},{"text":" nothing pops into view anymore. The canyon rises out of the haze, crystals come down from above, and the reef comes up out of the sea."}],
       [{"text":"With that, nothing pops into view in any of the eight levels."}],

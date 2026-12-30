@@ -3,6 +3,9 @@ Everything that's changed in Dancing Line Fan-made, newest first.
 
 ## 30 December 2026
 
+### v74
+- New, sharper screenshots of Skyline and Dazzling for when you install the app. (small)
+
 ### v73
 - **The Journey:** nothing pops into view anymore. The canyon rises out of the haze, crystals come down from above, and the reef comes up out of the sea.
 - With that, nothing pops into view in any of the eight levels.
