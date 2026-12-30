@@ -273,14 +273,16 @@ export function buildChaos(world) {
   const heart = level.pyramid, middleX = heart.x + heart.size / 2, middleZ = heart.z + heart.size / 2;
   for (let i = 0; i < 9; i++) {
     const a = Math.PI / 4 - 2.1 + (i / 8) * 4.2; // none on the side the line comes from
-    floats[i % 3 === 1 ? 1 : 0].push({ x: 0, y: -200, z: 0, w: 44, h: 4.6, d: 6.4, from: 172, to: 230, beat: 180, fan: a, low: -pick(3, 9) });
+    floats[i % 3 === 1 ? 1 : 0].push({ x: 0, y: -200, z: 0, w: 44, h: 4.6, d: 6.4, from: 172, to: 230, beat: 180, n: i, fan: a, low: -pick(3, 9) });
   }
   const fan = [boxes(floats[0], orange, false, tapered(0.4)), boxes(floats[1], brown, false, tapered(0.4))];
   movers.push({ from: 172, to: 230, move(beat) {
     floats.forEach((list, k) => list.forEach((b, i) => {
       if (b.fan === undefined) return;
       const a = b.fan + (beat - 180) * 0.035, away = 49 - 14 * ease(beat, 174, 181) - 10 * ease(beat, 181, 193);
-      pose(fan[k], i, middleX + Math.sin(a) * away, b.low, middleZ + Math.cos(a) * away, b.w, b.h, b.d, 0, a + Math.PI / 2, -0.08);
+      // They come up out of the glow one after another.
+      const deep = 80 * (1 - ease(beat, 172 + b.n * 0.25, 175.5 + b.n * 0.25));
+      pose(fan[k], i, middleX + Math.sin(a) * away, b.low - deep, middleZ + Math.cos(a) * away, b.w, b.h, b.d, 0, a + Math.PI / 2, -0.08);
     }));
   } });
 
@@ -292,7 +294,7 @@ export function buildChaos(world) {
   movers.push({ from: 134, to: 148, move(beat) {
     const swing = ease(beat, 137, 141.2), up = ease(beat, 134.5, 138), drop = ease(beat, 142, 145.5);
     const a = -0.5 + swing * 1.3;
-    comb.forEach((o, i) => pose(teeth, i, combAt.x + Math.cos(a) * o * 2.9, -30 + up * 26 - drop * 40, combAt.z - Math.sin(a) * o * 2.9, 1.9, 1.9, 34, 0, a, 0));
+    comb.forEach((o, i) => pose(teeth, i, combAt.x + Math.cos(a) * o * 2.9, -44 + up * 40 - drop * 40, combAt.z - Math.sin(a) * o * 2.9, 1.9, 1.9, 34, 0, a, 0));
   } });
 
   // The post the line starts on, pointed at the bottom
@@ -343,23 +345,35 @@ export function buildChaos(world) {
     group,
     update(beat) {
       const b = beat - FIRST;
-      for (const it of movers) if (b > it.from && b < it.to) it.move(b);
+      // Outside its own beats a mover holds its first or last pose, so nothing jumps.
+      for (const it of movers) {
+        const t = Math.max(it.from, Math.min(it.to, b));
+        if (t !== it.last) it.move((it.last = t));
+      }
       flash(b);
-      post.visible = b < 12;
+      post.position.y = -11.2 - 30 * ease(b, 10.5, 13.5);
+      const thin = Math.max(0.001, 1 - ease(b, 11, 13.5));
+      post.scale.set(21 * thin, 2.4 * thin, 2.4 * thin);
+      post.visible = b < 13.5;
       tunnel.visible = b > 42 && b < 86;
       // Until then it is a small box that keeps its distance, then comes up and tips level.
       const open = ease(b, 64.8, 67.8), come = ease(b, 60.5, 66.4), near = ease(b, 43, 55);
       const f = world.focus;
       const mix = (far, close, there) => (far + (close - far) * near) * (1 - come) + there * come;
-      tunnel.position.set(mix(f.x + 27, f.x + 1, home.x), mix(-6, -0.6, 0), mix(f.z + 26, f.z + 19, home.z));
+      // It first rises out of the deep.
+      const sunk = 45 * (1 - ease(b, 42, 46));
+      tunnel.position.set(mix(f.x + 27, f.x + 1, home.x), mix(-6, -0.6, 0) - sunk, mix(f.z + 26, f.z + 19, home.z));
       tunnel.rotation.x = -1.1 * (1 - open);
       const size = 0.2 + 0.03 * near + 0.1 * come + 0.67 * open;
       tunnel.scale.set(size, size, size * (0.5 + 0.5 * open));
       marks.visible = b < 66.7;
+      for (const mark of marks.children) mark.scale.setScalar(Math.max(0.001, 1 - ease(b, 65.5, 66.7)));
       leftWall.position.y = TALL / 2 - 1.2 - 30 * (1 - ease(b, 66.8, 68.4));
       world.ground.visible = b < 44 || b > 74;
-      ledge.visible = tunnel.visible && b < 66.2;
-      ledge.position.set(tunnel.position.x, tunnel.position.y - 1.6, tunnel.position.z - 4.5);
+      // The ledge sinks away once the tunnel has come.
+      ledge.visible = tunnel.visible && b < 67.5;
+      ledge.position.set(tunnel.position.x, tunnel.position.y - 1.6 - 30 * ease(b, 65.2, 67.5), tunnel.position.z - 4.5);
+      ledge.scale.setScalar(Math.max(0.001, 1 - ease(b, 65.5, 67.5)));
       for (const mesh of blocks) mesh.visible = b < 79;
     },
     dispose() {

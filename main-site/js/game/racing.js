@@ -28,7 +28,7 @@ const BENDS = [
 ];
 // Sun by beat: [from, to, right, up, core colour, size]
 const SUNS = [
-  [-9, 34.5, 19, 21, "#8ffaff", 170], [63, 95, -12, 15.5, "#8ffaff", 170], [144, 160, 25, 14.5, "#8ffaff", 170],
+  [-9, 34.5, 19, 21, "#8ffaff", 170], [64, 95, -12, 15.5, "#8ffaff", 170], [144, 160, 25, 14.5, "#8ffaff", 170],
   [176, 192, 6, 24, "#c9ffff", 200], [192, 400, -4, 16, "#8ffaff", 170],
 ];
 const DUSK = [[195.7, 204.4], [207.3, 215.4], [223.3, 231.4], [243.8, 255.7]];
@@ -58,8 +58,8 @@ export function buildRacing(world) {
     owned.push(m);
     return m;
   };
-  // The pyramid waits in the distance, then rushes into place.
-  const away = (b) => (b < 255.55 ? 400 : 110 * (1 - smooth(clamp01((b - 255.55) / 0.45))));
+  // The pyramid waits far out in the haze, then rushes into place.
+  const away = (b) => 400 * (1 - smooth(clamp01((b - 254.6) / 1.4)));
   const basic = (o) => keep(new MeshBasicMaterial({ side: BOTH, ...o }));
 
   // Everything ahead of the line follows the road's curve.
@@ -181,7 +181,9 @@ export function buildRacing(world) {
     return b > a ? x + (y - x) * clamp01((t - a) / (b - a)) : x;
   };
   const COME = [[-1.1, 170], [-0.6, 95], [-0.2, 58], [0, 38], [0.3, 17], [0.6, 6], [0.9, 1.5], [1.2, 0]];
-  const GO = [[-0.35, 0], [0, -20], [0.25, -52], [0.6, -120]];
+  const GO = [[-0.35, 0], [0, -20], [0.25, -52], [0.6, -120], [0.9, -210]];
+  // How far a set has come up out of the ground
+  const risen = (b, from) => Math.max(0.001, smooth(clamp01((b - from) / 0.7)));
   const rush = (it, from, to, where, build) => {
     const sets = [new Sculpt(), new Sculpt(), new Sculpt()];
     build(...sets);
@@ -189,10 +191,13 @@ export function buildRacing(world) {
     for (const m of meshes) m.frustumCulled = false;
     movers.push([from, to, (b) => {
       const p = pointAt(level, Math.max(0, Math.min(level.beats, b + FIRST)));
-      for (const m of meshes) m.position.z = it.road.into(p.x, p.z)[1] - where(b);
+      for (const m of meshes) {
+        m.position.z = it.road.into(p.x, p.z)[1] - where(b);
+        m.scale.y = risen(b, from);
+      }
     }, meshes]);
   };
-  const phrase = (it, from, to, build) => rush(it, from - 1.1, to + 0.6, (b) => glide(COME, b - from) + glide(GO, b - to) - Math.max(0, b - from - 1) * 0.35, build);
+  const phrase = (it, from, to, build) => rush(it, from - 1.1, to + 0.9, (b) => glide(COME, b - from) + glide(GO, b - to) - Math.max(0, b - from - 1) * 0.35, build);
   // Things that come up from the distance and shoot past at one beat
   const PASS = [[-5, 175], [-4, 134], [-3, 114], [-2, 92], [-1.5, 78], [-1, 60], [-0.5, 38], [0, 19], [0.45, -6], [1, -46]];
   const ARCH = [[-3, 230], [-2.5, 190], [-1.25, 97], [-0.65, 30], [-0.25, 8], [-0.05, -5], [0.12, -25], [0.35, -60]];
@@ -236,8 +241,10 @@ export function buildRacing(world) {
     mesh.scale.setScalar(1.3);
     mesh.userData.solid = `c${n}`; // what the rules call it
     group.add(mesh);
-    movers.push([it.from - FIRST, it.to - FIRST, (b) => {
-      const p = it.at(b + FIRST), [x, z] = p.road.out(p.x, p.z);
+    // One that joins its road partway drives in out of the haze first.
+    const from = it.from - FIRST, early = Math.max(from - 2.5, ROADS.findLast(([a]) => from >= a)[0]);
+    movers.push([early, it.to - FIRST, (b) => {
+      const p = it.at(b + FIRST), far = 90 * (Math.max(0, from - b) / 2.5) ** 2, [x, z] = p.road.out(p.x, p.z - far);
       mesh.position.set(x, 0.02, z);
       mesh.rotation.y = Math.atan2(-p.road.way.x, -p.road.way.z) + p.turn;
     }, [mesh]]);
@@ -268,6 +275,8 @@ export function buildRacing(world) {
       movers.push([b - 4, b + 0.5, (now) => {
         const p = pointAt(level, now + FIRST);
         sign.position.z = it.road.into(p.x, p.z)[1] - glide([[-4, 170], [-3.2, 120], [-2, 82], [-0.9, 28], [-0.1, -6], [0.4, -34]], now - b) + 0.6;
+        sign.scale.y = risen(now, b - 4);
+        sign.position.y = 12.7 * sign.scale.y;
       }, [sign]]);
     }
     for (let b = 5; b < 42; b += 3.1) s.at({ x: -5.5, y: 0.01, z: it.z(b) }, () => s.box(0.45, 0.02, 3.2, "#dfe5e4"));
@@ -434,7 +443,7 @@ export function buildRacing(world) {
       m.frustumCulled = false;
       m.scale.setScalar(1.7);
       m.rotation.y = Math.PI;
-      movers.push([from - 0.2, from + 1.4, (now) => m.position.set(lane ? -28.6 : -21, 0.05, it.z(now) - 34 + (now - from) * 62), [m]]);
+      movers.push([from - 1.2, from + 2.6, (now) => m.position.set(lane ? -28.6 : -21, 0.05, it.z(now) - 34 + (now - from) * 62), [m]]);
     }
     // Far side: hazy blocks, seen when the camera looks across
     const wall = new Mesh((() => {
@@ -577,8 +586,10 @@ export function buildRacing(world) {
       const p = pointAt(level, b + FIRST), z = it.road.into(p.x, p.z)[1] - glide([[149, 150], [149.75, 66], [150.25, 36], [151, 9], [151.5, -6], [152, -24]], b);
       board.position.z = z;
       says.position.z = z + 0.3;
+      board.scale.y = says.scale.y = risen(b, 149);
+      says.position.y = 3.5 * says.scale.y;
     }, [board, says]]);
-    rush(it, 155.8, 159, (b) => 34 - (b - 155.8) * 11, (q) => q.at({ x: 27, s: 1.3 }, () => c.car(q, "formula", "#26343a", "#a82428")));
+    rush(it, 153, 160, (b) => 34 - (b - 155.8) * 11 + 130 * (Math.max(0, 155 - b) / 2) ** 2, (q) => q.at({ x: 27, s: 1.3 }, () => c.car(q, "formula", "#26343a", "#a82428")));
     // A second piece of track, coming in from the right and curling away
     rush(it, 144, 160, () => 0, (q) => {
       const pts = Array.from({ length: 70 }, (_, i) => {
@@ -799,7 +810,7 @@ export function buildRacing(world) {
       at(-14, 18, () => c.stand(q, rand, 100, { rows: 9 }));
     });
     [["#5a2a86", true], ["#1f62b4", false], ["#3aa54e", false], ["#c8a23a", false]].forEach(([colour, round], i) => {
-      rush(it, 251.5, 255.95, (b) => 40 + i * 24 - Math.max(0, b - 253) * 34, (q) => {
+      rush(it, 251.5, 255.95, (b) => 40 + i * 24 - Math.max(0, b - 253) * 52, (q) => {
         for (const k of [-1, 1]) q.at({ x: k * 23 }, () => c.flag(q, 24, colour, round));
       });
     });
@@ -857,7 +868,7 @@ export function buildRacing(world) {
     home.y += 1.5 + t * 1.5;
     mesh.position.set(g.x, g.y + 2.6, g.z).lerp(home, smooth(clamp01(t / 0.9)));
     mesh.quaternion.copy(camera.quaternion);
-    mesh.scale.setScalar(1.9 * (1 - smooth(clamp01((t - 4) / 2))));
+    mesh.scale.setScalar(1.9 * smooth(clamp01((t - 0.3) / 0.4)) * (1 - smooth(clamp01((t - 4) / 2))));
   });
 
   const podium = buildPodium(world);
@@ -904,9 +915,10 @@ export function buildRacing(world) {
         const up = (s[3] * Math.PI) / 180, { position } = world.camera;
         sun.position.set(position.x + Math.sin(turn) * Math.cos(up) * 185, position.y + Math.sin(up) * 185, position.z + Math.cos(turn) * Math.cos(up) * 185);
         sun.quaternion.copy(world.camera.quaternion);
-        // It grows after a cut, and is gone while it is dusk.
+        // It grows after a cut, shrinks before it goes, and is gone while it is dusk.
         const born = [64, 144, 176].reduce((t, a) => (b >= a && b < a + 1 ? smooth(b - a) : t), 1);
-        sun.scale.setScalar(Math.max(0.001, s[5] * (1 - dark) * (0.1 + 0.9 * born)));
+        const left = s[1] === 34.5 || s[1] === 95 ? smooth(clamp01(s[1] - b)) : 1;
+        sun.scale.setScalar(Math.max(0.001, s[5] * (1 - dark) * (0.1 + 0.9 * born) * left));
         flare.color.set("#ffffff").lerp(colours.sky, dark * 0.35);
       }
     },

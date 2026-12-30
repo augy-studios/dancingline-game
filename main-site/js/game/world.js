@@ -1613,7 +1613,14 @@ export class World {
     this.scene.fog.far = away + far;
 
     this.ground.position.set(this.focus.x, this.level.def.ground ?? FLOOR, this.focus.z);
-    const haze = this.level.def.haze?.findLast((q) => q.beat <= beat) ?? null;
+    const hazes = this.level.def.haze;
+    let haze = hazes?.findLast((q) => q.beat <= beat) ?? null;
+    // A glow with `over` moves there from the one before, so nothing under it shows in an instant.
+    const was = haze?.over && hazes[hazes.indexOf(haze) - 1];
+    if (was && beat < haze.beat + haze.over) {
+      const t = (beat - haze.beat) / haze.over, k = t * t * (3 - 2 * t);
+      haze = Object.fromEntries(["low", "high", "near", "far"].map((q) => [q, was[q] + (haze[q] - was[q]) * k]));
+    }
     this.haze.set(haze, this.focus, this.colours);
     const { sun } = this.level.def;
     const [sx, sy, sz] = (Array.isArray(sun?.[0]) ? sun.findLast(([from]) => beat >= from)?.[1] : sun) || SUN;
