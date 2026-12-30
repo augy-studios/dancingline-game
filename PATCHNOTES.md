@@ -3,6 +3,9 @@ Everything that's changed in UwU Line, newest first.
 
 ## 30 December 2026
 
+### v78
+- **Skyline:** the clouds beside the line are pink wherever the sea of cloud is, with no white ones among them. The puffs and plane trails there are pink too.
+
 ### v77
 - The game has a new name: **UwU Line**. Your scores, levels and settings stay as they are.
 

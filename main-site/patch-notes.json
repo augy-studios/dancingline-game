@@ -1,6 +1,9 @@
 {
   "smallVersions": [],
   "versions": [
+    { "number": 78, "name": "v78", "changes": [
+      [{"text":"Skyline:","isBold":true},{"text":" the clouds beside the line are pink wherever the sea of cloud is, with no white ones among them. The puffs and plane trails there are pink too."}]
+    ] },
     { "number": 77, "name": "v77", "changes": [
       [{"text":"The game has a new name: "},{"text":"UwU Line","isBold":true},{"text":". Your scores, levels and settings stay as they are."}]
     ] },

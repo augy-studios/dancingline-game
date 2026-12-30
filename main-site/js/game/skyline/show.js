@@ -25,7 +25,7 @@ export function show(kit) {
   const lump = (s) => s.rock(() => 0.25, 1, 1, 1, "#ffffff", { detail: 0 });
   const chip = (s) => s.tri([-0.5, 0, -0.3], [0.5, 0, -0.3], [0, 0, 0.5], "#ffffff").tri([0, 0, 0.5], [0.5, 0, -0.3], [-0.5, 0, -0.3], "#ffffff");
 
-  // Rings of dust: after every jump, and under path that drops from the sky
+  // Rings of dust: after every jump, and under path that drops from the sky. Pink over the pink clouds.
   const ring = (ev, j, t, o) => {
     const u = t / 1.8, a = (j / 14) * 6.283 + ev.at;
     const out = 1 + (1 - (1 - u) ** 3) * (ev.wide ?? 3.4);
@@ -35,7 +35,7 @@ export function show(kit) {
     o.sx = o.sy = o.sz = (1 - u) * (0.75 + (j % 4) * 0.12);
     o.ry = a;
   };
-  shower(-8, END, { events: [...landings, ...arrivals(40, 88, 0.85).map((e) => ({ ...e, wide: 2.6 }))], n: 14, life: 1.8, live: 5, draw: lump, put: ring, mat: basic({ color: "#fff1da", transparent: true, opacity: 0.8, depthWrite: false }) });
+  shower(-8, END, { events: [...landings, ...arrivals(40, 88, 0.85).map((e) => ({ ...e, wide: 2.6 }))], n: 14, life: 1.8, live: 5, draw: lump, put: ring, colour: (ev) => (ev.at > 261 && ev.at < 428 ? "#ffc4c0" : "#ffffff"), mat: basic({ color: "#fff1da", transparent: true, opacity: 0.8, depthWrite: false }) });
 
   // Water thrown up as the piers surface
   shower(-8, 40, {
@@ -54,7 +54,7 @@ export function show(kit) {
 
   // Puffs where the path comes up out of the cloud
   shower(270, 362, {
-    events: arrivals(289, 350, 0.45), n: 12, life: 3.5, live: 5, draw: lump, mat: basic({ color: "#ffeae4" }),
+    events: arrivals(289, 350, 0.45), n: 12, life: 3.5, live: 5, draw: lump, mat: basic({ color: "#ffbdb0" }),
     put(ev, j, t, o) {
       const u = t / 3.5, a = (j / 12) * 6.283 + ev.at, out = 1.8 + u * 4;
       o.x = ev.x + Math.cos(a) * out;
