@@ -2,7 +2,7 @@
 
 import { shade } from "../sculpt.js";
 import { block, glaze, puff } from "./blocks.js";
-import { back, clamp01, color, ease, face, R, set, thump } from "./kit.js";
+import { back, clamp01, color, ease, face, heading, R, set, swing, thump } from "./kit.js";
 import { DROP, GROW, SLIDE, TWIST } from "./live.js";
 
 const BASE = -34;
@@ -231,7 +231,7 @@ export function crane(kit) {
 }
 
 export function towers(kit) {
-  const { world, level, rand, pick, any, beside, part, loose, move, many, shower, basic, tiles, free, hides, height, split, flat } = kit;
+  const { world, level, rand, pick, any, beside, part, loose, move, many, shower, basic, tiles, free, hides, height, split, flat, solidTop } = kit;
   const FROM = 190, TO = 224;
   const show = [156, 244];
 
@@ -244,9 +244,11 @@ export function towers(kit) {
       while (top > y - 4 && hides(c.x, c.z, wide, top + 4, c.beat - 10, c.beat + 10)) top -= 2;
       const colour = any(GLASS), trim = any(TRIM);
       const x = c.x, z = c.z, kind = wide < 2.6 ? 1 : rand();
-      // They shoot up ahead of the line, then pump to the drums like an equaliser
+      // They rise ahead of the line, then glide gently up and down
       const lively = kind >= 0.25 && !(kind >= 0.25 && kind < 0.55);
-      s.live({ kind: DROP, when: Math.floor((c.beat - 10) * 2) / 2, over: 2.2, amt: -18, hub: [x, top, z], eq: lively ? (near ? 2 : pick(3, 5)) * (rand() < 0.5 ? 1 : -1) : 0 }, () => {
+      const glide = lively ? (near ? 2 : pick(3, 5)) * (rand() < 0.5 ? 1 : -1) : 0, when = Math.floor((c.beat - 10) * 2) / 2;
+      solidTop(c.poly, top + 0.05 - Math.min(Math.abs(glide) * 0.35, 1) / 2, when + 2.2, show[1]);
+      s.live({ kind: DROP, when, over: 2.2, amt: -18, hub: [x, top, z], glide }, () => {
       block(s, c.poly, BASE, top, colour, shade(colour, 1.3), 0.5);
       glaze(s, c.poly, top, 9, trim, { gap: 2.4, tall: 0.22, first: 1 });
       if (kind < 0.25) {
@@ -317,8 +319,11 @@ export function towers(kit) {
     blades.position.set(0, 2.25, 0);
     move(at - 8, at + 22, (b, t) => {
       const up = world.calm ? 0 : ease(b, at, at + 8);
-      body.position.set(p.x + up * side * 3, y + up * 7 + thump(b, 2) * 0.25, p.z - up * side * 3 + up * up * 6);
-      body.rotation.set(0, -Math.PI / 4 + up * side * 2.2, -up * 0.25, "YXZ");
+      body.position.set(p.x + up * side * 3, y + up * 7 + swing(b, 6, at / 7) * 0.3, p.z - up * side * 3 + up * up * 6);
+      // Turns to face the way it flies as it gets going, banking into the turn
+      let turn = heading(side * 3, -side * 3 + up * 12) + Math.PI / 4;
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn)) * ease(up, 0, 0.35);
+      body.rotation.set(side * Math.sin(up * Math.PI) * 0.2, -Math.PI / 4 + turn, -up * 0.2, "YXZ");
       blades.rotation.y = t * (6 + up * 14);
     });
   }
@@ -398,7 +403,7 @@ export function bridge(kit) {
         if (!free(p.x, p.z, 7) || LINES.some((l) => Math.abs((p.x - l.x) * l.way[1] - (p.z - l.z) * l.way[0]) < 5.5)) continue;
         let top = y + pick(-8, 6);
         while (hides(p.x, p.z, w / 2, top + 5, b - 10, b + 10)) top -= 2;
-        s.live({ eq: pick(2, 5) * (rand() < 0.5 ? 1 : -1), hub: [p.x, top, p.z] }, () => tower(s, p.x, p.z, w, pick(5, 7.5), top, any(GLASS), any(TRIM), rand));
+        s.live({ glide: pick(2, 5) * (rand() < 0.5 ? 1 : -1), hub: [p.x, top, p.z] }, () => tower(s, p.x, p.z, w, pick(5, 7.5), top, any(GLASS), any(TRIM), rand));
       }
     }
   });

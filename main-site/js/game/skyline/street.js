@@ -14,7 +14,7 @@ const FROM = 30, TO = 92;
 export const streetAt = (b) => (b < 55 ? -1.1 : b < 70.5 ? -0.2 : b < 78.5 ? 0.8 : 1.6);
 
 export function street(kit) {
-  const { world, rand, pick, any, beside, part, loose, move, many, tiles, free, hides, flat, twin } = kit;
+  const { world, rand, pick, any, beside, part, loose, move, many, tiles, free, hides, flat, twin, solidTop, square } = kit;
   const shown = [20, TO + 16];
 
   // Cobbles, in bands that step up with the town
@@ -61,6 +61,7 @@ export function street(kit) {
     const wall = any(WALLS), trim = any(SHUTTERS), top = low + tall;
     const floors = Math.max(0, Math.floor((tall - 2.2) / 1.7));
     const hub = [x, low, z];
+    solidTop(square(x, z, w, d), top, start + 1.6 + floors * 0.5, b < 62 ? 74 : TO + 14, low);
     s.live({ kind: GROW, when: start, over: 1.2, hub }, () => {
       const up = floors ? 2.3 : tall;
       s.at({ x, z, y: low }, () => s.box(w, up, d, shade(wall, 0.9), wall, shade(wall, 0.78), true));
@@ -276,6 +277,7 @@ export function street(kit) {
     }
     if (!p) continue;
     const low = streetAt(at) - 0.3, { x, z } = p, hub = [x, low, z];
+    solidTop(square(x, z, 3.1), low + 10.9, at - 2, at + 20, low);
     part(at - 26, at + 20, (s) => {
       for (let f = 0; f < 5; f++) {
         const y = low + f * 1.8, w = 3 - f * 0.12;

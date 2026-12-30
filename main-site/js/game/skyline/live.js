@@ -8,10 +8,10 @@ import { painted, Sculpt } from "../sculpt.js";
 export const GROW = 1, DROP = 2, TWIN = 3, TWIST = 5, SLIDE = 6;
 
 const HEAD = `
-  uniform float uBeat, uCalm, uEq;
+  uniform float uBeat, uCalm;
   attribute vec4 anim; // when, over, kind, amount
   attribute vec3 hub;
-  attribute vec2 fx; // drum bounce, travelling hop
+  attribute vec2 fx; // slow glide, travelling hop
   vec3 living(vec3 p) {
     if (uCalm > 0.5) return p;
     float kind = anim.z, over = max(anim.y, 0.01), since = uBeat - anim.x;
@@ -23,7 +23,9 @@ const HEAD = `
       p.xz = hub.xz + (p.xz - hub.xz) * min(1.0, 0.5 + k);
     } else if (kind > 1.5 && kind < 2.5) {
       if (k <= 0.0) return hub;
-      p.y += k < 0.7 ? anim.w * (1.0 - k * k / 0.49) : abs(anim.w) * 0.06 * sin((k - 0.7) / 0.3 * 3.14159);
+      // Down from above with a small settle, up from below smoothly
+      if (anim.w < 0.0) p.y += anim.w * (1.0 - k) * (1.0 - k) * (1.0 - k);
+      else p.y += k < 0.7 ? anim.w * (1.0 - k * k / 0.49) : anim.w * 0.06 * sin((k - 0.7) / 0.3 * 3.14159);
     } else if (kind > 2.5 && kind < 3.5) {
       float r = 1.0 - k, down = anim.w * r * r * r;
       p.y -= down;
@@ -37,11 +39,8 @@ const HEAD = `
         p.xz = hub.xz + vec2(q.x * c - q.y * s, q.x * s + q.y * c);
       } else p.xz += hub.xz * anim.w * e;
     }
-    if (fx.x != 0.0) {
-      float q = fract(uBeat + step(fx.x, 0.0) * 0.5);
-      float e = q < 0.16 ? q / 0.16 : pow(1.0 - (q - 0.16) / 0.84, 2.0);
-      p.y += abs(fx.x) * uEq * (e - 1.0);
-    }
+    // Down and back over eight beats, neighbours a little out of step, never above where it was built
+    if (fx.x != 0.0) p.y -= min(abs(fx.x) * 0.35, 1.0) * (0.5 - 0.5 * cos((uBeat / 8.0 + (hub.x - hub.z) * 0.02 + step(fx.x, 0.0) * 0.25) * 6.28318));
     if (fx.y != 0.0) {
       float ph = fract((uBeat - (p.x + p.z) * 0.045) / 4.0) * 4.0;
       if (ph < 0.9) p.y += fx.y * sin(ph / 0.9 * 3.14159);
@@ -51,7 +50,7 @@ const HEAD = `
 `;
 
 // The painted material with the movement added, and its partner for shadows
-export function liveMaterial(haze, o, uniforms = { uBeat: { value: 0 }, uCalm: { value: 0 }, uEq: { value: 0 } }) {
+export function liveMaterial(haze, o, uniforms = { uBeat: { value: 0 }, uCalm: { value: 0 } }) {
   const mat = haze.add(painted(o));
   const hazed = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
@@ -78,10 +77,10 @@ export class Living extends Sculpt {
   }
 
   // `hub` is where it grows from or turns about, or the way it slides.
-  live({ kind = 0, when = 0, over = 1, amt = 0, hub = [0, 0, 0], eq = 0, hop = 0 }, fn) {
+  live({ kind = 0, when = 0, over = 1, amt = 0, hub = [0, 0, 0], glide = 0, hop = 0 }, fn) {
     const from = this.pos.length / 3;
     fn(this);
-    this.spans.push({ from, to: this.pos.length / 3, anim: [when, over, kind, amt], hub, fx: [eq, hop] });
+    this.spans.push({ from, to: this.pos.length / 3, anim: [when, over, kind, amt], hub, fx: [glide, hop] });
     return this;
   }
 
