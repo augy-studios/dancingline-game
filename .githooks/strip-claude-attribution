@@ -1,0 +1,20 @@
+#!/bin/sh
+# Takes Claude's attribution and session lines out of a commit message file.
+# Only whole lines go. Co-authors are matched by Claude's own addresses, so people
+# stay, even one called Claude. It never stops a commit.
+file=$1
+[ -f "$file" ] || exit 0
+
+lines='^[[:space:]]*co-authored-by:.*<noreply@anthropic\.com>[[:space:]]*$
+^[[:space:]]*co-authored-by:.*<([0-9]+\+)?claude\[bot\]@users\.noreply\.github\.com>[[:space:]]*$
+^[^[:alnum:]]*generated (with|by) \[?claude code\]?(\(https?://[^)]*\))?[^[:alnum:]]*$
+^[[:space:]]*claude-session:.*$
+^[[:space:]]*<?https://claude\.ai/code/session_[^[:space:]]*[[:space:]]*$'
+
+LC_ALL=C grep -qaiE "$lines" "$file" || exit 0
+kept=$(mktemp) || exit 0
+LC_ALL=C grep -vaiE "$lines" "$file" > "$kept"
+# 1 means that no line is left, and more than that is an error
+[ $? -le 1 ] && cat "$kept" > "$file"
+rm -f "$kept"
+exit 0
