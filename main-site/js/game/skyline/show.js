@@ -66,7 +66,7 @@ export function show(kit) {
 
   // Where the notes run thickest, light skips off both sides of every corner
   const spray = basic({ color: "#ffffff", fog: false });
-  for (const [from, to, tones] of [[-32, 32, ["#ffe27a", "#8ff4ff"]], [208, 222, ["#ffd23f", "#ff6a5a"]], [432, 480, ["#ffe27a", "#ffffff"]]]) {
+  for (const [from, to, tones] of [[208, 222, ["#ffd23f", "#ff6a5a"]], [432, 480, ["#ffe27a", "#ffffff"]]]) {
     shower(from - 1, to + 2, {
       events: level.turns.filter((t) => t.beat >= from && t.beat <= to).map((t, i) => ({ at: t.beat, x: t.x, y: t.y, z: t.z, i })),
       n: 10, life: 1.2, live: 6, draw: lump, mat: spray,

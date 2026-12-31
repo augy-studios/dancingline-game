@@ -1,6 +1,9 @@
 {
-  "smallVersions": [83],
+  "smallVersions": [],
   "versions": [
+    { "number": 84, "name": "v84", "changes": [
+      [{"text":"Skyline:","isBold":true},{"text":" the yellow and blue sparkles no longer fly up at every turn at the start of the level."}]
+    ] },
     { "number": 82, "name": "v82", "changes": [
       [{"text":"Level editor:","isBold":true},{"text":" \"Pick a song\" now also lists the songs that aren't in a level yet, so you can make the first level for them."}]
     ] },

@@ -3,6 +3,9 @@ Everything that's changed in UwU Line, newest first.
 
 ## 31 December 2026
 
+### v84
+- **Skyline:** the yellow and blue sparkles no longer fly up at every turn at the start of the level.
+
 ### v83 (small)
 - Admin: every song on the Sounds and Songs tabs has a button beside its name that copies the name.
 
