@@ -47,6 +47,7 @@ export const icons = {
   target: svg('<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>'),
   start: svg('<path d="M6 5v14M19 5v14l-10-7z"/>'),
   stop: svg('<path d="M6.5 6.5h11v11h-11z"/>'),
+  done: svg('<path d="M5 12.5 10 17.5 19 7"/>'),
   copy: svg('<path d="M9 9h11v11H9z"/><path d="M5 15H4V4h11v1"/>'),
   trash: svg('<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>'),
   zoomin: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M11 8.5v5M8.5 11h5"/>'),

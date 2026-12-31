@@ -1,5 +1,5 @@
 {
-  "smallVersions": [],
+  "smallVersions": [83],
   "versions": [
     { "number": 82, "name": "v82", "changes": [
       [{"text":"Level editor:","isBold":true},{"text":" \"Pick a song\" now also lists the songs that aren't in a level yet, so you can make the first level for them."}]

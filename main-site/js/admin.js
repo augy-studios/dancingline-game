@@ -7,7 +7,7 @@ import { EFFECT_FILES, SOUND_FILES, soundUrl } from "./sound-files.js";
 import { REASONS } from "./made/shared.js";
 import { hydrateIcons } from "./ui.js";
 import { put } from "./made/cloud.js";
-import { askToTap, loadSongs, tapFor } from "./admin-songs.js";
+import { askToTap, loadSongs, songName, tapFor } from "./admin-songs.js";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const LABELS = {
@@ -182,7 +182,7 @@ function drawSounds(box, sounds, tapped, players) {
     const play = button("Play", () => listen(s.name, play));
     play.hidden = !s.updated_at;
     const levels = players.get(s.name);
-    const item = el("li", {}, el("span", {}, title(s.name),
+    const item = el("li", {}, el("span", {}, isEffect(s) ? title(s.name) : songName(title(s.name), say),
       ...(levels ? [el("small", { textContent: `Played in ${levels.join(" and ")}` })] : []),
       el("small", { textContent: tapped.includes(s.name) ? `${about}, has a tap map` : about })), play, swap);
     if (s.updated_at && !EFFECT_FILES.includes(s.name)) {

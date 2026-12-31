@@ -48,6 +48,10 @@
 .song-list small { display: block; font-size: 0.8rem; color: var(--muted-strong); }
 .song-list h3 { font-weight: 400; font-size: 1.05rem; color: var(--brand-ink); }
 
+.song-name { display: flex; align-items: center; gap: 8px; }
+.song-name > span { min-width: 0; }
+.song-name .icon-btn { flex: none; }
+
 #adminTabs { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
 .admin .tap-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border-radius: 12px; background: var(--surface-strong); }
 .admin .tap-ask p { flex-basis: 100%; }
