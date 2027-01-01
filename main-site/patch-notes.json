@@ -1,6 +1,10 @@
 {
   "smallVersions": [],
   "versions": [
+    { "number": 85, "name": "v85", "changes": [
+      [{"text":"Music:","isBold":true},{"text":" songs no longer go silent on slower phones or a slow connection. The level waits for its song to arrive, and tries again if the connection drops. Skyline and The Journey were hit the most."}],
+      [{"text":"Music:","isBold":true},{"text":" the game uses less memory when you play several levels in a row."}]
+    ] },
     { "number": 84, "name": "v84", "changes": [
       [{"text":"Skyline:","isBold":true},{"text":" the yellow and blue sparkles no longer fly up at every turn at the start of the level."}]
     ] },

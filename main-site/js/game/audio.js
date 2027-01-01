@@ -3,9 +3,14 @@
 import { EFFECT_FILES, soundUrl } from "../sound-files.js";
 import { RATE } from "./song.js";
 
-const LOAD_MS = 20000;
+// A slow download may take as long as it needs. It only ends when nothing has come in for this many seconds.
+const QUIET = 30;
+const TRIES = 3;
+const REST_MS = 1500; // before another try
 const TYPICAL_SONG = 3e6; // bytes, when the server does not say
 const TAIL = 1.5; // seconds of a cut song after the last beat
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // A level without its functions
 export const plain = (def) => Object.fromEntries(Object.entries(def).filter(([, v]) => typeof v !== "function"));
@@ -13,7 +18,7 @@ export const plain = (def) => Object.fromEntries(Object.entries(def).filter(([, 
 export class AudioEngine {
   constructor() {
     this.ctx = null;
-    this.songs = new Map();
+    this.held = null; // the one song kept: { id, stop, job, told }
     this.effects = new Map();
     this.source = null;
     this.startedAt = 0;
@@ -52,19 +57,38 @@ export class AudioEngine {
   // The level's own recording, or for our own levels a synthesised song.
   // A recording is never replaced: if it can't load, the level is silent and says so.
   // `told` hears how much of it is here, from 0 to 1.
+  // Only this level's song is kept: unpacked, a long one takes some 90 MB, and a phone can't hold them all.
   prepare(level, told = () => {}) {
     this.loadEffects();
     const id = level.def.id;
-    if (!this.songs.has(id)) {
+    if (this.held?.id !== id) {
+      this.held?.stop.abort();
+      const held = (this.held = { id, stop: new AbortController() });
       const { src } = level.def.song;
-      const job = src ? this.decode(src, told).then((buffer) => this.cut(buffer, level)) : this.synth(level.def);
-      this.songs.set(id, job.catch((err) => {
-        this.songs.delete(id);
-        console.warn("song failed to load:", err);
+      const job = src ? this.fetchSong(src, held.stop.signal, (share) => held.told(share)).then((buffer) => this.cut(buffer, level)) : this.synth(level.def);
+      held.job = job.catch((err) => {
+        if (this.held === held) this.held = null;
+        if (!held.stop.signal.aborted) console.warn("song failed to load:", err);
         return null;
-      }));
+      });
     }
-    return this.songs.get(id).finally(() => told(1));
+    this.held.told = told; // whoever asked last
+    return this.held.job.finally(() => told(1));
+  }
+
+  // Tries again after a lost connection, unless the song isn't there at all or another level was opened.
+  async fetchSong(src, signal, told) {
+    for (let left = TRIES - 1; ; left--) {
+      try {
+        const buffer = await this.decode(src, told, signal);
+        signal.throwIfAborted();
+        return buffer;
+      } catch (err) {
+        if (!left || err.missing || signal.aborted) throw err;
+      }
+      await sleep(REST_MS);
+      signal.throwIfAborted();
+    }
   }
 
   // A level's beat 0 is `from` seconds into its recording, which may `fade` out as it ends.
@@ -104,25 +128,38 @@ export class AudioEngine {
     });
   }
 
-  async decode(src, told) {
-    const res = await fetch(src, { signal: AbortSignal.timeout(LOAD_MS) });
-    if (!res.ok) throw new Error(`${src}: ${res.status}`);
+  async decode(src, told, signal) {
+    const data = await this.download(src, told, signal);
     this.unlock();
-    return this.ctx.decodeAudioData(await (told ? this.receive(res, told) : res.arrayBuffer()));
+    return this.ctx.decodeAudioData(data);
   }
 
   // Unpacking the song takes a while too, so the last tenth is left for it.
-  async receive(res, told) {
-    const size = Number(res.headers.get("content-length")) || TYPICAL_SONG, parts = [];
-    let got = 0;
-    for (const reader = res.body.getReader(); ; ) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      parts.push(value);
-      got += value.length;
-      told(0.9 * Math.min(1, got / size));
+  async download(src, told = () => {}, signal) {
+    const stop = new AbortController(), parts = [];
+    const leave = () => stop.abort(signal.reason);
+    signal?.addEventListener("abort", leave);
+    // Counted in ticks, so the time a slow phone is busy building the level isn't held against the download.
+    let got = 0, quiet = 0;
+    const timer = setInterval(() => { if (++quiet >= QUIET) stop.abort(new Error(`${src}: stalled`)); }, 1000);
+    try {
+      signal?.throwIfAborted();
+      const res = await fetch(src, { signal: stop.signal });
+      if (!res.ok) throw Object.assign(new Error(`${src}: ${res.status}`), { missing: res.status < 500 });
+      const size = Number(res.headers.get("content-length")) || TYPICAL_SONG;
+      for (const reader = res.body.getReader(); ; ) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        quiet = 0;
+        parts.push(value);
+        got += value.length;
+        told(0.9 * Math.min(1, got / size));
+      }
+      return await new Blob(parts).arrayBuffer();
+    } finally {
+      clearInterval(timer);
+      signal?.removeEventListener("abort", leave);
     }
-    return new Blob(parts).arrayBuffer();
   }
 
   // Recorded effects. Any the site doesn't have yet are asked for again when a level opens.

@@ -1,6 +1,12 @@
 # Patch notes
 Everything that's changed in UwU Line, newest first.
 
+## 1 January 2027
+
+### v85
+- **Music:** songs no longer go silent on slower phones or a slow connection. The level waits for its song to arrive, and tries again if the connection drops. Skyline and The Journey were hit the most.
+- **Music:** the game uses less memory when you play several levels in a row.
+
 ## 31 December 2026
 
 ### v84

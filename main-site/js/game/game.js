@@ -5,6 +5,9 @@ import { Run, TICK } from "./run.js";
 import { GEM_COLOUR } from "./looks.js";
 import { World } from "./world.js";
 
+// A race starts without whoever takes over 20 seconds (LOAD_MS in race.js), so a racer's song gets less than that.
+const RACE_SONG_MS = 15000;
+
 export class Game extends Run {
   constructor(canvas, audio, emit) {
     super();
@@ -36,6 +39,7 @@ export class Game extends Run {
     const level = (this.level = this.loading = compileLevel(def));
     const wanted = () => this.level === level && this.running;
     const done = { music: 0, world: 0 };
+    const late = this.race && new Promise((resolve) => setTimeout(resolve, RACE_SONG_MS, null));
     let step = "build";
     const say = () => told(0.3 * done.music + 0.7 * done.world, step);
     const music = this.audio.prepare(level, (share) => { done.music = share; if (wanted()) say(); });
@@ -53,7 +57,7 @@ export class Game extends Run {
     done.world = 1;
     step = "music";
     say();
-    const song = await music;
+    const song = await (late ? Promise.race([music, late]) : music);
     if (!wanted()) return false;
     told(1, step);
     this.song = song;
